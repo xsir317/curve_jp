@@ -16,7 +16,7 @@ export function isLegacyKanaAudioFilename(file: string): boolean {
 
 export function legacyKanaAudioPath(path: string): string {
   return path.replace(/^(\/?audio\/kana\/)cosyvoice-/u, "$1")
-    .replace(/^(\/?audio\/kana\/u3078)-r2\.mp3$/u, "$1.mp3");
+    .replace(/^(\/?audio\/kana\/u[0-9a-f]{4,6})-r[1-9]\d*\.mp3$/u, "$1.mp3");
 }
 
 export function releasedKanaAudioPath(path: string): string {

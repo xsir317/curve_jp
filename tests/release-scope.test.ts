@@ -23,13 +23,17 @@ async function inScope<T>(scope: string | undefined, body: () => T | Promise<T>)
 test("开发和显式试用使用当前音频，发布范围及错误配置只用旧音频", async () => {
   for (const [scope, enabled] of [[undefined, true], ["trial", true], ["published", false], ["", false], ["unexpected", false]] as const) {
     await inScope(scope, () => {
-      const current = "audio/kana/cosyvoice-u3078-r2.mp3";
-      const legacy = "audio/kana/u3078.mp3";
       assert.equal(trialContentEnabled(), enabled);
-      assert.equal(legacyKanaAudioPath(current), legacy);
-      assert.equal(releasedKanaAudioPath(current), enabled ? current : legacy);
-      assert.equal(releasedKanaAudioPath(legacy), legacy);
-      assert.equal(legacyKanaAudioPath(`/${current}`), `/${legacy}`);
+      for (const [current, legacy] of [
+        ["audio/kana/cosyvoice-u3048-r2.mp3", "audio/kana/u3048.mp3"],
+        ["audio/kana/cosyvoice-u304a-r2.mp3", "audio/kana/u304a.mp3"],
+        ["audio/kana/cosyvoice-u3078-r3.mp3", "audio/kana/u3078.mp3"],
+      ]) {
+        assert.equal(legacyKanaAudioPath(current), legacy);
+        assert.equal(releasedKanaAudioPath(current), enabled ? current : legacy);
+        assert.equal(releasedKanaAudioPath(legacy), legacy);
+        assert.equal(legacyKanaAudioPath(`/${current}`), `/${legacy}`);
+      }
     });
   }
 });
@@ -44,7 +48,7 @@ test("五十音图的 71 个单音和 15 组辨音在两种范围都有对应文
   for (const scope of ["published", "trial"]) {
     await inScope(scope, () => {
       const expected = (path: string) => scope === "trial" ? path :
-        path.replace(/cosyvoice-(.+?)(?:-r2)?\.mp3$/u, "$1.mp3");
+        path.replace(/cosyvoice-(.+?)(?:-r[1-9]\d*)?\.mp3$/u, "$1.mp3");
       for (const { hiragana, audio } of entries) {
         const path = releasedKanaAudioPath(audio);
         assert.equal(path, expected(audio), hiragana);
@@ -75,6 +79,9 @@ test("公开播放地址遵守发布范围，限制的录音用 HEAD 请求也�
         ["kana", "kd.vowel_length.01.1.mp3", true],
         ["kana", "cosyvoice-u3078.mp3", false],
         ["kana", "cosyvoice-u3078-r2.mp3", false],
+        ["kana", "cosyvoice-u3078-r3.mp3", false],
+        ["kana", "cosyvoice-u3048-r2.mp3", false],
+        ["kana", "cosyvoice-u304a-r2.mp3", false],
         ["kana", "cosyvoice-kd.vowel_length.01.1.mp3", false],
         ["n5", "s.n5.w.005.mp3", false],
       ] as const) {

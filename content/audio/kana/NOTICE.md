@@ -1,8 +1,12 @@
 # 平假名音频来源
 
-`cosyvoice-` 开头的 MP3 为阿里云百炼 CosyVoice-v2 合成，使用日语女声音色 `loongtomoka_v2`。输入来自 [假名数据](../../kana.json) 和 [辨音题组](../../kana-discrimination.json)。生成请求开启 AI 标识，文件按接口原样保存。[CosyVoice HTTP 接口](https://www.alibabacloud.com/help/en/model-studio/cosyvoice-tts-http-api)
+`cosyvoice-` 开头的 MP3 为阿里云百炼 CosyVoice-v2 合成，使用日语女声音色 `loongtomoka_v2`。输入来自 [假名数据](../../kana.json) 和 [辨音题组](../../kana-discrimination.json)。生成请求开启 AI 标识。除了下面三段修订录音，文件按接口原样保存。[CosyVoice HTTP 接口](https://www.alibabacloud.com/help/en/model-studio/cosyvoice-tts-http-api)
 
-「へ／ヘ」的单音曾在试听时被听成 `ke`，现用明确读作 `he` 的日语同音词输入重新合成。`cosyvoice-u3078-r2.mp3` 用于新课和五十音图，已保存课次使用的 `cosyvoice-u3078.mp3` 也指向同一音频内容。方向助词「へ」在课内通过句子示范 `e`。
+- `cosyvoice-u3048-r2.mp3`（え／エ）从原有合成录音收紧首部静音并延长发声。
+- `cosyvoice-u304a-r2.mp3`（お／オ）从原有合成录音收紧首部静音并提高音量。
+- `cosyvoice-u3078-r3.mp3`（へ／ヘ）从词汇录音[「部屋」](../n5/w-23523bbf8d9c4bfb.mp3)截取「へや」的首拍。此前两版单音分别收到类似 `ke` 和「はい」的试听反馈。方向助词「へ」通过原有[例句](../n5/s.n5.w.005.mp3)示范 `e`。
+
+三个修订文件均保留源录音的 AI 生成 ID3 标签。五十音图和新课使用版本化地址。旧课次使用的试用地址提供同一修订录音。
 
 其余 MP3 用于已保存的课次，由 Open JTalk 1.11 使用 HTS 声库 NIT ATR503 M001 1.05 合成，随后编码为单声道 MP3。输入来自相同的假名和辨音数据。
 

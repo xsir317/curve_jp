@@ -151,7 +151,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(savedSteps), user);
       const resumed = new LearningCycle(database, singleKanaCatalog, clock);
       assert.deepEqual(resumed.view(user, 1).lesson?.question, learn);
-      assert.equal(resumed.audioFile(user, learn.id), legacyAsset);
+      assert.equal(resumed.audioFile(user, learn.id), kana === "へ" ? "audio/kana/cosyvoice-u3078-r3.mp3" : legacyAsset);
       assert.equal(resumed.audioFile(user, learn.id, "particle"), audio);
 
       const read = learner.answer(user, 1, learn.id, "", 500).state.lesson?.question;
@@ -216,6 +216,38 @@ test("平假名课保存首发版本可播放的路径，发布范围可以切�
     steps[0].asset = "audio/kana/unpublished-clip.mp3";
     database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
     assert.equal(learner.audioFile(user, question.id), null);
+  } finally {
+    if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
+    else process.env.CURVE_CONTENT_SCOPE = previousScope;
+    database.close();
+  }
+});
+
+test("首发课次续学时也播放三个修订单音，切回首发范围时沿用原文件", () => {
+  const database = new DatabaseSync(":memory:");
+  const previousScope = process.env.CURVE_CONTENT_SCOPE;
+  try {
+    const catalog = loadContent();
+    for (const [form, codepoint, version] of [["え", "3048", 2], ["お", "304a", 2], ["へ", "3078", 3]]) {
+      const user = `legacy-${form}`;
+      const learner = new LearningCycle(database, {
+        ...catalog, knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id === `k.${form}`),
+      });
+      const legacy = `audio/kana/u${codepoint}.mp3`;
+      process.env.CURVE_CONTENT_SCOPE = "trial";
+      const initial = learner.start(user, 1);
+      assert.ok(initial.lesson?.question);
+      const questionId = initial.lesson.question.id;
+      const persisted = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user);
+      assert.ok(typeof persisted?.steps_json === "string");
+      const steps = JSON.parse(persisted.steps_json);
+      steps[0].asset = legacy;
+      delete steps[0].trialAsset;
+      database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
+      assert.equal(learner.audioFile(user, questionId), `audio/kana/cosyvoice-u${codepoint}-r${version}.mp3`);
+      process.env.CURVE_CONTENT_SCOPE = "published";
+      assert.equal(learner.audioFile(user, questionId), legacy);
+    }
   } finally {
     if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
     else process.env.CURVE_CONTENT_SCOPE = previousScope;

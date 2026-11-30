@@ -375,7 +375,13 @@ export class LearningCycle {
     if (!session || index < 0 || index > session.cursor) return null;
     const step = session.steps[index];
     if (example !== "particle") {
-      if (trialContentEnabled()) return step.trialAsset ?? step.asset ?? null;
+      if (trialContentEnabled()) {
+        if (!step.trialAsset && step.asset && step.item) {
+          const revised = this.#byId.get(step.item)?.audio;
+          if (revised && /-r[1-9]\d*\.mp3$/u.test(revised) && legacyKanaAudioPath(revised) === step.asset) return revised;
+        }
+        return step.trialAsset ?? step.asset ?? null;
+      }
       const legacy = step.asset && legacyKanaAudioPath(step.asset);
       const prefix = "audio/kana/";
       return legacy?.startsWith(prefix) && isLegacyKanaAudioFilename(legacy.slice(prefix.length)) ? legacy : null;
