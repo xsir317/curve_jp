@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
+import { StarterView } from "./starter-view.tsx";
 import { StudyView } from "./study-view.tsx";
 import { requestApi } from "./study-types.ts";
 import type { Account, LearningOverviewResult, Profile, StudyResult, StudyState, TodayActivityResult } from "./study-types.ts";
@@ -17,7 +18,7 @@ const GOALS = [
   ["hobby", "爱好"],
 ] as const;
 
-type Screen = "today" | "progress" | "settings";
+type Screen = "today" | "progress" | "settings" | "starter";
 type AccountResult = { account: Account | null };
 type AccessDetails = { action: "register" | "login"; username: string; password: string; inviteCode?: string };
 const learningLinks = [
@@ -150,11 +151,20 @@ function Today({ study, minutes, busy, onStart }: {
     <>
       <header className="dashboard-title">
         <h1>今日</h1>
-        <p className="muted">平假名 · 已认识 {progress.recognition} / {progress.total}</p>
+        <p className="muted">{progress.exitPassed
+          ? "已通过平假名出口测试"
+          : `平假名 · 已认识 ${progress.recognition} / ${progress.total}`}</p>
       </header>
+      {progress.exitPassed && (
+        <section className="panel learning-overview starter-entry" aria-labelledby="starter-entry-heading">
+          <h2 id="starter-entry-heading">起步期课程</h2>
+          <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
+          <Link className="button primary full" href="/starter">进入起步期</Link>
+        </section>
+      )}
       <section className="panel learning-overview" aria-labelledby="today-heading">
         <div className="overview-heading">
-          <h2 id="today-heading">今天这一节</h2>
+          <h2 id="today-heading">{progress.exitPassed ? "平假名复习" : "今天这一节"}</h2>
           <Link className="daily-plan-link" href="/settings">每日安排 {minutes} 分钟</Link>
         </div>
         <dl className="metric-grid">
@@ -162,9 +172,8 @@ function Today({ study, minutes, busy, onStart }: {
           <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
         </dl>
         {canBegin
-          ? <button className="button primary full" type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
+          ? <button className={`button full${progress.exitPassed ? "" : " primary"}`} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
           : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
-        {progress.exitPassed && <p className="muted">已通过平假名出口测试。</p>}
         {progress.levelReady && !progress.exitPassed && !active && (
           <>
             <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>平假名出口测试</button>
@@ -218,6 +227,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
   const requestInProgress = useRef(false);
   const username = account?.username;
   const hasProfile = Boolean(account?.profile);
+  const showOverview = screen === "today" || screen === "progress";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -241,7 +251,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
   }, [username, hasProfile, screen, inLesson, dataVersion]);
 
   useEffect(() => {
-    if (!username || !hasProfile || screen === "settings" || inLesson) return;
+    if (!username || !hasProfile || !showOverview || inLesson) return;
     const controller = new AbortController();
     const path = screen === "today" ? "/api/progress?view=today" : "/api/progress";
     void requestApi<TodayActivityResult | LearningOverviewResult>(path, undefined, controller.signal)
@@ -252,10 +262,10 @@ export function LearningApp({ screen }: { screen: Screen }) {
       })
       .catch((cause: Error) => { if (!controller.signal.aborted) setOverviewError(cause.message); });
     return () => controller.abort();
-  }, [username, hasProfile, screen, inLesson, dataVersion]);
+  }, [username, hasProfile, screen, showOverview, inLesson, dataVersion]);
 
   useEffect(() => {
-    if (!username || !hasProfile || screen === "settings" || inLesson) return;
+    if (!username || !hasProfile || !showOverview || inLesson) return;
     const refresh = () => setDataVersion((version) => version + 1);
     const timer = window.setInterval(refresh, 60_000);
     window.addEventListener("focus", refresh);
@@ -263,7 +273,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [username, hasProfile, screen, inLesson]);
+  }, [username, hasProfile, showOverview, inLesson]);
 
   async function run(action: () => Promise<void>) {
     if (requestInProgress.current) return;
@@ -348,6 +358,9 @@ export function LearningApp({ screen }: { screen: Screen }) {
         </div>
       </main>
     );
+  }
+  if (screen === "starter") {
+    return <StarterView />;
   }
   if (inLesson && study) {
     return <StudyView state={study} onUpdate={setStudy} onExit={() => showLesson(false)} />;

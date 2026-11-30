@@ -96,6 +96,20 @@ function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCo
     const day = daysByDate.get(date);
     if (day) day.newItems++;
   }
+
+  const hasStarterAnswers = database.prepare(
+    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'starter_study_answers'",
+  ).get();
+  if (hasStarterAnswers) {
+    const starterAnswers = database.prepare(`
+      SELECT submitted_at FROM starter_study_answers WHERE user_id = ? AND submitted_at <= ?
+    `).iterate(user, now.toISOString()) as Iterable<{ submitted_at: string }>;
+    for (const { submitted_at } of starterAnswers) {
+      const day = daysByDate.get(studyDay(new Date(submitted_at)));
+      if (day) day.answers++;
+    }
+  }
+
   const days = [...daysByDate.values()];
   for (const day of days) day.intensity = intensity(day.answers);
   return days;

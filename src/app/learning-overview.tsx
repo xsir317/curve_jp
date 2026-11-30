@@ -14,7 +14,7 @@ const STATUS_LABELS: Record<ItemState, string> = {
   mastered: "已掌握",
   learning: "已学待掌握",
   unlearned: "未学习",
-  unavailable: "待开放",
+  unavailable: "待开放评估",
 };
 const ITEM_STATES = Object.keys(STATUS_LABELS) as ItemState[];
 const PAGE_SIZE = 24;
@@ -200,7 +200,7 @@ function ProgressCategory({ group }: { group: Category }) {
     <details className={`panel ${styles.category}`}>
       <summary className={styles.categorySummary}>
         <span className={styles.categoryName}>{group.label}</span>
-        <span className="muted">{fullyUnavailable ? `${group.total} 项待开放` : `${group.mastered} / ${group.total} 已掌握`}</span>
+        <span className="muted">{fullyUnavailable ? `${group.total} 项待开放评估` : `${group.mastered} / ${group.total} 已掌握`}</span>
       </summary>
       <div className={styles.categoryBody}>
         {!fullyUnavailable && group.dimensions.map(({ label, mastered, total }) => (
@@ -209,7 +209,7 @@ function ProgressCategory({ group }: { group: Category }) {
             <progress className="meter" max={total || 1} value={mastered} aria-label={`${group.label}${label}掌握量`} />
           </div>
         ))}
-        {fullyUnavailable ? <p className="muted">下列条目来自课程参考清单，学习和评估待开放。</p> : (
+        {fullyUnavailable ? <p className="muted">下列条目来自课程参考清单，独立掌握评估待开放。</p> : (
           <div className={styles.statusFilters} role="group" aria-label={`${group.label}学习状态`}>
             {statuses.map((state) => (
               <button key={state} type="button" aria-pressed={status === state} onClick={() => setStatus(state)}>

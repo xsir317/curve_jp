@@ -13,7 +13,7 @@
   --correct: #2e7d5b;
   --incorrect: #b4472e;
   --japanese: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
-  --kana: "Klee One", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --kana: "Klee One", var(--japanese);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -264,6 +264,10 @@ h2 {
 .learning-overview {
   display: grid;
   gap: 1rem;
+}
+
+.starter-entry {
+  margin-bottom: 1rem;
 }
 
 .overview-heading {

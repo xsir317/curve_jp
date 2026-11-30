@@ -1,0 +1,227 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import type { ContentCatalog } from "../content/load.ts";
+import { gradeKanaAnswer } from "./kana-study.ts";
+
+type DialogueLine = { reading: string; zh: string; audio: string };
+type SentenceResult = DialogueLine & { text: string };
+type StarterWord = { reading: string; meaning: string; audio?: string };
+type StarterPattern = { pattern: string; meaning: string };
+type LessonInfo = { id: string; title: string; number: number };
+type LessonPlan = LessonInfo & {
+  dialogue: SentenceResult[];
+  words: StarterWord[];
+  patterns: StarterPattern[];
+  dictation: SentenceResult;
+  substitution: SentenceResult;
+};
+
+export type StarterStudyStep =
+  | { kind: "listen"; audio: string[] }
+  | {
+    kind: "read"; dialogue: DialogueLine[]; words: StarterWord[]; patterns: StarterPattern[];
+    resumeAt: "dictation" | "substitution";
+  }
+  | { kind: "dictation"; audio: string; incorrect: boolean }
+  | ({ kind: "dictation-result" } & SentenceResult)
+  | { kind: "substitution"; zh: string; incorrect: boolean }
+  | ({ kind: "substitution-result" } & SentenceResult)
+  | { kind: "complete" };
+
+export type StarterStudyState = {
+  eligible: boolean;
+  total: number;
+  completed: number;
+  lesson: (LessonInfo & { version: number; step: StarterStudyStep }) | null;
+  nextLesson: LessonInfo | null;
+};
+
+type LessonVersion = { lessonId: string; version: number };
+export type StarterStudyAction =
+  | { action: "start" }
+  | ({ action: "advance" | "reread" } & LessonVersion)
+  | ({ action: "answer"; answer: string } & LessonVersion);
+
+type StepKind = StarterStudyStep["kind"] | "review-dialogue";
+type LessonProgress = { lesson_id: string; stage: StepKind; version: number };
+
+const nextStage: Partial<Record<StepKind, StepKind>> = {
+  listen: "read", read: "dictation", "review-dialogue": "substitution",
+  "dictation-result": "substitution", "substitution-result": "complete",
+};
+
+function getLessonInfo({ id, title, number }: LessonInfo): LessonInfo {
+  return { id, title, number };
+}
+
+function makePlans(catalog: ContentCatalog): LessonPlan[] {
+  const materialById = new Map(catalog.materials.map((material) => [material.id, material]));
+  const itemById = new Map(catalog.knowledgePoints.map((item) => [item.id, item]));
+  const vocabularyAudio = JSON.parse(readFileSync(resolve("content", "audio", "n5", "vocabulary.json"), "utf8")) as {
+    items: string[]; audio: string;
+  }[];
+  const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, `/${audio}`] as const)));
+
+  function sentence(id: string): SentenceResult {
+    const material = materialById.get(id);
+    if (!material?.audio) throw new Error(`起步期课程缺少语音材料 ${id}`);
+    const { reading, text, zh, audio } = material;
+    return { reading, text, zh, audio: `/${audio}` };
+  }
+
+  return catalog.starterLessons.map((lesson, index) => {
+    const words: StarterWord[] = [];
+    const patterns: StarterPattern[] = [];
+    for (const id of lesson.targets) {
+      const item = itemById.get(id);
+      if (item?.type === "word") {
+        words.push({ reading: item.reading, meaning: item.sense, audio: audioByWord.get(id) });
+      } else if (item?.type === "grammar") {
+        patterns.push({ pattern: item.pattern, meaning: item.meaning });
+      }
+    }
+    return {
+      id: lesson.id, title: lesson.title, number: index + 1,
+      dialogue: lesson.dialogue.map(sentence), words, patterns,
+      dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
+    };
+  });
+}
+
+function gradeSentence(expected: string, raw: string) {
+  const compact = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
+  return gradeKanaAnswer(compact(expected), compact(raw), false);
+}
+
+export class StarterStudyError extends Error {}
+
+export class StarterStudy {
+  readonly #database: DatabaseSync;
+  readonly #lessons: LessonPlan[];
+  readonly #clock: () => Date;
+
+  constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
+    this.#database = database;
+    this.#lessons = makePlans(catalog);
+    this.#clock = clock;
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS starter_study_progress (
+        user_id TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        stage TEXT NOT NULL CHECK (stage IN (
+          'listen', 'read', 'dictation', 'dictation-result', 'substitution', 'review-dialogue',
+          'substitution-result', 'complete'
+        )),
+        version INTEGER NOT NULL,
+        PRIMARY KEY (user_id, lesson_id)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS starter_study_answers (
+        user_id TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('dictation', 'substitution')),
+        submitted_at TEXT NOT NULL,
+        correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
+        PRIMARY KEY (user_id, lesson_id, version),
+        FOREIGN KEY (user_id, lesson_id) REFERENCES starter_study_progress(user_id, lesson_id)
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS starter_answers_by_date ON starter_study_answers(user_id, submitted_at);
+    `);
+  }
+
+  #course(user: string) {
+    const records = this.#database.prepare(
+      "SELECT lesson_id, stage, version FROM starter_study_progress WHERE user_id = ?",
+    ).all(user) as LessonProgress[];
+    const byId = new Map(records.map((record) => [record.lesson_id, record]));
+    const course = this.#lessons.map((plan) => ({ plan, progress: byId.get(plan.id) }));
+    const current = course.find(({ progress }) => progress && progress.stage !== "complete");
+    const lastComplete = course.findLast(({ progress }) => progress?.stage === "complete");
+    const next = current ? undefined : course.find(({ progress }) => !progress);
+    const completed = course.filter(({ progress }) => progress?.stage === "complete").length;
+    return { current: current ?? lastComplete, next, completed };
+  }
+
+  #step(user: string, plan: LessonPlan, { stage, version }: LessonProgress): StarterStudyStep {
+    switch (stage) {
+      case "listen":
+        return { kind: stage, audio: plan.dialogue.map(({ audio }) => audio) };
+      case "read":
+      case "review-dialogue":
+        return { kind: "read", dialogue: plan.dialogue.map(({ reading, zh, audio }) => ({ reading, zh, audio })),
+          words: plan.words, patterns: plan.patterns, resumeAt: stage === "read" ? "dictation" : "substitution" };
+      case "dictation":
+      case "substitution": {
+        const previous = this.#database.prepare(`
+          SELECT correct FROM starter_study_answers WHERE user_id = ? AND lesson_id = ? AND version = ?
+        `).get(user, plan.id, version - 1);
+        const incorrect = previous?.correct === 0;
+        return stage === "dictation"
+          ? { kind: stage, audio: plan.dictation.audio, incorrect }
+          : { kind: stage, zh: plan.substitution.zh, incorrect };
+      }
+      case "dictation-result":
+        return { kind: stage, ...plan.dictation };
+      case "substitution-result":
+        return { kind: stage, ...plan.substitution };
+      case "complete":
+        return { kind: stage };
+    }
+  }
+
+  view(user: string, eligible: boolean): StarterStudyState {
+    const total = this.#lessons.length;
+    if (!eligible) return { eligible, total, completed: 0, lesson: null, nextLesson: null };
+    const { current, next, completed } = this.#course(user);
+    const lesson = current?.progress ? {
+      ...getLessonInfo(current.plan),
+      version: current.progress.version,
+      step: this.#step(user, current.plan, current.progress),
+    } : null;
+    return { eligible, total, completed, lesson, nextLesson: next ? getLessonInfo(next.plan) : null };
+  }
+
+  #transition(user: string, input: Exclude<StarterStudyAction, { action: "start" }>, plan: LessonPlan, progress: LessonProgress) {
+    const { stage, version } = progress;
+    if (input.action === "advance" && nextStage[stage]) return nextStage[stage];
+    const answering = stage === "dictation" || stage === "substitution";
+    if (input.action === "reread" && answering) return stage === "dictation" ? "read" : "review-dialogue";
+    if (input.action !== "answer" || !answering) throw new StarterStudyError("请按当前课程步骤继续。");
+
+    const correct = gradeSentence(plan[stage].reading, input.answer);
+    this.#database.prepare(`
+      INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(user, plan.id, version, stage, this.#clock().toISOString(), Number(correct));
+    return correct ? `${stage}-result` as const : stage;
+  }
+
+  act(user: string, eligible: boolean, input: StarterStudyAction): StarterStudyState {
+    if (!eligible) throw new StarterStudyError("通过平假名出口测试后可以学习起步课程。");
+    this.#database.exec("BEGIN IMMEDIATE");
+    try {
+      const { current, next } = this.#course(user);
+      if (input.action === "start") {
+        if (next) this.#database.prepare(`
+          INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'listen', 0)
+        `).run(user, next.plan.id);
+      } else {
+        const progress = current?.progress;
+        if (!progress || progress.lesson_id !== input.lessonId || progress.version !== input.version) {
+          throw new StarterStudyError("课程步骤已更新，请重新载入后继续。");
+        }
+        const stage = this.#transition(user, input, current.plan, progress);
+        this.#database.prepare(`
+          UPDATE starter_study_progress SET stage = ?, version = version + 1 WHERE user_id = ? AND lesson_id = ?
+        `).run(stage, user, current.plan.id);
+      }
+      const state = this.view(user, eligible);
+      this.#database.exec("COMMIT");
+      return state;
+    } catch (error) {
+      this.#database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+}

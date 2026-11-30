@@ -8,7 +8,7 @@
 | N5 语法骨架 | 81 条参考句型，现有 20 个教学用法已关联，61 条参考句型待展开为样例。[句型](../content/n5-grammar-skeleton.json) · [来源和许可](../content/n5-grammar-NOTICE.md) |
 | N5 词汇样例 | 50 个词形、51 个义项，包括「聞く」的“听”和“询问”。[知识点](../content/n5-words.json) · [例句](../content/n5-word-materials.json) · [讲解](../content/n5-word-explanations.json) |
 | N5 语法样例 | 20 个用法，包含助词「に」「で」「と」的不同用法、礼貌体和疑问句。[知识点](../content/n5-grammar.json) · [例句](../content/n5-grammar-materials.json) · [讲解](../content/n5-grammar-explanations.json) |
-| M2 起步期课程 | 确认饮品、找书、早上喝什么，共三课文字稿。[首批起步期课程](#起步期固定课程) |
+| M2 起步期课程 | 确认饮品、找书、早上喝什么，共三课固定对话和音频。[首批起步期课程](#起步期固定课程) |
 
 词汇骨架按词形汇总。进入教学样例时，按义项分配知识点 ID，例如 `w.聞く.1`、`w.聞く.2`。样例中「私」使用日常读法「わたし」，「ご飯」保留常见写法，「パン」的读音字段统一写成平假名，「日本語」是为入门教学补充的。读音和写法参考日本国际交流基金教材。[《いろどり》入门词表](https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf)
 
@@ -40,7 +40,7 @@ Nemo 的生成音频按发布方条款署名 `VOICEVOX Nemo`。发音示范重�
 
 ## 起步期固定课程
 
-[课程清单](../content/starter-lessons.json)按学习顺序排列，每课引用两到三句固定对话，标记目标词汇和语法，并从对话中选一句做听写。替换练习引用一条独立短句，中文是提示，平假名读音提供参考答案。逐句[语料](../content/starter-materials.json)保存日文、假名、中文和知识点引用，并关联逐句音频。前三课用 8 条原创语料和 1 条已有 N5 例句，文字和音频待上线前复核。课程页面见看板 2.2。[东京外国语大学初级语法参考](https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c02/)
+[课程清单](../content/starter-lessons.json)按学习顺序排列，每课引用两到三句固定对话，标记目标词汇和语法，并从对话中选一句做听写。替换练习引用一条独立短句，中文是提示，平假名读音提供参考答案。逐句[语料](../content/starter-materials.json)保存日文、假名、中文和知识点引用，并关联逐句音频。前三课用 8 条原创语料和 1 条已有 N5 例句，文字和音频待上线前复核。[课程流程](ui.md#39-起步期先听) · [东京外国语大学初级语法参考](https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c02/)
 
 `content:check` 验证引用、课程顺序和起步期的假名限制。目标知识点须出现在本课对话中，替换练习使用前面或本课对话已出现的词汇和语法。加入这批文字稿后，`content:segment` 共检查 91 条，271 处人工词汇标注均找到候选。课程语法的使用条件与训练时可接受的答案仍需教学复核。
 

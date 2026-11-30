@@ -130,6 +130,12 @@ export class LearningCycle {
     return { activity: readLearningActivity(this.#database, user, now), n5 };
   }
 
+  hasPassedExit(user: string) {
+    return Boolean(this.#database.prepare(
+      "SELECT 1 FROM learning_sessions WHERE user_id = ? AND exit_passed = 1 LIMIT 1",
+    ).get(user));
+  }
+
   #progress(user: string, now: Date, events: LearnerEvent[]) {
     const mastery = replayKanaEvents(events, user, now);
     const count = (dim: "认读" | "听辨") => mastery.filter((state) => state.dim === dim && isKanaMastered(state)).length;
@@ -138,9 +144,6 @@ export class LearningCycle {
     const practiced = this.#database.prepare(`
       SELECT count(*) AS total FROM learning_answers WHERE user_id = ? AND review_due = 1
     `).get(user) as { total: number };
-    const exitPassed = Boolean(this.#database.prepare(
-      "SELECT 1 FROM learning_sessions WHERE user_id = ? AND exit_passed = 1 LIMIT 1",
-    ).get(user));
     return {
       mastery,
       progress: {
@@ -149,7 +152,7 @@ export class LearningCycle {
         reviewed: practiced.total,
         learned: new Set(mastery.map(({ item }) => item)).size,
         levelReady: this.#hiragana.length > 0 && recognition === this.#hiragana.length && listening === this.#hiragana.length,
-        exitPassed,
+        exitPassed: this.hasPassedExit(user),
       },
     };
   }

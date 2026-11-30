@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import "@fontsource/klee-one/400.css";
+import "./kana-font.css";
 import "@fontsource/noto-sans-jp/400.css";
 import "./globals.css";
 

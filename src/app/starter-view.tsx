@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { StarterStudyAction, StarterStudyState } from "../server/starter-study.ts";
+import { AnswerForm, AudioControls } from "./exercise-controls.tsx";
+import { requestApi } from "./study-types.ts";
+import styles from "./starter-view.module.css";
+
+type Lesson = NonNullable<StarterStudyState["lesson"]>;
+type Step = Lesson["step"];
+
+const endpoint = "/api/starter";
+const stages = [
+  { stage: "listen", label: "先听" },
+  { stage: "read", label: "看对话" },
+  { stage: "dictation", label: "听写" },
+  { stage: "substitution", label: "替换" },
+  { stage: "complete", label: "小结" },
+] as const;
+
+function SubmittingButton({ children, busy, onClick }: {
+  children: string;
+  busy: boolean;
+  onClick: () => void;
+}) {
+  return <button type="button" className="button primary full" disabled={busy} onClick={onClick}>{busy ? "正在保存…" : children}</button>;
+}
+
+function ReadDialogue({ step }: { step: Extract<Step, { kind: "read" }> }) {
+  const activeAudio = useRef<HTMLAudioElement>(null);
+  return (
+    <>
+      <section className="panel stack" aria-labelledby="starter-dialogue">
+        <h2 id="starter-dialogue">对话</h2>
+        <ol className={styles.dialogue}>
+          {step.dialogue.map(({ reading, zh, audio }, index) => (
+            <li className={styles.dialogueLine} key={index}>
+              <div>
+                <p lang="ja" className={styles.sentence}>{reading}</p>
+                <p className="muted">{zh}</p>
+              </div>
+              <AudioControls src={audio} label={`播放第 ${index + 1} 句`} activeAudio={activeAudio} />
+            </li>
+          ))}
+        </ol>
+      </section>
+      {step.words.length > 0 && (
+        <section className="panel stack" aria-labelledby="starter-vocabulary">
+          <h2 id="starter-vocabulary">本课单词</h2>
+          <ul className={styles.examples}>
+            {step.words.map(({ reading, meaning, audio }, index) => (
+              <li className={styles.dialogueLine} key={index}>
+                <div><p lang="ja">{reading}</p><p className={styles.wordMeaning}>{meaning}</p></div>
+                {audio && <AudioControls src={audio} label={`播放 ${reading}`} activeAudio={activeAudio} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {step.patterns.length > 0 && (
+        <section className="panel stack" aria-labelledby="starter-patterns">
+          <h2 id="starter-patterns">本课句型</h2>
+          <dl className={styles.examples}>
+            {step.patterns.map(({ pattern, meaning }, index) => (
+              <div key={index}><dt lang="ja">{pattern}</dt><dd>{meaning}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
+    </>
+  );
+}
+
+function StarterExercise({ lesson, busy, submit }: {
+  lesson: Lesson;
+  busy: boolean;
+  submit: (action: StarterStudyAction) => void;
+}) {
+  const { id: lessonId, version, step } = lesson;
+  const advance = () => submit({ action: "advance", lessonId, version });
+  const answer = useCallback((value?: string) => submit({ action: "answer", lessonId, version, answer: value ?? "" }),
+    [lessonId, version, submit]);
+  const reread = () => submit({ action: "reread", lessonId, version });
+
+  switch (step.kind) {
+    case "listen":
+      return (
+        <section className={`panel stack ${styles.centered}`} aria-label="先听对话">
+          <h2>先听一遍对话</h2>
+          <AudioControls src={step.audio} label="播放对话" />
+          <SubmittingButton busy={busy} onClick={advance}>显示对话</SubmittingButton>
+        </section>
+      );
+    case "read":
+      return (
+        <>
+          <ReadDialogue step={step} />
+          <SubmittingButton busy={busy} onClick={advance}>
+            {step.resumeAt === "substitution" ? "继续替换练习" : "开始听写"}
+          </SubmittingButton>
+        </>
+      );
+    case "dictation":
+    case "substitution": {
+      const isDictation = step.kind === "dictation";
+      return (
+        <section className={`panel stack ${styles.centered}`} aria-label={isDictation ? "听写" : "句型替换"}>
+          {isDictation
+            ? <AudioControls src={step.audio} autoPlay label="播放听写句" />
+            : <p className={styles.chinesePrompt}>{step.zh}</p>}
+          {step.incorrect && <p className="error-message" role="status">
+            {isDictation ? "听写有出入。可以再听一次或回看对话。" : "这句还有出入。可以用对话里的句型再试一次。"}
+          </p>}
+          <p className="muted">可用罗马字或假名。助词按写法输入，如「は」用 ha，「を」用 wo。</p>
+          <AnswerForm key={version} instruction={isDictation ? "键入听到的句子" : "用学过的句型写出这句话"} busy={busy} onAnswer={answer} />
+          <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
+        </section>
+      );
+    }
+    case "dictation-result":
+    case "substitution-result":
+      return (
+        <section className={`panel stack ${styles.centered}`} aria-label="正确写法">
+          <h2 className="feedback-correct" role="status">{step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}</h2>
+          <dl className={styles.result}>
+            <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
+            <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>
+            <div><dt>句意</dt><dd>{step.zh}</dd></div>
+          </dl>
+          <AudioControls src={step.audio} label="播放句子" />
+          <SubmittingButton busy={busy} onClick={advance}>{step.kind === "dictation-result" ? "开始替换练习" : "完成本课"}</SubmittingButton>
+        </section>
+      );
+    case "complete":
+      return null;
+  }
+}
+
+export function StarterView() {
+  const [state, setState] = useState<StarterStudyState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loadVersion, setLoadVersion] = useState(0);
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void requestApi<StarterStudyState>(endpoint, undefined, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setState(value); })
+      .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
+    return () => controller.abort();
+  }, [loadVersion]);
+
+  const submit = useCallback((action: StarterStudyAction) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    void requestApi<StarterStudyState>(endpoint, action)
+      .then(setState)
+      .catch((cause: Error) => setError(cause.message))
+      .finally(() => {
+        submitting.current = false;
+        setBusy(false);
+      });
+  }, []);
+
+  const lesson = state?.lesson;
+  const kind = lesson?.step.kind;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [lesson?.id, kind]);
+
+  function reload() {
+    setState(null);
+    setError("");
+    setLoadVersion((version) => version + 1);
+  }
+
+  return (
+    <div className="app-shell">
+      <header className={`study-top ${styles.top}`}>
+        <Link className="button minimal" href="/">返回今日</Link>
+        <h1>{lesson ? lesson.title : "起步课"}</h1>
+        {lesson && <span className="muted">第 {lesson.number} 课</span>}
+      </header>
+      <main className={`study-main ${styles.main}`}>
+        {error && (
+          <div className="panel stack">
+            <p className="error-message" role="alert">{error}</p>
+            <button type="button" className="button" disabled={busy} onClick={reload}>重新加载课程</button>
+          </div>
+        )}
+        {!state && !error && <p className="muted" role="status">正在加载起步课…</p>}
+        {state && !state.eligible && (
+          <section className="panel stack" aria-label="起步课解锁条件">
+            <h2>通过平假名出口测试后开放</h2>
+            <p className="muted">通过后可学首批三节简短对话，练习听写和替换句型。</p>
+            <Link className="button primary full" href="/">继续平假名学习</Link>
+          </section>
+        )}
+        {state?.eligible && lesson && (
+          <ol className={styles.stages} aria-label="本课环节">
+            {stages.map(({ stage, label }) => <li key={stage}
+              aria-current={kind === stage || kind === `${stage}-result` ? "step" : undefined}>{label}</li>)}
+          </ol>
+        )}
+        {state?.eligible && lesson && kind !== "complete" && (
+          <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} />
+        )}
+        {state?.eligible && (!lesson || kind === "complete") && (
+          <section className="panel stack" aria-label={lesson ? "起步课小结" : "起步课安排"}>
+            <h2>{lesson ? "本课已完成" : "固定对话练习"}</h2>
+            <p className="muted">已完成 {state.completed} / {state.total} 课。</p>
+            {state.nextLesson ? (
+              <SubmittingButton busy={busy} onClick={() => submit({ action: "start" })}>
+                {`开始第 ${state.nextLesson.number} 课 · ${state.nextLesson.title}`}
+              </SubmittingButton>
+            ) : (
+              <>
+                <p>首批起步课已全部完成。</p>
+                <Link className="button primary full" href="/">返回今日</Link>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
