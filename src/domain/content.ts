@@ -86,6 +86,15 @@ export const MaterialSchema = z.strictObject({
   }),
 });
 
+export const StarterLessonSchema = z.strictObject({
+  id: NonBlankText,
+  title: NonBlankText,
+  dialogue: References.min(2).max(3),
+  targets: References.min(1),
+  dictation: NonBlankText,
+  substitution: NonBlankText,
+});
+
 export const ExplanationSchema = z.strictObject({
   id: NonBlankText,
   body: NonBlankText,
@@ -144,6 +153,7 @@ export const KanaDiscriminationSchema = z.strictObject({
 export type KnowledgePoint = z.infer<typeof KnowledgePointSchema>;
 export type MasteryDimension = z.infer<typeof MasteryDimensionSchema>;
 export type Material = z.infer<typeof MaterialSchema>;
+export type StarterLesson = z.infer<typeof StarterLessonSchema>;
 export type Explanation = z.infer<typeof ExplanationSchema>;
 export type Concept = z.infer<typeof ConceptSchema>;
 export type VocabularySkeleton = z.infer<typeof VocabularySkeletonSchema>;

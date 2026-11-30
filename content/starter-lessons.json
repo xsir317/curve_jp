@@ -1,0 +1,26 @@
+[
+  {
+    "id": "starter.01",
+    "title": "确认饮品",
+    "dialogue": ["s.starter.01.a", "s.starter.01.b"],
+    "targets": ["w.それ.1", "w.これ.1", "w.水.1", "w.お茶.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
+    "dictation": "s.starter.01.a",
+    "substitution": "s.starter.01.practice"
+  },
+  {
+    "id": "starter.02",
+    "title": "找书",
+    "dialogue": ["s.starter.02.a", "s.n5.w.049"],
+    "targets": ["w.部屋.1", "w.本.1", "w.図書館.1", "w.ある.1", "g.に.存在場所", "g.が.主語", "g.ます.1"],
+    "dictation": "s.n5.w.049",
+    "substitution": "s.starter.02.practice"
+  },
+  {
+    "id": "starter.03",
+    "title": "早上喝什么",
+    "dialogue": ["s.starter.03.a", "s.starter.03.b"],
+    "targets": ["w.朝.1", "w.飲む.1", "g.を.対象"],
+    "dictation": "s.starter.03.b",
+    "substitution": "s.starter.03.practice"
+  }
+]

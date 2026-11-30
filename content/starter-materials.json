@@ -1,0 +1,90 @@
+[
+  {
+    "id": "s.starter.01.a",
+    "kind": "sentence",
+    "text": "それは水ですか。",
+    "reading": "それはみずですか。",
+    "zh": "那是水吗？",
+    "items": ["w.それ.1", "w.水.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.01.b",
+    "kind": "sentence",
+    "text": "これはお茶です。",
+    "reading": "これはおちゃです。",
+    "zh": "这是茶。",
+    "items": ["w.これ.1", "w.お茶.1", "g.は.主題", "g.です.名詞"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.01.practice",
+    "kind": "sentence",
+    "text": "それはお茶ですか。",
+    "reading": "それはおちゃですか。",
+    "zh": "那是茶吗？",
+    "items": ["w.それ.1", "w.お茶.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.02.a",
+    "kind": "sentence",
+    "text": "部屋に本がありますか。",
+    "reading": "へやにほんがありますか。",
+    "zh": "房间里有书吗？",
+    "items": ["w.部屋.1", "w.本.1", "w.ある.1", "g.に.存在場所", "g.が.主語", "g.ます.1", "g.か.疑問"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.02.practice",
+    "kind": "sentence",
+    "text": "部屋に水があります。",
+    "reading": "へやにみずがあります。",
+    "zh": "房间里有水。",
+    "items": ["w.部屋.1", "w.水.1", "w.ある.1", "g.に.存在場所", "g.が.主語", "g.ます.1"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.03.a",
+    "kind": "sentence",
+    "text": "朝はお茶を飲みますか。",
+    "reading": "あさはおちゃをのみますか。",
+    "zh": "你早上喝茶吗？",
+    "items": ["w.朝.1", "w.お茶.1", "w.飲む.1", "g.は.主題", "g.を.対象", "g.ます.1", "g.か.疑問"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.03.b",
+    "kind": "sentence",
+    "text": "朝は水を飲みます。",
+    "reading": "あさはみずをのみます。",
+    "zh": "我早上喝水。",
+    "items": ["w.朝.1", "w.水.1", "w.飲む.1", "g.は.主題", "g.を.対象", "g.ます.1"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  },
+  {
+    "id": "s.starter.03.practice",
+    "kind": "sentence",
+    "text": "朝はお茶を飲みます。",
+    "reading": "あさはおちゃをのみます。",
+    "zh": "早上喝茶。",
+    "items": ["w.朝.1", "w.お茶.1", "w.飲む.1", "g.は.主題", "g.を.対象", "g.ます.1"],
+    "domain": "日常",
+    "source": "curated",
+    "review": { "status": "draft", "reviewers": [] }
+  }
+]

@@ -1,4 +1,4 @@
-# 阶段 0 内容
+# 学习内容
 
 | 内容 | 当前产出 |
 |---|---|
@@ -8,6 +8,7 @@
 | N5 语法骨架 | 81 条参考句型，现有 20 个教学用法已关联，61 条参考句型待展开为样例。[句型](../content/n5-grammar-skeleton.json) · [来源和许可](../content/n5-grammar-NOTICE.md) |
 | N5 词汇样例 | 50 个词形、51 个义项，包括「聞く」的“听”和“询问”。[知识点](../content/n5-words.json) · [例句](../content/n5-word-materials.json) · [讲解](../content/n5-word-explanations.json) |
 | N5 语法样例 | 20 个用法，包含助词「に」「で」「と」的不同用法、礼貌体和疑问句。[知识点](../content/n5-grammar.json) · [例句](../content/n5-grammar-materials.json) · [讲解](../content/n5-grammar-explanations.json) |
+| M2 起步期课程 | 确认饮品、找书、早上喝什么，共三课文字稿。[首批起步期课程](#起步期固定课程) |
 
 词汇骨架按词形汇总。进入教学样例时，按义项分配知识点 ID，例如 `w.聞く.1`、`w.聞く.2`。样例中「私」使用日常读法「わたし」，「ご飯」保留常见写法，「パン」的读音字段统一写成平假名，「日本語」是为入门教学补充的。读音和写法参考日本国际交流基金教材。[《いろどり》入门词表](https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf)
 
@@ -17,7 +18,7 @@
 
 ## 例句与验证
 
-- 已编写 83 条日语例句和 71 份中文讲解。例句配假名、译文和人工知识点标注。词汇与语法可以引用同一句；编号可因合并而不连续。语法按入门用途选取，粒度按用法拆分。[东京外国语大学格助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/053.html) · [副助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/095.html) · [礼貌体](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/091.html) · [《いろどり》入门第 18 课](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L18.pdf)
+- N5 词汇与语法样例中，已编写 83 条日语例句和 71 份中文讲解。例句配假名、译文和人工知识点标注。词汇与语法可以引用同一句，编号可因合并而不连续。语法按入门用途选取，粒度按用法拆分。[东京外国语大学格助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/053.html) · [副助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/095.html) · [礼貌体](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/091.html) · [《いろどり》入门第 18 课](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L18.pdf)
 - [本地内容检查](development.md#安装与校验)验证 JSON 结构、重复标识和跨文件引用。例句均处于 `draft`，待日语复核、分词校验及配音。
 - 平假名与辨音题的合成音素已逐项与目标假名核对，MP3 已验证可读取。音质、音调和对立是否清楚仍需抽听，微信内置浏览器的播放验证记录在看板 0.9。片假名配音及 N5 语法骨架的合并与拆分留待后续内容阶段。
 
@@ -25,11 +26,25 @@
 
 2026-11-30 试用反馈指出，单独播放「あ、い、う」时声音过短、听起来机械，难以作为初学者的发音示范。复听时优先核对这三个音和同批单音，保留短音和长音的正常区别，比较自然人声或更自然的合成样本。处理进度见[工作看板](kanban.md)。
 
+#### 本地日语合成实测
+
+- **VOICEVOX Nemo 0.26.0** 已在断外网的本地 CPU 容器通过实测。用 `/audio_query` 和 `/synthesis`，从「女声1・ノーマル」（`10005`）生成 11 段 24 kHz 单声道 WAV，覆盖三个单音、三组辨音和一段起步期问答。默认三个单音的发声跨度按各片段峰值的 5% 粗略测得约 87–120 毫秒，仍需对照试听自然度和清晰度。试听文件保存在本地 `.release/`。[引擎和接口](https://github.com/VOICEVOX/voicevox_nemo_engine) · [使用条款](https://voicevox.hiroshiba.jp/nemo/term/)
+- **单音时长对照。** 用同一音色将三个独立元音的 `vowel_length` 分别设为 0.24 秒，按同一方法测得发声跨度约 177–212 毫秒。对照 WAV 按「あ、い、う」顺序排列，每个音先播默认版本再播加长版本。时长调整作为示范音试听，词句和辨音对按自己的发音时值验证。[Nemo 音素时长控制](https://github.com/VOICEVOX/voicevox_nemo_engine/blob/master/engine_manifest.json)
+- **AivisSpeech** 可本地运行，是短对话的试听对照候选。引擎采用 LGPL-3.0，音色许可按模型核对。日语音色 TANAKA 标明 ACML 1.0，目前已核对文档和模型许可，待实测。[AivisSpeech 引擎](https://github.com/Aivis-Project/AivisSpeech-Engine) · [TANAKA 模型](https://hub.aivis-project.com/aivm-models/470a41e2-863f-4bf2-8a20-bf7cde0d8f7b)
+
+Nemo 的生成音频按发布方条款署名 `VOICEVOX Nemo`。发音示范重点听单音首尾、假名读音和自然度。词和辨音对使用同一音色及一致的合成设置，检查清浊、长短音和促音差别。整批定稿前用现有 Open JTalk 和候选音色做对照。[Nemo 使用条款](https://voicevox.hiroshiba.jp/nemo/term/)
+
+## 起步期固定课程
+
+[课程清单](../content/starter-lessons.json)按学习顺序排列，每课引用两到三句固定对话，标记目标词汇和语法，并从对话中选一句做听写。替换练习引用一条独立短句，中文是提示，平假名读音提供参考答案。逐句[语料](../content/starter-materials.json)保存日文、假名、中文和知识点引用，句子 ID 可用于后续配音。前三课用 8 条原创语料和 1 条已有 N5 例句，均为待复核、待配音的文字稿。课程页面见看板 2.2。[东京外国语大学初级语法参考](https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c02/)
+
+`content:check` 验证引用、课程顺序和起步期的假名限制。目标知识点须出现在本课对话中，替换练习使用前面或本课对话已出现的词汇和语法。加入这批文字稿后，`content:segment` 共检查 91 条，271 处人工词汇标注均找到候选。课程语法的使用条件与训练时可接受的答案仍需教学复核。
+
 ## N5 分词实测
 
 首轮使用 Kuromoji 0.1.2 附带的 IPADIC 字典。用词典原形核对 N5 词形骨架和已建 N5 词汇知识点。骨架词允许暂时没有教学 ID。相同词形的各义项都列为候选，如「聞く」的听和询问。只从假名读法匹配到的词形列为读法候选。词典查得到但本项目词表未收录的词，与分词器的未知项分别报告。助词和助动词单独计数。[Kuromoji API](https://github.com/takuyaa/kuromoji.js#api) · [字典与许可说明](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md)
 
-现有 83 条语料都是按 N5 内容编写的草稿。实测有 250 次词形收录、230 个助词或助动词、103 个标点或符号。250 处人工词汇标注均包含在候选中，语料内的词表未收录、分词未知和仅凭读法匹配均为 0。这个结果反映现有样例的候选覆盖。样例本身的词表范围较窄，无法据此估计对范围外词汇的识别率。
+首轮实测使用当时的 83 条 N5 例句草稿。实测有 250 次词形收录、230 个助词或助动词、103 个标点或符号。250 处人工词汇标注均包含在候选中，语料内的词表未收录、分词未知和仅凭读法匹配均为 0。这个结果反映该批样例的候选覆盖。样例本身的词表范围较窄，无法据此估计对范围外词汇的识别率。
 
 人工抽查了 16 个原形与切分目标，全部匹配。在 4 个教学词条边界样例中，「お茶」「ご飯」「日本語」「日曜日」也都作为一个词返回。可按下列语料编号在 [JSON 报告](development.md#n5-分词报告)中复核。
 

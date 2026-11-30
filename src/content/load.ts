@@ -7,18 +7,21 @@ import {
   KanaDiscriminationSchema,
   KnowledgePointSchema,
   MaterialSchema,
+  StarterLessonSchema,
   VocabularySkeletonSchema,
   type Explanation,
   type GrammarSkeleton,
   type KanaDiscrimination,
   type KnowledgePoint,
   type Material,
+  type StarterLesson,
   type VocabularySkeleton,
 } from "../domain/content.ts";
 
 export interface ContentCatalog {
   knowledgePoints: KnowledgePoint[];
   materials: Material[];
+  starterLessons: StarterLesson[];
   explanations: Explanation[];
   vocabularySkeleton: VocabularySkeleton[];
   grammarSkeleton: GrammarSkeleton[];
@@ -54,8 +57,54 @@ function requireReferences(ids: readonly string[], index: ReadonlyMap<string, un
   }
 }
 
+function checkStarterLessons(lessons: StarterLesson[], materials: ReadonlyMap<string, Material>, items: KnowledgePoint[]) {
+  const starterItems = new Map(items.filter((item) =>
+    (item.type === "word" || item.type === "grammar") && item.levels.includes("N5"))
+    .map((item) => [item.id, item]));
+  const introduced = new Set<string>();
+  const katakana = /\p{Script=Katakana}/u;
+
+  function starterSentence(id: string, lesson: string) {
+    const material = materials.get(id);
+    if (!material) throw new Error(`${lesson} 找不到语料 ${id}`);
+    if (material.kind !== "sentence" || material.source !== "curated") {
+      throw new Error(`${lesson} 起步期语料 ${id} 必须是固定短句`);
+    }
+    if (katakana.test(material.text.normalize("NFKC"))) throw new Error(`${id} 含片假名`);
+    const reading = material.reading.normalize("NFKC");
+    if (!/^[\p{Script=Hiragana}ー、。!?\s]+$/u.test(reading) || !/\p{Script=Hiragana}/u.test(reading)) {
+      throw new Error(`${id} 的假名读音须用平假名标写`);
+    }
+    for (const itemId of material.items) {
+      const item = starterItems.get(itemId);
+      if (!item) throw new Error(`${id} 找不到 N5 词汇或语法 ${itemId}`);
+      if (item.type === "word" && katakana.test(item.form.normalize("NFKC"))) {
+        throw new Error(`${id} 引用了片假名词 ${itemId}`);
+      }
+    }
+    return material;
+  }
+
+  indexUnique(lessons, ({ id }) => id, "起步期课程");
+  for (const { id, dialogue, targets, dictation, substitution } of lessons) {
+    if (new Set(dialogue).size !== dialogue.length) throw new Error(`${id} 对话句重复`);
+    if (!dialogue.includes(dictation)) throw new Error(`${id} 听写句必须来自本课对话`);
+    if (dialogue.includes(substitution)) throw new Error(`${id} 替换练习必须有独立语料`);
+    if (new Set(targets).size !== targets.length) throw new Error(`${id} 目标知识点重复`);
+
+    const dialogueItems = new Set(dialogue.flatMap((sentence) => starterSentence(sentence, id).items));
+    for (const target of targets) {
+      if (!dialogueItems.has(target)) throw new Error(`${id} 本课对话缺少目标知识点 ${target}`);
+    }
+    for (const item of dialogueItems) introduced.add(item);
+    for (const item of starterSentence(substitution, id).items) {
+      if (!introduced.has(item)) throw new Error(`${id} 替换练习使用了尚未出现的知识点 ${item}`);
+    }
+  }
+}
+
 export function checkContentReferences(catalog: ContentCatalog): void {
-  const { knowledgePoints, materials, explanations, vocabularySkeleton, grammarSkeleton, kanaDiscrimination } = catalog;
+  const { knowledgePoints, materials, starterLessons, explanations, vocabularySkeleton, grammarSkeleton, kanaDiscrimination } = catalog;
   const knowledgeIndex = indexUnique(knowledgePoints, ({ id }) => id, "知识点");
   const materialIndex = indexUnique(materials, ({ id }) => id, "语料");
   const explanationIndex = indexUnique(explanations, ({ id }) => id, "讲解");
@@ -86,6 +135,7 @@ export function checkContentReferences(catalog: ContentCatalog): void {
   for (const material of materials) {
     requireReferences(material.items, knowledgeIndex, "知识点", `${material.id}.items`);
   }
+  checkStarterLessons(starterLessons, materialIndex, knowledgePoints);
 
   for (const explanation of explanations) {
     requireReferences(explanation.examples, materialIndex, "语料", `${explanation.id}.examples`);
@@ -103,7 +153,9 @@ export function loadContent(): ContentCatalog {
     materials: [
       ...readContentList("n5-word-materials.json", MaterialSchema),
       ...readContentList("n5-grammar-materials.json", MaterialSchema),
+      ...readContentList("starter-materials.json", MaterialSchema),
     ],
+    starterLessons: readContentList("starter-lessons.json", StarterLessonSchema),
     explanations: [
       ...readContentList("n5-word-explanations.json", ExplanationSchema),
       ...readContentList("n5-grammar-explanations.json", ExplanationSchema),
