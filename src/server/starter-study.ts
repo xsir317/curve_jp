@@ -41,7 +41,7 @@ type LessonVersion = { lessonId: string; version: number };
 export type StarterStudyAction =
   | { action: "start" }
   | ({ action: "advance" | "reread" } & LessonVersion)
-  | ({ action: "answer"; answer: string } & LessonVersion);
+  | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
 
 type StepKind = StarterStudyStep["kind"] | "review-dialogue";
 type LessonProgress = { lesson_id: string; stage: StepKind; version: number };
@@ -50,6 +50,23 @@ const nextStage: Partial<Record<StepKind, StepKind>> = {
   listen: "read", read: "dictation", "review-dialogue": "substitution",
   "dictation-result": "substitution", "substitution-result": "complete",
 };
+
+const responseTimeColumn = "response_ms INTEGER CHECK (response_ms BETWEEN 0 AND 86400000)";
+
+function ensureResponseTimeColumn(database: DatabaseSync) {
+  const columns = database.prepare("PRAGMA table_info(starter_study_answers)");
+  const hasResponseTime = () => columns.all().some(({ name }) => name === "response_ms");
+  if (hasResponseTime()) return;
+
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    if (!hasResponseTime()) database.exec(`ALTER TABLE starter_study_answers ADD COLUMN ${responseTimeColumn}`);
+    database.exec("COMMIT");
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
+}
 
 function getLessonInfo({ id, title, number }: LessonInfo): LessonInfo {
   return { id, title, number };
@@ -123,11 +140,13 @@ export class StarterStudy {
         kind TEXT NOT NULL CHECK (kind IN ('dictation', 'substitution')),
         submitted_at TEXT NOT NULL,
         correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
+        ${responseTimeColumn},
         PRIMARY KEY (user_id, lesson_id, version),
         FOREIGN KEY (user_id, lesson_id) REFERENCES starter_study_progress(user_id, lesson_id)
       ) STRICT;
       CREATE INDEX IF NOT EXISTS starter_answers_by_date ON starter_study_answers(user_id, submitted_at);
     `);
+    ensureResponseTimeColumn(database);
   }
 
   #course(user: string) {
@@ -191,9 +210,9 @@ export class StarterStudy {
 
     const correct = gradeSentence(plan[stage].reading, input.answer);
     this.#database.prepare(`
-      INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(user, plan.id, version, stage, this.#clock().toISOString(), Number(correct));
+      INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct, response_ms)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(user, plan.id, version, stage, this.#clock().toISOString(), Number(correct), input.responseMs ?? null);
     return correct ? `${stage}-result` as const : stage;
   }
 

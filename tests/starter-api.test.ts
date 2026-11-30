@@ -53,15 +53,26 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   let current = await started.json() as StarterStudyState;
   assert.equal(current.eligible, true);
   assert.equal(current.lesson?.id, "starter.01");
-  for (const action of ["advance", "advance", "answer"] as const) {
+  for (let step = 0; step < 2; step++) {
     assert.ok(current.lesson);
     const response = await POST(request(session.token, {
-      action, lessonId: current.lesson.id, version: current.lesson.version,
-      ...(action === "answer" ? { answer: "わかりません" } : {}),
+      action: "advance", lessonId: current.lesson.id, version: current.lesson.version,
     }));
     assert.equal(response.status, 200);
     current = await response.json() as StarterStudyState;
   }
+  assert.ok(current.lesson);
+  const answer = { action: "answer", lessonId: current.lesson.id, version: current.lesson.version, answer: "わかりません" };
+  for (const responseMs of [-1, 1.5, 86_400_001, "1000"]) {
+    assert.equal((await POST(request(session.token, { ...answer, responseMs }))).status, 400);
+  }
+  assert.equal((await activity(session.token)).answers, 0);
+  const response = await POST(request(session.token, { ...answer, responseMs: 86_400_000 }));
+  assert.equal(response.status, 200);
+  const row = database.prepare("SELECT response_ms, submitted_at FROM starter_study_answers WHERE user_id = ?").get(session.userId);
+  assert.ok(row);
+  assert.equal(row.response_ms, 86_400_000);
+  assert.ok(typeof row.submitted_at === "string" && Number.isFinite(Date.parse(row.submitted_at)));
   assert.equal((await activity(session.token)).answers, 1);
   assert.equal((await activity(session.token)).newItems, 0);
   assert.equal((await activity(other.token)).answers, 0);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { AnswerForm, AudioControls } from "./exercise-controls.tsx";
+import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { requestApi } from "./study-types.ts";
 import type { KanaReadingFocus, Question, StudyFeedback, StudyResult, StudyState } from "./study-types.ts";
 
@@ -165,16 +165,11 @@ export function StudyView({ state, onUpdate, onExit }: {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ question: Question; position: number; result: StudyFeedback; raw?: string } | null>(null);
   const submitting = useRef(false);
-  const presentedAt = useRef(0);
   const lesson = state.lesson;
   const question = feedback?.question ?? lesson?.question ?? null;
-  const questionId = question?.id;
+  const responseDuration = useAnswerDuration(question?.id);
   const position = feedback?.position ?? lesson?.position ?? 1;
   const exitResult = lesson?.mode === "exit" ? state.exitResult : null;
-
-  useEffect(() => {
-    presentedAt.current = performance.now();
-  }, [questionId]);
 
   useEffect(() => {
     if (!feedback?.result.correct) return;
@@ -191,7 +186,7 @@ export function StudyView({ state, onUpdate, onExit }: {
       action: "answer",
       questionId: question.id,
       answer,
-      responseMs: Math.max(0, Math.round(performance.now() - presentedAt.current)),
+      responseMs: responseDuration(),
     }).then((response) => {
       if (response.feedback) {
         setFeedback({ question, position, result: response.feedback, raw: answer?.trim() });
@@ -203,7 +198,7 @@ export function StudyView({ state, onUpdate, onExit }: {
       submitting.current = false;
       setPending(false);
     });
-  }, [feedback, onUpdate, position, question]);
+  }, [feedback, onUpdate, position, question, responseDuration]);
 
   return (
     <div className="app-shell">

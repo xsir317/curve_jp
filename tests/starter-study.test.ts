@@ -41,14 +41,20 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     const dictation = study.act(user, true, { action: "advance", ...current(reading) });
     assert.deepEqual(dictation.lesson?.step, { kind: "dictation", audio: "/audio/n5/s.starter.01.a.mp3", incorrect: false });
     assert.throws(() => study.act(user, true, { action: "advance", ...current(dictation) }), StarterStudyError);
-    const incorrect = study.act(user, true, { action: "answer", ...current(dictation), answer: "それは水ですか" });
+    const incorrect = study.act(user, true, {
+      action: "answer", ...current(dictation), answer: "それは水ですか", responseMs: 1421,
+    });
     assert.equal(incorrect.lesson?.version, dictation.lesson!.version + 1);
     assert.deepEqual(incorrect.lesson?.step, { kind: "dictation", audio: "/audio/n5/s.starter.01.a.mp3", incorrect: true });
-    assert.throws(() => study.act(user, true, { action: "answer", ...current(dictation), answer: "a" }), StarterStudyError);
+    assert.throws(() => study.act(user, true, {
+      action: "answer", ...current(dictation), answer: "a", responseMs: 9999,
+    }), StarterStudyError);
     study = new StarterStudy(database, catalog, () => now);
     assert.deepEqual(study.view(user, true), incorrect);
 
-    const correct = study.act(user, true, { action: "answer", ...current(incorrect), answer: "ＳＯＲＥ ha mizu desu ka？" });
+    const correct = study.act(user, true, {
+      action: "answer", ...current(incorrect), answer: "ＳＯＲＥ ha mizu desu ka？", responseMs: 0,
+    });
     assert.deepEqual(correct.lesson?.step, { kind: "dictation-result", audio: "/audio/n5/s.starter.01.a.mp3",
       reading: "それはみずですか。", text: "それは水ですか。", zh: "那是水吗？" });
     const replacement = study.act(user, true, { action: "advance", ...current(correct) });
@@ -63,11 +69,55 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     const resumed = study.act(user, true, { action: "advance", ...current(reread) });
     assert.deepEqual(resumed.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: false });
     assert.deepEqual(database.prepare(`
-      SELECT kind, submitted_at, correct FROM starter_study_answers WHERE user_id = ? ORDER BY version
+      SELECT kind, submitted_at, correct, response_ms FROM starter_study_answers WHERE user_id = ? ORDER BY version
     `).all(user).map((row) => ({ ...row })), [
-      { kind: "dictation", submitted_at: now.toISOString(), correct: 0 },
-      { kind: "dictation", submitted_at: now.toISOString(), correct: 1 },
-      { kind: "substitution", submitted_at: now.toISOString(), correct: 0 },
+      { kind: "dictation", submitted_at: now.toISOString(), correct: 0, response_ms: 1421 },
+      { kind: "dictation", submitted_at: now.toISOString(), correct: 1, response_ms: 0 },
+      { kind: "substitution", submitted_at: now.toISOString(), correct: 0, response_ms: null },
+    ]);
+  } finally {
+    database.close();
+  }
+});
+
+test("起步课程的旧作答保留时间戳，升级后可以继续记录用时", () => {
+  const database = new DatabaseSync(":memory:");
+  try {
+    database.exec(`
+      CREATE TABLE starter_study_progress (
+        user_id TEXT NOT NULL, lesson_id TEXT NOT NULL, stage TEXT NOT NULL, version INTEGER NOT NULL,
+        PRIMARY KEY (user_id, lesson_id)
+      ) STRICT;
+      CREATE TABLE starter_study_answers (
+        user_id TEXT NOT NULL, lesson_id TEXT NOT NULL, version INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('dictation', 'substitution')),
+        submitted_at TEXT NOT NULL, correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
+        PRIMARY KEY (user_id, lesson_id, version),
+        FOREIGN KEY (user_id, lesson_id) REFERENCES starter_study_progress(user_id, lesson_id)
+      ) STRICT;
+    `);
+    database.prepare("INSERT INTO starter_study_progress VALUES (?, 'starter.01', 'dictation', 3)").run(user);
+    const oldInsert = database.prepare(`
+      INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct)
+      VALUES (?, 'starter.01', ?, 'dictation', ?, 0)
+    `);
+    oldInsert.run(user, 2, "2026-12-01T01:19:00.000Z");
+
+    new StarterStudy(database, catalog);
+    const reloaded = new StarterStudy(database, catalog, () => now);
+    const state = reloaded.view(user, true);
+    assert.equal(state.lesson?.version, 3);
+    assert.equal(state.lesson?.step.kind, "dictation");
+    reloaded.act(user, true, {
+      action: "answer", ...current(state), answer: "それはみずですか", responseMs: 3000,
+    });
+    oldInsert.run(user, 4, "2026-12-01T01:21:00.000Z");
+    assert.deepEqual(database.prepare(`
+      SELECT submitted_at, response_ms FROM starter_study_answers WHERE user_id = ? ORDER BY version
+    `).all(user).map((row) => ({ ...row })), [
+      { submitted_at: "2026-12-01T01:19:00.000Z", response_ms: null },
+      { submitted_at: now.toISOString(), response_ms: 3000 },
+      { submitted_at: "2026-12-01T01:21:00.000Z", response_ms: null },
     ]);
   } finally {
     database.close();

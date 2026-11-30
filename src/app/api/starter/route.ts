@@ -12,7 +12,10 @@ const StarterRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
   z.strictObject({ action: z.literal("advance"), ...step }),
   z.strictObject({ action: z.literal("reread"), ...step }),
-  z.strictObject({ action: z.literal("answer"), ...step, answer: z.string().max(200) }),
+  z.strictObject({
+    action: z.literal("answer"), ...step, answer: z.string().max(200),
+    responseMs: z.number().int().min(0).max(86_400_000).optional(),
+  }),
 ]);
 let starter: StarterStudy | undefined;
 

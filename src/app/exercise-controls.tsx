@@ -4,6 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
 
+export function useAnswerDuration(attempt: string | number | undefined) {
+  const shownAt = useRef<number | null>(null);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, [attempt]);
+
+  return useCallback(() => {
+    if (shownAt.current === null) return 0;
+    const elapsed = Math.round(performance.now() - shownAt.current);
+    return Math.max(0, Math.min(86_400_000, elapsed));
+  }, []);
+}
+
 export function AudioControls({ src, autoPlay = false, label = "播放", activeAudio }: {
   src: string | readonly string[];
   autoPlay?: boolean;

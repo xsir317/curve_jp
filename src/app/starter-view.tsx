@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterStudyAction, StarterStudyState } from "../server/starter-study.ts";
-import { AnswerForm, AudioControls } from "./exercise-controls.tsx";
+import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { requestApi } from "./study-types.ts";
 import styles from "./starter-view.module.css";
 
@@ -78,9 +78,11 @@ function StarterExercise({ lesson, busy, submit }: {
   submit: (action: StarterStudyAction) => void;
 }) {
   const { id: lessonId, version, step } = lesson;
+  const responseDuration = useAnswerDuration(version);
   const advance = () => submit({ action: "advance", lessonId, version });
-  const answer = useCallback((value?: string) => submit({ action: "answer", lessonId, version, answer: value ?? "" }),
-    [lessonId, version, submit]);
+  const answer = useCallback((value?: string) => submit({
+    action: "answer", lessonId, version, answer: value ?? "", responseMs: responseDuration(),
+  }), [lessonId, version, submit, responseDuration]);
   const reread = () => submit({ action: "reread", lessonId, version });
 
   switch (step.kind) {
