@@ -9,6 +9,7 @@
 | [docs/product.md](docs/product.md) | 项目目标、愿景、目标用户、产品原则、产品形态 |
 | [docs/architecture.md](docs/architecture.md) | 系统架构、数据结构、技术选型 |
 | [docs/interaction.md](docs/interaction.md) | 核心交互设计:文字阶段、起步期、常规期(讨论中) |
+| [docs/ui.md](docs/ui.md) | UI 风格、基础交互、线框图(待确认) |
 | [docs/mvp.md](docs/mvp.md) | MVP 范围:做什么、不做什么、里程碑、评审基准 |
 | [docs/kanban.md](docs/kanban.md) | 工作看板:进行中、待办、待决策、延后事项 |
 
