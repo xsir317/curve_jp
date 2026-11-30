@@ -14,7 +14,8 @@ test("五十音图有 46 个清音和拨音、20 个浊音及 5 个半浊音", (
   assert.equal(marked.length, 25);
   assert.equal(new Set(forms.map(({ hiragana }) => hiragana)).size, 71);
   assert.equal(new Set(forms.map(({ katakana }) => katakana)).size, 71);
-  assert.ok(forms.every(({ audio }) => /^\/audio\/kana\/cosyvoice-u[0-9a-f]+\.mp3$/.test(audio)));
+  assert.ok(forms.every(({ audio }) => /^\/audio\/kana\/cosyvoice-u[0-9a-f]+(?:-r2)?\.mp3$/.test(audio)));
+  assert.equal(forms.find(({ hiragana }) => hiragana === "へ")?.audio, "/audio/kana/cosyvoice-u3078-r2.mp3");
   assert.deepEqual(chart.basic.find(({ heading }) => heading === "や行")?.cells.map((cell) => cell?.hiragana ?? null),
     ["や", null, "ゆ", null, "よ"]);
   assert.deepEqual(chart.basic.find(({ heading }) => heading === "わ行")?.cells.map((cell) => cell?.hiragana ?? null),

@@ -63,9 +63,10 @@ function synthesize(text: string, kana: string, selectedAudio: string | undefine
 }
 
 try {
-  for (const { form, audio } of hiragana) {
+  for (const { form } of hiragana) {
     const katakana = String.fromCharCode(form.charCodeAt(0) + 0x60);
-    synthesize(katakana, form, audio);
+    const legacyPath = `audio/kana/u${form.charCodeAt(0).toString(16)}.mp3`;
+    synthesize(katakana, form, legacyPath);
   }
   for (const { options } of catalog.kanaDiscrimination) {
     for (const { text, kana, audio } of options) {

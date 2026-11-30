@@ -41,15 +41,20 @@ test("词汇音频按词形和读音索引，多义词保留各自的知识点�
     ["w.聞く.1", "w.聞く.2"]);
 });
 
-test("平假名和对应的片假名共用新单音，已保存的课程音频路径仍可读取", () => {
+test("平片假名共用单音，已保存的课程也能播放修订后的へ", () => {
   const kana = loadContent().knowledgePoints.filter((item) => item.type === "kana");
   const hiragana = kana.filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
   for (const { form, audio } of hiragana) {
     const katakana = String.fromCharCode(form.charCodeAt(0) + 0x60);
     const codepoint = form.charCodeAt(0).toString(16);
-    assert.equal(audio, `audio/kana/cosyvoice-u${codepoint}.mp3`);
+    const version = form === "へ" ? "-r2" : "";
+    assert.equal(audio, `audio/kana/cosyvoice-u${codepoint}${version}.mp3`);
     assert.equal(kana.find((item) => item.form === katakana)?.audio, audio);
     checkMp3(audio);
     checkMp3(`audio/kana/u${codepoint}.mp3`);
   }
+  assert.deepEqual(
+    readFileSync(new URL("audio/kana/cosyvoice-u3078.mp3", contentRoot)),
+    readFileSync(new URL("audio/kana/cosyvoice-u3078-r2.mp3", contentRoot)),
+  );
 });

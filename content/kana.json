@@ -490,7 +490,7 @@
       "prereq": [],
       "confusable": ["k.べ", "k.ぺ"]
     },
-    "audio": "audio/kana/cosyvoice-u3078.mp3"
+    "audio": "audio/kana/cosyvoice-u3078-r2.mp3"
   },
   {
     "id": "k.ほ",
@@ -1684,7 +1684,7 @@
   },
   {
     "id": "k.ヘ",
-    "audio": "audio/kana/cosyvoice-u3078.mp3",
+    "audio": "audio/kana/cosyvoice-u3078-r2.mp3",
     "type": "kana",
     "form": "ヘ",
     "reading": "he",
