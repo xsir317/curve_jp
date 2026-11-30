@@ -295,7 +295,8 @@ TypeScript 定义和校验位于 [src/domain/learner.ts](../src/domain/learner.t
 | 部署 | MVP 使用 `curve.pbpacer.com`，在共享主机上使用独立 Compose 项目、数据卷和 Caddy 站点 | 【已定】 |
 | LLM 提供方 | DeepSeek 或通义千问,二者的日语质量在生成实验里对比后确定;调用封装一层,便于更换 | 【已定候选】 |
 | 日语分词 | Kuromoji 已完成[首轮 N5 词形实测](content.md#n5-分词实测)，目前用于本地人工复核。根据独立语料和语法校验结果，再决定是否比较 Sudachi 或 MeCab+UniDic | 【待定】 |
-| 语音合成 | 固定内容使用阿里云百炼 CosyVoice-v2 做[批量配音](content.md#n5-批量配音)，应用播放随内容保存的 MP3。首批 Open JTalk 音频保留给已保存的课次。后续再验证运行时语音合成 | 【固定内容已定】 |
+| 语音合成 | 固定内容使用阿里云百炼 CosyVoice-v2 [离线批量配音](content.md#n5-批量配音)，MP3 随内容保存。试用初期由项目发起人上线前试听把关，后续再自动化 | 【已定】 |
+| 音频交付 | 发布时由网站源站通过根路径 `/audio/` 提供 MP3，后续再迁移到 CDN。[发布检查](release.md#切换验收与回滚) | 【已定】 |
 
 标注分两步 **【已定】**:分词器只能给出词的原形,分不出义项,也认不出语法点。
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { StudyView } from "./study-view.tsx";
@@ -46,7 +47,7 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
     <main className="app-shell access-shell">
       <p className="brand">Curve</p>
       <h1>从平假名开始</h1>
-      <p className="page-intro">登录后继续学日语，或使用邀请码注册。</p>
+      <p className="page-intro">登录后继续学日语，或使用邀请码注册。 <Link className="kana-nav-link" href="/kana">查看五十音图</Link></p>
       <section className="panel" aria-label="账号">
         <div className="auth-mode" role="group" aria-label="登录或注册">
           <button type="button" disabled={busy} aria-pressed={!registering} onClick={() => { setMode("login"); onModeChange(); }}>登录</button>
@@ -322,9 +323,12 @@ export default function Page() {
     <div className="app-shell">
       <header className="top-bar">
         <span className="brand">Curve</span>
-        <button className="button minimal" type="button" disabled={busy} onClick={() => updateScreen(screen === "settings" ? "today" : "settings")}>
-          {screen === "settings" ? "返回今日" : "设置"}
-        </button>
+        <div className="top-actions">
+          <Link className="button minimal" href="/kana">五十音图</Link>
+          <button className="button minimal" type="button" disabled={busy} onClick={() => updateScreen(screen === "settings" ? "today" : "settings")}>
+            {screen === "settings" ? "返回今日" : "设置"}
+          </button>
+        </div>
       </header>
       <main className="dashboard">
         {screen === "settings" ? <>

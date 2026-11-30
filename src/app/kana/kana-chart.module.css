@@ -1,0 +1,194 @@
+.chart {
+  width: min(100%, 72rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.home {
+  display: inline-block;
+  margin-bottom: 0.55rem;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.legend,
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.legend { margin-top: 0.45rem; }
+.legend span { display: inline-block; }
+
+.print {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.4rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.print:hover { background: var(--accent-tint); }
+
+.grids,
+.additional {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+}
+
+.grids h2 { margin-bottom: 0.45rem; }
+
+@media (min-width: 54rem) {
+  .grids { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 1.25rem; }
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.table th,
+.table td { border: 1px solid var(--line); }
+
+.table th {
+  padding: 0.24rem 0.05rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--accent-tint);
+  white-space: nowrap;
+}
+
+.table th:first-child { width: 2.65rem; }
+.table td { padding: 0; vertical-align: middle; background: var(--surface); }
+.table td.blank { background: var(--paper); }
+
+.cell {
+  display: grid;
+  width: 100%;
+  gap: 0.2rem;
+  align-content: center;
+  min-height: 4.3rem;
+  padding: 0.23rem 0.12rem;
+  text-align: center;
+  color: var(--ink);
+  background: var(--surface);
+  line-height: 1.18;
+}
+
+.cell:hover,
+.cell[data-playing="true"] { background: var(--accent-tint); }
+
+.cell:focus-visible { position: relative; outline-offset: -3px; }
+
+.forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-content: center;
+  gap: 0.14rem;
+}
+
+.form { display: grid; gap: 0.18rem; }
+
+.glyph {
+  font-family: var(--kana);
+  font-size: clamp(1.3rem, 4.7vw, 1.75rem);
+  font-weight: 400;
+}
+
+.origin {
+  color: var(--muted);
+  font-size: 0.69rem;
+  white-space: nowrap;
+}
+
+.reading {
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+}
+
+.table + .note { margin-top: 0.48rem; }
+
+.nasal .cell { width: 5.7rem; border: 1px solid var(--line); }
+
+.message {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  color: var(--incorrect);
+  background: var(--surface);
+}
+
+@media (max-width: 27rem) {
+  .chart { padding-inline: 0.68rem; }
+  .table th:first-child { width: 2.2rem; }
+  .table th { font-size: 0.68rem; }
+}
+
+@page kana-sheet { size: A4 landscape; margin: 9mm; }
+
+@media print {
+  :global(html):has(.chart),
+  :global(body):has(.chart) { background: #fff; }
+
+  .chart {
+    page: kana-sheet;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    color-scheme: light;
+    color: #171717;
+    background: #fff;
+    --ink: #171717;
+    --muted: #333;
+    --accent: #222;
+    --line: #aaa;
+    --accent-tint: #fff;
+    --paper: #fff;
+    --surface: #fff;
+  }
+
+  .home, .print, .legend span, .message { display: none; }
+  .header { margin-bottom: 3mm; padding-bottom: 2.5mm; }
+  .header h1 { font-size: 19pt; }
+  .legend { margin-top: 1.3mm; }
+  .legend, .note { font-size: 8.5pt; }
+  .grids { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 5mm; }
+  .additional { gap: 2.8mm; }
+  .grids h2 { margin-bottom: 1.2mm; font-size: 11pt; }
+  .table { break-inside: avoid; }
+  .table th:first-child { width: 9mm; }
+  .table th { padding-block: 0.7mm; font-size: 8pt; }
+  .cell { min-height: 0; gap: 0.3mm; padding: 0.7mm 0.4mm; }
+  .form { gap: 0.3mm; }
+  .glyph { font-size: 15pt; }
+  .origin { font-size: 7pt; }
+  .reading { font-size: 7.5pt; }
+  .nasal .cell { width: 25mm; }
+}
