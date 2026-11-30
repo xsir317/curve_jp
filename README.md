@@ -12,6 +12,8 @@
 | [docs/ui.md](docs/ui.md) | UI 风格、基础交互、线框图(待确认) |
 | [docs/mvp.md](docs/mvp.md) | MVP 范围:做什么、不做什么、里程碑、评审基准 |
 | [docs/kanban.md](docs/kanban.md) | 工作看板:进行中、待办、待决策、延后事项 |
+| [AGENTS.md](AGENTS.md) | 项目开发约定 |
+| [docs/development.md](docs/development.md) | 本地环境状态、配置和运行说明 |
 
 ## 分工
 
