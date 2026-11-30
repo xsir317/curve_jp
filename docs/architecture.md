@@ -190,6 +190,8 @@ TypeScript 定义和校验位于 [src/domain/learner.ts](../src/domain/learner.t
 
 未使用语料的题可以省略 `context`。反应时间按毫秒写入可选字段 `response_ms`。`declare_mastered` 记录整项掌握声明，`concept_read` 和 `concept_reshown` 记录概念已读与重新呈现，通过 `kind` 区分。概念状态单独记录 `unread` 或 `read`。
 
+每日活动从 `learning_answers` 聚合。加载学习模块时，现有 SQLite 库会自动增加可为空的 `submitted_at` 列。新作答使用服务端提交时间。旧作答优先使用原有证据时间，缺少时间的旧辨音、真词或出口测试作答按课次日期归档。浏览学习卡不计作答量，重复提交同一道题沿用原记录。旧版使用显式列名读写作答记录，可以读取和续写增加该列后的数据库。
+
 ### 3.2 掌握状态(Mastery)
 
 每个"用户 × 知识点 × 维度"一条:

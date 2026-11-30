@@ -1,3 +1,6 @@
+import type { LearningActivity, LearningActivityDay } from "../server/learning-activity.ts";
+import type { N5Progress } from "../server/n5-progress.ts";
+
 export type Profile = {
   goals: string[];
   minutes: number;
@@ -59,6 +62,9 @@ export type StudyFeedback = {
 };
 
 export type StudyResult = { state: StudyState; feedback: StudyFeedback | null };
+
+export type TodayActivityResult = { today: LearningActivityDay };
+export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress };
 
 export async function requestApi<Result>(
   path: string,

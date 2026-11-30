@@ -7,6 +7,42 @@ import { LearningCycle } from "../src/server/learning.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
 
+test("每日活动记录实际作答日期，进度区分初练和掌握", () => {
+  const database = new DatabaseSync(":memory:");
+  try {
+    let now = new Date("2026-11-30T15:59:59.000Z");
+    const learner = new LearningCycle(database, loadContent(), () => now);
+    const user = "midnight-learner";
+    const learn = learner.start(user, 1).lesson?.question;
+    assert.equal(learn?.kind, "learn");
+    const read = learner.answer(user, 1, learn.id, "", 500).state.lesson?.question;
+    assert.equal(read?.kind, "read");
+    assert.equal(learner.todayActivity(user).answers, 0);
+
+    now = new Date("2026-11-30T16:00:01.000Z");
+    const listen = learner.answer(user, 1, read.id, "a", 500).state.lesson?.question;
+    assert.equal(listen?.kind, "listen");
+    learner.answer(user, 1, read.id, "a", 500);
+    const afterRead = learner.learningOverview(user);
+    assert.equal(afterRead.activity.today.date, "2026-12-01");
+    assert.equal(afterRead.activity.today.newItems, 1);
+    assert.equal(afterRead.activity.today.answers, 1);
+    assert.equal(afterRead.activity.days.at(-2)?.answers, 0);
+    assert.equal(afterRead.n5.learning, 1);
+    assert.equal(afterRead.n5.mastered, 0);
+
+    learner.answer(user, 1, listen.id, "あ", 500);
+    const afterListen = learner.learningOverview(user);
+    assert.equal(afterListen.activity.today.newItems, 1);
+    assert.equal(afterListen.activity.today.answers, 2);
+    assert.equal(afterListen.n5.mastered, 1);
+    assert.ok(afterListen.n5.nextDue);
+    assert.equal(learner.learningOverview("other-user").n5.mastered, 0);
+  } finally {
+    database.close();
+  }
+});
+
 test("平假名课可继续，答案只由服务器判定，下一次到期可以复习", () => {
   const database = new DatabaseSync(":memory:");
   try {

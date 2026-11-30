@@ -122,10 +122,14 @@ h2 {
   text-underline-offset: 0.2em;
 }
 
-.top-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.dashboard-bar {
+  background: var(--paper);
+}
+
+.dashboard-bar [aria-current="page"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 650;
 }
 
 .panel {
@@ -264,9 +268,21 @@ h2 {
 
 .overview-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.daily-plan-link {
+  color: var(--accent);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.activity-status {
+  margin-top: 1rem;
 }
 
 .metric-grid {
@@ -295,24 +311,38 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
-.bottom-nav {
-  position: sticky;
-  bottom: 0;
+.learning-nav {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.learning-nav-mobile {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
   padding: 0.2rem max(1.25rem, env(safe-area-inset-right)) max(0.2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
   background: var(--paper);
 }
 
-.bottom-nav button {
-  min-height: 3rem;
-  margin: 0.25rem;
-  border-radius: 0.6rem;
-  color: var(--muted);
+.learning-nav-desktop {
+  display: none;
 }
 
-.bottom-nav button[aria-current="page"] {
+.learning-nav a {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  font-size: 0.925rem;
+  white-space: nowrap;
+}
+
+.learning-nav a:hover,
+.learning-nav a[aria-current="page"] {
   background: var(--accent-tint);
   color: var(--accent);
   font-weight: 650;
@@ -359,16 +389,6 @@ h2 {
 
 .goal-choices input {
   accent-color: var(--accent);
-}
-
-.progress-metrics {
-  display: grid;
-  gap: 1rem;
-}
-
-.progress-metrics dl {
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--line);
 }
 
 .meter-label {
@@ -579,6 +599,20 @@ h2 {
 }
 
 @media (min-width: 42rem) {
+  .dashboard-bar {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+  }
+
+  .learning-nav-desktop {
+    display: flex;
+  }
+
+  .learning-nav-mobile {
+    display: none;
+  }
+
   .app-shell:not(.access-shell, .setup-shell) {
     border-inline: 1px solid var(--line);
   }

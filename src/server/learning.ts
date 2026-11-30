@@ -6,6 +6,8 @@ import type { KnowledgePoint } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer, isKanaMastered, planKanaDay, replayKanaEvents, type KanaMastery } from "./kana-study.ts";
+import { ensureLearningActivitySchema, readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
+import { buildN5Progress } from "./n5-progress.ts";
 
 type Kana = Extract<KnowledgePoint, { type: "kana" }>;
 type Mode = "daily" | "exit";
@@ -51,14 +53,6 @@ const kanaParticleNotes: ReadonlyMap<string, KanaParticleNote> = new Map([
   }],
 ]);
 
-const dayFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
-});
-
-function studyDay(now: Date) {
-  return dayFormatter.format(now);
-}
-
 function audioUrl(step: Step) {
   return step.asset ? `/api/study/audio/${step.id}` : undefined;
 }
@@ -92,9 +86,10 @@ export class LearningCycle {
         seq INTEGER PRIMARY KEY, user_id TEXT NOT NULL,
         session_id TEXT NOT NULL REFERENCES learning_sessions(id), question_id TEXT NOT NULL,
         evidence_json TEXT, feedback_json TEXT, response_ms INTEGER NOT NULL,
-        review_due INTEGER NOT NULL DEFAULT 0, UNIQUE (user_id, question_id)
+        review_due INTEGER NOT NULL DEFAULT 0, submitted_at TEXT, UNIQUE (user_id, question_id)
       );
     `);
+    ensureLearningActivitySchema(this.#database);
   }
 
   #runTransaction<T>(operation: () => T): T {
@@ -123,6 +118,16 @@ export class LearningCycle {
       SELECT evidence_json FROM learning_answers WHERE user_id = ? AND evidence_json IS NOT NULL ORDER BY seq
     `).all(user) as { evidence_json: string }[];
     return rows.map(({ evidence_json }) => EventSchema.parse(JSON.parse(evidence_json)));
+  }
+
+  todayActivity(user: string) {
+    return readTodayLearningActivity(this.#database, user, this.#clock());
+  }
+
+  learningOverview(user: string) {
+    const now = this.#clock();
+    const n5 = buildN5Progress({ catalog: this.#catalog, events: this.#events(user), user, now });
+    return { activity: readLearningActivity(this.#database, user, now), n5 };
   }
 
   #progress(user: string, now: Date, events: LearnerEvent[]) {
@@ -334,10 +339,10 @@ export class LearningCycle {
         ts: now.toISOString(), response_ms: responseMs,
       }) : null;
       this.#database.prepare(`
-        INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, feedback_json, response_ms, review_due)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, feedback_json, response_ms, review_due, submitted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `).run(user, session.id, questionId, evidence ? JSON.stringify(evidence) : null,
-        feedback ? JSON.stringify(feedback) : null, responseMs, step.due && !step.retry ? 1 : 0);
+        feedback ? JSON.stringify(feedback) : null, responseMs, step.due && !step.retry ? 1 : 0, now.toISOString());
 
       if (graded && !correct && !step.retry && session.mode === "daily") {
         session.steps.push({ ...step, id: randomUUID(), retry: true });
