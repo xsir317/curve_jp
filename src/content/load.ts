@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { z } from "zod";
 import {
   ExplanationSchema,
@@ -26,7 +27,7 @@ export interface ContentCatalog {
 
 function readContentList<Schema extends z.ZodType>(file: string, schema: Schema): z.output<Schema>[] {
   try {
-    const data: unknown = JSON.parse(readFileSync(new URL(`../../content/${file}`, import.meta.url), "utf8"));
+    const data: unknown = JSON.parse(readFileSync(resolve("content", file), "utf8"));
     return z.array(schema).parse(data);
   } catch (cause) {
     throw new Error(`无法读取或校验内容文件 ${file}`, { cause });

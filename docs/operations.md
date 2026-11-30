@@ -112,8 +112,6 @@ Docker 使用默认 iptables 后端，Debian 的 iptables 使用 nft 兼容层�
 import conf.d/*.caddy
 ```
 
-线上暂未配置 curve.pbpacer.com 的配置文件， 仿照现有的配置文件添加配置， 走通，然后编辑此文档。
-
 两个域名均由 Caddy 管理 Let's Encrypt 证书，HTTP 返回 308 跳转到原域名的 HTTPS。浏览器使用 app 域名的同源 `/api/*`。
 
 Suica 已上线，独立站点文件为 `/etc/caddy/conf.d/suica.caddy`，上游为 `127.0.0.1:18081`。共享 Caddy 重载可能影响 Suica 的 WebSocket。重载前核对上游连接，切换后复查 Suica 健康接口。PB Pacer 日常应用发布沿用固定的回环上游。
@@ -125,3 +123,9 @@ runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddy
 systemctl reload caddy
 journalctl -u caddy -n 50 --no-pager
 ```
+
+## Curve
+
+Curve 使用 `curve.pbpacer.com`。2026-11-30 只读 SSH 核对确认该域名已解析到共享主机，Docker 与 Caddy 均在运行，Curve 站点和容器待部署。
+
+接入时使用独立 Compose 项目、SQLite 数据卷和回环上游。Caddy 新增独立站点，变更前核对端口和现有站点，验证配置与回滚步骤。当前验证覆盖[本地开发环境](development.md)和共享主机的只读检查。

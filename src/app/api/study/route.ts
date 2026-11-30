@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { json, requestJson, RequestError, requireSession, route } from "../../../server/http.ts";
+import { getLearningCycle } from "../../../server/learning.ts";
+
+export const runtime = "nodejs";
+const StudyRequest = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("start"), mode: z.enum(["daily", "exit"]).optional() }),
+  z.strictObject({
+    action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200).optional(),
+    responseMs: z.number().int().min(0).max(86_400_000).optional(),
+  }),
+]);
+
+function learner(request: Request) {
+  const { userId, profile } = requireSession(request);
+  if (!profile) throw new RequestError(409, "请先完成学习设置。");
+  return { userId, minutes: profile.minutes, cycle: getLearningCycle() };
+}
+
+export const GET = route((request: Request) => {
+  const { userId, minutes, cycle } = learner(request);
+  return json(cycle.view(userId, minutes));
+});
+
+export const POST = route(async (request: Request) => {
+  const { userId, minutes, cycle } = learner(request);
+  const input = StudyRequest.parse(await requestJson(request));
+  if (input.action === "start") return json({ state: cycle.start(userId, minutes, input.mode), feedback: null });
+  return json(cycle.answer(userId, minutes, input.questionId, input.answer ?? "", input.responseMs ?? 0));
+});

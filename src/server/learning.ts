@@ -1,0 +1,317 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { type ContentCatalog, loadContent } from "../content/load.ts";
+import type { KnowledgePoint } from "../domain/content.ts";
+import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
+import { getDatabase } from "./database.ts";
+import { gradeKanaAnswer, isKanaMastered, planKanaDay, replayKanaEvents, type KanaMastery } from "./kana-study.ts";
+
+type Kana = Extract<KnowledgePoint, { type: "kana" }>;
+type Mode = "daily" | "exit";
+type Kind = "learn" | "read" | "listen" | "contrast" | "word" | "exit";
+type Step = {
+  id: string;
+  kind: Kind;
+  kana: string;
+  item?: string;
+  asset?: string;
+  options?: string[];
+  due?: boolean;
+  retry?: boolean;
+};
+type Session = {
+  id: string;
+  day: string;
+  mode: Mode;
+  steps: Step[];
+  cursor: number;
+};
+type SessionRow = Omit<Session, "steps"> & { steps_json: string };
+type Feedback = { correct: boolean; answer: string; hint?: string; audio?: string };
+
+const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function studyDay(now: Date) {
+  return dayFormatter.format(now);
+}
+
+function audioUrl(step: Step) {
+  return step.asset ? `/api/study/audio/${step.id}` : undefined;
+}
+
+export class StudyError extends Error {}
+
+export class LearningCycle {
+  readonly #database: DatabaseSync;
+  readonly #catalog: ContentCatalog;
+  readonly #clock: () => Date;
+  readonly #hiragana: Kana[];
+  readonly #byId: Map<string, Kana>;
+
+  constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
+    this.#database = database;
+    this.#catalog = catalog;
+    this.#clock = clock;
+    this.#hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
+      .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
+    this.#byId = new Map(this.#hiragana.map((item) => [item.id, item]));
+    this.#database.exec(`
+      CREATE TABLE IF NOT EXISTS learning_sessions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL,
+        mode TEXT NOT NULL CHECK (mode IN ('daily', 'exit')),
+        steps_json TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0,
+        step_count INTEGER NOT NULL, exit_passed INTEGER NOT NULL DEFAULT 0
+      );
+      DROP INDEX IF EXISTS learning_one_daily_session;
+      CREATE INDEX IF NOT EXISTS learning_user_sessions ON learning_sessions(user_id, day);
+      CREATE TABLE IF NOT EXISTS learning_answers (
+        seq INTEGER PRIMARY KEY, user_id TEXT NOT NULL,
+        session_id TEXT NOT NULL REFERENCES learning_sessions(id), question_id TEXT NOT NULL,
+        evidence_json TEXT, feedback_json TEXT, response_ms INTEGER NOT NULL,
+        review_due INTEGER NOT NULL DEFAULT 0, UNIQUE (user_id, question_id)
+      );
+    `);
+  }
+
+  #runTransaction<T>(operation: () => T): T {
+    this.#database.exec("BEGIN IMMEDIATE");
+    try {
+      const result = operation();
+      this.#database.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.#database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  #session(user: string, day: string): Session | null {
+    const row = this.#database.prepare(`
+      SELECT id, day, mode, steps_json, cursor FROM learning_sessions
+      WHERE user_id = ? AND (cursor < step_count OR day = ?)
+      ORDER BY (cursor < step_count) DESC, rowid DESC LIMIT 1
+    `).get(user, day) as SessionRow | undefined;
+    return row ? { id: row.id, day: row.day, mode: row.mode, steps: JSON.parse(row.steps_json), cursor: row.cursor } : null;
+  }
+
+  #events(user: string): LearnerEvent[] {
+    const rows = this.#database.prepare(`
+      SELECT evidence_json FROM learning_answers WHERE user_id = ? AND evidence_json IS NOT NULL ORDER BY seq
+    `).all(user) as { evidence_json: string }[];
+    return rows.map(({ evidence_json }) => EventSchema.parse(JSON.parse(evidence_json)));
+  }
+
+  #progress(user: string, now: Date, events: LearnerEvent[]) {
+    const mastery = replayKanaEvents(events, user, now);
+    const count = (dim: "认读" | "听辨") => mastery.filter((state) => state.dim === dim && isKanaMastered(state)).length;
+    const recognition = count("认读");
+    const listening = count("听辨");
+    const practiced = this.#database.prepare(`
+      SELECT count(*) AS total FROM learning_answers WHERE user_id = ? AND review_due = 1
+    `).get(user) as { total: number };
+    const exitPassed = Boolean(this.#database.prepare(
+      "SELECT 1 FROM learning_sessions WHERE user_id = ? AND exit_passed = 1 LIMIT 1",
+    ).get(user));
+    return {
+      mastery,
+      progress: {
+        recognition, listening, total: this.#hiragana.length,
+        nextDue: mastery.map(({ due }) => due).sort()[0] ?? null,
+        reviewed: practiced.total,
+        learned: new Set(mastery.map(({ item }) => item)).size,
+        levelReady: this.#hiragana.length > 0 && recognition === this.#hiragana.length && listening === this.#hiragana.length,
+        exitPassed,
+      },
+    };
+  }
+
+  #publicQuestion(step: Step) {
+    const kana = step.item ? this.#byId.get(step.item) : undefined;
+    const prompt = ["learn", "read", "word", "exit"].includes(step.kind) ? step.kana : undefined;
+    return {
+      id: step.id, kind: step.kind, prompt, options: step.options,
+      audio: step.kind === "read" ? undefined : audioUrl(step),
+      reading: step.kind === "learn" ? kana?.reading : undefined,
+      origin: step.kind === "learn" ? kana?.origin : undefined,
+      hint: step.kind === "learn" ? kana?.hint : undefined,
+    };
+  }
+
+  #plan(day: string, now: Date, minutes: number, mastery: KanaMastery[]) {
+    const input = { date: day, now, budgetMinutes: minutes, kana: this.#hiragana, mastery };
+    const full = planKanaDay(input);
+    if (minutes < 2 || !full.steps.some(({ kind }) => kind === "learn")) return full;
+    const withPracticeTime = planKanaDay({ ...input, budgetMinutes: minutes - 0.4 });
+    return withPracticeTime.steps.some(({ kind }) => kind === "learn") ? withPracticeTime : full;
+  }
+
+  #exitResult(sessionId: string) {
+    const answers = this.#database.prepare(
+      "SELECT feedback_json, response_ms FROM learning_answers WHERE session_id = ? ORDER BY seq",
+    ).all(sessionId) as { feedback_json: string; response_ms: number }[];
+    const total = answers.length;
+    const correct = answers.filter(({ feedback_json }) => JSON.parse(feedback_json).correct).length;
+    const duration = answers.reduce((sum, { response_ms }) => sum + response_ms, 0);
+    return { total, correct, averageMs: total ? Math.round(duration / total) : 0,
+      passed: total === 20 && correct === 20 && duration <= 60_000 };
+  }
+
+  view(user: string, minutes: number) {
+    const now = this.#clock();
+    const day = studyDay(now);
+    const session = this.#session(user, day);
+    const { mastery, progress } = this.#progress(user, now, this.#events(user));
+    const plan = this.#plan(day, now, minutes, mastery);
+    const current = session?.steps[session.cursor];
+    const dailyCompleted = Boolean(this.#database.prepare(`
+      SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
+    `).get(user, day));
+    const latestExit = this.#database.prepare(`
+      SELECT id FROM learning_sessions WHERE user_id = ? AND mode = 'exit' AND cursor >= step_count ORDER BY rowid DESC LIMIT 1
+    `).get(user) as { id: string } | undefined;
+    return {
+      day, dailyCompleted, exitResult: latestExit ? this.#exitResult(latestExit.id) : null,
+      due: mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
+      newItems: dailyCompleted ? 0 : session?.day === day && session.mode === "daily"
+        ? session.steps.filter(({ kind }) => kind === "learn").length
+        : plan.steps.filter(({ kind }) => kind === "learn").length,
+      lesson: session ? {
+        id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
+        mode: session.mode, question: current ? this.#publicQuestion(current) : null,
+      } : null,
+      progress,
+    };
+  }
+
+  #words(available: Set<string>) {
+    const words = new Set<string>();
+    for (const record of this.#catalog.vocabularySkeleton) {
+      for (const reading of record.readings) {
+        if (reading.length >= 2 && [...reading].every((char) => available.has(char))) words.add(reading);
+      }
+    }
+    return [...words];
+  }
+
+  #dailySteps(user: string, minutes: number, now: Date, day: string, reviewOnly: boolean): Step[] {
+    const mastery = replayKanaEvents(this.#events(user), user, now);
+    const plan = reviewOnly ? planKanaDay({ date: day, now, budgetMinutes: minutes, kana: this.#hiragana, mastery })
+      : this.#plan(day, now, minutes, mastery);
+    const entries = reviewOnly ? plan.steps.filter(({ kind }) => kind === "review") : plan.steps;
+    const steps: Step[] = entries.map((entry) => {
+      const item = this.#byId.get(entry.item);
+      if (!item) throw new Error(`缺少假名知识点 ${entry.item}`);
+      return {
+        id: randomUUID(), item: item.id, kana: item.form, asset: item.audio,
+        kind: entry.kind === "learn" ? "learn" : entry.dim === "认读" ? "read" : "listen", due: entry.kind === "review",
+      };
+    });
+    if (reviewOnly || !steps.length || minutes * 60 - plan.estimatedSeconds < 12) return steps;
+
+    const available = new Set(steps.map(({ kana }) => kana));
+    for (const state of mastery) {
+      const item = this.#byId.get(state.item);
+      if (item && state.hasPassed) available.add(item.form);
+    }
+    const words = this.#words(available);
+    if (words.length) steps.push({ id: randomUUID(), kind: "word", kana: words[randomInt(words.length)] });
+    const contrast = this.#catalog.kanaDiscrimination.filter(({ options }) =>
+      options.every(({ kana, audio }) => audio && [...kana].every((char) => char === "っ" || available.has(char))));
+    if (contrast.length && minutes * 60 - plan.estimatedSeconds >= 24) {
+      const { options } = contrast[randomInt(contrast.length)];
+      const target = options[randomInt(options.length)];
+      steps.push({ id: randomUUID(), kind: "contrast", kana: target.kana, asset: target.audio, options: options.map(({ kana }) => kana) });
+    }
+    return steps;
+  }
+
+  start(user: string, minutes: number, mode: Mode = "daily") {
+    return this.#runTransaction(() => {
+      const now = this.#clock();
+      const day = studyDay(now);
+      const current = this.#session(user, day);
+      if (current && current.cursor < current.steps.length) return this.view(user, minutes);
+      const reviewOnly = Boolean(mode === "daily" && this.#database.prepare(
+        "SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily'",
+      ).get(user, day));
+
+      let steps: Step[];
+      if (mode === "exit") {
+        const { progress } = this.#progress(user, now, this.#events(user));
+        if (!progress.levelReady) throw new StudyError("两种平假名练习都完成后可开始出口测试。");
+        if (progress.exitPassed) return this.view(user, minutes);
+        const words = this.#words(new Set(this.#hiragana.map(({ form }) => form)));
+        steps = [];
+        while (steps.length < 20 && words.length) {
+          const [kana] = words.splice(randomInt(words.length), 1);
+          steps.push({ id: randomUUID(), kind: "exit", kana });
+        }
+        if (steps.length !== 20) throw new StudyError("出口测试的词语暂不足 20 个。");
+      } else {
+        steps = this.#dailySteps(user, minutes, now, day, reviewOnly);
+      }
+      if (steps.length) this.#database.prepare(`
+        INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count) VALUES (?, ?, ?, ?, ?, ?)
+      `).run(randomUUID(), user, day, mode, JSON.stringify(steps), steps.length);
+      return this.view(user, minutes);
+    });
+  }
+
+  answer(user: string, minutes: number, questionId: string, raw: string, responseMs: number) {
+    return this.#runTransaction(() => {
+      const previous = this.#database.prepare(
+        "SELECT feedback_json FROM learning_answers WHERE user_id = ? AND question_id = ?",
+      ).get(user, questionId) as { feedback_json: string | null } | undefined;
+      if (previous) return {
+        state: this.view(user, minutes), feedback: previous.feedback_json ? JSON.parse(previous.feedback_json) as Feedback : null,
+      };
+
+      const now = this.#clock();
+      const session = this.#session(user, studyDay(now));
+      const step = session?.steps[session.cursor];
+      if (!session || !step || step.id !== questionId) throw new StudyError("这道题已经切换，请返回今日重新继续。");
+
+      const graded = step.kind !== "learn";
+      const correct = graded && gradeKanaAnswer(step.kana, raw, step.kind === "listen" || step.kind === "read");
+      const record = step.item ? this.#byId.get(step.item) : undefined;
+      const feedback = graded ? {
+        correct, answer: step.kind === "read" ? record?.reading ?? step.kana : step.kana,
+        hint: !correct ? record?.hint : undefined, audio: audioUrl(step),
+      } : null;
+      const evidence = step.item && (step.kind === "read" || step.kind === "listen") ? EventSchema.parse({
+        user, item: step.item, dim: step.kind === "read" ? "认读" : "听辨",
+        outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
+        ts: now.toISOString(), response_ms: responseMs,
+      }) : null;
+      this.#database.prepare(`
+        INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, feedback_json, response_ms, review_due)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(user, session.id, questionId, evidence ? JSON.stringify(evidence) : null,
+        feedback ? JSON.stringify(feedback) : null, responseMs, step.due && !step.retry ? 1 : 0);
+
+      if (graded && !correct && !step.retry && session.mode === "daily") {
+        session.steps.push({ ...step, id: randomUUID(), retry: true });
+      }
+      const cursor = session.cursor + 1;
+      const passed = Number(session.mode === "exit" && cursor === session.steps.length && this.#exitResult(session.id).passed);
+      this.#database.prepare(`
+        UPDATE learning_sessions SET cursor = ?, steps_json = ?, step_count = ?, exit_passed = ? WHERE id = ?
+      `).run(cursor, JSON.stringify(session.steps), session.steps.length, passed, session.id);
+      return { state: this.view(user, minutes), feedback };
+    });
+  }
+
+  audioFile(user: string, questionId: string) {
+    const session = this.#session(user, studyDay(this.#clock()));
+    const index = session?.steps.findIndex(({ id }) => id === questionId) ?? -1;
+    return session && index >= 0 && index <= session.cursor ? session.steps[index].asset ?? null : null;
+  }
+}
+
+let learning: LearningCycle | undefined;
+
+export function getLearningCycle() {
+  return learning ??= new LearningCycle(getDatabase(), loadContent());
+}

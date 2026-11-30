@@ -1,0 +1,72 @@
+export type Profile = {
+  goals: string[];
+  minutes: number;
+  domains: string[];
+};
+
+export type Account = {
+  username: string;
+  profile: Profile | null;
+};
+
+export type Question = {
+  id: string;
+  kind: "learn" | "read" | "listen" | "contrast" | "word" | "exit";
+  prompt?: string;
+  reading?: string;
+  audio?: string;
+  options?: string[];
+  origin?: string;
+  hint?: string;
+};
+
+export type StudyState = {
+  day: string;
+  due: number;
+  newItems: number;
+  dailyCompleted: boolean;
+  exitResult: null | { correct: number; total: number; averageMs: number; passed: boolean };
+  lesson: { id: string; mode: "daily" | "exit"; position: number; total: number; question: Question | null } | null;
+  progress: {
+    recognition: number;
+    listening: number;
+    total: number;
+    nextDue: string | null;
+    reviewed: number;
+    learned: number;
+    levelReady: boolean;
+    exitPassed: boolean;
+  };
+};
+
+export type StudyFeedback = {
+  correct: boolean;
+  answer: string;
+  hint?: string;
+  audio?: string;
+};
+
+export type StudyResult = { state: StudyState; feedback: StudyFeedback | null };
+
+export async function requestApi<Result>(
+  path: string,
+  data?: object,
+  signal?: AbortSignal,
+): Promise<Result> {
+  let response: Response;
+  try {
+    response = await fetch(path, data === undefined
+      ? { cache: "no-store", signal }
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data), signal });
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    throw new Error("连接失败。请检查网络后再试一次。", { cause });
+  }
+
+  const result: unknown = await response.json().catch(() => null);
+  if (!response.ok || result === null) {
+    const error = result && typeof result === "object" && "error" in result ? result.error : null;
+    throw new Error(typeof error === "string" ? error : "服务暂时无法响应，请稍后再试。");
+  }
+  return result as Result;
+}

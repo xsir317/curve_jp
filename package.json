@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "invite:create": "node src/server/create-invite.ts",
     "content:audio": "node src/content/synthesize-kana.ts",
     "content:check": "node src/content/check.ts",
     "probe:mobile": "node src/web/mobile-probe.ts",
@@ -11,11 +15,22 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/klee-one": "5.3.1",
+    "@fontsource/noto-sans-jp": "5.3.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "drizzle-orm": "1.0.0-rc.6",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "ts-fsrs": "6.0.1",
     "wanakana": "5.3.1",
     "zod": "~4.1.13"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "typescript": "~5.9.3"
   }
 }

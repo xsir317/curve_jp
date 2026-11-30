@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-仓库处于阶段 0。`compose.yaml` 的 `tools` 服务使用 Node.js 24 运行 TypeScript、Zod 校验和单元测试。当前可在本地检查[内容数据](content.md)，也可打开手机兼容测试页。学习应用和数据库的启动命令将在 M1 落地时补充。
+M1 学习应用在本地 Docker Compose 运行。`web` 服务承载 Next.js 网页、API 和 SQLite，`tools` 服务使用 Node.js 24 运行内容校验及测试。
 
 ## 安装与校验
 
@@ -13,11 +13,32 @@ docker compose run --rm tools npm ci --ignore-scripts --no-audit --no-fund
 docker compose run --rm tools npm test
 docker compose run --rm tools npm run typecheck
 docker compose run --rm tools npm run content:check
+docker compose run --rm -e NEXT_TELEMETRY_DISABLED=1 tools npm run build
 ```
 
 首次安装会从 npm 公共注册表下载锁定的依赖。`tools` 每次执行完即退出，源码从宿主机挂载，依赖保存在 Compose 的 `node_modules` 卷。修改依赖后重跑 `npm ci`。
 
 `content:check` 校验文件结构、唯一标识和跨文件引用，并输出实际条数与待审核条数。退出码 `0` 表示结构和引用通过。内容检查可离线运行，无需 API 密钥。
+
+## 启动学习应用
+
+先按前文安装锁定依赖，再启动网页和生成单次邀请码。
+
+```powershell
+docker compose up -d web
+docker compose exec web npm run invite:create
+```
+
+在 [http://localhost:3000/](http://localhost:3000/) 选择「邀请码注册」，填入邀请码、用户名和密码，再选择学习目的、时间预算和兴趣。之后使用用户名和密码登录。`web` 的端口默认绑定宿主机回环，源码支持热更新。
+
+SQLite 保存在 `curve_data` 卷，`CURVE_DB_PATH` 在应用容器内默认为 `/app-data/curve.sqlite`。账号、引导资料、作答事件和学习断点随卷保留。页面编译使用独立的 `next_build` 卷。Node.js 24 提供原生 SQLite 驱动，Drizzle 已固定到支持该驱动的 RC 版本。部署到 HTTPS 时设置 `CURVE_SECURE_COOKIES=1`。
+
+```powershell
+docker compose logs --tail 60 web
+docker compose stop web
+```
+
+每日计划按北京时间生成，先安排到期复习，再按时间预算加入新字。完成日课后，当天新到期的题可从「今日」继续复习。已作答题目从 SQLite 恢复，FSRS 分别依据认读和听辨的作答事件计算掌握量与下次复习时间。
 
 ## 手机兼容测试页
 

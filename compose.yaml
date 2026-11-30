@@ -6,6 +6,21 @@ services:
       - .:/workspace
       - node_modules:/workspace/node_modules
 
+  web:
+    image: node:24-bookworm-slim
+    working_dir: /workspace
+    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      CURVE_DB_PATH: /app-data/curve.sqlite
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+      - next_build:/workspace/.next
+      - curve_data:/app-data
+
   audio-tools:
     build: ./tools/kana-audio
     working_dir: /workspace
@@ -15,3 +30,5 @@ services:
 
 volumes:
   node_modules:
+  next_build:
+  curve_data:

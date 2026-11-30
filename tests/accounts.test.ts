@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { AccountError, Accounts } from "../src/server/accounts.ts";
+import { openDatabase } from "../src/server/database.ts";
+
+const credentials = { username: "Learner", password: "correct horse battery" };
+const profile = { goals: ["jlpt", "hobby"], minutes: 20, domains: ["料理"] };
+
+function isError(code: AccountError["code"]) {
+  return (error: unknown) => error instanceof AccountError && error.code === code;
+}
+
+test("邀请码只兑换一次，登录密码由服务端校验", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const accounts = new Accounts(database);
+  const inviteCode = accounts.createInvite();
+
+  assert.throws(() => accounts.register({ ...credentials, inviteCode: "invalid-code" }), isError("invalid_invite"));
+  const registration = accounts.register({ ...credentials, inviteCode });
+  const session = accounts.getSession(registration.token);
+  assert.equal(session?.userId, registration.userId);
+  assert.equal(session?.username, "Learner");
+  assert.equal(session?.profile, null);
+  assert.throws(() => accounts.register({ ...credentials, username: "其他人", inviteCode }), isError("invalid_invite"));
+  assert.throws(() => accounts.login({ ...credentials, password: "incorrect password" }), isError("invalid_credentials"));
+  assert.equal(accounts.login({ ...credentials, username: "  learner  " }).userId, registration.userId);
+});
+
+test("用户名冲突会回滚邀请码的兑换", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const accounts = new Accounts(database);
+  const prior = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
+  const inviteCode = accounts.createInvite("LOCAL-REGISTER");
+
+  assert.throws(() => accounts.register({ ...credentials, username: "LEARNER", inviteCode }), isError("username_taken"));
+  const second = accounts.register({ ...credentials, username: "中文", inviteCode });
+  assert.notEqual(prior.userId, second.userId);
+});
+
+test("会话独立且可注销，到期的令牌不能使用", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  let now = new Date("2026-11-30T00:00:00.000Z");
+  const accounts = new Accounts(database, () => now);
+  const first = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
+  const second = accounts.login(credentials);
+
+  assert.notEqual(first.token, second.token);
+  assert.equal(accounts.getSession(), null);
+  assert.equal(accounts.getSession("not-a-valid-token"), null);
+  accounts.logout(first.token);
+  accounts.logout(first.token);
+  assert.equal(accounts.getSession(first.token), null);
+  assert.equal(accounts.getSession(second.token)?.userId, first.userId);
+  now = second.expiresAt;
+  assert.equal(accounts.getSession(second.token), null);
+});
+
+test("引导资料及会话重开后保留，数据库不存密码或令牌明文", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-account-test-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, "nested", "curve.sqlite");
+
+  let token: string;
+  let inviteCode: string;
+  const database = openDatabase(filename);
+  try {
+    const accounts = new Accounts(database);
+    inviteCode = accounts.createInvite();
+    const registration = accounts.register({ ...credentials, inviteCode });
+    token = registration.token;
+    assert.throws(() => accounts.saveProfile(registration.userId, { ...profile, minutes: 0 }), isError("invalid_input"));
+    assert.throws(() => accounts.saveProfile(registration.userId, { ...profile, goals: ["hobby", "hobby"] }), isError("invalid_input"));
+    assert.equal(accounts.getSession(token)?.profile, null);
+    accounts.saveProfile(registration.userId, profile);
+  } finally {
+    database.close();
+  }
+
+  const reopened = openDatabase(filename);
+  try {
+    const accounts = new Accounts(reopened);
+    assert.deepEqual(accounts.getSession(token)?.profile, profile);
+    const rows = ["account_users", "account_invites", "account_sessions"]
+      .map((table) => reopened.prepare(`SELECT * FROM ${table}`).all());
+    const stored = JSON.stringify(rows);
+    assert.equal(stored.includes(credentials.password), false);
+    assert.equal(stored.includes(token), false);
+    assert.equal(stored.includes(inviteCode), false);
+  } finally {
+    reopened.close();
+  }
+});
