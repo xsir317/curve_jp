@@ -14,9 +14,12 @@ export function isLegacyKanaAudioFilename(file: string): boolean {
   return legacySingleAudioFiles.has(file) || /^kd\.(?:gemination|vowel_length)\.0[1-5]\.[12]\.mp3$/u.test(file);
 }
 
+export function unversionedKanaAudioPath(path: string): string {
+  return path.replace(/^(\/?audio\/kana\/(?:cosyvoice-)?u[0-9a-f]{4,6})-r[1-9]\d*\.mp3$/u, "$1.mp3");
+}
+
 export function legacyKanaAudioPath(path: string): string {
-  return path.replace(/^(\/?audio\/kana\/)cosyvoice-/u, "$1")
-    .replace(/^(\/?audio\/kana\/u[0-9a-f]{4,6})-r[1-9]\d*\.mp3$/u, "$1.mp3");
+  return unversionedKanaAudioPath(path).replace(/^(\/?audio\/kana\/)cosyvoice-/u, "$1");
 }
 
 export function releasedKanaAudioPath(path: string): string {

@@ -223,7 +223,7 @@ test("平假名课保存首发版本可播放的路径，发布范围可以切�
   }
 });
 
-test("首发课次续学时也播放三个修订单音，切回首发范围时沿用原文件", () => {
+test("修订单音使用旧镜像已具备的课次地址，试用续学仍播放新版", () => {
   const database = new DatabaseSync(":memory:");
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
@@ -241,10 +241,14 @@ test("首发课次续学时也播放三个修订单音，切回首发范围时�
       const persisted = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user);
       assert.ok(typeof persisted?.steps_json === "string");
       const steps = JSON.parse(persisted.steps_json);
-      steps[0].asset = legacy;
+      const revised = `audio/kana/cosyvoice-u${codepoint}-r${version}.mp3`;
+      assert.equal(steps[0].asset, legacy);
+      assert.equal(steps[0].trialAsset, `audio/kana/cosyvoice-u${codepoint}.mp3`);
+      assert.equal(learner.audioFile(user, questionId), revised);
+
       delete steps[0].trialAsset;
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
-      assert.equal(learner.audioFile(user, questionId), `audio/kana/cosyvoice-u${codepoint}-r${version}.mp3`);
+      assert.equal(learner.audioFile(user, questionId), revised);
       process.env.CURVE_CONTENT_SCOPE = "published";
       assert.equal(learner.audioFile(user, questionId), legacy);
     }

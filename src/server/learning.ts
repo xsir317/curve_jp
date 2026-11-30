@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { KanaReadingFocus, StudyFeedback } from "../app/study-types.ts";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
-import { isLegacyKanaAudioFilename, legacyKanaAudioPath, trialContentEnabled } from "../content/release-scope.ts";
+import { isLegacyKanaAudioFilename, legacyKanaAudioPath, trialContentEnabled, unversionedKanaAudioPath } from "../content/release-scope.ts";
 import type { KnowledgePoint } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
@@ -62,7 +62,8 @@ function audioUrl(step: Step) {
 function kanaStepAudio(trialPath: string | undefined): Pick<Step, "asset" | "trialAsset"> {
   if (!trialPath) return {};
   const asset = legacyKanaAudioPath(trialPath);
-  return asset === trialPath ? { asset } : { asset, trialAsset: trialPath };
+  const trialAsset = unversionedKanaAudioPath(trialPath);
+  return asset === trialAsset ? { asset } : { asset, trialAsset };
 }
 
 export class StudyError extends Error {}
@@ -376,11 +377,13 @@ export class LearningCycle {
     const step = session.steps[index];
     if (example !== "particle") {
       if (trialContentEnabled()) {
-        if (!step.trialAsset && step.asset && step.item) {
-          const revised = this.#byId.get(step.item)?.audio;
-          if (revised && /-r[1-9]\d*\.mp3$/u.test(revised) && legacyKanaAudioPath(revised) === step.asset) return revised;
+        const saved = step.trialAsset ?? step.asset;
+        const current = step.item ? this.#byId.get(step.item)?.audio : undefined;
+        if (saved && current && current !== unversionedKanaAudioPath(current)
+          && legacyKanaAudioPath(current) === legacyKanaAudioPath(saved)) {
+          return current;
         }
-        return step.trialAsset ?? step.asset ?? null;
+        return saved ?? null;
       }
       const legacy = step.asset && legacyKanaAudioPath(step.asset);
       const prefix = "audio/kana/";
