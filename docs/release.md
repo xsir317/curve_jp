@@ -1,0 +1,44 @@
+# Curve 常规发布
+
+首发使用 `docker save`、SCP 和 `docker load`，已在线上验证。本文用于 `curve.pbpacer.com` 接入后的应用与内容更新。线上环境及 SQLite 备份恢复见[服务器运维](operations.md#curve)。
+
+## 准备候选版本
+
+1. 用验收通过的 Git 提交构建 `linux/amd64` 生产镜像，用提交号标识版本。在开发机或 CI 构建，避免在共享生产机执行 `npm ci` 或 Next.js 编译。常规发布使用完整的 Next.js 构建产物和其对应的运行文件。
+2. 通过[本地检查](development.md#安装与校验)并在独立 Compose 项目、数据卷和回环端口上启动候选镜像。用已有学习进度的测试库验证登录、续学、作答和复习，按改动范围验证音频及静态资源。候选镜像的健康检查会初始化 SQLite，演练应使用隔离库。
+3. 记录 Git 提交、镜像标签和可用的 OCI 摘要、内容批次及配置或数据库结构变更。若有 SQLite 结构变更，先在副本上演练升级与回退，确认新版本写入后上一版能否继续读写。只发布教学内容时按[内容发布](content.md#内容批次与发布)准备。
+
+在 Windows 开发机的仓库根目录构建。构建前确认工作区对应待发布提交且干净。
+
+```powershell
+$revision = git rev-parse --short=12 HEAD
+$image = "curve-web:$revision"
+docker build --platform linux/amd64 --tag $image .
+```
+
+## 传输镜像
+
+| 方式 | 适用情况 | 操作 |
+| --- | --- | --- |
+| 复用 OCI 镜像层【建议，待演练】 | 有已授权的私有镜像仓库 | 在构建端推送已验收镜像，以提交号标识，记录 `linux/amd64` 的可拉取摘要。生产端用只读凭据按摘要显式拉取，例如 `docker pull --platform linux/amd64 <仓库>/<镜像>@sha256:<摘要>`，将同一引用写入发布参数。 |
+| 完整归档【首发已验证】 | 镜像仓库暂未配置或不可用 | 用 `docker image save --output <文件>.tar <镜像标签>` 导出，可压缩为 `.tar.gz`。计算实际传输文件的 SHA-256，按[文件传输](operations.md#curve-文件传输)上传并校验。在生产端执行 `docker image load --input <文件>`，核对导入的标签、架构及已记录的镜像标识。 |
+
+现有 [Dockerfile](../Dockerfile) 已分开复制生产依赖、`.next`、`content/` 和源码。Docker 拉取时会复用本机已有且摘要匹配的层。基础镜像和依赖层一致时，代码发布通常只需下载变化的构建产物和运行文件。目录按层传输，改一份音频也可能使整个 `content/` 层重新下载。首次迁入镜像仓库可能仍需全量上传或拉取。第一次演练记录两版的实际传输量、复用层和耗时，之后据此决定是否拆分大音频层。[Docker 镜像拉取](https://docs.docker.com/reference/cli/docker/image/pull/) · [Docker 构建缓存](https://docs.docker.com/build/cache/optimize)
+
+手工 `docker save` 归档包含全部父层，生产机已有的镜像层无法减少 SCP 传输量。单独复制源码也不会更新 `next start` 使用的 `.next`。两个路径都以验收过的镜像为发布单元，保留上一版镜像供回退。[Docker 镜像导出](https://docs.docker.com/reference/cli/docker/image/save/)
+
+## 切换、验收与回滚
+
+1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。
+2. 在适合 Curve 短暂中断的窗口更新 `release.env` 中的 `CURVE_IMAGE`。使用[生产 Compose 命令](operations.md#操作-curve-的-compose)，只重建 `curve-production` 的 `web`，沿用现有 `127.0.0.1:18082` 和数据卷。常规更新沿用共享 Caddy 的现有路由。
+
+   ```bash
+   "${compose[@]}" config --quiet
+   "${compose[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 90 web
+   curl -fsS http://127.0.0.1:18082/api/health
+   ```
+
+3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
+4. 发生回归且数据库与旧版兼容时，将 `CURVE_IMAGE` 改回上一版，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
+
+每次保留实际传输方式、体积、耗时、验收项和回退结果。经过几次真实发布后再用这些记录整理发布 skill。

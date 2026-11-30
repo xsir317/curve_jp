@@ -158,34 +158,97 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 2026-11-30 本地演练通过。实际生产镜像完成邀请注册、学习、MP3 分段读取和认证限流检查。在线备份后，停用应用并恢复到新文件，再启动时能登录同一测试用户并从听辨断点继续。原库保留。Curve 站点配置通过 Caddy 2.11.9 本地校验。
 
-### 接入与回滚
+### 首次接入与回滚
 
 1. 在共享主机的 `/opt/curve` 放置镜像与 [生产 Compose](../compose.production.yaml)。用 Curve 专用发布环境文件指定 `CURVE_IMAGE`，保留 `127.0.0.1:18082` 回源。启动后确认健康接口和匿名学习接口能正确响应。
 2. 记录现有 PB Pacer 与 Suica 的访问和重连表现。确认 `/etc/caddy/conf.d/curve.caddy` 可新增，保存当前配置快照。使用 [Curve 站点文件](../deploy/curve.caddy)。按共享 Caddy 小节验证合并后的完整配置，在合适窗口重载，并重新核对现有站点。
 3. 验证 Curve 的公网 HTTPS、匿名访问限制、邀请码注册、作答和音频。通过容器内 `npm run invite:create` 生成单次邀请码，交给受邀用户。记录镜像标识和实测结果。
-4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。后续版本回滚可先将 `CURVE_IMAGE` 指回已验证版本，再以同一流程验证健康和数据。
+4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。固定回源后的更新和回滚见[常规发布](release.md#切换验收与回滚)。
 
 共享 Caddy 重载可能让其他站点的 WebSocket 断开并重连。Curve 的接入使用独立站点文件，资产和数据库由 Curve 自己的容器管理。[Caddy 重载与 WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
 
+### 操作 Curve 的 Compose
+
+在共享主机的 Bash 会话中定义生产命令。所有后续示例沿用同一个 Compose 项目、环境文件和工作目录。
+
+```bash
+export DOCKER_HOST=unix:///var/run/docker.sock
+unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH
+compose=(docker compose -p curve-production --project-directory /opt/curve
+  --env-file /opt/curve/release.env -f /opt/curve/compose.production.yaml)
+"${compose[@]}" ps web
+```
+
+### Curve 文件传输
+
+镜像和数据库快照走已核验主机密钥的 SSH。先在生产主机用 `install -d -m 0700 /opt/curve/incoming` 准备私有收件目录。为本次传输选唯一文件名，上传后在目的端用 `sha256sum` 核对源端的 SHA-256，再导入镜像或复制进数据卷。大文件可按服务器带宽限速。下载快照使用受控的私有目录，文件权限限制到管理者本人。
+
+在 Windows PowerShell 中设置连接参数。将文件变量替换为实际文件路径，传输前后比较 `Get-FileHash -Algorithm SHA256` 与服务器 `sha256sum` 的结果。SQLite 快照下载到仓库外的私有目录。
+
+```powershell
+$curveHost = 'root@154.21.200.170'
+$curveSsh = @('-P','22','-i',"$env:USERPROFILE/.ssh/codex-new-server-20261113",
+  '-o','IdentitiesOnly=yes','-o','StrictHostKeyChecking=yes',
+  '-o',"UserKnownHostsFile=$env:USERPROFILE/.ssh/codex-new-server-20261113.known_hosts")
+# 上传镜像归档或经核验的 SQLite 快照
+scp @curveSsh -l 16000 $localFile "${curveHost}:/opt/curve/incoming/"
+# 下载服务器记录的 SQLite 快照到已经准备好的私有本地路径
+scp @curveSsh "${curveHost}:$remoteSnapshot" $privateLocalPath
+```
+
 ### SQLite 备份与恢复
 
-在 `/opt/curve` 用当次发布所用的 Compose 环境文件。约定 `release.env` 只包含 Curve 专用发布参数。备份可在运行期间生成，工具会校验完整性并拒绝覆盖旧文件。备份完成后，将快照复制到独立备份存储。以下文件名须用本次实际备份名替换。
+SQLite 快照包含账号及凭据哈希、邀请码、会话、引导资料、学习断点和作答记录。教学 JSON 与 MP3 按[内容发布](content.md#内容批次与发布)处理。现有工具支持整库快照和整库恢复，逐用户合并、增量导入和独立分析导出仍待实现。
+
+#### 导出 SQLite
+
+应用运行时，由已上线的 [Curve 备份服务](../deploy/curve-backup.service)生成一致性快照。快照包含 WAL 中已提交的数据，输出为通过完整性检查的独立文件。直接复制正在写入的主库文件可能漏掉 WAL 中的更新，应从备份命令取得快照。
 
 ```bash
-docker compose --env-file release.env -f compose.production.yaml exec -T web \
-  npm run db:backup -- /app-data/backups/curve-20261130.sqlite
-docker compose --env-file release.env -f compose.production.yaml cp \
-  web:/app-data/backups/curve-20261130.sqlite ./curve-20261130.sqlite
+systemctl start curve-backup.service
+journalctl -u curve-backup.service -n 15 --no-pager
 ```
 
-恢复时保留当前数据库。将验证过的快照放在 Curve 数据卷内，停止应用，然后将快照恢复成同一卷内的**新文件**。通过 `CURVE_DB_PATH` 切换。健康和作答验证完成后再接受新写入，需要回退时可以恢复原路径。
+确认日志中出现本次新生成的 `/opt/curve/backups/curve-*.sqlite` 与 SHA-256。下载时用[文件传输](#curve-文件传输)复核文件。需要离机副本时，将快照存放在经确认的私有备份存储。快照禁止进入 Git、镜像或公开共享目录。记录生成时间、应用版本、文件名及哈希。
+
+迁移时若需要保全最后一次写入，先完成隔离演练，再停止源端 Curve `web`，用同项目的单次容器导出最终快照。选用本次唯一的文件名，核对卷内与宿主机的 SHA-256 后传输。目的端接管写入时，源端保持停止。[Node.js SQLite 备份 API](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html#sqlitebackup-sourcedb-path-options)
 
 ```bash
-docker compose --env-file release.env -f compose.production.yaml stop web
-docker compose --env-file release.env -f compose.production.yaml run --rm --no-deps web \
-  npm run db:restore -- /app-data/backups/curve-20261130.sqlite /app-data/curve-restored.sqlite
+volume_snapshot=/app-data/backups/curve-cutover-unique.sqlite
+host_snapshot=/opt/curve/backups/curve-cutover-unique.sqlite
+"${compose[@]}" stop web
+"${compose[@]}" run --rm --no-deps -T --pull never web \
+  npm run db:backup -- "$volume_snapshot" </dev/null
+(umask 077; set -C; "${compose[@]}" run --rm --no-deps -T --pull never web \
+  cat -- "$volume_snapshot" </dev/null > "$host_snapshot")
+"${compose[@]}" run --rm --no-deps -T --pull never web sha256sum -- "$volume_snapshot" </dev/null
+sha256sum -- "$host_snapshot"
 ```
-
-在 `release.env` 设置 `CURVE_DB_PATH=/app-data/curve-restored.sqlite`，再用同一文件运行 `up -d --wait`。恢复旧快照会回退该快照之后的邀请码兑换、会话和学习记录。需要恢复时，先保全当前库，再核对恢复后的账号与作答状态。[Node.js SQLite 备份 API](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html#sqlitebackup-sourcedb-path-options)
 
 每天的备份由 [Curve 定时单元](../deploy/curve-backup.timer)执行。脚本检查可用磁盘空间，复制并比对 SHA-256 后才发布宿主机副本。备份目录权限为 `0700`，文件权限为 `0600`。上线验收后的快照通过 `PRAGMA quick_check`，确认包含验收账号与作答记录。备份保存在同一台宿主机，历史备份由运维人员管理。[备份脚本](../deploy/backup.sh)
+
+#### 导入与恢复 SQLite
+
+本节的文件导入与恢复命令已用本地隔离卷和合成数据验证。实际生产恢复按本次计划单独安排。
+
+1. 确认要恢复的时间点和数据库与镜像的兼容性。先用对应镜像在隔离 Compose 项目、独立卷和私有回环端口演练，用测试账号核对登录、作答、续学与复习。线上数据仅在必要且经授权的环境中使用。完整恢复会回退快照之后的邀请码、会话和学习进度。
+2. 在生产变更窗口，保存当前镜像、数据库路径与 `release.env`，生成一份新的现场备份。将待恢复的单文件快照上传至私有目录并核对 SHA-256。停止 Curve 的 `web`，保留现有库和它的附属文件。
+3. 将快照以容器内 `node` 用户写入数据卷，比对卷内和宿主机的 SHA-256，再恢复到唯一新文件。下面的文件名按本次实际操作替换。单次容器使用现有镜像及数据卷，保持生产端口空闲。
+
+   ```bash
+   host_file=/opt/curve/incoming/curve-import.sqlite
+   staged=/app-data/incoming/curve-import.sqlite
+   restored=/app-data/curve-restored-unique.sqlite
+   chmod 0600 -- "$host_file"
+   sha256sum -- "$host_file"
+   "${compose[@]}" run --rm --no-deps -T --pull never web sh -ec \
+     'umask 077; mkdir -p -m 0700 /app-data/incoming; set -C; cat > "$1"' \
+     sh "$staged" < "$host_file"
+   "${compose[@]}" run --rm --no-deps -T --pull never web sha256sum -- "$staged" </dev/null
+   # 确认两个 SHA-256 一致后再执行
+   "${compose[@]}" run --rm --no-deps -T --pull never web \
+     npm run db:restore -- "$staged" "$restored" </dev/null
+   ```
+
+4. 确认还原到预期文件且主要表和记录数量与快照相符。在 `/opt/curve/release.env` 将 `CURVE_DB_PATH` 改为该文件的绝对容器路径，按[常规切换命令](release.md#切换验收与回滚)启动 Curve。应用开始监听后即可能接受公网写入。健康检查可以初始化空库，必须再用既有验收账号核对资料、作答、断点与复习。
+5. 若需回退，先保全新库及切换后接收的写入，确认如何处理两份库之间的数据差异，再恢复上一版数据库路径与对应镜像。
