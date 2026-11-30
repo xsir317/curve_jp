@@ -23,8 +23,10 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
 
     learner = new LearningCycle(database, catalog, clock);
     assert.deepEqual(learner.view(user, 5).lesson, initial.lesson);
-    const known = new Map(catalog.knowledgePoints.filter((item) => item.type === "kana")
-      .map((item) => [item.form, item.reading]));
+    const hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
+      .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
+    const known = new Map(hiragana.map(({ form, reading }) => [form, reading]));
+    const kanaByAudio = new Map(hiragana.flatMap(({ form, audio }) => audio ? [[audio, form] as const] : []));
     let current: Question | null = initial.lesson?.question ?? null;
     let firstAnswer: string | undefined;
     let firstCorrect: string | undefined;
@@ -37,9 +39,11 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
       } else if (step.kind === "listen") {
         assert.equal(step.prompt, undefined);
         assert.equal(learner.audioFile("other-user", step.id), null);
-        const match = /\/u([0-9a-f]+)\.mp3$/.exec(learner.audioFile(user, step.id) ?? "");
-        assert.ok(match);
-        value = String.fromCodePoint(Number.parseInt(match[1], 16));
+        const asset = learner.audioFile(user, step.id);
+        assert.ok(asset);
+        const answer = kanaByAudio.get(asset);
+        assert.ok(answer);
+        value = answer;
       } else if (step.kind === "word") {
         value = toRomaji(step.prompt ?? "");
         practicedWord = true;
@@ -70,6 +74,75 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
     assert.ok(review?.kind === "read" || review?.kind === "listen");
   } finally {
     database.close();
+  }
+});
+
+test("は和へ的学习卡区分单字读音和助词读音，例句音频只属于该学习卡", () => {
+  const catalog = loadContent();
+  const clock = () => new Date("2026-12-01T01:00:00.000Z");
+
+  for (const { kana, isolated, particle, exampleId, exampleReading } of [
+    { kana: "は", isolated: "ha", particle: "wa", exampleId: "s.n5.w.001", exampleReading: "watashi wa gakusei desu" },
+    { kana: "へ", isolated: "he", particle: "e", exampleId: "s.n5.w.005", exampleReading: "tomodachi to gakkou e ikimasu" },
+  ]) {
+    const database = new DatabaseSync(":memory:");
+    try {
+      const audio = `audio/n5/${exampleId}.mp3`;
+      const singleKanaCatalog = {
+        ...catalog,
+        knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id === `k.${kana}`),
+        materials: catalog.materials.map((material) => material.id === exampleId ? { ...material, audio } : material),
+      };
+      const user = `particle-${kana}`;
+      const learner = new LearningCycle(database, singleKanaCatalog, clock);
+      const learn = learner.start(user, 1).lesson?.question;
+      assert.equal(learn?.kind, "learn");
+      assert.equal(learn.readingFocus?.isolatedReading, isolated);
+      assert.equal(learn.readingFocus.particleReading, particle);
+      assert.equal(learn.readingFocus.example?.romaji, exampleReading);
+      assert.equal(learn.readingFocus.example.audio, `/api/study/audio/${learn.id}?example=particle`);
+      assert.equal(learner.audioFile(user, learn.id, "particle"), audio);
+      assert.notEqual(learner.audioFile(user, learn.id), audio);
+      assert.equal(learner.audioFile("other-user", learn.id, "particle"), null);
+
+      const legacyAsset = `audio/kana/u${kana.codePointAt(0)?.toString(16)}.mp3`;
+      const savedLesson = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user);
+      const savedStepsJson = savedLesson?.steps_json;
+      assert.ok(typeof savedStepsJson === "string");
+      const savedSteps = JSON.parse(savedStepsJson);
+      savedSteps[0].asset = legacyAsset;
+      database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(savedSteps), user);
+      const resumed = new LearningCycle(database, singleKanaCatalog, clock);
+      assert.deepEqual(resumed.view(user, 1).lesson?.question, learn);
+      assert.equal(resumed.audioFile(user, learn.id), legacyAsset);
+      assert.equal(resumed.audioFile(user, learn.id, "particle"), audio);
+
+      const read = learner.answer(user, 1, learn.id, "", 500).state.lesson?.question;
+      assert.equal(read?.kind, "read");
+      assert.equal(read.readingFocus, undefined);
+      assert.equal(learner.audioFile(user, read.id, "particle"), null);
+      assert.equal(learner.audioFile(user, learn.id, "particle"), audio);
+
+      const result = learner.answer(user, 1, read.id, particle, 500);
+      assert.equal(result.feedback?.correct, false);
+      assert.equal(result.feedback.answer, isolated);
+      assert.equal(result.feedback.readingFocus?.particleReading, particle);
+      assert.equal(result.feedback.readingFocus.example?.audio, undefined);
+
+      const listen = result.state.lesson?.question;
+      assert.equal(listen?.kind, "listen");
+      assert.equal(listen.prompt, undefined);
+      assert.equal(listen.readingFocus, undefined);
+      assert.equal(learner.audioFile(user, listen.id, "particle"), null);
+
+      const listening = learner.answer(user, 1, listen.id, kana, 500);
+      assert.equal(listening.feedback?.correct, true);
+      const retry = listening.state.lesson?.question;
+      assert.equal(retry?.kind, "read");
+      assert.equal(learner.answer(user, 1, retry.id, isolated, 500).feedback?.correct, true);
+    } finally {
+      database.close();
+    }
   }
 });
 

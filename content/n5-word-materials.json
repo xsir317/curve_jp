@@ -5,6 +5,7 @@
     "text": "私は学生です。",
     "reading": "わたしはがくせいです。",
     "zh": "我是学生。",
+    "audio": "audio/n5/s.n5.w.001.mp3",
     "items": [
       "w.私.1",
       "w.学生.1",
@@ -20,6 +21,7 @@
   },
   {
     "id": "s.n5.w.002",
+    "audio": "audio/n5/s.n5.w.002.mp3",
     "kind": "sentence",
     "text": "あなたは学生ですか。",
     "reading": "あなたはがくせいですか。",
@@ -40,6 +42,7 @@
   },
   {
     "id": "s.n5.w.003",
+    "audio": "audio/n5/s.n5.w.003.mp3",
     "kind": "sentence",
     "text": "人がいます。",
     "reading": "ひとがいます。",
@@ -59,6 +62,7 @@
   },
   {
     "id": "s.n5.w.004",
+    "audio": "audio/n5/s.n5.w.004.mp3",
     "kind": "sentence",
     "text": "家に子供がいます。",
     "reading": "いえにこどもがいます。",
@@ -84,6 +88,7 @@
     "text": "友達と学校へ行きます。",
     "reading": "ともだちとがっこうへいきます。",
     "zh": "和朋友一起去学校。",
+    "audio": "audio/n5/s.n5.w.005.mp3",
     "items": [
       "w.友達.1",
       "w.学校.1",
@@ -101,6 +106,7 @@
   },
   {
     "id": "s.n5.w.006",
+    "audio": "audio/n5/s.n5.w.006.mp3",
     "kind": "sentence",
     "text": "これが先生の本です。",
     "reading": "これがせんせいのほんです。",
@@ -122,6 +128,7 @@
   },
   {
     "id": "s.n5.w.007",
+    "audio": "audio/n5/s.n5.w.007.mp3",
     "kind": "sentence",
     "text": "学生が本を読みます。",
     "reading": "がくせいがほんをよみます。",
@@ -143,6 +150,7 @@
   },
   {
     "id": "s.n5.w.009",
+    "audio": "audio/n5/s.n5.w.009.mp3",
     "kind": "sentence",
     "text": "毎日、家で本を読みます。",
     "reading": "まいにち、いえでほんをよみます。",
@@ -165,6 +173,7 @@
   },
   {
     "id": "s.n5.w.010",
+    "audio": "audio/n5/s.n5.w.010.mp3",
     "kind": "sentence",
     "text": "子供は部屋にいます。",
     "reading": "こどもはへやにいます。",
@@ -186,6 +195,7 @@
   },
   {
     "id": "s.n5.w.011",
+    "audio": "audio/n5/s.n5.w.011.mp3",
     "kind": "sentence",
     "text": "本は家にあります。",
     "reading": "ほんはいえにあります。",
@@ -207,6 +217,7 @@
   },
   {
     "id": "s.n5.w.012",
+    "audio": "audio/n5/s.n5.w.012.mp3",
     "kind": "sentence",
     "text": "朝、水を飲みます。",
     "reading": "あさ、みずをのみます。",
@@ -227,6 +238,7 @@
   },
   {
     "id": "s.n5.w.013",
+    "audio": "audio/n5/s.n5.w.013.mp3",
     "kind": "sentence",
     "text": "友達とお茶を飲みます。",
     "reading": "ともだちとおちゃをのみます。",
@@ -248,6 +260,7 @@
   },
   {
     "id": "s.n5.w.014",
+    "audio": "audio/n5/s.n5.w.014.mp3",
     "kind": "sentence",
     "text": "ご飯と魚を食べます。",
     "reading": "ごはんとさかなをたべます。",
@@ -269,6 +282,7 @@
   },
   {
     "id": "s.n5.w.015",
+    "audio": "audio/n5/s.n5.w.015.mp3",
     "kind": "sentence",
     "text": "朝はパンを食べます。",
     "reading": "あさはぱんをたべます。",
@@ -290,6 +304,7 @@
   },
   {
     "id": "s.n5.w.016",
+    "audio": "audio/n5/s.n5.w.016.mp3",
     "kind": "sentence",
     "text": "魚を買います。",
     "reading": "さかなをかいます。",
@@ -309,6 +324,7 @@
   },
   {
     "id": "s.n5.w.017",
+    "audio": "audio/n5/s.n5.w.017.mp3",
     "kind": "sentence",
     "text": "昼は肉を食べます。",
     "reading": "ひるはにくをたべます。",
@@ -330,6 +346,7 @@
   },
   {
     "id": "s.n5.w.018",
+    "audio": "audio/n5/s.n5.w.018.mp3",
     "kind": "sentence",
     "text": "店で卵を買います。",
     "reading": "みせでたまごをかいます。",
@@ -351,6 +368,7 @@
   },
   {
     "id": "s.n5.w.019",
+    "audio": "audio/n5/s.n5.w.019.mp3",
     "kind": "sentence",
     "text": "毎日、野菜を食べます。",
     "reading": "まいにち、やさいをたべます。",
@@ -371,6 +389,7 @@
   },
   {
     "id": "s.n5.w.020",
+    "audio": "audio/n5/s.n5.w.020.mp3",
     "kind": "sentence",
     "text": "友達は日本語を勉強します。",
     "reading": "ともだちはにほんごをべんきょうします。",
@@ -393,6 +412,7 @@
   },
   {
     "id": "s.n5.w.021",
+    "audio": "audio/n5/s.n5.w.021.mp3",
     "kind": "sentence",
     "text": "電車が来ます。",
     "reading": "でんしゃがきます。",
@@ -412,6 +432,7 @@
   },
   {
     "id": "s.n5.w.022",
+    "audio": "audio/n5/s.n5.w.022.mp3",
     "kind": "sentence",
     "text": "駅で友達に会います。",
     "reading": "えきでともだちにあいます。",
@@ -433,6 +454,7 @@
   },
   {
     "id": "s.n5.w.023",
+    "audio": "audio/n5/s.n5.w.023.mp3",
     "kind": "sentence",
     "text": "町に学校があります。",
     "reading": "まちにがっこうがあります。",
@@ -454,6 +476,7 @@
   },
   {
     "id": "s.n5.w.024",
+    "audio": "audio/n5/s.n5.w.024.mp3",
     "kind": "sentence",
     "text": "店で水を買います。",
     "reading": "みせでみずをかいます。",
@@ -475,6 +498,7 @@
   },
   {
     "id": "s.n5.w.025",
+    "audio": "audio/n5/s.n5.w.025.mp3",
     "kind": "sentence",
     "text": "今日、学校へ行きます。",
     "reading": "きょう、がっこうへいきます。",
@@ -495,6 +519,7 @@
   },
   {
     "id": "s.n5.w.027",
+    "audio": "audio/n5/s.n5.w.027.mp3",
     "kind": "sentence",
     "text": "昨日は日曜日でした。",
     "reading": "きのうはにちようびでした。",
@@ -514,6 +539,7 @@
   },
   {
     "id": "s.n5.w.028",
+    "audio": "audio/n5/s.n5.w.028.mp3",
     "kind": "sentence",
     "text": "朝、学校へ行きます。",
     "reading": "あさ、がっこうへいきます。",
@@ -534,6 +560,7 @@
   },
   {
     "id": "s.n5.w.029",
+    "audio": "audio/n5/s.n5.w.029.mp3",
     "kind": "sentence",
     "text": "昼は家で食べます。",
     "reading": "ひるはいえでたべます。",
@@ -555,6 +582,7 @@
   },
   {
     "id": "s.n5.w.030",
+    "audio": "audio/n5/s.n5.w.030.mp3",
     "kind": "sentence",
     "text": "夜、家で本を読みます。",
     "reading": "よる、いえでほんをよみます。",
@@ -577,6 +605,7 @@
   },
   {
     "id": "s.n5.w.031",
+    "audio": "audio/n5/s.n5.w.031.mp3",
     "kind": "sentence",
     "text": "毎日、お茶を飲みます。",
     "reading": "まいにち、おちゃをのみます。",
@@ -597,6 +626,7 @@
   },
   {
     "id": "s.n5.w.032",
+    "audio": "audio/n5/s.n5.w.032.mp3",
     "kind": "sentence",
     "text": "日曜日に、図書館へ行きます。",
     "reading": "にちようびに、としょかんへいきます。",
@@ -618,6 +648,7 @@
   },
   {
     "id": "s.n5.w.033",
+    "audio": "audio/n5/s.n5.w.033.mp3",
     "kind": "sentence",
     "text": "駅から学校まで行きます。",
     "reading": "えきからがっこうまでいきます。",
@@ -639,6 +670,7 @@
   },
   {
     "id": "s.n5.w.034",
+    "audio": "audio/n5/s.n5.w.034.mp3",
     "kind": "sentence",
     "text": "明日、友達が家に来ます。",
     "reading": "あした、ともだちがいえにきます。",
@@ -661,6 +693,7 @@
   },
   {
     "id": "s.n5.w.036",
+    "audio": "audio/n5/s.n5.w.036.mp3",
     "kind": "sentence",
     "text": "昼に魚を食べます。",
     "reading": "ひるにさかなをたべます。",
@@ -682,6 +715,7 @@
   },
   {
     "id": "s.n5.w.037",
+    "audio": "audio/n5/s.n5.w.037.mp3",
     "kind": "sentence",
     "text": "水を飲みます。",
     "reading": "みずをのみます。",
@@ -701,6 +735,7 @@
   },
   {
     "id": "s.n5.w.038",
+    "audio": "audio/n5/s.n5.w.038.mp3",
     "kind": "sentence",
     "text": "これを見ます。",
     "reading": "これをみます。",
@@ -720,6 +755,7 @@
   },
   {
     "id": "s.n5.w.039",
+    "audio": "audio/n5/s.n5.w.039.mp3",
     "kind": "sentence",
     "text": "駅でこれを聞きます。",
     "reading": "えきでこれをききます。",
@@ -741,6 +777,7 @@
   },
   {
     "id": "s.n5.w.040",
+    "audio": "audio/n5/s.n5.w.040.mp3",
     "kind": "sentence",
     "text": "図書館で本を読みます。",
     "reading": "としょかんでほんをよみます。",
@@ -762,6 +799,7 @@
   },
   {
     "id": "s.n5.w.041",
+    "audio": "audio/n5/s.n5.w.041.mp3",
     "kind": "sentence",
     "text": "日本語で書きます。",
     "reading": "にほんごでかきます。",
@@ -781,6 +819,7 @@
   },
   {
     "id": "s.n5.w.042",
+    "audio": "audio/n5/s.n5.w.042.mp3",
     "kind": "sentence",
     "text": "今日は店でパンを買います。",
     "reading": "きょうはみせでぱんをかいます。",
@@ -804,6 +843,7 @@
   },
   {
     "id": "s.n5.w.043",
+    "audio": "audio/n5/s.n5.w.043.mp3",
     "kind": "sentence",
     "text": "日曜日に友達に会います。",
     "reading": "にちようびにともだちにあいます。",
@@ -825,6 +865,7 @@
   },
   {
     "id": "s.n5.w.044",
+    "audio": "audio/n5/s.n5.w.044.mp3",
     "kind": "sentence",
     "text": "学校で勉強をします。",
     "reading": "がっこうでべんきょうをします。",
@@ -846,6 +887,7 @@
   },
   {
     "id": "s.n5.w.046",
+    "audio": "audio/n5/s.n5.w.046.mp3",
     "kind": "sentence",
     "text": "部屋に先生がいます。",
     "reading": "へやにせんせいがいます。",
@@ -867,6 +909,7 @@
   },
   {
     "id": "s.n5.w.047",
+    "audio": "audio/n5/s.n5.w.047.mp3",
     "kind": "sentence",
     "text": "これは本です。",
     "reading": "これはほんです。",
@@ -886,6 +929,7 @@
   },
   {
     "id": "s.n5.w.048",
+    "audio": "audio/n5/s.n5.w.048.mp3",
     "kind": "sentence",
     "text": "それは水です。",
     "reading": "それはみずです。",
@@ -905,6 +949,7 @@
   },
   {
     "id": "s.n5.w.049",
+    "audio": "audio/n5/s.n5.w.049.mp3",
     "kind": "sentence",
     "text": "図書館に本があります。",
     "reading": "としょかんにほんがあります。",
@@ -926,6 +971,7 @@
   },
   {
     "id": "s.n5.w.050",
+    "audio": "audio/n5/s.n5.w.050.mp3",
     "kind": "sentence",
     "text": "毎日、日本語を勉強します。",
     "reading": "まいにち、にほんごをべんきょうします。",
@@ -947,6 +993,7 @@
   },
   {
     "id": "s.n5.w.051",
+    "audio": "audio/n5/s.n5.w.051.mp3",
     "kind": "sentence",
     "text": "先生に聞きます。",
     "reading": "せんせいにききます。",

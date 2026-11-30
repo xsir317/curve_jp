@@ -6,12 +6,12 @@
       {
         "kana": "か",
         "text": "か",
-        "audio": "audio/kana/u304b.mp3"
+        "audio": "audio/kana/cosyvoice-u304b.mp3"
       },
       {
         "kana": "が",
         "text": "が",
-        "audio": "audio/kana/u304c.mp3"
+        "audio": "audio/kana/cosyvoice-u304c.mp3"
       }
     ]
   },
@@ -22,12 +22,12 @@
       {
         "kana": "き",
         "text": "き",
-        "audio": "audio/kana/u304d.mp3"
+        "audio": "audio/kana/cosyvoice-u304d.mp3"
       },
       {
         "kana": "ぎ",
         "text": "ぎ",
-        "audio": "audio/kana/u304e.mp3"
+        "audio": "audio/kana/cosyvoice-u304e.mp3"
       }
     ]
   },
@@ -38,12 +38,12 @@
       {
         "kana": "こ",
         "text": "こ",
-        "audio": "audio/kana/u3053.mp3"
+        "audio": "audio/kana/cosyvoice-u3053.mp3"
       },
       {
         "kana": "ご",
         "text": "ご",
-        "audio": "audio/kana/u3054.mp3"
+        "audio": "audio/kana/cosyvoice-u3054.mp3"
       }
     ]
   },
@@ -54,12 +54,12 @@
       {
         "kana": "た",
         "text": "た",
-        "audio": "audio/kana/u305f.mp3"
+        "audio": "audio/kana/cosyvoice-u305f.mp3"
       },
       {
         "kana": "だ",
         "text": "だ",
-        "audio": "audio/kana/u3060.mp3"
+        "audio": "audio/kana/cosyvoice-u3060.mp3"
       }
     ]
   },
@@ -70,12 +70,12 @@
       {
         "kana": "と",
         "text": "と",
-        "audio": "audio/kana/u3068.mp3"
+        "audio": "audio/kana/cosyvoice-u3068.mp3"
       },
       {
         "kana": "ど",
         "text": "ど",
-        "audio": "audio/kana/u3069.mp3"
+        "audio": "audio/kana/cosyvoice-u3069.mp3"
       }
     ]
   },
@@ -86,12 +86,12 @@
       {
         "kana": "おばさん",
         "text": "おばさん",
-        "audio": "audio/kana/kd.vowel_length.01.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.01.1.mp3"
       },
       {
         "kana": "おばあさん",
         "text": "おばあさん",
-        "audio": "audio/kana/kd.vowel_length.01.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.01.2.mp3"
       }
     ]
   },
@@ -102,12 +102,12 @@
       {
         "kana": "おじさん",
         "text": "おじさん",
-        "audio": "audio/kana/kd.vowel_length.02.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.02.1.mp3"
       },
       {
         "kana": "おじいさん",
         "text": "おじいさん",
-        "audio": "audio/kana/kd.vowel_length.02.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.02.2.mp3"
       }
     ]
   },
@@ -118,12 +118,12 @@
       {
         "kana": "ゆき",
         "text": "雪",
-        "audio": "audio/kana/kd.vowel_length.03.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.03.1.mp3"
       },
       {
         "kana": "ゆうき",
         "text": "勇気",
-        "audio": "audio/kana/kd.vowel_length.03.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.03.2.mp3"
       }
     ]
   },
@@ -134,12 +134,12 @@
       {
         "kana": "そこ",
         "text": "そこ",
-        "audio": "audio/kana/kd.vowel_length.04.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.04.1.mp3"
       },
       {
         "kana": "そうこ",
         "text": "倉庫",
-        "audio": "audio/kana/kd.vowel_length.04.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.04.2.mp3"
       }
     ]
   },
@@ -150,12 +150,12 @@
       {
         "kana": "とり",
         "text": "鳥",
-        "audio": "audio/kana/kd.vowel_length.05.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.05.1.mp3"
       },
       {
         "kana": "とおり",
         "text": "通り",
-        "audio": "audio/kana/kd.vowel_length.05.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.vowel_length.05.2.mp3"
       }
     ]
   },
@@ -166,12 +166,12 @@
       {
         "kana": "さか",
         "text": "坂",
-        "audio": "audio/kana/kd.gemination.01.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.01.1.mp3"
       },
       {
         "kana": "さっか",
         "text": "作家",
-        "audio": "audio/kana/kd.gemination.01.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.01.2.mp3"
       }
     ]
   },
@@ -182,12 +182,12 @@
       {
         "kana": "おと",
         "text": "音",
-        "audio": "audio/kana/kd.gemination.02.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.02.1.mp3"
       },
       {
         "kana": "おっと",
         "text": "夫",
-        "audio": "audio/kana/kd.gemination.02.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.02.2.mp3"
       }
     ]
   },
@@ -198,12 +198,12 @@
       {
         "kana": "さき",
         "text": "先",
-        "audio": "audio/kana/kd.gemination.03.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.03.1.mp3"
       },
       {
         "kana": "さっき",
         "text": "さっき",
-        "audio": "audio/kana/kd.gemination.03.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.03.2.mp3"
       }
     ]
   },
@@ -214,12 +214,12 @@
       {
         "kana": "きて",
         "text": "着て",
-        "audio": "audio/kana/kd.gemination.04.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.04.1.mp3"
       },
       {
         "kana": "きって",
         "text": "切手",
-        "audio": "audio/kana/kd.gemination.04.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.04.2.mp3"
       }
     ]
   },
@@ -230,12 +230,12 @@
       {
         "kana": "いか",
         "text": "イカ",
-        "audio": "audio/kana/kd.gemination.05.1.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.05.1.mp3"
       },
       {
         "kana": "いっか",
         "text": "一家",
-        "audio": "audio/kana/kd.gemination.05.2.mp3"
+        "audio": "audio/kana/cosyvoice-kd.gemination.05.2.mp3"
       }
     ]
   }

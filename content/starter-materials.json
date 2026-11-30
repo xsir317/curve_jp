@@ -1,6 +1,7 @@
 [
   {
     "id": "s.starter.01.a",
+    "audio": "audio/n5/s.starter.01.a.mp3",
     "kind": "sentence",
     "text": "それは水ですか。",
     "reading": "それはみずですか。",
@@ -12,6 +13,7 @@
   },
   {
     "id": "s.starter.01.b",
+    "audio": "audio/n5/s.starter.01.b.mp3",
     "kind": "sentence",
     "text": "これはお茶です。",
     "reading": "これはおちゃです。",
@@ -23,6 +25,7 @@
   },
   {
     "id": "s.starter.01.practice",
+    "audio": "audio/n5/s.starter.01.practice.mp3",
     "kind": "sentence",
     "text": "それはお茶ですか。",
     "reading": "それはおちゃですか。",
@@ -34,6 +37,7 @@
   },
   {
     "id": "s.starter.02.a",
+    "audio": "audio/n5/s.starter.02.a.mp3",
     "kind": "sentence",
     "text": "部屋に本がありますか。",
     "reading": "へやにほんがありますか。",
@@ -45,6 +49,7 @@
   },
   {
     "id": "s.starter.02.practice",
+    "audio": "audio/n5/s.starter.02.practice.mp3",
     "kind": "sentence",
     "text": "部屋に水があります。",
     "reading": "へやにみずがあります。",
@@ -56,6 +61,7 @@
   },
   {
     "id": "s.starter.03.a",
+    "audio": "audio/n5/s.starter.03.a.mp3",
     "kind": "sentence",
     "text": "朝はお茶を飲みますか。",
     "reading": "あさはおちゃをのみますか。",
@@ -67,6 +73,7 @@
   },
   {
     "id": "s.starter.03.b",
+    "audio": "audio/n5/s.starter.03.b.mp3",
     "kind": "sentence",
     "text": "朝は水を飲みます。",
     "reading": "あさはみずをのみます。",
@@ -78,6 +85,7 @@
   },
   {
     "id": "s.starter.03.practice",
+    "audio": "audio/n5/s.starter.03.practice.mp3",
     "kind": "sentence",
     "text": "朝はお茶を飲みます。",
     "reading": "あさはおちゃをのみます。",

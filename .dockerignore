@@ -6,6 +6,7 @@
 **/.env.*
 **/node_modules
 .next
+.local
 .release
 next-env.d.ts
 **/*.tsbuildinfo

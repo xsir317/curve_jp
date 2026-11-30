@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import type { KanaReadingFocus, StudyFeedback } from "../app/study-types.ts";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
 import type { KnowledgePoint } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
@@ -27,7 +28,28 @@ type Session = {
   cursor: number;
 };
 type SessionRow = Omit<Session, "steps"> & { steps_json: string };
-type Feedback = { correct: boolean; answer: string; hint?: string; audio?: string };
+type KanaParticleNote = Pick<KanaReadingFocus, "particleReading" | "role" | "word" | "reminder"> & {
+  exampleId: string;
+  exampleReading: string;
+};
+
+const kanaParticleNotes: ReadonlyMap<string, KanaParticleNote> = new Map([
+  ["は", {
+    particleReading: "wa",
+    role: "助词「は」提示话题，相当于「说到……」。",
+    word: { kana: "はな", romaji: "hana", meaning: "花" },
+    exampleId: "s.n5.w.001",
+    exampleReading: "watashi wa gakusei desu",
+    reminder: "「こんにちは」「こんばんは」结尾的「は」也读 wa。",
+  }],
+  ["へ", {
+    particleReading: "e",
+    role: "助词「へ」表示移动的方向，相当于「朝……」。",
+    word: { kana: "へや", romaji: "heya", meaning: "房间" },
+    exampleId: "s.n5.w.005",
+    exampleReading: "tomodachi to gakkou e ikimasu",
+  }],
+]);
 
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
@@ -127,6 +149,30 @@ export class LearningCycle {
     };
   }
 
+  #particleMaterial(note: KanaParticleNote) {
+    return this.#catalog.materials.find(({ id }) => id === note.exampleId);
+  }
+
+  #readingFocus(kana: Kana, learnQuestionId?: string): KanaReadingFocus | undefined {
+    const note = kanaParticleNotes.get(kana.form);
+    if (!note) return undefined;
+    const material = this.#particleMaterial(note);
+    return {
+      kana: kana.form,
+      isolatedReading: kana.reading,
+      particleReading: note.particleReading,
+      role: note.role,
+      word: note.word,
+      reminder: note.reminder,
+      example: material && {
+        kana: material.reading,
+        romaji: note.exampleReading,
+        meaning: material.zh,
+        audio: material.audio && learnQuestionId ? `/api/study/audio/${learnQuestionId}?example=particle` : undefined,
+      },
+    };
+  }
+
   #publicQuestion(step: Step) {
     const kana = step.item ? this.#byId.get(step.item) : undefined;
     const prompt = ["learn", "read", "word", "exit"].includes(step.kind) ? step.kana : undefined;
@@ -136,6 +182,7 @@ export class LearningCycle {
       reading: step.kind === "learn" ? kana?.reading : undefined,
       origin: step.kind === "learn" ? kana?.origin : undefined,
       hint: step.kind === "learn" ? kana?.hint : undefined,
+      readingFocus: step.kind === "learn" && kana ? this.#readingFocus(kana, step.id) : undefined,
     };
   }
 
@@ -265,7 +312,7 @@ export class LearningCycle {
         "SELECT feedback_json FROM learning_answers WHERE user_id = ? AND question_id = ?",
       ).get(user, questionId) as { feedback_json: string | null } | undefined;
       if (previous) return {
-        state: this.view(user, minutes), feedback: previous.feedback_json ? JSON.parse(previous.feedback_json) as Feedback : null,
+        state: this.view(user, minutes), feedback: previous.feedback_json ? JSON.parse(previous.feedback_json) as StudyFeedback : null,
       };
 
       const now = this.#clock();
@@ -279,6 +326,7 @@ export class LearningCycle {
       const feedback = graded ? {
         correct, answer: step.kind === "read" ? record?.reading ?? step.kana : step.kana,
         hint: !correct ? record?.hint : undefined, audio: audioUrl(step),
+        readingFocus: !correct && record ? this.#readingFocus(record) : undefined,
       } : null;
       const evidence = step.item && (step.kind === "read" || step.kind === "listen") ? EventSchema.parse({
         user, item: step.item, dim: step.kind === "read" ? "认读" : "听辨",
@@ -303,10 +351,14 @@ export class LearningCycle {
     });
   }
 
-  audioFile(user: string, questionId: string) {
+  audioFile(user: string, questionId: string, example?: "particle") {
     const session = this.#session(user, studyDay(this.#clock()));
     const index = session?.steps.findIndex(({ id }) => id === questionId) ?? -1;
-    return session && index >= 0 && index <= session.cursor ? session.steps[index].asset ?? null : null;
+    if (!session || index < 0 || index > session.cursor) return null;
+    const step = session.steps[index];
+    if (example !== "particle") return step.asset ?? null;
+    const note = step.kind === "learn" ? kanaParticleNotes.get(step.kana) : undefined;
+    return note ? this.#particleMaterial(note)?.audio ?? null : null;
   }
 }
 

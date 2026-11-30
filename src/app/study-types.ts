@@ -9,6 +9,16 @@ export type Account = {
   profile: Profile | null;
 };
 
+export type KanaReadingFocus = {
+  kana: string;
+  isolatedReading: string;
+  particleReading: string;
+  role: string;
+  word: { kana: string; romaji: string; meaning: string };
+  example?: { kana: string; romaji: string; meaning: string; audio?: string };
+  reminder?: string;
+};
+
 export type Question = {
   id: string;
   kind: "learn" | "read" | "listen" | "contrast" | "word" | "exit";
@@ -18,6 +28,7 @@ export type Question = {
   options?: string[];
   origin?: string;
   hint?: string;
+  readingFocus?: KanaReadingFocus;
 };
 
 export type StudyState = {
@@ -44,6 +55,7 @@ export type StudyFeedback = {
   answer: string;
   hint?: string;
   audio?: string;
+  readingFocus?: KanaReadingFocus;
 };
 
 export type StudyResult = { state: StudyState; feedback: StudyFeedback | null };

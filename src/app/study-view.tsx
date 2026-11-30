@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
 import { requestApi } from "./study-types.ts";
-import type { Question, StudyFeedback, StudyResult, StudyState } from "./study-types.ts";
+import type { KanaReadingFocus, Question, StudyFeedback, StudyResult, StudyState } from "./study-types.ts";
 
 const QUESTION_LABELS: Record<Question["kind"], string> = {
   learn: "新学",
@@ -14,7 +15,12 @@ const QUESTION_LABELS: Record<Question["kind"], string> = {
   exit: "平假名出口测试",
 };
 
-function AudioControls({ src, autoPlay = false }: { src: string; autoPlay?: boolean }) {
+function AudioControls({ src, autoPlay = false, label = "播放", activeAudio }: {
+  src: string;
+  autoPlay?: boolean;
+  label?: string;
+  activeAudio?: RefObject<HTMLAudioElement | null>;
+}) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const attempt = useRef(0);
   const [message, setMessage] = useState("");
@@ -25,17 +31,21 @@ function AudioControls({ src, autoPlay = false }: { src: string; autoPlay?: bool
     const currentAttempt = ++attempt.current;
     setMessage("");
     try {
+      if (activeAudio) {
+        if (activeAudio.current !== audio) activeAudio.current?.pause();
+        activeAudio.current = audio;
+      }
       audio.pause();
       audio.currentTime = 0;
       audio.playbackRate = rate;
       await audio.play();
     } catch (error) {
-      if (currentAttempt !== attempt.current) return;
+      if (currentAttempt !== attempt.current || (activeAudio && activeAudio.current !== audio)) return;
       setMessage(error instanceof DOMException && error.name === "NotAllowedError"
         ? "请点播放来听录音。"
         : "这段音频暂时无法播放，请再试一次。");
     }
-  }, []);
+  }, [activeAudio]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -43,21 +53,22 @@ function AudioControls({ src, autoPlay = false }: { src: string; autoPlay?: bool
     return () => {
       attempt.current++;
       audio?.pause();
+      if (activeAudio && activeAudio.current === audio) activeAudio.current = null;
     };
-  }, [autoPlay, play, src]);
+  }, [activeAudio, autoPlay, play, src]);
 
   return (
     <div className="audio-controls">
       <audio ref={audioRef} src={src} preload="auto" onError={() => setMessage("这段音频暂时无法加载。")} />
-      <button className="button borderless" type="button" onClick={() => void play(1)}>{autoPlay ? "再听一次" : "播放"}</button>
-      <button className="button" type="button" onClick={() => void play(0.75)}>慢速</button>
+      <button className="button borderless" type="button" onClick={() => void play(1)}>{autoPlay ? "再听一次" : label}</button>
+      <button className="button" type="button" aria-label={`慢速${label}`} onClick={() => void play(0.75)}>慢速</button>
       {message && <p className="audio-caption muted" role="status">{message}</p>}
     </div>
   );
 }
 
-function AnswerForm({ listening, busy, onAnswer }: {
-  listening: boolean;
+function AnswerForm({ instruction, busy, onAnswer }: {
+  instruction: string;
   busy: boolean;
   onAnswer: (answer?: string) => void;
 }) {
@@ -75,7 +86,6 @@ function AnswerForm({ listening, busy, onAnswer }: {
     });
   }, [onAnswer]);
 
-  const instruction = listening ? "键入听到的假名" : "键入读音";
   return (
     <form className="answer-form" ref={form} onSubmit={(event) => event.preventDefault()}>
       <label className="question-prompt" htmlFor="lesson-answer">{instruction}</label>
@@ -126,6 +136,33 @@ function AnswerDifference({ value, comparedWith }: { value: string; comparedWith
   );
 }
 
+function ReadingFocusPanel({ focus, activeAudio }: { focus: KanaReadingFocus; activeAudio?: RefObject<HTMLAudioElement | null> }) {
+  const { word, example } = focus;
+  return (
+    <section className="panel stack" aria-label={`「${focus.kana}」的重点读音`}>
+      <h2>重点读音</h2>
+      <dl className="origin-details">
+        <div>
+          <dt>单独读</dt>
+          <dd><strong>{focus.isolatedReading}</strong>。例如 <span lang="ja">{word.kana}</span>（{word.romaji}，{word.meaning}）。</dd>
+        </div>
+        <div>
+          <dt>作助词</dt>
+          <dd><strong>{focus.particleReading}</strong>。{focus.role}</dd>
+        </div>
+        {example && (
+          <div>
+            <dt>例句</dt>
+            <dd><span lang="ja">{example.kana}</span><br />{example.romaji}<br />{example.meaning}</dd>
+          </div>
+        )}
+      </dl>
+      {example?.audio && <AudioControls src={example.audio} label="播放例句" activeAudio={activeAudio} />}
+      {focus.reminder && <p>{focus.reminder}</p>}
+    </section>
+  );
+}
+
 function FeedbackPanel({ feedback, raw, onContinue }: {
   feedback: StudyFeedback;
   raw?: string;
@@ -147,7 +184,8 @@ function FeedbackPanel({ feedback, raw, onContinue }: {
             : <span lang="ja">{feedback.answer}</span>}</dd>
         </div>
       </dl>
-      {feedback.hint && !feedback.correct && <p>{feedback.hint}</p>}
+      {feedback.readingFocus && <ReadingFocusPanel focus={feedback.readingFocus} />}
+      {feedback.hint && !feedback.correct && !feedback.readingFocus && <p>{feedback.hint}</p>}
       {!feedback.correct && feedback.audio && <AudioControls src={feedback.audio} autoPlay />}
       {!feedback.correct && <button className="button primary full" type="button" onClick={onContinue}>继续</button>}
     </section>
@@ -159,15 +197,18 @@ function LearnCard({ question, busy, onNext }: {
   busy: boolean;
   onNext: () => void;
 }) {
+  const activeAudio = useRef<HTMLAudioElement>(null);
+  const hint = question.readingFocus ? undefined : question.hint;
   return (
     <>
       <p className="study-glyph" lang="ja">{question.prompt}</p>
       {question.reading && <p className="kana-reading">{question.reading}</p>}
-      {question.audio && <AudioControls src={question.audio} />}
-      {(question.origin || question.hint) && (
+      {question.audio && <AudioControls src={question.audio} activeAudio={activeAudio} />}
+      {question.readingFocus && <ReadingFocusPanel focus={question.readingFocus} activeAudio={activeAudio} />}
+      {(question.origin || hint) && (
         <dl className="panel origin-details">
           {question.origin && <div><dt>字源</dt><dd>{question.origin}</dd></div>}
-          {question.hint && <div><dt>发音提示</dt><dd>{question.hint}</dd></div>}
+          {hint && <div><dt>发音提示</dt><dd>{hint}</dd></div>}
         </dl>
       )}
       {question.audio && <p className="muted">听一遍，再跟读两遍。</p>}
@@ -201,12 +242,13 @@ function QuestionBody({ question, busy, onAnswer }: {
     );
   }
   const listening = question.kind === "listen";
+  const instruction = listening ? "键入听到的假名" : question.kind === "read" ? "键入这个假名单独读时的读音" : "键入读音";
   return (
     <>
       {listening
         ? question.audio && <AudioControls src={question.audio} autoPlay />
         : <p className={`study-glyph${question.kind === "read" ? "" : " word"}`} lang="ja">{question.prompt}</p>}
-      <AnswerForm listening={listening} busy={busy} onAnswer={onAnswer} />
+      <AnswerForm instruction={instruction} busy={busy} onAnswer={onAnswer} />
     </>
   );
 }

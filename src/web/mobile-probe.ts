@@ -30,8 +30,8 @@ export function createMobileProbeServer() {
     ["/mobile.js", { body: browserScript("./mobile-probe/client.ts"), type: javascript }],
     ["/japanese-input.js", { body: browserScript("./japanese-input.ts"), type: javascript }],
     ["/vendor/wanakana.js", { body: readFileSync(join(wanakanaRoot, "esm/index.js")), type: javascript }],
-    ["/audio/short.mp3", { body: readAsset("../../content/audio/kana/kd.vowel_length.01.1.mp3"), type: audio }],
-    ["/audio/long.mp3", { body: readAsset("../../content/audio/kana/kd.vowel_length.01.2.mp3"), type: audio }],
+    ["/audio/short.mp3", { body: readAsset("../../content/audio/kana/cosyvoice-kd.vowel_length.01.1.mp3"), type: audio }],
+    ["/audio/long.mp3", { body: readAsset("../../content/audio/kana/cosyvoice-kd.vowel_length.01.2.mp3"), type: audio }],
   ]);
 
   return createServer((request, response) => {

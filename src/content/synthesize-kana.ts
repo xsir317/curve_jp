@@ -36,7 +36,8 @@ function expectedPhones(kana: string): string[] {
 const stage = mkdtempSync(join(tmpdir(), "curve-kana-audio-"));
 const generated = new Map<string, string[]>();
 
-function synthesize(text: string, kana: string, audio: string | undefined) {
+function synthesize(text: string, kana: string, selectedAudio: string | undefined) {
+  const audio = selectedAudio?.replace(/^audio\/kana\/cosyvoice-/, "audio/kana/");
   assert.ok(audio && /^audio\/kana\/[a-z0-9._-]+\.mp3$/.test(audio), `缺少音频文件名 ${kana}`);
   const expected = expectedPhones(kana);
   const prior = generated.get(audio);
