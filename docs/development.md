@@ -20,6 +20,17 @@ docker compose run --rm -e NEXT_TELEMETRY_DISABLED=1 tools npm run build
 
 `content:check` 校验文件结构、唯一标识和跨文件引用，并输出实际条数与待审核条数。退出码 `0` 表示结构和引用通过。内容检查可离线运行，无需 API 密钥。
 
+### N5 分词报告
+
+安装锁定的开发依赖后，可在本地对现有 N5 样例生成分词报告。
+
+```powershell
+docker compose run --rm -T tools npm run content:segment
+docker compose run --rm -T tools npm run --silent content:segment -- --json
+```
+
+简报列出词形收录、读法候选、词表未收录和分词未知的计数。JSON 按语料给出分词、原形、从 1 开始的位置、候选词形与知识点 ID，以及未找到候选的人工词汇标注。命令只读，成功生成报告即以 `0` 退出，待复核项随结果输出。样例结果和适用范围见 [N5 分词实测](content.md#n5-分词实测)。
+
 ## 启动学习应用
 
 先按前文安装锁定依赖，再启动网页和生成单次邀请码。

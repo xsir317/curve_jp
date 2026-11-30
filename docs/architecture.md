@@ -294,7 +294,7 @@ TypeScript 定义和校验位于 [src/domain/learner.ts](../src/domain/learner.t
 | 用户账号 | MVP 用邀请码加会话,正式上线前再换 | 【已定】 |
 | 部署 | MVP 使用 `curve.pbpacer.com`，在共享主机上使用独立 Compose 项目、数据卷和 Caddy 站点 | 【已定】 |
 | LLM 提供方 | DeepSeek 或通义千问,二者的日语质量在生成实验里对比后确定;调用封装一层,便于更换 | 【已定候选】 |
-| 日语分词 | 先测 kuromoji;不够用再单独起 Python 分词服务(Sudachi 或 MeCab+UniDic) | 【待实测】 |
+| 日语分词 | Kuromoji 已完成[首轮 N5 词形实测](content.md#n5-分词实测)，目前用于本地人工复核。根据独立语料和语法校验结果，再决定是否比较 Sudachi 或 MeCab+UniDic | 【待定】 |
 | 语音合成 | 候选为云厂商日语合成和 VOICEVOX。Open JTalk 已用于首批[平假名试验音频](content.md)，本地可程序化调用。正式选型仍需实测音调准确性并核对商用条款 | 【待实测】 |
 
 标注分两步 **【已定】**:分词器只能给出词的原形,分不出义项,也认不出语法点。
