@@ -9,12 +9,22 @@
 3. 记录 Git 提交、镜像标签和可用的 OCI 摘要、内容批次及配置或数据库结构变更。若有 SQLite 结构变更，先在副本上演练升级与回退，确认新版本写入后上一版能否继续读写。只发布教学内容时按[内容发布](content.md#内容批次与发布)准备。
 4. 固定 MP3 在开发环境离线合成，音频和引用一起打包。把人工通过状态和本次开放范围写进发布记录。生产默认 `CURVE_CONTENT_SCOPE=published`，平假名和五十音图沿用首发的录音。经发起人确认可开放当前内容时，使用 `CURVE_CONTENT_SCOPE=trial`，并在候选环境验证课程入口、假名单音和 `/audio/` 直链。待复核内容随邀请试用开放时，在清单中保留待复核状态。[人工复核清单](content-review.md)
 
-在 Windows 开发机的仓库根目录构建。构建前确认工作区对应待发布提交且干净。
+功能发布时比对现网和候选的课程、音频地址。若要保留现网已开放的内容，用保留该批素材、隔离新增待审素材的候选版本演练。`published` 对应首发批次，`trial` 对应整个候选镜像里的试用内容。
+
+在 Windows 开发机的仓库根目录构建。从已验收的提交导出临时上下文，构建只读取该提交中的文件。以下命令使用本项目忽略的 `.release` 目录。
 
 ```powershell
-$revision = git rev-parse --short=12 HEAD
-$image = "curve-web:$revision"
-docker build --platform linux/amd64 --tag $image .
+$revision = git rev-parse HEAD
+$short = $revision.Substring(0, 12)
+$image = "curve-web:$short"
+$context = ".release/source-$short"
+New-Item -ItemType Directory -Force -Path .release | Out-Null
+New-Item -ItemType Directory -Path $context -ErrorAction Stop | Out-Null
+git archive --format=tar --output="$context.tar" $revision
+if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
+tar.exe -xf "$context.tar" -C $context
+if ($LASTEXITCODE -ne 0) { throw "tar extraction failed" }
+docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision" --tag $image $context
 ```
 
 ## 传输镜像
@@ -42,4 +52,4 @@ docker build --platform linux/amd64 --tag $image .
 3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
 4. 发生回归且数据库与旧版兼容时，恢复上一版的发布参数及对应 Compose 文件，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
 
-每次保留实际传输方式、体积、耗时、验收项和回退结果。经过几次真实发布后再用这些记录整理发布 skill。
+每次保留实际传输方式、体积、耗时、验收项和回退结果。[最近一次实测](operations.md#2026-12-01-邀请试用更新)已用于整理 `$curve-release` skill。

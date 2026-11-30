@@ -126,7 +126,7 @@ journalctl -u caddy -n 50 --no-pager
 
 ## Curve
 
-Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) 上线。首发于 2026-11-30 21:59（北京时间），应用镜像为 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
+Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) 上线。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
 
 | 项目 | 线上配置 |
 | --- | --- |
@@ -140,6 +140,15 @@ Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) �
 新增 Curve 站点前验证了完整 Caddy 配置。重载前等待既有 HTTPS 和上游连接释放。切换前后 PB Pacer、Suica 首页均为 `200`，其余探测响应、Caddy 主进程、既有站点配置和既有容器标识与基线一致。
 
 公网验收通过 HTTP 到 HTTPS 的 `308` 跳转、TLS 证书校验和静态资源加载。专用验收账号覆盖单次邀请码、HTTPS 会话 Cookie、学习引导、认读判分、MP3 分段播放、恢复听辨断点和注销。PB Pacer 与 Suica 首页也通过了公网复查。
+
+### 2026-12-01 邀请试用更新
+
+北京时间 06:53 部署 Git 提交 `f4613d1e7d88`，生产镜像为 `curve-web:f4613d1e7d88`，OCI manifest 为 `sha256:45a284dc03d4ea8d732ccba5aa41bc074b4c06567953b68cd8558ce84b11f003`。本次按发起人确认使用 `CURVE_CONTENT_SCOPE=trial`。五十音图、修订音频、学习进度和首批三节起步课随邀请试用开放。音频和文本的人工状态仍按[复核清单](content-review.md)记录。
+
+- 从干净 Git 导出构建的 `linux/amd64` 镜像通过本地回归，76 项测试通过。隔离环境实测旧账号与听辨断点升级后可继续，新版写入的课次回退后仍可播放、作答，再升级后可读回两版记录。
+- 通过已核验主机密钥的 SCP 传输压缩归档，实际传输 328,041,862 字节，耗时 487 秒。两端归档 SHA-256 为 `f92e110e4ce1d2d2e12dc388a112a0630483300c4c5dd2fdc113c1f9c9a2b8eb`。
+- 切换前生成快照 `/opt/curve/backups/curve-20261201T065308+0800-JgJ2nwrj.sqlite`，SHA-256 为 `d6b7c4696aed8c27e9a22050b3d6f49d4fcca287c97a18447a3b369badd09c8d`。上一版发布参数和 Compose 保存在 `/opt/curve/rollbacks/20261201T065248-f4613d1e7d88.NRpXhSbB`。只重建 Curve 的 `web`，保留同一数据库路径、卷和回环端口。发起切换至健康和服务器侧验收用时 6 秒。
+- 公网验收覆盖 HTTPS 跳转和会话、邀请码注册、作答续学、365 天活动、起步课与报错的访问条件，以及修订版「へ」MP3 的完整字节和分段请求。PB Pacer 与 Suica 的探测结果和容器标识与切换前一致，Caddy 进程和配置哈希一致。生产保留新版本，回退在隔离环境演练。
 
 ### 生产包与演练
 
