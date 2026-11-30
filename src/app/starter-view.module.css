@@ -124,3 +124,32 @@ ul.examples {
   font-size: clamp(1.15rem, 4vw, 1.3rem);
   font-weight: 600;
 }
+
+.contentIssue {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+
+.contentIssue summary {
+  min-height: 2.75rem;
+  padding-block: 0.7rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.contentIssue :is(select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.contentIssue textarea {
+  resize: vertical;
+}

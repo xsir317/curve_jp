@@ -147,6 +147,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
       assert.ok(typeof savedStepsJson === "string");
       const savedSteps = JSON.parse(savedStepsJson);
       savedSteps[0].asset = legacyAsset;
+      delete savedSteps[0].trialAsset;
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(savedSteps), user);
       const resumed = new LearningCycle(database, singleKanaCatalog, clock);
       assert.deepEqual(resumed.view(user, 1).lesson?.question, learn);
@@ -179,6 +180,46 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
     } finally {
       database.close();
     }
+  }
+});
+
+test("平假名课保存首发版本可播放的路径，发布范围可以切回已发布内容", () => {
+  const database = new DatabaseSync(":memory:");
+  const previousScope = process.env.CURVE_CONTENT_SCOPE;
+  try {
+    process.env.CURVE_CONTENT_SCOPE = "trial";
+    const catalog = loadContent();
+    const learner = new LearningCycle(database, {
+      ...catalog,
+      knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id === "k.は"),
+    });
+    const user = "release-audio-compatibility";
+    const initial = learner.start(user, 1);
+    assert.ok(initial.lesson?.question);
+    const question = initial.lesson.question;
+    const persisted = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user);
+    assert.ok(typeof persisted?.steps_json === "string");
+    const [step] = JSON.parse(persisted.steps_json);
+    assert.equal(step.asset, "audio/kana/u306f.mp3");
+    assert.equal(learner.audioFile(user, question.id), "audio/kana/cosyvoice-u306f.mp3");
+    assert.ok(learner.audioFile(user, question.id, "particle"));
+    assert.equal(initial.starterEnabled, true);
+
+    process.env.CURVE_CONTENT_SCOPE = "published";
+    const released = learner.view(user, 1);
+    assert.equal(released.starterEnabled, false);
+    assert.equal(released.lesson?.question?.readingFocus, undefined);
+    assert.equal(learner.audioFile(user, question.id), "audio/kana/u306f.mp3");
+    assert.equal(learner.audioFile(user, question.id, "particle"), null);
+
+    const steps = JSON.parse(persisted.steps_json);
+    steps[0].asset = "audio/kana/unpublished-clip.mp3";
+    database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
+    assert.equal(learner.audioFile(user, question.id), null);
+  } finally {
+    if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
+    else process.env.CURVE_CONTENT_SCOPE = previousScope;
+    database.close();
   }
 });
 

@@ -173,7 +173,7 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 ```bash
 export DOCKER_HOST=unix:///var/run/docker.sock
-unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH
+unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH CURVE_CONTENT_SCOPE
 compose=(docker compose -p curve-production --project-directory /opt/curve
   --env-file /opt/curve/release.env -f /opt/curve/compose.production.yaml)
 "${compose[@]}" ps web

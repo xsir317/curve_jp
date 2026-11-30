@@ -18,9 +18,11 @@
 
 ## 五十音图
 
-独立查阅页位于 `/kana`，按清音、浊音、半浊音和拨音展示 71 组假名。每格对照平假名、片假名、各自的字源和罗马字读音。点击假名播放本项目使用阿里云生成的单音，两种写法共用对应的 MP3。「打印 A4」将整张表排在一页横向纸面上。[假名数据](../content/kana.json) · [音频来源](../content/audio/kana/NOTICE.md)
+独立查阅页位于 `/kana`，按清音、浊音、半浊音和拨音展示 71 组假名。每格对照平假名、片假名、各自的字源和罗马字读音，两种写法共用对应的 MP3。试听范围使用本项目以阿里云生成的单音，沿用已上线素材的范围使用首发同款 Open JTalk 单音。「打印 A4」将整张表排在一页横向纸面上。[假名数据](../content/kana.json) · [音频来源](../content/audio/kana/NOTICE.md)
 
 ## 例句与验证
+
+[人工复核与试听清单](content-review.md)列出待审条数、试听时长、优先范围和手机实机检查。
 
 - N5 词汇与语法样例中，已编写 83 条日语例句和 71 份中文讲解。例句配假名、译文和人工知识点标注。词汇与语法可以引用同一句，编号可因合并而不连续。语法按入门用途选取，粒度按用法拆分。[东京外国语大学格助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/053.html) · [副助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/095.html) · [礼貌体](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/091.html) · [《いろどり》入门第 18 课](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L18.pdf)
 - [本地内容检查](development.md#安装与校验)验证 JSON 结构、重复标识和跨文件引用。例句已配音并完成首轮分词检查，均保留 `draft` 供上线前复核。

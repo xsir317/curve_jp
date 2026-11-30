@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { loadContent } from "../../content/load.ts";
+import { releasedKanaAudioPath } from "../../content/release-scope.ts";
 import { buildKanaChart } from "./chart-data.ts";
 import { KanaChart } from "./kana-chart.tsx";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "日语五十音图 · Curve",
@@ -9,5 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function KanaChartPage() {
-  return <KanaChart {...buildKanaChart(loadContent().knowledgePoints)} />;
+  const knowledgePoints = loadContent().knowledgePoints.map((item) =>
+    item.type === "kana" && item.audio ? { ...item, audio: releasedKanaAudioPath(item.audio) } : item);
+  return <KanaChart {...buildKanaChart(knowledgePoints)} />;
 }

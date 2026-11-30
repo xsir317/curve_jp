@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { KanaReadingFocus, StudyFeedback } from "../app/study-types.ts";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
+import { isLegacyKanaAudioFilename, legacyKanaAudioPath, trialContentEnabled } from "../content/release-scope.ts";
 import type { KnowledgePoint } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
@@ -18,6 +19,7 @@ type Step = {
   kana: string;
   item?: string;
   asset?: string;
+  trialAsset?: string;
   options?: string[];
   due?: boolean;
   retry?: boolean;
@@ -55,6 +57,12 @@ const kanaParticleNotes: ReadonlyMap<string, KanaParticleNote> = new Map([
 
 function audioUrl(step: Step) {
   return step.asset ? `/api/study/audio/${step.id}` : undefined;
+}
+
+function kanaStepAudio(trialPath: string | undefined): Pick<Step, "asset" | "trialAsset"> {
+  if (!trialPath) return {};
+  const asset = legacyKanaAudioPath(trialPath);
+  return asset === trialPath ? { asset } : { asset, trialAsset: trialPath };
 }
 
 export class StudyError extends Error {}
@@ -162,6 +170,7 @@ export class LearningCycle {
   }
 
   #readingFocus(kana: Kana, learnQuestionId?: string): KanaReadingFocus | undefined {
+    if (!trialContentEnabled()) return undefined;
     const note = kanaParticleNotes.get(kana.form);
     if (!note) return undefined;
     const material = this.#particleMaterial(note);
@@ -228,6 +237,7 @@ export class LearningCycle {
     `).get(user) as { id: string } | undefined;
     return {
       day, dailyCompleted, exitResult: latestExit ? this.#exitResult(latestExit.id) : null,
+      starterEnabled: trialContentEnabled(),
       due: mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
       newItems: dailyCompleted ? 0 : session?.day === day && session.mode === "daily"
         ? session.steps.filter(({ kind }) => kind === "learn").length
@@ -259,7 +269,7 @@ export class LearningCycle {
       const item = this.#byId.get(entry.item);
       if (!item) throw new Error(`缺少假名知识点 ${entry.item}`);
       return {
-        id: randomUUID(), item: item.id, kana: item.form, asset: item.audio,
+        id: randomUUID(), item: item.id, kana: item.form, ...kanaStepAudio(item.audio),
         kind: entry.kind === "learn" ? "learn" : entry.dim === "认读" ? "read" : "listen", due: entry.kind === "review",
       };
     });
@@ -277,7 +287,7 @@ export class LearningCycle {
     if (contrast.length && minutes * 60 - plan.estimatedSeconds >= 24) {
       const { options } = contrast[randomInt(contrast.length)];
       const target = options[randomInt(options.length)];
-      steps.push({ id: randomUUID(), kind: "contrast", kana: target.kana, asset: target.audio, options: options.map(({ kana }) => kana) });
+      steps.push({ id: randomUUID(), kind: "contrast", kana: target.kana, ...kanaStepAudio(target.audio), options: options.map(({ kana }) => kana) });
     }
     return steps;
   }
@@ -364,7 +374,13 @@ export class LearningCycle {
     const index = session?.steps.findIndex(({ id }) => id === questionId) ?? -1;
     if (!session || index < 0 || index > session.cursor) return null;
     const step = session.steps[index];
-    if (example !== "particle") return step.asset ?? null;
+    if (example !== "particle") {
+      if (trialContentEnabled()) return step.trialAsset ?? step.asset ?? null;
+      const legacy = step.asset && legacyKanaAudioPath(step.asset);
+      const prefix = "audio/kana/";
+      return legacy?.startsWith(prefix) && isLegacyKanaAudioFilename(legacy.slice(prefix.length)) ? legacy : null;
+    }
+    if (!trialContentEnabled()) return null;
     const note = step.kind === "learn" ? kanaParticleNotes.get(step.kana) : undefined;
     return note ? this.#particleMaterial(note)?.audio ?? null : null;
   }

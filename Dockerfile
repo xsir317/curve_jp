@@ -21,7 +21,8 @@ FROM base AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     CURVE_DB_PATH=/app-data/curve.sqlite \
-    CURVE_SECURE_COOKIES=1
+    CURVE_SECURE_COOKIES=1 \
+    CURVE_CONTENT_SCOPE=published
 RUN install -d -m 0750 -o node -g node /app-data
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/package.json /app/next.config.mjs ./

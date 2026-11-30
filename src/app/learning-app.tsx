@@ -142,6 +142,7 @@ function Today({ study, minutes, busy, onStart }: {
   study: StudyState; minutes: number; busy: boolean; onStart: (exit: boolean) => void;
 }) {
   const { due, newItems, lesson, progress, dailyCompleted } = study;
+  const showStarter = study.starterEnabled && progress.exitPassed;
   const active = lesson?.question != null;
   const canBegin = active || due > 0 || (!dailyCompleted && newItems > 0);
   const startLabel = active ? (lesson.mode === "exit" ? "继续出口测试" : "继续学习")
@@ -155,7 +156,7 @@ function Today({ study, minutes, busy, onStart }: {
           ? "已通过平假名出口测试"
           : `平假名 · 已认识 ${progress.recognition} / ${progress.total}`}</p>
       </header>
-      {progress.exitPassed && (
+      {showStarter && (
         <section className="panel learning-overview starter-entry" aria-labelledby="starter-entry-heading">
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
@@ -172,7 +173,7 @@ function Today({ study, minutes, busy, onStart }: {
           <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
         </dl>
         {canBegin
-          ? <button className={`button full${progress.exitPassed ? "" : " primary"}`} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
+          ? <button className={`button full${showStarter ? "" : " primary"}`} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
           : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
         {progress.levelReady && !progress.exitPassed && !active && (
           <>

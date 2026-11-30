@@ -36,6 +36,7 @@ export type Question = {
 
 export type StudyState = {
   day: string;
+  starterEnabled: boolean;
   due: number;
   newItems: number;
   dailyCompleted: boolean;

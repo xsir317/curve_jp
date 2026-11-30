@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterStudyAction, StarterStudyState } from "../server/starter-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
@@ -139,6 +140,63 @@ function StarterExercise({ lesson, busy, submit }: {
   }
 }
 
+function ReportContentIssue({ lesson, busy }: { lesson: Lesson; busy: boolean }) {
+  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || submitting.current || status === "saved") return;
+
+    const fields = new FormData(event.currentTarget);
+    const kind = fields.get("kind");
+    const note = String(fields.get("note") ?? "").trim();
+    submitting.current = true;
+    setStatus("saving");
+    setError("");
+    try {
+      await requestApi<{ saved: true }>("/api/content-issues", {
+        lessonId: lesson.id, version: lesson.version, kind, ...(note ? { note } : {}),
+      });
+      setStatus("saved");
+    } catch (cause) {
+      setStatus("idle");
+      setError(cause instanceof Error ? cause.message : "这次未能提交，请再试一次。");
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  return (
+    <details className={styles.contentIssue}>
+      <summary>报告内容问题</summary>
+      {status !== "saved" && (
+        <form className="stack" onSubmit={submit}>
+          <label className="field">
+            问题类型
+            <select name="kind" defaultValue="" required disabled={busy || status === "saving"}>
+              <option value="" disabled>选择问题类型</option>
+              <option value="audio">音频或发音</option>
+              <option value="text">文字或答案</option>
+              <option value="other">其他内容问题</option>
+            </select>
+          </label>
+          <label className="field">
+            补充说明（可选）
+            <textarea name="note" rows={3} maxLength={200} placeholder="可注明是哪一句或哪个词" disabled={busy || status === "saving"} />
+          </label>
+          {error && <p className="error-message" role="alert">{error}</p>}
+          <button className="button" type="submit" disabled={busy || status === "saving"}>
+            {status === "saving" ? "正在提交…" : "提交问题"}
+          </button>
+        </form>
+      )}
+      <p role="status" className="muted">{status === "saved" ? "已记录。你可以继续学习。" : ""}</p>
+    </details>
+  );
+}
+
 export function StarterView() {
   const [state, setState] = useState<StarterStudyState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -209,7 +267,10 @@ export function StarterView() {
           </ol>
         )}
         {state?.eligible && lesson && kind !== "complete" && (
-          <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} />
+          <>
+            <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} />
+            <ReportContentIssue key={`${lesson.id}:${lesson.version}`} lesson={lesson} busy={busy} />
+          </>
         )}
         {state?.eligible && (!lesson || kind === "complete") && (
           <section className="panel stack" aria-label={lesson ? "起步课小结" : "起步课安排"}>

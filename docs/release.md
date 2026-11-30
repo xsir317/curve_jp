@@ -7,7 +7,7 @@
 1. 用验收通过的 Git 提交构建 `linux/amd64` 生产镜像，用提交号标识版本。在开发机或 CI 构建，避免在共享生产机执行 `npm ci` 或 Next.js 编译。常规发布使用完整的 Next.js 构建产物和其对应的运行文件。
 2. 通过[本地检查](development.md#安装与校验)并在独立 Compose 项目、数据卷和回环端口上启动候选镜像。用已有学习进度的测试库验证登录、续学、作答和复习，按改动范围验证音频及静态资源。候选镜像的健康检查会初始化 SQLite，演练应使用隔离库。
 3. 记录 Git 提交、镜像标签和可用的 OCI 摘要、内容批次及配置或数据库结构变更。若有 SQLite 结构变更，先在副本上演练升级与回退，确认新版本写入后上一版能否继续读写。只发布教学内容时按[内容发布](content.md#内容批次与发布)准备。
-4. 固定 MP3 在开发环境离线合成，打包前由项目发起人试听。将音频和引用一同纳入镜像，发布后从网站根路径 `/audio/` 读取。本地候选应抽查假名单音、词汇和例句的播放。[N5 配音与试听](content.md#n5-批量配音)
+4. 固定 MP3 在开发环境离线合成，音频和引用一起打包。把人工通过状态和本次开放范围写进发布记录。生产默认 `CURVE_CONTENT_SCOPE=published`，平假名和五十音图沿用首发的录音。经发起人确认可开放当前内容时，使用 `CURVE_CONTENT_SCOPE=trial`，并在候选环境验证课程入口、假名单音和 `/audio/` 直链。待复核内容随邀请试用开放时，在清单中保留待复核状态。[人工复核清单](content-review.md)
 
 在 Windows 开发机的仓库根目录构建。构建前确认工作区对应待发布提交且干净。
 
@@ -31,7 +31,7 @@ docker build --platform linux/amd64 --tag $image .
 ## 切换、验收与回滚
 
 1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。
-2. 在适合 Curve 短暂中断的窗口更新 `release.env` 中的 `CURVE_IMAGE`。使用[生产 Compose 命令](operations.md#操作-curve-的-compose)，只重建 `curve-production` 的 `web`，沿用现有 `127.0.0.1:18082` 和数据卷。常规更新沿用共享 Caddy 的现有路由。
+2. 在适合 Curve 短暂中断的窗口更新 `release.env` 中的 `CURVE_IMAGE` 和本次确认的内容范围。如果 Compose 文件随候选版变化，先核对配置差异并保存上一版。使用[生产 Compose 命令](operations.md#操作-curve-的-compose)，只重建 `curve-production` 的 `web`，沿用现有 `127.0.0.1:18082` 和数据卷。常规更新沿用共享 Caddy 的现有路由。
 
    ```bash
    "${compose[@]}" config --quiet
@@ -40,6 +40,6 @@ docker build --platform linux/amd64 --tag $image .
    ```
 
 3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
-4. 发生回归且数据库与旧版兼容时，将 `CURVE_IMAGE` 改回上一版，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
+4. 发生回归且数据库与旧版兼容时，恢复上一版的发布参数及对应 Compose 文件，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
 
 每次保留实际传输方式、体积、耗时、验收项和回退结果。经过几次真实发布后再用这些记录整理发布 skill。

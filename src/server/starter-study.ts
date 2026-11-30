@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { ContentCatalog } from "../content/load.ts";
+import { loadContent, type ContentCatalog } from "../content/load.ts";
+import type { StarterLesson } from "../domain/content.ts";
+import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 
 type DialogueLine = { reading: string; zh: string; audio: string };
@@ -10,6 +12,7 @@ type StarterWord = { reading: string; meaning: string; audio?: string };
 type StarterPattern = { pattern: string; meaning: string };
 type LessonInfo = { id: string; title: string; number: number };
 type LessonPlan = LessonInfo & {
+  content: StarterLesson;
   dialogue: SentenceResult[];
   words: StarterWord[];
   patterns: StarterPattern[];
@@ -100,6 +103,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     }
     return {
       id: lesson.id, title: lesson.title, number: index + 1,
+      content: lesson,
       dialogue: lesson.dialogue.map(sentence), words, patterns,
       dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
     };
@@ -201,6 +205,29 @@ export class StarterStudy {
     return { eligible, total, completed, lesson, nextLesson: next ? getLessonInfo(next.plan) : null };
   }
 
+  currentReportTarget(user: string, lessonId: string, version: number) {
+    const { current } = this.#course(user);
+    const progress = current?.progress;
+    if (!progress || progress.lesson_id !== lessonId || progress.version !== version) return null;
+
+    const lesson = current.plan.content;
+    switch (progress.stage) {
+      case "listen":
+        return { step: "listen", targetIds: lesson.dialogue };
+      case "read":
+      case "review-dialogue":
+        return { step: "read", targetIds: [...lesson.dialogue, ...lesson.targets] };
+      case "dictation":
+      case "dictation-result":
+        return { step: progress.stage, targetIds: [lesson.dictation] };
+      case "substitution":
+      case "substitution-result":
+        return { step: progress.stage, targetIds: [lesson.substitution] };
+      case "complete":
+        return null;
+    }
+  }
+
   #transition(user: string, input: Exclude<StarterStudyAction, { action: "start" }>, plan: LessonPlan, progress: LessonProgress) {
     const { stage, version } = progress;
     if (input.action === "advance" && nextStage[stage]) return nextStage[stage];
@@ -243,4 +270,10 @@ export class StarterStudy {
       throw error;
     }
   }
+}
+
+let starter: StarterStudy | undefined;
+
+export function getStarterStudy() {
+  return starter ??= new StarterStudy(getDatabase(), loadContent());
 }

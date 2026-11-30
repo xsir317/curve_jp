@@ -10,6 +10,7 @@ services:
     environment:
       CURVE_DB_PATH: "${CURVE_DB_PATH:-/app-data/curve.sqlite}"
       CURVE_SECURE_COOKIES: "1"
+      CURVE_CONTENT_SCOPE: "${CURVE_CONTENT_SCOPE:-published}"
     ports:
       - "127.0.0.1:${CURVE_HOST_PORT:-18082}:3000"
     volumes:
