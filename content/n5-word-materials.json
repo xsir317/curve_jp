@@ -1,0 +1,967 @@
+[
+  {
+    "id": "s.n5.w.001",
+    "kind": "sentence",
+    "text": "私は学生です。",
+    "reading": "わたしはがくせいです。",
+    "zh": "我是学生。",
+    "items": [
+      "w.私.1",
+      "w.学生.1",
+      "g.は.主題",
+      "g.です.名詞"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.002",
+    "kind": "sentence",
+    "text": "あなたは学生ですか。",
+    "reading": "あなたはがくせいですか。",
+    "zh": "你是学生吗？",
+    "items": [
+      "w.あなた.1",
+      "w.学生.1",
+      "g.は.主題",
+      "g.です.名詞",
+      "g.か.疑問"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.003",
+    "kind": "sentence",
+    "text": "人がいます。",
+    "reading": "ひとがいます。",
+    "zh": "有人。",
+    "items": [
+      "w.人.1",
+      "w.いる.1",
+      "g.が.主語",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.004",
+    "kind": "sentence",
+    "text": "家に子供がいます。",
+    "reading": "いえにこどもがいます。",
+    "zh": "家里有孩子。",
+    "items": [
+      "w.子供.1",
+      "w.家.1",
+      "w.いる.1",
+      "g.に.存在場所",
+      "g.が.主語",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.005",
+    "kind": "sentence",
+    "text": "友達と学校へ行きます。",
+    "reading": "ともだちとがっこうへいきます。",
+    "zh": "和朋友一起去学校。",
+    "items": [
+      "w.友達.1",
+      "w.学校.1",
+      "w.行く.1",
+      "g.と.共同",
+      "g.へ.方向",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.006",
+    "kind": "sentence",
+    "text": "これが先生の本です。",
+    "reading": "これがせんせいのほんです。",
+    "zh": "这本是老师的书。",
+    "items": [
+      "w.先生.1",
+      "w.これ.1",
+      "w.本.1",
+      "g.が.主語",
+      "g.の.所属",
+      "g.です.名詞"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.007",
+    "kind": "sentence",
+    "text": "学生が本を読みます。",
+    "reading": "がくせいがほんをよみます。",
+    "zh": "学生读书。",
+    "items": [
+      "w.学生.1",
+      "w.本.1",
+      "w.読む.1",
+      "g.が.主語",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.009",
+    "kind": "sentence",
+    "text": "毎日、家で本を読みます。",
+    "reading": "まいにち、いえでほんをよみます。",
+    "zh": "我每天在家看书。",
+    "items": [
+      "w.家.1",
+      "w.毎日.1",
+      "w.本.1",
+      "w.読む.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.010",
+    "kind": "sentence",
+    "text": "子供は部屋にいます。",
+    "reading": "こどもはへやにいます。",
+    "zh": "孩子在房间里。",
+    "items": [
+      "w.部屋.1",
+      "w.子供.1",
+      "w.いる.1",
+      "g.は.主題",
+      "g.に.存在場所",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.011",
+    "kind": "sentence",
+    "text": "本は家にあります。",
+    "reading": "ほんはいえにあります。",
+    "zh": "书在家里。",
+    "items": [
+      "w.本.1",
+      "w.家.1",
+      "w.ある.1",
+      "g.は.主題",
+      "g.に.存在場所",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.012",
+    "kind": "sentence",
+    "text": "朝、水を飲みます。",
+    "reading": "あさ、みずをのみます。",
+    "zh": "早上喝水。",
+    "items": [
+      "w.水.1",
+      "w.朝.1",
+      "w.飲む.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.013",
+    "kind": "sentence",
+    "text": "友達とお茶を飲みます。",
+    "reading": "ともだちとおちゃをのみます。",
+    "zh": "和朋友一起喝茶。",
+    "items": [
+      "w.お茶.1",
+      "w.友達.1",
+      "w.飲む.1",
+      "g.と.共同",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.014",
+    "kind": "sentence",
+    "text": "ご飯と魚を食べます。",
+    "reading": "ごはんとさかなをたべます。",
+    "zh": "吃米饭和鱼。",
+    "items": [
+      "w.ご飯.1",
+      "w.魚.1",
+      "w.食べる.1",
+      "g.と.並列",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.015",
+    "kind": "sentence",
+    "text": "朝はパンを食べます。",
+    "reading": "あさはぱんをたべます。",
+    "zh": "早上吃面包。",
+    "items": [
+      "w.パン.1",
+      "w.朝.1",
+      "w.食べる.1",
+      "g.は.主題",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.016",
+    "kind": "sentence",
+    "text": "魚を買います。",
+    "reading": "さかなをかいます。",
+    "zh": "买鱼。",
+    "items": [
+      "w.魚.1",
+      "w.買う.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.017",
+    "kind": "sentence",
+    "text": "昼は肉を食べます。",
+    "reading": "ひるはにくをたべます。",
+    "zh": "中午吃肉。",
+    "items": [
+      "w.肉.1",
+      "w.昼.1",
+      "w.食べる.1",
+      "g.は.主題",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.018",
+    "kind": "sentence",
+    "text": "店で卵を買います。",
+    "reading": "みせでたまごをかいます。",
+    "zh": "在店里买鸡蛋。",
+    "items": [
+      "w.卵.1",
+      "w.店.1",
+      "w.買う.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.019",
+    "kind": "sentence",
+    "text": "毎日、野菜を食べます。",
+    "reading": "まいにち、やさいをたべます。",
+    "zh": "每天吃蔬菜。",
+    "items": [
+      "w.野菜.1",
+      "w.毎日.1",
+      "w.食べる.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.020",
+    "kind": "sentence",
+    "text": "友達は日本語を勉強します。",
+    "reading": "ともだちはにほんごをべんきょうします。",
+    "zh": "朋友学习日语。",
+    "items": [
+      "w.日本語.1",
+      "w.友達.1",
+      "w.勉強.1",
+      "w.する.1",
+      "g.は.主題",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.021",
+    "kind": "sentence",
+    "text": "電車が来ます。",
+    "reading": "でんしゃがきます。",
+    "zh": "列车要来了。",
+    "items": [
+      "w.電車.1",
+      "w.来る.1",
+      "g.が.主語",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.022",
+    "kind": "sentence",
+    "text": "駅で友達に会います。",
+    "reading": "えきでともだちにあいます。",
+    "zh": "在车站和朋友见面。",
+    "items": [
+      "w.駅.1",
+      "w.友達.1",
+      "w.会う.1",
+      "g.で.場所",
+      "g.に.相手",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.023",
+    "kind": "sentence",
+    "text": "町に学校があります。",
+    "reading": "まちにがっこうがあります。",
+    "zh": "镇上有一所学校。",
+    "items": [
+      "w.町.1",
+      "w.学校.1",
+      "w.ある.1",
+      "g.に.存在場所",
+      "g.が.主語",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.024",
+    "kind": "sentence",
+    "text": "店で水を買います。",
+    "reading": "みせでみずをかいます。",
+    "zh": "在店里买水。",
+    "items": [
+      "w.店.1",
+      "w.水.1",
+      "w.買う.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.025",
+    "kind": "sentence",
+    "text": "今日、学校へ行きます。",
+    "reading": "きょう、がっこうへいきます。",
+    "zh": "今天去学校。",
+    "items": [
+      "w.今日.1",
+      "w.学校.1",
+      "w.行く.1",
+      "g.へ.方向",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.027",
+    "kind": "sentence",
+    "text": "昨日は日曜日でした。",
+    "reading": "きのうはにちようびでした。",
+    "zh": "昨天是星期日。",
+    "items": [
+      "w.昨日.1",
+      "w.日曜日.1",
+      "g.は.主題",
+      "g.です.過去"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.028",
+    "kind": "sentence",
+    "text": "朝、学校へ行きます。",
+    "reading": "あさ、がっこうへいきます。",
+    "zh": "早上去学校。",
+    "items": [
+      "w.朝.1",
+      "w.学校.1",
+      "w.行く.1",
+      "g.へ.方向",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.029",
+    "kind": "sentence",
+    "text": "昼は家で食べます。",
+    "reading": "ひるはいえでたべます。",
+    "zh": "中午在家吃。",
+    "items": [
+      "w.昼.1",
+      "w.家.1",
+      "w.食べる.1",
+      "g.は.主題",
+      "g.で.場所",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.030",
+    "kind": "sentence",
+    "text": "夜、家で本を読みます。",
+    "reading": "よる、いえでほんをよみます。",
+    "zh": "晚上在家看书。",
+    "items": [
+      "w.夜.1",
+      "w.家.1",
+      "w.本.1",
+      "w.読む.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.031",
+    "kind": "sentence",
+    "text": "毎日、お茶を飲みます。",
+    "reading": "まいにち、おちゃをのみます。",
+    "zh": "每天喝茶。",
+    "items": [
+      "w.毎日.1",
+      "w.お茶.1",
+      "w.飲む.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.032",
+    "kind": "sentence",
+    "text": "日曜日に、図書館へ行きます。",
+    "reading": "にちようびに、としょかんへいきます。",
+    "zh": "星期日去图书馆。",
+    "items": [
+      "w.日曜日.1",
+      "w.図書館.1",
+      "w.行く.1",
+      "g.に.時間",
+      "g.へ.方向",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.033",
+    "kind": "sentence",
+    "text": "駅から学校まで行きます。",
+    "reading": "えきからがっこうまでいきます。",
+    "zh": "从车站去学校。",
+    "items": [
+      "w.行く.1",
+      "w.駅.1",
+      "w.学校.1",
+      "g.から.起点",
+      "g.まで.終点",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.034",
+    "kind": "sentence",
+    "text": "明日、友達が家に来ます。",
+    "reading": "あした、ともだちがいえにきます。",
+    "zh": "明天朋友来我家。",
+    "items": [
+      "w.来る.1",
+      "w.明日.1",
+      "w.友達.1",
+      "w.家.1",
+      "g.が.主語",
+      "g.に.目的地",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.036",
+    "kind": "sentence",
+    "text": "昼に魚を食べます。",
+    "reading": "ひるにさかなをたべます。",
+    "zh": "中午吃鱼。",
+    "items": [
+      "w.食べる.1",
+      "w.昼.1",
+      "w.魚.1",
+      "g.に.時間",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.037",
+    "kind": "sentence",
+    "text": "水を飲みます。",
+    "reading": "みずをのみます。",
+    "zh": "喝水。",
+    "items": [
+      "w.飲む.1",
+      "w.水.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.038",
+    "kind": "sentence",
+    "text": "これを見ます。",
+    "reading": "これをみます。",
+    "zh": "我看这个。",
+    "items": [
+      "w.見る.1",
+      "w.これ.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.039",
+    "kind": "sentence",
+    "text": "駅でこれを聞きます。",
+    "reading": "えきでこれをききます。",
+    "zh": "我在车站听这段声音。",
+    "items": [
+      "w.聞く.1",
+      "w.駅.1",
+      "w.これ.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.040",
+    "kind": "sentence",
+    "text": "図書館で本を読みます。",
+    "reading": "としょかんでほんをよみます。",
+    "zh": "在图书馆读书。",
+    "items": [
+      "w.読む.1",
+      "w.図書館.1",
+      "w.本.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.041",
+    "kind": "sentence",
+    "text": "日本語で書きます。",
+    "reading": "にほんごでかきます。",
+    "zh": "我用日语写。",
+    "items": [
+      "w.書く.1",
+      "w.日本語.1",
+      "g.で.手段",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.042",
+    "kind": "sentence",
+    "text": "今日は店でパンを買います。",
+    "reading": "きょうはみせでぱんをかいます。",
+    "zh": "今天在店里买面包。",
+    "items": [
+      "w.買う.1",
+      "w.今日.1",
+      "w.店.1",
+      "w.パン.1",
+      "g.は.主題",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.043",
+    "kind": "sentence",
+    "text": "日曜日に友達に会います。",
+    "reading": "にちようびにともだちにあいます。",
+    "zh": "星期日和朋友见面。",
+    "items": [
+      "w.会う.1",
+      "w.日曜日.1",
+      "w.友達.1",
+      "g.に.時間",
+      "g.に.相手",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.044",
+    "kind": "sentence",
+    "text": "学校で勉強をします。",
+    "reading": "がっこうでべんきょうをします。",
+    "zh": "在学校学习。",
+    "items": [
+      "w.する.1",
+      "w.学校.1",
+      "w.勉強.1",
+      "g.で.場所",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.046",
+    "kind": "sentence",
+    "text": "部屋に先生がいます。",
+    "reading": "へやにせんせいがいます。",
+    "zh": "房间里有老师。",
+    "items": [
+      "w.いる.1",
+      "w.部屋.1",
+      "w.先生.1",
+      "g.に.存在場所",
+      "g.が.主語",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.047",
+    "kind": "sentence",
+    "text": "これは本です。",
+    "reading": "これはほんです。",
+    "zh": "这是一本书。",
+    "items": [
+      "w.これ.1",
+      "w.本.1",
+      "g.は.主題",
+      "g.です.名詞"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.048",
+    "kind": "sentence",
+    "text": "それは水です。",
+    "reading": "それはみずです。",
+    "zh": "那是水。",
+    "items": [
+      "w.それ.1",
+      "w.水.1",
+      "g.は.主題",
+      "g.です.名詞"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.049",
+    "kind": "sentence",
+    "text": "図書館に本があります。",
+    "reading": "としょかんにほんがあります。",
+    "zh": "图书馆里有书。",
+    "items": [
+      "w.図書館.1",
+      "w.本.1",
+      "w.ある.1",
+      "g.に.存在場所",
+      "g.が.主語",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.050",
+    "kind": "sentence",
+    "text": "毎日、日本語を勉強します。",
+    "reading": "まいにち、にほんごをべんきょうします。",
+    "zh": "每天学习日语。",
+    "items": [
+      "w.勉強.1",
+      "w.毎日.1",
+      "w.日本語.1",
+      "w.する.1",
+      "g.を.対象",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  },
+  {
+    "id": "s.n5.w.051",
+    "kind": "sentence",
+    "text": "先生に聞きます。",
+    "reading": "せんせいにききます。",
+    "zh": "我问老师。",
+    "items": [
+      "w.聞く.2",
+      "w.先生.1",
+      "g.に.相手",
+      "g.ます.1"
+    ],
+    "domain": "日常",
+    "source": "curated",
+    "review": {
+      "status": "draft",
+      "reviewers": []
+    }
+  }
+]

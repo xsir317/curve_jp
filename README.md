@@ -14,6 +14,7 @@
 | [docs/kanban.md](docs/kanban.md) | 工作看板:进行中、待办、待决策、延后事项 |
 | [AGENTS.md](AGENTS.md) | 项目开发约定 |
 | [docs/development.md](docs/development.md) | 本地环境状态、配置和运行说明 |
+| [docs/content.md](docs/content.md) | 已整理的内容、数据文件、来源和审核状态 |
 
 ## 分工
 

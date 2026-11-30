@@ -1,0 +1,1042 @@
+[
+  {
+    "id": "w.私.1",
+    "type": "word",
+    "form": "私",
+    "reading": "わたし",
+    "sense": "我",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形异义",
+    "zh_trap": "日语「私」作人称代词时表示“我”；现代汉语常用“私”表示私人的或私下的。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.私.1"
+  },
+  {
+    "id": "w.あなた.1",
+    "type": "word",
+    "form": "あなた",
+    "reading": "あなた",
+    "sense": "你",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.あなた.1"
+  },
+  {
+    "id": "w.人.1",
+    "type": "word",
+    "form": "人",
+    "reading": "ひと",
+    "sense": "人",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.人.1"
+  },
+  {
+    "id": "w.子供.1",
+    "type": "word",
+    "form": "子供",
+    "reading": "こども",
+    "sense": "孩子",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.子供.1"
+  },
+  {
+    "id": "w.友達.1",
+    "type": "word",
+    "form": "友達",
+    "reading": "ともだち",
+    "sense": "朋友",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.友達.1"
+  },
+  {
+    "id": "w.先生.1",
+    "type": "word",
+    "form": "先生",
+    "reading": "せんせい",
+    "sense": "老师",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "zh_trap": "称呼任课老师可以说「先生」，对一般陌生男性不照搬中文的“先生”。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.先生.1"
+  },
+  {
+    "id": "w.学生.1",
+    "type": "word",
+    "form": "学生",
+    "reading": "がくせい",
+    "sense": "学生",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.学生.1"
+  },
+  {
+    "id": "w.学校.1",
+    "type": "word",
+    "form": "学校",
+    "reading": "がっこう",
+    "sense": "学校",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.学校.1"
+  },
+  {
+    "id": "w.家.1",
+    "type": "word",
+    "form": "家",
+    "reading": "いえ",
+    "sense": "房子，家",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.家.1"
+  },
+  {
+    "id": "w.部屋.1",
+    "type": "word",
+    "form": "部屋",
+    "reading": "へや",
+    "sense": "房间",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.部屋.1"
+  },
+  {
+    "id": "w.本.1",
+    "type": "word",
+    "form": "本",
+    "reading": "ほん",
+    "sense": "书",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形异义",
+    "zh_trap": "中文常说“一本书”，日语「本」这里就是“书”。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.本.1"
+  },
+  {
+    "id": "w.水.1",
+    "type": "word",
+    "form": "水",
+    "reading": "みず",
+    "sense": "水",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.水.1"
+  },
+  {
+    "id": "w.お茶.1",
+    "type": "word",
+    "form": "お茶",
+    "reading": "おちゃ",
+    "sense": "茶",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.お茶.1"
+  },
+  {
+    "id": "w.ご飯.1",
+    "type": "word",
+    "form": "ご飯",
+    "reading": "ごはん",
+    "sense": "煮熟的米饭",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.ご飯.1"
+  },
+  {
+    "id": "w.パン.1",
+    "type": "word",
+    "form": "パン",
+    "reading": "ぱん",
+    "sense": "面包",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.パン.1"
+  },
+  {
+    "id": "w.魚.1",
+    "type": "word",
+    "form": "魚",
+    "reading": "さかな",
+    "sense": "鱼",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.魚.1"
+  },
+  {
+    "id": "w.肉.1",
+    "type": "word",
+    "form": "肉",
+    "reading": "にく",
+    "sense": "肉",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.肉.1"
+  },
+  {
+    "id": "w.卵.1",
+    "type": "word",
+    "form": "卵",
+    "reading": "たまご",
+    "sense": "蛋，鸡蛋",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "zh_trap": "中文食材名称通常说“鸡蛋”，日语食物语境中的「卵」常直接指鸡蛋。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.卵.1"
+  },
+  {
+    "id": "w.野菜.1",
+    "type": "word",
+    "form": "野菜",
+    "reading": "やさい",
+    "sense": "蔬菜",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形异义",
+    "zh_trap": "日语日常说的「野菜」包括栽培的蔬菜，并无野生的含义。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.野菜.1"
+  },
+  {
+    "id": "w.日本語.1",
+    "type": "word",
+    "form": "日本語",
+    "reading": "にほんご",
+    "sense": "日语",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.日本語.1"
+  },
+  {
+    "id": "w.電車.1",
+    "type": "word",
+    "form": "電車",
+    "reading": "でんしゃ",
+    "sense": "电动列车，日常乘坐的城市铁路列车",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "zh_trap": "日本日常的「電車」常包括通勤列车，中文的“电车”不完全覆盖。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.電車.1"
+  },
+  {
+    "id": "w.駅.1",
+    "type": "word",
+    "form": "駅",
+    "reading": "えき",
+    "sense": "车站，铁路站",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.駅.1"
+  },
+  {
+    "id": "w.町.1",
+    "type": "word",
+    "form": "町",
+    "reading": "まち",
+    "sense": "城镇、街区",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.町.1"
+  },
+  {
+    "id": "w.店.1",
+    "type": "word",
+    "form": "店",
+    "reading": "みせ",
+    "sense": "店，商店",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.店.1"
+  },
+  {
+    "id": "w.今日.1",
+    "type": "word",
+    "form": "今日",
+    "reading": "きょう",
+    "sense": "今天",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.今日.1"
+  },
+  {
+    "id": "w.明日.1",
+    "type": "word",
+    "form": "明日",
+    "reading": "あした",
+    "sense": "明天",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.明日.1"
+  },
+  {
+    "id": "w.昨日.1",
+    "type": "word",
+    "form": "昨日",
+    "reading": "きのう",
+    "sense": "昨天",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.昨日.1"
+  },
+  {
+    "id": "w.朝.1",
+    "type": "word",
+    "form": "朝",
+    "reading": "あさ",
+    "sense": "早晨",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.朝.1"
+  },
+  {
+    "id": "w.昼.1",
+    "type": "word",
+    "form": "昼",
+    "reading": "ひる",
+    "sense": "白天，中午",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.昼.1"
+  },
+  {
+    "id": "w.夜.1",
+    "type": "word",
+    "form": "夜",
+    "reading": "よる",
+    "sense": "夜晚",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.夜.1"
+  },
+  {
+    "id": "w.毎日.1",
+    "type": "word",
+    "form": "毎日",
+    "reading": "まいにち",
+    "sense": "每天",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.毎日.1"
+  },
+  {
+    "id": "w.日曜日.1",
+    "type": "word",
+    "form": "日曜日",
+    "reading": "にちようび",
+    "sense": "星期日",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.日曜日.1"
+  },
+  {
+    "id": "w.行く.1",
+    "type": "word",
+    "form": "行く",
+    "reading": "いく",
+    "sense": "去",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.行く.1"
+  },
+  {
+    "id": "w.来る.1",
+    "type": "word",
+    "form": "来る",
+    "reading": "くる",
+    "sense": "来",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.来る.1"
+  },
+  {
+    "id": "w.帰る.1",
+    "type": "word",
+    "form": "帰る",
+    "reading": "かえる",
+    "sense": "返回，回去",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.帰る.1"
+  },
+  {
+    "id": "w.食べる.1",
+    "type": "word",
+    "form": "食べる",
+    "reading": "たべる",
+    "sense": "吃",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.食べる.1"
+  },
+  {
+    "id": "w.飲む.1",
+    "type": "word",
+    "form": "飲む",
+    "reading": "のむ",
+    "sense": "喝",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.飲む.1"
+  },
+  {
+    "id": "w.見る.1",
+    "type": "word",
+    "form": "見る",
+    "reading": "みる",
+    "sense": "看",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.見る.1"
+  },
+  {
+    "id": "w.聞く.1",
+    "type": "word",
+    "form": "聞く",
+    "reading": "きく",
+    "sense": "听",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "w.聞く.2"
+      ]
+    },
+    "explanation_id": "exp.w.聞く.1"
+  },
+  {
+    "id": "w.読む.1",
+    "type": "word",
+    "form": "読む",
+    "reading": "よむ",
+    "sense": "读",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.読む.1"
+  },
+  {
+    "id": "w.書く.1",
+    "type": "word",
+    "form": "書く",
+    "reading": "かく",
+    "sense": "写",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.書く.1"
+  },
+  {
+    "id": "w.買う.1",
+    "type": "word",
+    "form": "買う",
+    "reading": "かう",
+    "sense": "买",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.買う.1"
+  },
+  {
+    "id": "w.会う.1",
+    "type": "word",
+    "form": "会う",
+    "reading": "あう",
+    "sense": "见面，遇见",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形近义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.会う.1"
+  },
+  {
+    "id": "w.する.1",
+    "type": "word",
+    "form": "する",
+    "reading": "する",
+    "sense": "做",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.する.1"
+  },
+  {
+    "id": "w.ある.1",
+    "type": "word",
+    "form": "ある",
+    "reading": "ある",
+    "sense": "有，在（物）",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "w.いる.1"
+      ]
+    },
+    "explanation_id": "exp.w.ある.1"
+  },
+  {
+    "id": "w.いる.1",
+    "type": "word",
+    "form": "いる",
+    "reading": "いる",
+    "sense": "有，在（人或动物）",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "w.ある.1"
+      ]
+    },
+    "explanation_id": "exp.w.いる.1"
+  },
+  {
+    "id": "w.これ.1",
+    "type": "word",
+    "form": "これ",
+    "reading": "これ",
+    "sense": "这个",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "w.それ.1"
+      ]
+    },
+    "explanation_id": "exp.w.これ.1"
+  },
+  {
+    "id": "w.それ.1",
+    "type": "word",
+    "form": "それ",
+    "reading": "それ",
+    "sense": "那个",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "无对应",
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "w.これ.1"
+      ]
+    },
+    "explanation_id": "exp.w.それ.1"
+  },
+  {
+    "id": "w.図書館.1",
+    "type": "word",
+    "form": "図書館",
+    "reading": "としょかん",
+    "sense": "图书馆",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形同义",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.図書館.1"
+  },
+  {
+    "id": "w.勉強.1",
+    "type": "word",
+    "form": "勉強",
+    "reading": "べんきょう",
+    "sense": "学习",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形异义",
+    "zh_trap": "日语常用的「勉強」指学习，中文的“勉强”通常指不情愿或能力刚够。",
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    },
+    "explanation_id": "exp.w.勉強.1"
+  },
+  {
+    "id": "w.聞く.2",
+    "type": "word",
+    "form": "聞く",
+    "reading": "きく",
+    "sense": "询问",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "zh_relation": "同形异义",
+    "zh_trap": "「先生に聞く」是向老师询问。现代汉语说“问老师”。",
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "w.聞く.1"
+      ]
+    },
+    "explanation_id": "exp.w.聞く.2"
+  }
+]

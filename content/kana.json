@@ -1,0 +1,2274 @@
+[
+  {
+    "id": "k.あ",
+    "type": "kana",
+    "form": "あ",
+    "reading": "a",
+    "origin": "安",
+    "hint": "下巴自然打开，短促地发一拍。",
+    "group": "あ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.い",
+    "type": "kana",
+    "form": "い",
+    "reading": "i",
+    "origin": "以",
+    "hint": "嘴角自然向两边展开，短短发一拍。",
+    "group": "あ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.う",
+    "type": "kana",
+    "form": "う",
+    "reading": "u",
+    "origin": "宇",
+    "hint": "双唇轻轻收拢，尽量不要往前噘。",
+    "group": "あ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.え",
+    "type": "kana",
+    "form": "え",
+    "reading": "e",
+    "origin": "衣",
+    "hint": "下巴微张发 e，别沿用拼音字母 e 的读法。",
+    "group": "あ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.お",
+    "type": "kana",
+    "form": "お",
+    "reading": "o",
+    "origin": "於",
+    "hint": "嘴唇轻轻拢圆，保持口形到这一拍结束。",
+    "group": "あ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.を"]
+    }
+  },
+  {
+    "id": "k.か",
+    "type": "kana",
+    "form": "か",
+    "reading": "ka",
+    "origin": "加",
+    "hint": "舌后部轻轻挡住气，再一下放开接 a。",
+    "group": "か行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.が"]
+    }
+  },
+  {
+    "id": "k.き",
+    "type": "kana",
+    "form": "き",
+    "reading": "ki",
+    "origin": "幾",
+    "hint": "发完 k 直接接 i，留意字形上方的两短横。",
+    "group": "か行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.さ", "k.ぎ"]
+    }
+  },
+  {
+    "id": "k.く",
+    "type": "kana",
+    "form": "く",
+    "reading": "ku",
+    "origin": "久",
+    "hint": "发 k 后双唇只略微收拢，u 保持一拍。",
+    "group": "か行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ぐ"]
+    }
+  },
+  {
+    "id": "k.け",
+    "type": "kana",
+    "form": "け",
+    "reading": "ke",
+    "origin": "計",
+    "hint": "先轻发 k，再用刚学的 え 口形结束。",
+    "group": "か行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.げ"]
+    }
+  },
+  {
+    "id": "k.こ",
+    "type": "kana",
+    "form": "こ",
+    "reading": "ko",
+    "origin": "己",
+    "hint": "用 か 的起音接 お 的口形。",
+    "group": "か行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ご"]
+    }
+  },
+  {
+    "id": "k.さ",
+    "type": "kana",
+    "form": "さ",
+    "reading": "sa",
+    "origin": "左",
+    "hint": "先挤出短短的 s 气流，再张口带出 a。",
+    "group": "さ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.き", "k.ち", "k.ざ"]
+    }
+  },
+  {
+    "id": "k.し",
+    "type": "kana",
+    "form": "し",
+    "reading": "shi",
+    "origin": "之",
+    "hint": "舌面向上靠近上腭，气从中间过，再接 i。",
+    "group": "さ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.つ", "k.じ"]
+    }
+  },
+  {
+    "id": "k.す",
+    "type": "kana",
+    "form": "す",
+    "reading": "su",
+    "origin": "寸",
+    "hint": "先发 s，再轻收双唇，末尾接上 u。",
+    "group": "さ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ず"]
+    }
+  },
+  {
+    "id": "k.せ",
+    "type": "kana",
+    "form": "せ",
+    "reading": "se",
+    "origin": "世",
+    "hint": "从 s 滑进 え 的口形，中间不要停顿。",
+    "group": "さ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ぜ"]
+    }
+  },
+  {
+    "id": "k.そ",
+    "type": "kana",
+    "form": "そ",
+    "reading": "so",
+    "origin": "曽",
+    "hint": "发完短短的 s，马上把嘴唇拢圆。",
+    "group": "さ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ぞ", "k.ん"]
+    }
+  },
+  {
+    "id": "k.た",
+    "type": "kana",
+    "form": "た",
+    "reading": "ta",
+    "origin": "太",
+    "hint": "舌尖轻抵上齿后方，一松开就接 a。",
+    "group": "た行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.だ"]
+    }
+  },
+  {
+    "id": "k.ち",
+    "type": "kana",
+    "form": "ち",
+    "reading": "chi",
+    "origin": "知",
+    "hint": "舌面靠上，先短暂挡气再放开，直接接 i。",
+    "group": "た行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.さ", "k.ぢ"]
+    }
+  },
+  {
+    "id": "k.つ",
+    "type": "kana",
+    "form": "つ",
+    "reading": "tsu",
+    "origin": "川（通说，亦有异说）",
+    "hint": "先挡住气，松开时擦出短短的 ts，再轻轻接 u。",
+    "group": "た行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.し", "k.づ"]
+    }
+  },
+  {
+    "id": "k.て",
+    "type": "kana",
+    "form": "て",
+    "reading": "te",
+    "origin": "天",
+    "hint": "用 た 的舌尖动作起音，接 え 的口形。",
+    "group": "た行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.で"]
+    }
+  },
+  {
+    "id": "k.と",
+    "type": "kana",
+    "form": "と",
+    "reading": "to",
+    "origin": "止",
+    "hint": "舌尖一放开就拢圆双唇，念短短一拍。",
+    "group": "た行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ど"]
+    }
+  },
+  {
+    "id": "k.な",
+    "type": "kana",
+    "form": "な",
+    "reading": "na",
+    "origin": "奈",
+    "hint": "舌尖抵住上齿后方先带出鼻音，再放到 a。",
+    "group": "な行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.に",
+    "type": "kana",
+    "form": "に",
+    "reading": "ni",
+    "origin": "仁",
+    "hint": "先从鼻腔带出 n，再自然转到 i。",
+    "group": "な行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ぬ",
+    "type": "kana",
+    "form": "ぬ",
+    "reading": "nu",
+    "origin": "奴",
+    "hint": "念 n 后轻收双唇，认字时找尾端的小圈。",
+    "group": "な行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.め", "k.ね"]
+    }
+  },
+  {
+    "id": "k.ね",
+    "type": "kana",
+    "form": "ね",
+    "reading": "ne",
+    "origin": "祢",
+    "hint": "先带一丝鼻音再发 e，认字时留意右下的圈。",
+    "group": "な行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ぬ", "k.れ", "k.わ"]
+    }
+  },
+  {
+    "id": "k.の",
+    "type": "kana",
+    "form": "の",
+    "reading": "no",
+    "origin": "乃",
+    "hint": "先轻发 n，再把嘴唇拢圆成 o。",
+    "group": "な行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.は",
+    "type": "kana",
+    "form": "は",
+    "reading": "ha",
+    "origin": "波",
+    "hint": "单读时发 ha，当作提示话题的助词时读 wa。",
+    "group": "は行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ほ", "k.ば", "k.ぱ"]
+    }
+  },
+  {
+    "id": "k.ひ",
+    "type": "kana",
+    "form": "ひ",
+    "reading": "hi",
+    "origin": "比",
+    "hint": "舌面向上靠近上腭，让气轻擦而过，再接 i。",
+    "group": "は行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.び", "k.ぴ"]
+    }
+  },
+  {
+    "id": "k.ふ",
+    "type": "kana",
+    "form": "ふ",
+    "reading": "fu",
+    "origin": "不",
+    "hint": "上下唇靠近，轻轻吹气，别让上门牙碰下唇。",
+    "group": "は行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ぶ", "k.ぷ"]
+    }
+  },
+  {
+    "id": "k.へ",
+    "type": "kana",
+    "form": "へ",
+    "reading": "he",
+    "origin": "部",
+    "hint": "单读时发 he，作表示移动方向的助词时读 e。",
+    "group": "は行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.べ", "k.ぺ"]
+    }
+  },
+  {
+    "id": "k.ほ",
+    "type": "kana",
+    "form": "ほ",
+    "reading": "ho",
+    "origin": "保",
+    "hint": "先呼出一点气，再拢圆双唇发 o。",
+    "group": "は行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.は", "k.ぼ", "k.ぽ"]
+    }
+  },
+  {
+    "id": "k.ま",
+    "type": "kana",
+    "form": "ま",
+    "reading": "ma",
+    "origin": "末",
+    "hint": "先轻闭双唇发鼻音，再张嘴发 a。",
+    "group": "ま行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.み",
+    "type": "kana",
+    "form": "み",
+    "reading": "mi",
+    "origin": "美",
+    "hint": "双唇先合后开，直接接一拍 i。",
+    "group": "ま行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.む",
+    "type": "kana",
+    "form": "む",
+    "reading": "mu",
+    "origin": "武",
+    "hint": "从闭唇鼻音转到 u，结束时嘴唇不要再闭上。",
+    "group": "ま行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.め",
+    "type": "kana",
+    "form": "め",
+    "reading": "me",
+    "origin": "女",
+    "hint": "闭唇起音后接 e，字形没有 ぬ 的尾圈。",
+    "group": "ま行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ぬ"]
+    }
+  },
+  {
+    "id": "k.も",
+    "type": "kana",
+    "form": "も",
+    "reading": "mo",
+    "origin": "毛",
+    "hint": "先闭唇发 m，再拢圆双唇发 o。",
+    "group": "ま行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.や",
+    "type": "kana",
+    "form": "や",
+    "reading": "ya",
+    "origin": "也",
+    "hint": "从靠近 i 的舌位快速滑到 a，整体只占一拍。",
+    "group": "や行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ゆ",
+    "type": "kana",
+    "form": "ゆ",
+    "reading": "yu",
+    "origin": "由",
+    "hint": "从靠近 i 的舌位滑到 u，双唇轻收。",
+    "group": "や行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.よ",
+    "type": "kana",
+    "form": "よ",
+    "reading": "yo",
+    "origin": "与",
+    "hint": "从靠近 i 的舌位直接滑到圆唇的 o。",
+    "group": "や行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ら",
+    "type": "kana",
+    "form": "ら",
+    "reading": "ra",
+    "origin": "良",
+    "hint": "舌尖轻点一下上齿后方，再接 a。",
+    "group": "ら行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.り",
+    "type": "kana",
+    "form": "り",
+    "reading": "ri",
+    "origin": "利",
+    "hint": "舌尖只弹一下，马上接 i。",
+    "group": "ら行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.る",
+    "type": "kana",
+    "form": "る",
+    "reading": "ru",
+    "origin": "留",
+    "hint": "舌尖轻弹后接 u，认字时看看下方的小圈。",
+    "group": "ら行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ろ"]
+    }
+  },
+  {
+    "id": "k.れ",
+    "type": "kana",
+    "form": "れ",
+    "reading": "re",
+    "origin": "礼",
+    "hint": "舌尖轻点后接 e，字尾朝右伸出。",
+    "group": "ら行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ね", "k.わ"]
+    }
+  },
+  {
+    "id": "k.ろ",
+    "type": "kana",
+    "form": "ろ",
+    "reading": "ro",
+    "origin": "呂",
+    "hint": "舌尖轻弹后拢圆双唇，字形下方没有 る 的小圈。",
+    "group": "ら行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.る"]
+    }
+  },
+  {
+    "id": "k.わ",
+    "type": "kana",
+    "form": "わ",
+    "reading": "wa",
+    "origin": "和",
+    "hint": "嘴唇先轻收，再迅速打开接 a，一共一拍。",
+    "group": "わ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.ね", "k.れ"]
+    }
+  },
+  {
+    "id": "k.を",
+    "type": "kana",
+    "form": "を",
+    "reading": "o",
+    "origin": "遠",
+    "hint": "现代日语通常读 o，常放在动作的对象后，键入 wo 可打出 を。",
+    "group": "わ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.お"]
+    }
+  },
+  {
+    "id": "k.ん",
+    "type": "kana",
+    "form": "ん",
+    "reading": "n",
+    "origin": "无",
+    "hint": "单独占一拍，接在不同音前时，鼻音的听感会变化。",
+    "group": "ん",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": ["k.そ"]
+    }
+  },
+  {
+    "id": "k.が",
+    "type": "kana",
+    "form": "が",
+    "reading": "ga",
+    "origin": "由 か 加浊点",
+    "hint": "保持 か 的舌位，起音时带上声带振动。",
+    "group": "が行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.か"],
+      "confusable": ["k.か"]
+    }
+  },
+  {
+    "id": "k.ぎ",
+    "type": "kana",
+    "form": "ぎ",
+    "reading": "gi",
+    "origin": "由 き 加浊点",
+    "hint": "在 き 的舌位加上声带振动，直接接 i。",
+    "group": "が行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.き"],
+      "confusable": ["k.き"]
+    }
+  },
+  {
+    "id": "k.ぐ",
+    "type": "kana",
+    "form": "ぐ",
+    "reading": "gu",
+    "origin": "由 く 加浊点",
+    "hint": "用带声的 g 起音，双唇轻收接 u。",
+    "group": "が行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.く"],
+      "confusable": ["k.く"]
+    }
+  },
+  {
+    "id": "k.げ",
+    "type": "kana",
+    "form": "げ",
+    "reading": "ge",
+    "origin": "由 け 加浊点",
+    "hint": "先从舌后发出带声的 g，再接 e。",
+    "group": "が行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.け"],
+      "confusable": ["k.け"]
+    }
+  },
+  {
+    "id": "k.ご",
+    "type": "kana",
+    "form": "ご",
+    "reading": "go",
+    "origin": "由 こ 加浊点",
+    "hint": "先发带声的 g，再拢圆双唇接 o。",
+    "group": "が行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.こ"],
+      "confusable": ["k.こ"]
+    }
+  },
+  {
+    "id": "k.ざ",
+    "type": "kana",
+    "form": "ざ",
+    "reading": "za",
+    "origin": "由 さ 加浊点",
+    "hint": "用带声的 z 起音，马上张嘴接 a。",
+    "group": "ざ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.さ"],
+      "confusable": ["k.さ"]
+    }
+  },
+  {
+    "id": "k.じ",
+    "type": "kana",
+    "form": "じ",
+    "reading": "ji",
+    "origin": "由 し 加浊点",
+    "hint": "从 し 附近的舌位带声起音，末尾接 i。",
+    "group": "ざ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.し"],
+      "confusable": ["k.し", "k.ぢ"]
+    }
+  },
+  {
+    "id": "k.ず",
+    "type": "kana",
+    "form": "ず",
+    "reading": "zu",
+    "origin": "由 す 加浊点",
+    "hint": "让声带振动，后面轻轻带出 u。",
+    "group": "ざ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.す"],
+      "confusable": ["k.す", "k.づ"]
+    }
+  },
+  {
+    "id": "k.ぜ",
+    "type": "kana",
+    "form": "ぜ",
+    "reading": "ze",
+    "origin": "由 せ 加浊点",
+    "hint": "用带声的 z 起音，接 え 的口形。",
+    "group": "ざ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.せ"],
+      "confusable": ["k.せ"]
+    }
+  },
+  {
+    "id": "k.ぞ",
+    "type": "kana",
+    "form": "ぞ",
+    "reading": "zo",
+    "origin": "由 そ 加浊点",
+    "hint": "先带声发 z，再把嘴唇拢圆。",
+    "group": "ざ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.そ"],
+      "confusable": ["k.そ"]
+    }
+  },
+  {
+    "id": "k.だ",
+    "type": "kana",
+    "form": "だ",
+    "reading": "da",
+    "origin": "由 た 加浊点",
+    "hint": "舌尖松开时带上声带振动，随后接 a。",
+    "group": "だ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.た"],
+      "confusable": ["k.た"]
+    }
+  },
+  {
+    "id": "k.ぢ",
+    "type": "kana",
+    "form": "ぢ",
+    "reading": "ji",
+    "origin": "由 ち 加浊点",
+    "hint": "在标准日语里通常和 じ 同音，鼻血「はなぢ」用这个字，键入 di。",
+    "group": "だ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ち"],
+      "confusable": ["k.じ", "k.ち"]
+    }
+  },
+  {
+    "id": "k.づ",
+    "type": "kana",
+    "form": "づ",
+    "reading": "zu",
+    "origin": "由 つ 加浊点",
+    "hint": "在标准日语里通常和 ず 同音，続く「つづく」用这个字，键入 du。",
+    "group": "だ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.つ"],
+      "confusable": ["k.ず", "k.つ"]
+    }
+  },
+  {
+    "id": "k.で",
+    "type": "kana",
+    "form": "で",
+    "reading": "de",
+    "origin": "由 て 加浊点",
+    "hint": "舌尖一离开就带声接到 え 的口形。",
+    "group": "だ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.て"],
+      "confusable": ["k.て"]
+    }
+  },
+  {
+    "id": "k.ど",
+    "type": "kana",
+    "form": "ど",
+    "reading": "do",
+    "origin": "由 と 加浊点",
+    "hint": "用带声的 d 起音，再轻轻拢圆双唇。",
+    "group": "だ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.と"],
+      "confusable": ["k.と"]
+    }
+  },
+  {
+    "id": "k.ば",
+    "type": "kana",
+    "form": "ば",
+    "reading": "ba",
+    "origin": "由 は 加浊点",
+    "hint": "先闭住双唇，再带声打开接 a。",
+    "group": "ば行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.は"],
+      "confusable": ["k.は", "k.ぱ"]
+    }
+  },
+  {
+    "id": "k.び",
+    "type": "kana",
+    "form": "び",
+    "reading": "bi",
+    "origin": "由 ひ 加浊点",
+    "hint": "双唇合拢后带声放开，马上接 i。",
+    "group": "ば行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ひ"],
+      "confusable": ["k.ひ", "k.ぴ"]
+    }
+  },
+  {
+    "id": "k.ぶ",
+    "type": "kana",
+    "form": "ぶ",
+    "reading": "bu",
+    "origin": "由 ふ 加浊点",
+    "hint": "双唇先合再带声放开，轻收嘴唇发 u。",
+    "group": "ば行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ふ"],
+      "confusable": ["k.ふ", "k.ぷ"]
+    }
+  },
+  {
+    "id": "k.べ",
+    "type": "kana",
+    "form": "べ",
+    "reading": "be",
+    "origin": "由 へ 加浊点",
+    "hint": "双唇闭合一下，带声打开成 e 的口形。",
+    "group": "ば行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.へ"],
+      "confusable": ["k.へ", "k.ぺ"]
+    }
+  },
+  {
+    "id": "k.ぼ",
+    "type": "kana",
+    "form": "ぼ",
+    "reading": "bo",
+    "origin": "由 ほ 加浊点",
+    "hint": "双唇先闭，带声松开后马上拢圆。",
+    "group": "ば行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ほ"],
+      "confusable": ["k.ほ", "k.ぽ"]
+    }
+  },
+  {
+    "id": "k.ぱ",
+    "type": "kana",
+    "form": "ぱ",
+    "reading": "pa",
+    "origin": "由 は 加半浊点",
+    "hint": "双唇先闭再弹开，紧接 a，认字时找右上的小圆。",
+    "group": "ぱ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.は"],
+      "confusable": ["k.は", "k.ば"]
+    }
+  },
+  {
+    "id": "k.ぴ",
+    "type": "kana",
+    "form": "ぴ",
+    "reading": "pi",
+    "origin": "由 ひ 加半浊点",
+    "hint": "双唇弹开后直接接 i，一共一拍。",
+    "group": "ぱ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ひ"],
+      "confusable": ["k.ひ", "k.び"]
+    }
+  },
+  {
+    "id": "k.ぷ",
+    "type": "kana",
+    "form": "ぷ",
+    "reading": "pu",
+    "origin": "由 ふ 加半浊点",
+    "hint": "双唇短暂合拢再放开，末尾轻轻带出 u。",
+    "group": "ぱ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ふ"],
+      "confusable": ["k.ふ", "k.ぶ"]
+    }
+  },
+  {
+    "id": "k.ぺ",
+    "type": "kana",
+    "form": "ぺ",
+    "reading": "pe",
+    "origin": "由 へ 加半浊点",
+    "hint": "用双唇的开合发 p，接 え 的口形。",
+    "group": "ぱ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.へ"],
+      "confusable": ["k.へ", "k.べ"]
+    }
+  },
+  {
+    "id": "k.ぽ",
+    "type": "kana",
+    "form": "ぽ",
+    "reading": "po",
+    "origin": "由 ほ 加半浊点",
+    "hint": "双唇快速弹开，接着拢圆发 o。",
+    "group": "ぱ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ほ"],
+      "confusable": ["k.ほ", "k.ぼ"]
+    }
+  },
+  {
+    "id": "k.ア",
+    "type": "kana",
+    "form": "ア",
+    "reading": "a",
+    "origin": "阿",
+    "hint": "和 あ 同音。留意顶上的横折和下方斜笔。",
+    "group": "ア行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.あ"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.イ",
+    "type": "kana",
+    "form": "イ",
+    "reading": "i",
+    "origin": "伊",
+    "hint": "和 い 同音。下面的竖从斜笔旁落下。",
+    "group": "ア行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.い"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ウ",
+    "type": "kana",
+    "form": "ウ",
+    "reading": "u",
+    "origin": "宇",
+    "hint": "和 う 同音。上方的一点在横折上面。",
+    "group": "ア行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.う"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.エ",
+    "type": "kana",
+    "form": "エ",
+    "reading": "e",
+    "origin": "江",
+    "hint": "和 え 同音。中间一竖把上下两横连在一起。",
+    "group": "ア行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.え"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.オ",
+    "type": "kana",
+    "form": "オ",
+    "reading": "o",
+    "origin": "於",
+    "hint": "和 お 同音。有一笔斜撇，和两边各有一笔的 ホ 区分。",
+    "group": "ア行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.お"],
+      "confusable": ["k.ヲ", "k.ホ"]
+    }
+  },
+  {
+    "id": "k.カ",
+    "type": "kana",
+    "form": "カ",
+    "reading": "ka",
+    "origin": "加",
+    "hint": "和 か 同音。形状像「力」，右边没有 か 的小点。",
+    "group": "カ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.か"],
+      "confusable": ["k.ガ"]
+    }
+  },
+  {
+    "id": "k.キ",
+    "type": "kana",
+    "form": "キ",
+    "reading": "ki",
+    "origin": "幾",
+    "hint": "和 き 同音。保留了 き 的两横和斜笔。",
+    "group": "カ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.き"],
+      "confusable": ["k.サ", "k.ギ"]
+    }
+  },
+  {
+    "id": "k.ク",
+    "type": "kana",
+    "form": "ク",
+    "reading": "ku",
+    "origin": "久",
+    "hint": "和 く 同音。字头的斜笔和下方折笔可以分开看。",
+    "group": "カ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.く"],
+      "confusable": ["k.グ", "k.ワ"]
+    }
+  },
+  {
+    "id": "k.ケ",
+    "type": "kana",
+    "form": "ケ",
+    "reading": "ke",
+    "origin": "介",
+    "hint": "和 け 同音。左边一撇，右边可看成横下接一斜笔。",
+    "group": "カ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.け"],
+      "confusable": ["k.ゲ"]
+    }
+  },
+  {
+    "id": "k.コ",
+    "type": "kana",
+    "form": "コ",
+    "reading": "ko",
+    "origin": "己",
+    "hint": "和 こ 同音。上、下两横在右边相接。",
+    "group": "カ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.こ"],
+      "confusable": ["k.ゴ"]
+    }
+  },
+  {
+    "id": "k.サ",
+    "type": "kana",
+    "form": "サ",
+    "reading": "sa",
+    "origin": "散",
+    "hint": "和 さ 同音。横线上穿过两笔，右侧那笔向下更长。",
+    "group": "サ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.さ"],
+      "confusable": ["k.キ", "k.チ", "k.ザ"]
+    }
+  },
+  {
+    "id": "k.シ",
+    "type": "kana",
+    "form": "シ",
+    "reading": "shi",
+    "origin": "之",
+    "hint": "和 し 同音。和 ツ 比，两个短点更靠左，长笔向右上挑。",
+    "group": "サ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.し"],
+      "confusable": ["k.ツ", "k.ジ"]
+    }
+  },
+  {
+    "id": "k.ス",
+    "type": "kana",
+    "form": "ス",
+    "reading": "su",
+    "origin": "須",
+    "hint": "和 す 同音。两笔在字的右侧相交，短笔向右下伸。",
+    "group": "サ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.す"],
+      "confusable": ["k.ズ", "k.ヌ"]
+    }
+  },
+  {
+    "id": "k.セ",
+    "type": "kana",
+    "form": "セ",
+    "reading": "se",
+    "origin": "世",
+    "hint": "和 せ 同音。上横略斜，下方有一个朝右的折弯。",
+    "group": "サ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.せ"],
+      "confusable": ["k.ゼ"]
+    }
+  },
+  {
+    "id": "k.ソ",
+    "type": "kana",
+    "form": "ソ",
+    "reading": "so",
+    "origin": "曽",
+    "hint": "和 そ 同音。和 ン 比，长笔的方向更接近从右上向左下。",
+    "group": "サ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.そ"],
+      "confusable": ["k.ゾ", "k.ン"]
+    }
+  },
+  {
+    "id": "k.タ",
+    "type": "kana",
+    "form": "タ",
+    "reading": "ta",
+    "origin": "多",
+    "hint": "和 た 同音。外形接近「夕」，可和 ヌ 对照。",
+    "group": "タ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.た"],
+      "confusable": ["k.ダ", "k.ヌ"]
+    }
+  },
+  {
+    "id": "k.チ",
+    "type": "kana",
+    "form": "チ",
+    "reading": "chi",
+    "origin": "千",
+    "hint": "和 ち 同音。下方的长笔带弧度。",
+    "group": "タ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ち"],
+      "confusable": ["k.サ", "k.ヂ"]
+    }
+  },
+  {
+    "id": "k.ツ",
+    "type": "kana",
+    "form": "ツ",
+    "reading": "tsu",
+    "origin": "州（有此说，具体来源仍有异说）",
+    "hint": "和 つ 同音。和 シ 比，两个短点更靠上，长笔从右上往左下走。",
+    "group": "タ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.つ"],
+      "confusable": ["k.シ", "k.ヅ"]
+    }
+  },
+  {
+    "id": "k.テ",
+    "type": "kana",
+    "form": "テ",
+    "reading": "te",
+    "origin": "天",
+    "hint": "和 て 同音。有上下两横，下方另接一笔。",
+    "group": "タ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.て"],
+      "confusable": ["k.デ"]
+    }
+  },
+  {
+    "id": "k.ト",
+    "type": "kana",
+    "form": "ト",
+    "reading": "to",
+    "origin": "止",
+    "hint": "和 と 同音。竖线右上伸出一小笔。",
+    "group": "タ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.と"],
+      "confusable": ["k.ド"]
+    }
+  },
+  {
+    "id": "k.ナ",
+    "type": "kana",
+    "form": "ナ",
+    "reading": "na",
+    "origin": "奈",
+    "hint": "和 な 同音。先看横线，另一笔向左下伸。",
+    "group": "ナ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.な"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ニ",
+    "type": "kana",
+    "form": "ニ",
+    "reading": "ni",
+    "origin": "二",
+    "hint": "和 に 同音。形状与「二」相似，上横短、下横长。",
+    "group": "ナ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.に"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ヌ",
+    "type": "kana",
+    "form": "ヌ",
+    "reading": "nu",
+    "origin": "奴",
+    "hint": "和 ぬ 同音。字形末端的短撇跨过长笔，和 ス 比较。",
+    "group": "ナ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぬ"],
+      "confusable": ["k.メ", "k.ネ", "k.ス", "k.タ"]
+    }
+  },
+  {
+    "id": "k.ネ",
+    "type": "kana",
+    "form": "ネ",
+    "reading": "ne",
+    "origin": "祢",
+    "hint": "和 ね 同音。顶上一点，下面几笔向两边展开。",
+    "group": "ナ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ね"],
+      "confusable": ["k.ヌ", "k.レ", "k.ワ"]
+    }
+  },
+  {
+    "id": "k.ノ",
+    "type": "kana",
+    "form": "ノ",
+    "reading": "no",
+    "origin": "乃",
+    "hint": "和 の 同音。一笔从右上斜向左下。",
+    "group": "ナ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.の"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ハ",
+    "type": "kana",
+    "form": "ハ",
+    "reading": "ha",
+    "origin": "八",
+    "hint": "对应 は 的单字读音 ha。像「八」一样向左右分开。",
+    "group": "ハ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.は"],
+      "confusable": ["k.ホ", "k.バ", "k.パ"]
+    }
+  },
+  {
+    "id": "k.ヒ",
+    "type": "kana",
+    "form": "ヒ",
+    "reading": "hi",
+    "origin": "比",
+    "hint": "和 ひ 同音。像「比」的右半边，下面一笔往右收。",
+    "group": "ハ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ひ"],
+      "confusable": ["k.ビ", "k.ピ"]
+    }
+  },
+  {
+    "id": "k.フ",
+    "type": "kana",
+    "form": "フ",
+    "reading": "fu",
+    "origin": "不",
+    "hint": "和 ふ 同音。单笔从横线转向左下。",
+    "group": "ハ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ふ"],
+      "confusable": ["k.ブ", "k.プ"]
+    }
+  },
+  {
+    "id": "k.ヘ",
+    "type": "kana",
+    "form": "ヘ",
+    "reading": "he",
+    "origin": "部",
+    "hint": "对应 へ 的单字读音 he。两种假名的轮廓很接近。",
+    "group": "ハ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.へ"],
+      "confusable": ["k.ベ", "k.ペ"]
+    }
+  },
+  {
+    "id": "k.ホ",
+    "type": "kana",
+    "form": "ホ",
+    "reading": "ho",
+    "origin": "保",
+    "hint": "和 ほ 同音。左右各有一笔，别把它看成 オ。",
+    "group": "ハ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ほ"],
+      "confusable": ["k.ハ", "k.ボ", "k.ポ", "k.オ"]
+    }
+  },
+  {
+    "id": "k.マ",
+    "type": "kana",
+    "form": "マ",
+    "reading": "ma",
+    "origin": "末（常见解释，也有万说）",
+    "hint": "和 ま 同音。上部横折往内收，下面还有一个短斜点。",
+    "group": "マ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ま"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ミ",
+    "type": "kana",
+    "form": "ミ",
+    "reading": "mi",
+    "origin": "三",
+    "hint": "和 み 同音。像斜放的「三」，三条笔画上下排开。",
+    "group": "マ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.み"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ム",
+    "type": "kana",
+    "form": "ム",
+    "reading": "mu",
+    "origin": "牟",
+    "hint": "和 む 同音。下面接近平横，右侧有一短笔。",
+    "group": "マ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.む"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.メ",
+    "type": "kana",
+    "form": "メ",
+    "reading": "me",
+    "origin": "女",
+    "hint": "和 め 同音。两笔斜着交叉，辨认时可以对照 ヌ。",
+    "group": "マ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.め"],
+      "confusable": ["k.ヌ"]
+    }
+  },
+  {
+    "id": "k.モ",
+    "type": "kana",
+    "form": "モ",
+    "reading": "mo",
+    "origin": "毛（常见解释，字形演变有异说）",
+    "hint": "和 も 同音。两横下方有一笔往右弯。",
+    "group": "マ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.も"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ヤ",
+    "type": "kana",
+    "form": "ヤ",
+    "reading": "ya",
+    "origin": "也",
+    "hint": "和 や 同音。字形保留了上面的折与往下的笔画。",
+    "group": "ヤ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.や"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ユ",
+    "type": "kana",
+    "form": "ユ",
+    "reading": "yu",
+    "origin": "由",
+    "hint": "和 ゆ 同音。上横偏短，右侧折向下横。",
+    "group": "ヤ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ゆ"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ヨ",
+    "type": "kana",
+    "form": "ヨ",
+    "reading": "yo",
+    "origin": "与",
+    "hint": "和 よ 同音。有三条横线，从右边相连。",
+    "group": "ヤ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.よ"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ラ",
+    "type": "kana",
+    "form": "ラ",
+    "reading": "ra",
+    "origin": "良",
+    "hint": "和 ら 同音。上方一短横，下方一笔向左下收。",
+    "group": "ラ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ら"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.リ",
+    "type": "kana",
+    "form": "リ",
+    "reading": "ri",
+    "origin": "利",
+    "hint": "和 り 同音。两条向下的笔画，右边比左边长。",
+    "group": "ラ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.り"],
+      "confusable": []
+    }
+  },
+  {
+    "id": "k.ル",
+    "type": "kana",
+    "form": "ル",
+    "reading": "ru",
+    "origin": "流",
+    "hint": "和 る 同音。右笔末端向上挑，两条长笔分开。",
+    "group": "ラ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.る"],
+      "confusable": ["k.ロ"]
+    }
+  },
+  {
+    "id": "k.レ",
+    "type": "kana",
+    "form": "レ",
+    "reading": "re",
+    "origin": "礼",
+    "hint": "和 れ 同音。一笔下去后向右上挑。",
+    "group": "ラ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.れ"],
+      "confusable": ["k.ネ", "k.ワ"]
+    }
+  },
+  {
+    "id": "k.ロ",
+    "type": "kana",
+    "form": "ロ",
+    "reading": "ro",
+    "origin": "呂",
+    "hint": "和 ろ 同音。外形是方框，可以和汉字「口」对照。",
+    "group": "ラ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ろ"],
+      "confusable": ["k.ル"]
+    }
+  },
+  {
+    "id": "k.ワ",
+    "type": "kana",
+    "form": "ワ",
+    "reading": "wa",
+    "origin": "和",
+    "hint": "和 わ 同音。上部近似 ク，左边的短笔下落。",
+    "group": "ワ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.わ"],
+      "confusable": ["k.ネ", "k.レ", "k.ク"]
+    }
+  },
+  {
+    "id": "k.ヲ",
+    "type": "kana",
+    "form": "ヲ",
+    "reading": "o",
+    "origin": "乎",
+    "hint": "对应 を，读音通常同 オ。在现代日语中很少单用，输入 wo 后转成片假名可得到它。",
+    "group": "ワ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.を"],
+      "confusable": ["k.オ"]
+    }
+  },
+  {
+    "id": "k.ン",
+    "type": "kana",
+    "form": "ン",
+    "reading": "n",
+    "origin": "一种解释认为来自古代的鼻音记号，字源有异说。",
+    "hint": "和 ん 对应。和 ソ 比，短点更靠左，长笔向右上挑。",
+    "group": "ン",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ん"],
+      "confusable": ["k.ソ"]
+    }
+  },
+  {
+    "id": "k.ガ",
+    "type": "kana",
+    "form": "ガ",
+    "reading": "ga",
+    "origin": "由 カ 加浊点",
+    "hint": "和 が 同音，在 カ 的右上加两点。",
+    "group": "ガ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.が", "k.カ"],
+      "confusable": ["k.カ"]
+    }
+  },
+  {
+    "id": "k.ギ",
+    "type": "kana",
+    "form": "ギ",
+    "reading": "gi",
+    "origin": "由 キ 加浊点",
+    "hint": "和 ぎ 同音，在 キ 的右上加两点。",
+    "group": "ガ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぎ", "k.キ"],
+      "confusable": ["k.キ"]
+    }
+  },
+  {
+    "id": "k.グ",
+    "type": "kana",
+    "form": "グ",
+    "reading": "gu",
+    "origin": "由 ク 加浊点",
+    "hint": "和 ぐ 同音，在 ク 的右上加两点。",
+    "group": "ガ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぐ", "k.ク"],
+      "confusable": ["k.ク"]
+    }
+  },
+  {
+    "id": "k.ゲ",
+    "type": "kana",
+    "form": "ゲ",
+    "reading": "ge",
+    "origin": "由 ケ 加浊点",
+    "hint": "和 げ 同音，在 ケ 的右上加两点。",
+    "group": "ガ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.げ", "k.ケ"],
+      "confusable": ["k.ケ"]
+    }
+  },
+  {
+    "id": "k.ゴ",
+    "type": "kana",
+    "form": "ゴ",
+    "reading": "go",
+    "origin": "由 コ 加浊点",
+    "hint": "和 ご 同音，在 コ 的右上加两点。",
+    "group": "ガ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ご", "k.コ"],
+      "confusable": ["k.コ"]
+    }
+  },
+  {
+    "id": "k.ザ",
+    "type": "kana",
+    "form": "ザ",
+    "reading": "za",
+    "origin": "由 サ 加浊点",
+    "hint": "和 ざ 同音，在 サ 的右上加两点。",
+    "group": "ザ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ざ", "k.サ"],
+      "confusable": ["k.サ"]
+    }
+  },
+  {
+    "id": "k.ジ",
+    "type": "kana",
+    "form": "ジ",
+    "reading": "ji",
+    "origin": "由 シ 加浊点",
+    "hint": "和 じ 同音，在 シ 的右上加两点。留意与 ヂ 的拼写区别。",
+    "group": "ザ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.じ", "k.シ"],
+      "confusable": ["k.シ", "k.ヂ"]
+    }
+  },
+  {
+    "id": "k.ズ",
+    "type": "kana",
+    "form": "ズ",
+    "reading": "zu",
+    "origin": "由 ス 加浊点",
+    "hint": "和 ず 同音，在 ス 的右上加两点。留意与 ヅ 的拼写区别。",
+    "group": "ザ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ず", "k.ス"],
+      "confusable": ["k.ス", "k.ヅ"]
+    }
+  },
+  {
+    "id": "k.ゼ",
+    "type": "kana",
+    "form": "ゼ",
+    "reading": "ze",
+    "origin": "由 セ 加浊点",
+    "hint": "和 ぜ 同音，在 セ 的右上加两点。",
+    "group": "ザ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぜ", "k.セ"],
+      "confusable": ["k.セ"]
+    }
+  },
+  {
+    "id": "k.ゾ",
+    "type": "kana",
+    "form": "ゾ",
+    "reading": "zo",
+    "origin": "由 ソ 加浊点",
+    "hint": "和 ぞ 同音，在 ソ 的右上加两点。",
+    "group": "ザ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぞ", "k.ソ"],
+      "confusable": ["k.ソ"]
+    }
+  },
+  {
+    "id": "k.ダ",
+    "type": "kana",
+    "form": "ダ",
+    "reading": "da",
+    "origin": "由 タ 加浊点",
+    "hint": "和 だ 同音，在 タ 的右上加两点。",
+    "group": "ダ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.だ", "k.タ"],
+      "confusable": ["k.タ"]
+    }
+  },
+  {
+    "id": "k.ヂ",
+    "type": "kana",
+    "form": "ヂ",
+    "reading": "ji",
+    "origin": "由 チ 加浊点",
+    "hint": "和 ぢ 同音，在 チ 的右上加两点。读音通常同 ジ，键入 di 可区分字形。",
+    "group": "ダ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぢ", "k.チ"],
+      "confusable": ["k.ジ", "k.チ"]
+    }
+  },
+  {
+    "id": "k.ヅ",
+    "type": "kana",
+    "form": "ヅ",
+    "reading": "zu",
+    "origin": "由 ツ 加浊点",
+    "hint": "和 づ 同音，在 ツ 的右上加两点。读音通常同 ズ，键入 du 可区分字形。",
+    "group": "ダ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.づ", "k.ツ"],
+      "confusable": ["k.ズ", "k.ツ"]
+    }
+  },
+  {
+    "id": "k.デ",
+    "type": "kana",
+    "form": "デ",
+    "reading": "de",
+    "origin": "由 テ 加浊点",
+    "hint": "和 で 同音，在 テ 的右上加两点。",
+    "group": "ダ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.で", "k.テ"],
+      "confusable": ["k.テ"]
+    }
+  },
+  {
+    "id": "k.ド",
+    "type": "kana",
+    "form": "ド",
+    "reading": "do",
+    "origin": "由 ト 加浊点",
+    "hint": "和 ど 同音，在 ト 的右上加两点。",
+    "group": "ダ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ど", "k.ト"],
+      "confusable": ["k.ト"]
+    }
+  },
+  {
+    "id": "k.バ",
+    "type": "kana",
+    "form": "バ",
+    "reading": "ba",
+    "origin": "由 ハ 加浊点",
+    "hint": "和 ば 同音，在 ハ 的右上加两点。",
+    "group": "バ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ば", "k.ハ"],
+      "confusable": ["k.ハ", "k.パ"]
+    }
+  },
+  {
+    "id": "k.ビ",
+    "type": "kana",
+    "form": "ビ",
+    "reading": "bi",
+    "origin": "由 ヒ 加浊点",
+    "hint": "和 び 同音，在 ヒ 的右上加两点。",
+    "group": "バ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.び", "k.ヒ"],
+      "confusable": ["k.ヒ", "k.ピ"]
+    }
+  },
+  {
+    "id": "k.ブ",
+    "type": "kana",
+    "form": "ブ",
+    "reading": "bu",
+    "origin": "由 フ 加浊点",
+    "hint": "和 ぶ 同音，在 フ 的右上加两点。",
+    "group": "バ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぶ", "k.フ"],
+      "confusable": ["k.フ", "k.プ"]
+    }
+  },
+  {
+    "id": "k.ベ",
+    "type": "kana",
+    "form": "ベ",
+    "reading": "be",
+    "origin": "由 ヘ 加浊点",
+    "hint": "和 べ 同音，在 ヘ 的右上加两点。",
+    "group": "バ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.べ", "k.ヘ"],
+      "confusable": ["k.ヘ", "k.ペ"]
+    }
+  },
+  {
+    "id": "k.ボ",
+    "type": "kana",
+    "form": "ボ",
+    "reading": "bo",
+    "origin": "由 ホ 加浊点",
+    "hint": "和 ぼ 同音，在 ホ 的右上加两点。",
+    "group": "バ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぼ", "k.ホ"],
+      "confusable": ["k.ホ", "k.ポ"]
+    }
+  },
+  {
+    "id": "k.パ",
+    "type": "kana",
+    "form": "パ",
+    "reading": "pa",
+    "origin": "由 ハ 加半浊点",
+    "hint": "和 ぱ 同音，在 ハ 的右上加小圆。",
+    "group": "パ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぱ", "k.ハ"],
+      "confusable": ["k.ハ", "k.バ"]
+    }
+  },
+  {
+    "id": "k.ピ",
+    "type": "kana",
+    "form": "ピ",
+    "reading": "pi",
+    "origin": "由 ヒ 加半浊点",
+    "hint": "和 ぴ 同音，在 ヒ 的右上加小圆。",
+    "group": "パ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぴ", "k.ヒ"],
+      "confusable": ["k.ヒ", "k.ビ"]
+    }
+  },
+  {
+    "id": "k.プ",
+    "type": "kana",
+    "form": "プ",
+    "reading": "pu",
+    "origin": "由 フ 加半浊点",
+    "hint": "和 ぷ 同音，在 フ 的右上加小圆。",
+    "group": "パ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぷ", "k.フ"],
+      "confusable": ["k.フ", "k.ブ"]
+    }
+  },
+  {
+    "id": "k.ペ",
+    "type": "kana",
+    "form": "ペ",
+    "reading": "pe",
+    "origin": "由 ヘ 加半浊点",
+    "hint": "和 ぺ 同音，在 ヘ 的右上加小圆。",
+    "group": "パ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぺ", "k.ヘ"],
+      "confusable": ["k.ヘ", "k.ベ"]
+    }
+  },
+  {
+    "id": "k.ポ",
+    "type": "kana",
+    "form": "ポ",
+    "reading": "po",
+    "origin": "由 ホ 加半浊点",
+    "hint": "和 ぽ 同音，在 ホ 的右上加小圆。",
+    "group": "パ行",
+    "levels": [],
+    "usage": [],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": ["k.ぽ", "k.ホ"],
+      "confusable": ["k.ホ", "k.ボ"]
+    }
+  }
+]

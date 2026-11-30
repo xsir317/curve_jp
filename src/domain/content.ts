@@ -1,0 +1,127 @@
+import { z } from "zod";
+import { NonBlankText } from "./fields.ts";
+
+export const MASTERY_DIMENSIONS_BY_TYPE = {
+  kana: ["认读", "听辨"],
+  word: ["知义", "读音", "听辨", "产出"],
+  grammar: ["理解", "接续", "产出"],
+  kanji_reading: ["读音"],
+} as const;
+
+export const MasteryDimensionSchema = z.enum([...new Set(Object.values(MASTERY_DIMENSIONS_BY_TYPE).flat())]);
+
+const JlptLevel = z.enum(["N5", "N4", "N3", "N2", "N1"]);
+const Levels = z.array(JlptLevel).min(1);
+const References = z.array(NonBlankText);
+
+const KnowledgePointFields = {
+  id: NonBlankText,
+  levels: Levels,
+  usage: z.array(NonBlankText),
+  corpus_freq: z.record(NonBlankText, z.number().int().positive().nullable()),
+  relations: z.strictObject({
+    prereq: References,
+    composed_of: References.optional(),
+    confusable: References,
+  }),
+  explanation_id: NonBlankText.optional(),
+};
+
+const KanaSchema = z.strictObject({
+  ...KnowledgePointFields,
+  type: z.literal("kana"),
+  levels: z.array(JlptLevel),
+  form: NonBlankText,
+  reading: NonBlankText,
+  origin: NonBlankText,
+  hint: NonBlankText,
+  group: NonBlankText.optional(),
+  audio: NonBlankText.optional(),
+});
+
+const WordSchema = z.strictObject({
+  ...KnowledgePointFields,
+  type: z.literal("word"),
+  form: NonBlankText,
+  reading: NonBlankText,
+  pitch: z.number().int().nonnegative().optional(),
+  sense: NonBlankText,
+  zh_relation: z.enum(["同形同义", "同形近义", "同形异义", "无对应"]),
+  zh_trap: NonBlankText.optional(),
+  explanation_id: NonBlankText,
+});
+
+const GrammarSchema = z.strictObject({
+  ...KnowledgePointFields,
+  type: z.literal("grammar"),
+  pattern: NonBlankText,
+  meaning: NonBlankText,
+  explanation_id: NonBlankText,
+});
+
+const KanjiReadingSchema = z.strictObject({
+  ...KnowledgePointFields,
+  type: z.literal("kanji_reading"),
+  form: NonBlankText,
+  reading: NonBlankText,
+});
+
+export const KnowledgePointSchema = z.discriminatedUnion("type", [KanaSchema, WordSchema, GrammarSchema, KanjiReadingSchema]);
+
+export const MATERIAL_TYPES = ["sentence", "passage", "dialogue"] as const;
+
+export const MaterialSchema = z.strictObject({
+  id: NonBlankText,
+  kind: z.enum(MATERIAL_TYPES),
+  text: NonBlankText,
+  reading: NonBlankText,
+  zh: NonBlankText,
+  audio: NonBlankText.optional(),
+  items: References.min(1),
+  domain: NonBlankText,
+  source: z.enum(["generated", "curated"]),
+  review: z.strictObject({
+    status: z.enum(["draft", "approved"]),
+    reviewers: z.array(NonBlankText),
+  }),
+});
+
+export const ExplanationSchema = z.strictObject({
+  id: NonBlankText,
+  body: NonBlankText,
+  examples: References,
+  contrasts: z.array(z.strictObject({ item: NonBlankText, text: NonBlankText })),
+});
+
+const ConceptTrigger = z.discriminatedUnion("mode", [
+  z.strictObject({ mode: z.literal("after_examples"), min_mastered: z.number().int().positive() }),
+  z.strictObject({ mode: z.literal("at_first") }),
+]);
+
+export const ConceptSchema = z.strictObject({
+  id: NonBlankText,
+  type: z.literal("concept"),
+  kind: z.enum(["system", "pattern", "pragmatic", "trivia"]),
+  title: NonBlankText,
+  body_id: NonBlankText,
+  levels: Levels,
+  trigger: ConceptTrigger,
+  applies_to: References.min(1),
+  check: References.max(2),
+}).refine((concept) => concept.kind !== "trivia" || concept.check.length === 0, {
+  path: ["check"],
+  message: "趣味知识不设理解题",
+});
+
+export const VocabularySkeletonSchema = z.strictObject({
+  form: NonBlankText,
+  readings: z.array(NonBlankText).min(1),
+  levels: Levels,
+});
+
+export type KnowledgePoint = z.infer<typeof KnowledgePointSchema>;
+export type MasteryDimension = z.infer<typeof MasteryDimensionSchema>;
+export type Material = z.infer<typeof MaterialSchema>;
+export type Explanation = z.infer<typeof ExplanationSchema>;
+export type Concept = z.infer<typeof ConceptSchema>;
+export type VocabularySkeleton = z.infer<typeof VocabularySkeletonSchema>;

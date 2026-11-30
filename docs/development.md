@@ -2,7 +2,22 @@
 
 ## 当前状态
 
-仓库目前处于设计阶段，尚未提供应用代码、Docker Compose 配置或可执行的项目启动、测试和数据库命令。在项目骨架落地时，将实际服务、启动命令、就绪检查、测试及数据库操作写入本文档，并随代码维护。
+仓库处于阶段 0。`compose.yaml` 的 `tools` 服务使用 Node.js 24 运行 TypeScript、Zod 校验和单元测试。当前可在本地检查[内容数据](content.md)。网页服务和数据库的启动命令将在 M1 落地时补充。
+
+## 安装与校验
+
+启动 Docker Desktop，在仓库根目录运行：
+
+```powershell
+docker compose run --rm tools npm ci --ignore-scripts --no-audit --no-fund
+docker compose run --rm tools npm test
+docker compose run --rm tools npm run typecheck
+docker compose run --rm tools npm run content:check
+```
+
+首次安装会从 npm 公共注册表下载锁定的依赖。`tools` 每次执行完即退出，源码从宿主机挂载，依赖保存在 Compose 的 `node_modules` 卷。修改依赖后重跑 `npm ci`。
+
+`content:check` 校验文件结构、唯一标识和跨文件引用，并输出实际条数与待审核条数。退出码 `0` 表示结构和引用通过。内容检查可离线运行，无需 API 密钥。
 
 ## 环境约定
 

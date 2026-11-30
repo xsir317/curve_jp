@@ -1,0 +1,13 @@
+import { loadContent } from "./load.ts";
+
+const { knowledgePoints, materials, explanations, vocabularySkeleton } = loadContent();
+const kana = knowledgePoints.filter((item) => item.type === "kana");
+const words = knowledgePoints.filter((item) => item.type === "word");
+const wordForms = new Set(words.map(({ form }) => form));
+const grammar = knowledgePoints.filter((item) => item.type === "grammar");
+const drafts = materials.filter(({ review }) => review.status === "draft");
+
+console.log("内容校验通过");
+console.log(`假名 ${kana.length} 项，N5 词汇骨架 ${vocabularySkeleton.length} 个词形`);
+console.log(`教学样例 ${wordForms.size} 个词形（${words.length} 个义项），语法 ${grammar.length} 条`);
+console.log(`语料 ${materials.length} 条（待审核 ${drafts.length} 条），讲解 ${explanations.length} 份`);

@@ -1,0 +1,98 @@
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+import {
+  ExplanationSchema,
+  KnowledgePointSchema,
+  MaterialSchema,
+  VocabularySkeletonSchema,
+  type Explanation,
+  type KnowledgePoint,
+  type Material,
+  type VocabularySkeleton,
+} from "../domain/content.ts";
+
+export interface ContentCatalog {
+  knowledgePoints: KnowledgePoint[];
+  materials: Material[];
+  explanations: Explanation[];
+  vocabularySkeleton: VocabularySkeleton[];
+}
+
+function readContentList<Schema extends z.ZodType>(file: string, schema: Schema): z.output<Schema>[] {
+  try {
+    const data: unknown = JSON.parse(readFileSync(new URL(`../../content/${file}`, import.meta.url), "utf8"));
+    return z.array(schema).parse(data);
+  } catch (cause) {
+    throw new Error(`无法读取或校验内容文件 ${file}`, { cause });
+  }
+}
+
+function indexUnique<RecordType>(records: readonly RecordType[], keyOf: (record: RecordType) => string, label: string) {
+  const index = new Map<string, RecordType>();
+  for (const record of records) {
+    const key = keyOf(record);
+    if (index.has(key)) {
+      throw new Error(`重复的${label} ${key}`);
+    }
+    index.set(key, record);
+  }
+  return index;
+}
+
+function requireReferences(ids: readonly string[], index: ReadonlyMap<string, unknown>, label: string, field: string) {
+  for (const id of ids) {
+    if (!index.has(id)) {
+      throw new Error(`${field} 找不到${label} ${id}`);
+    }
+  }
+}
+
+export function checkContentReferences({ knowledgePoints, materials, explanations, vocabularySkeleton }: ContentCatalog): void {
+  const knowledgeIndex = indexUnique(knowledgePoints, ({ id }) => id, "知识点");
+  const materialIndex = indexUnique(materials, ({ id }) => id, "语料");
+  const explanationIndex = indexUnique(explanations, ({ id }) => id, "讲解");
+  indexUnique(vocabularySkeleton, ({ form }) => form, "骨架词形");
+
+  const kanjiReadings = new Map(knowledgePoints
+    .filter((item) => item.type === "kanji_reading")
+    .map((item) => [item.id, item]));
+
+  for (const item of knowledgePoints) {
+    requireReferences(item.relations.prereq, knowledgeIndex, "知识点", `${item.id}.relations.prereq`);
+    requireReferences(item.relations.confusable, knowledgeIndex, "知识点", `${item.id}.relations.confusable`);
+    requireReferences(item.relations.composed_of ?? [], kanjiReadings, "汉字读音", `${item.id}.relations.composed_of`);
+    if (item.explanation_id) {
+      requireReferences([item.explanation_id], explanationIndex, "讲解", `${item.id}.explanation_id`);
+    }
+  }
+
+  for (const material of materials) {
+    requireReferences(material.items, knowledgeIndex, "知识点", `${material.id}.items`);
+  }
+
+  for (const explanation of explanations) {
+    requireReferences(explanation.examples, materialIndex, "语料", `${explanation.id}.examples`);
+    requireReferences(explanation.contrasts.map(({ item }) => item), knowledgeIndex, "知识点", `${explanation.id}.contrasts`);
+  }
+}
+
+export function loadContent(): ContentCatalog {
+  const catalog = {
+    knowledgePoints: [
+      ...readContentList("kana.json", KnowledgePointSchema),
+      ...readContentList("n5-words.json", KnowledgePointSchema),
+      ...readContentList("n5-grammar.json", KnowledgePointSchema),
+    ],
+    materials: [
+      ...readContentList("n5-word-materials.json", MaterialSchema),
+      ...readContentList("n5-grammar-materials.json", MaterialSchema),
+    ],
+    explanations: [
+      ...readContentList("n5-word-explanations.json", ExplanationSchema),
+      ...readContentList("n5-grammar-explanations.json", ExplanationSchema),
+    ],
+    vocabularySkeleton: readContentList("n5-vocabulary-skeleton.json", VocabularySkeletonSchema),
+  };
+  checkContentReferences(catalog);
+  return catalog;
+}

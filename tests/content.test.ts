@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkContentReferences, loadContent } from "../src/content/load.ts";
+
+test("仓库里的假名覆盖两套现代五十音，N5 草稿可被数据层读取", () => {
+  const catalog = loadContent();
+  const kana = catalog.knowledgePoints.filter((item) => item.type === "kana");
+  const hiragana = [..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ"];
+  const katakana = hiragana.map((form) => String.fromCharCode(form.charCodeAt(0) + 0x60));
+  assert.deepEqual(new Set(kana.map(({ form }) => form)), new Set([...hiragana, ...katakana]));
+  assert.equal(kana.length, hiragana.length + katakana.length);
+
+  const words = catalog.knowledgePoints.filter((item) => item.type === "word");
+  assert.ok(new Set(words.map(({ form }) => form)).size >= 50);
+  assert.ok(words.filter(({ form }) => form === "聞く").length >= 2);
+  assert.ok(catalog.knowledgePoints.filter((item) => item.type === "grammar").length >= 5);
+  assert.ok(catalog.vocabularySkeleton.length >= 650);
+  assert.ok(catalog.vocabularySkeleton.every(({ levels }) => levels.length === 1 && levels[0] === "N5"));
+  assert.ok(catalog.materials.length >= 55);
+});
+
+test("同一份内容禁止重复标识和悬空引用", () => {
+  const catalog = loadContent();
+  const [firstItem] = catalog.knowledgePoints;
+  assert.throws(
+    () => checkContentReferences({ ...catalog, knowledgePoints: [...catalog.knowledgePoints, firstItem] }),
+    /重复的知识点/,
+  );
+
+  const [firstMaterial, ...otherMaterials] = catalog.materials;
+  const invalidMaterial = { ...firstMaterial, items: [...firstMaterial.items, "w.missing.1"] };
+  assert.throws(
+    () => checkContentReferences({ ...catalog, materials: [invalidMaterial, ...otherMaterials] }),
+    /找不到知识点 w\.missing\.1/,
+  );
+
+  const [firstExplanation, ...otherExplanations] = catalog.explanations;
+  const invalidExplanation = { ...firstExplanation, examples: ["s.missing"] };
+  assert.throws(
+    () => checkContentReferences({ ...catalog, explanations: [invalidExplanation, ...otherExplanations] }),
+    /找不到语料 s\.missing/,
+  );
+});

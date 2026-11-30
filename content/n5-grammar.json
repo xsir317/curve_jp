@@ -1,0 +1,417 @@
+[
+  {
+    "id": "g.は.主題",
+    "type": "grammar",
+    "pattern": "[话题] + は + [关于话题的陈述]",
+    "meaning": "提出接下来要谈的人或事",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.が.主語",
+        "g.も.追加"
+      ]
+    },
+    "explanation_id": "exp.g.は.主題"
+  },
+  {
+    "id": "g.が.主語",
+    "type": "grammar",
+    "pattern": "[主语] + が + [谓语]",
+    "meaning": "标出发生动作或处于某种状态的人或东西",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.は.主題",
+        "g.を.対象"
+      ]
+    },
+    "explanation_id": "exp.g.が.主語"
+  },
+  {
+    "id": "g.を.対象",
+    "type": "grammar",
+    "pattern": "[动作的直接对象] + を + [他动词]",
+    "meaning": "标记吃、读、写等动作所作用的对象",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.が.主語",
+        "g.で.場所"
+      ]
+    },
+    "explanation_id": "exp.g.を.対象"
+  },
+  {
+    "id": "g.に.時間",
+    "type": "grammar",
+    "pattern": "[时间点] + に + [谓语]",
+    "meaning": "指出动作或事情发生的时间点",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.に.目的地"
+      ]
+    },
+    "explanation_id": "exp.g.に.時間"
+  },
+  {
+    "id": "g.に.目的地",
+    "type": "grammar",
+    "pattern": "[到达地点] + に + [移动动词]",
+    "meaning": "标出行く、来る、帰る等移动的目的地",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.で.場所",
+        "g.へ.方向",
+        "g.から.起点"
+      ]
+    },
+    "explanation_id": "exp.g.に.目的地"
+  },
+  {
+    "id": "g.に.存在場所",
+    "type": "grammar",
+    "pattern": "[存在地点] + に + [人或物] + が + いる／ある",
+    "meaning": "指出人、动物或物品所在的地方",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.で.場所",
+        "g.に.目的地"
+      ]
+    },
+    "explanation_id": "exp.g.に.存在場所"
+  },
+  {
+    "id": "g.で.場所",
+    "type": "grammar",
+    "pattern": "[活动场所] + で + [动作]",
+    "meaning": "指出动作或活动在哪里发生",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.に.目的地",
+        "g.に.存在場所"
+      ]
+    },
+    "explanation_id": "exp.g.で.場所"
+  },
+  {
+    "id": "g.へ.方向",
+    "type": "grammar",
+    "pattern": "[朝向的地点] + へ + [移动动词]",
+    "meaning": "指出移动的方向或去处",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.に.目的地",
+        "g.で.場所"
+      ]
+    },
+    "explanation_id": "exp.g.へ.方向"
+  },
+  {
+    "id": "g.と.共同",
+    "type": "grammar",
+    "pattern": "[同行或共同做事的人] + と + [动作]",
+    "meaning": "说明和谁一起做某件事",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.も.追加"
+      ]
+    },
+    "explanation_id": "exp.g.と.共同"
+  },
+  {
+    "id": "g.の.所属",
+    "type": "grammar",
+    "pattern": "[所有者或所属方] + の + [名词]",
+    "meaning": "表示物品的所有者或人和组织的所属关系",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.です.名詞"
+      ]
+    },
+    "explanation_id": "exp.g.の.所属"
+  },
+  {
+    "id": "g.も.追加",
+    "type": "grammar",
+    "pattern": "[另一个也适用的成分] + も + [谓语]",
+    "meaning": "把同样的事情也说到另一人或事物上",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.は.主題",
+        "g.と.共同"
+      ]
+    },
+    "explanation_id": "exp.g.も.追加"
+  },
+  {
+    "id": "g.から.起点",
+    "type": "grammar",
+    "pattern": "[出发地点] + から + [移动动词]",
+    "meaning": "指出移动从哪个地方开始",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.に.目的地",
+        "g.まで.終点"
+      ]
+    },
+    "explanation_id": "exp.g.から.起点"
+  },
+  {
+    "id": "g.まで.終点",
+    "type": "grammar",
+    "pattern": "[所到地点] + まで + [移动动词]",
+    "meaning": "指出移动到哪个位置为止",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.から.起点",
+        "g.に.目的地"
+      ]
+    },
+    "explanation_id": "exp.g.まで.終点"
+  },
+  {
+    "id": "g.ます.1",
+    "type": "grammar",
+    "pattern": "[动词连用形] + ます",
+    "meaning": "用礼貌口吻陈述现在的习惯、状态或将来的行动",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.です.名詞",
+        "g.か.疑問"
+      ]
+    },
+    "explanation_id": "exp.g.ます.1"
+  },
+  {
+    "id": "g.です.名詞",
+    "type": "grammar",
+    "pattern": "[名词] + です",
+    "meaning": "礼貌地说明人或事物的身份、类别等",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.ます.1",
+        "g.か.疑問"
+      ]
+    },
+    "explanation_id": "exp.g.です.名詞"
+  },
+  {
+    "id": "g.か.疑問",
+    "type": "grammar",
+    "pattern": "[礼貌句末] + か",
+    "meaning": "把礼貌陈述变为直接发问",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.ます.1",
+        "g.です.名詞"
+      ]
+    },
+    "explanation_id": "exp.g.か.疑問"
+  },
+  {
+    "id": "g.に.相手",
+    "type": "grammar",
+    "pattern": "[动作所指向的人] + に + [动词]",
+    "meaning": "标出询问或会面所指向的人",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.と.共同",
+        "g.を.対象"
+      ]
+    },
+    "explanation_id": "exp.g.に.相手"
+  },
+  {
+    "id": "g.と.並列",
+    "type": "grammar",
+    "pattern": "[名词] + と + [名词]",
+    "meaning": "把两个名词并列列举",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.と.共同"
+      ]
+    },
+    "explanation_id": "exp.g.と.並列"
+  },
+  {
+    "id": "g.です.過去",
+    "type": "grammar",
+    "pattern": "[名词] + でした",
+    "meaning": "用礼貌体陈述过去的身份、类别或状态",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.です.名詞"
+      ]
+    },
+    "explanation_id": "exp.g.です.過去"
+  },
+  {
+    "id": "g.で.手段",
+    "type": "grammar",
+    "pattern": "[手段或工具] + で + [动作]",
+    "meaning": "说明做事所用的交通方式、语言或工具",
+    "levels": [
+      "N5"
+    ],
+    "usage": [
+      "通用"
+    ],
+    "corpus_freq": {},
+    "relations": {
+      "prereq": [],
+      "confusable": [
+        "g.で.場所"
+      ]
+    },
+    "explanation_id": "exp.g.で.手段"
+  }
+]
