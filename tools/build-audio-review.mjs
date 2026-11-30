@@ -1,0 +1,264 @@
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+
+const content = new URL("../content/", import.meta.url);
+const output = new URL("../.local/audio-review/", import.meta.url);
+const groups = { kana: "假名单音", contrast: "辨音", vocabulary: "词汇", example: "例句" };
+const entries = new Map();
+const lessonRefs = new Map();
+
+function load(name) {
+  return JSON.parse(readFileSync(new URL(name, content), "utf8"));
+}
+
+function register({ group, audio, id, text, reading, context = [] }) {
+  if (!/^audio\/(?:kana|n5)\/[a-z0-9][a-z0-9._-]*\.mp3$/.test(audio)
+    || !statSync(new URL(audio, content)).isFile()) {
+    throw new Error("试听清单无法读取 " + audio);
+  }
+  const existing = entries.get(audio);
+  if (existing) {
+    existing.aliases.push(id);
+    existing.context = [...new Set([...existing.context, ...context])];
+    return existing;
+  }
+  const entry = { number: entries.size + 1, group, id, text, reading, audio, context, aliases: [] };
+  entries.set(audio, entry);
+  return entry;
+}
+
+for (const { id, title, dialogue, targets, dictation, substitution } of load("starter-lessons.json")) {
+  for (const source of new Set([...dialogue, ...targets, dictation, substitution])) {
+    const label = "起步课 " + id.split(".").at(-1) + " " + title;
+    lessonRefs.set(source, [...(lessonRefs.get(source) ?? []), label]);
+  }
+}
+
+for (const item of load("kana.json")) {
+  if (!item.audio) continue;
+  const previous = entries.get(item.audio);
+  register({ group: "kana", audio: item.audio, id: item.id, text: item.form, reading: item.reading });
+  if (previous) previous.text += "／" + item.form;
+}
+
+for (const item of load("kana-discrimination.json")) {
+  item.options.forEach((option, index) => {
+    if (option.audio) register({
+      group: "contrast", audio: option.audio, id: item.id + ":" + (index + 1),
+      text: option.text, reading: option.kana,
+      context: ["辨音组 " + item.options.map(({ text }) => text).join("／")],
+    });
+  });
+}
+
+for (const item of load("audio/n5/vocabulary.json")) {
+  register({
+    group: "vocabulary", audio: item.audio, id: item.audio.split("/").at(-1).slice(0, -4),
+    text: item.form, reading: item.reading,
+    context: [...new Set(item.items.flatMap(id => lessonRefs.get(id) ?? []))],
+  });
+}
+
+for (const name of ["n5-word-materials.json", "n5-grammar-materials.json", "starter-materials.json"]) {
+  for (const item of load(name)) {
+    if (!item.audio) continue;
+    register({
+      group: "example", audio: item.audio, id: item.id, text: item.text, reading: item.reading,
+      context: [...(lessonRefs.get(item.id) ?? []), item.zh].filter(Boolean),
+    });
+  }
+}
+
+const manifest = { groups, entries: [...entries.values()] };
+const payload = JSON.stringify(manifest).replaceAll("<", "\\u003c");
+const page = `<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>录音复核 · Curve</title>
+<style>
+  :root{color-scheme:light;--ink:#202a26;--muted:#505f57;--line:#dce5dd;--paper:#f5f4ee;--accent:#185542;font:16px/1.55 system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink)}
+  main{max-width:57rem;padding:clamp(1rem,5vw,2.75rem);margin:auto}
+  header h1{font-size:clamp(1.9rem,6vw,3rem);margin:0}
+  header p{margin:.25rem 0 1.5rem;color:var(--muted)}
+  .tools{display:grid;gap:.65rem;margin-bottom:1rem}
+  input,button{font:inherit}
+  input[type="search"]{border:1px solid #9daea2;background:white;padding:.65rem .8rem;border-radius:.5rem;width:100%;color:var(--ink)}
+  button{cursor:pointer;color:var(--accent);background:#edf4ee;border:1px solid #c7d6ca;padding:.38rem .7rem;border-radius:.45rem;white-space:nowrap}
+  button[aria-pressed="true"],.play{background:var(--accent);color:white;border-color:var(--accent)}
+  :focus-visible{outline:2px solid #a76018;outline-offset:2px}
+  #filters{display:flex;gap:.4rem;flex-wrap:wrap}
+  .continuous{display:inline-flex;gap:.4rem;align-items:center;justify-self:start}
+  .continuous input{accent-color:var(--accent)}
+  #status{min-height:1.6em;margin:0;color:var(--muted)}
+  #clips{display:grid;gap:.5rem}
+  .clip{display:grid;grid-template-columns:4rem minmax(0,1fr) auto;gap:.6rem;align-items:center;border:1px solid var(--line);border-radius:.7rem;background:white;padding:.7rem .8rem}
+  .clip[hidden]{display:none}
+  .num{font-variant-numeric:tabular-nums;font-weight:650;color:var(--accent)}
+  .text h2{font:650 1.1rem/1.5 system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+  .text p{margin:.1rem 0;font-size:.9rem;color:var(--muted);overflow-wrap:anywhere}
+  .actions{display:flex;gap:.4rem}
+  @media(max-width:35rem){
+    main{padding:1rem}
+    .clip{grid-template-columns:3.35rem minmax(0,1fr)}
+    .actions{grid-column:2}
+  }
+</style>
+<main>
+  <header>
+    <h1>录音复核</h1>
+    <p>每段录音有独立编号。反馈时可复制编号和素材 ID。</p>
+  </header>
+  <div class="tools">
+    <input type="search" id="search" aria-label="查找录音" placeholder="查找编号、日文、读音或素材 ID" autocomplete="off">
+    <nav id="filters" aria-label="按类别筛选"></nav>
+    <label class="continuous"><input type="checkbox" id="continuous">连续播放当前列表</label>
+    <p id="status" role="status"></p>
+  </div>
+  <div id="clips"></div>
+</main>
+<script type="application/json" id="manifest">${payload}</script>
+<script>
+(() => {
+  const manifest = JSON.parse(document.querySelector("#manifest").textContent);
+  const list = document.querySelector("#clips");
+  const filters = document.querySelector("#filters");
+  const search = document.querySelector("#search");
+  const continuous = document.querySelector("#continuous");
+  const status = document.querySelector("#status");
+  const audio = new Audio();
+  let group = "all";
+  let active;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function setPlaying() {
+    if (!active) return;
+    active.play.textContent = audio.paused ? "播放" : "暂停";
+    active.play.setAttribute("aria-label", active.play.textContent + " " + active.number);
+  }
+
+  audio.addEventListener("playing", setPlaying);
+  audio.addEventListener("pause", setPlaying);
+
+  async function start(item) {
+    if (active !== item) {
+      audio.pause();
+      if (active) {
+        active.play.textContent = "播放";
+        active.play.setAttribute("aria-label", "播放 " + active.number);
+      }
+      active = item;
+      audio.src = "../../content/" + item.clip.audio;
+    }
+    try {
+      await audio.play();
+    } catch {
+      if (active === item) status.textContent = "播放失败 " + item.reference;
+    }
+  }
+
+  async function copyId(value, reference) {
+    try {
+      await navigator.clipboard.writeText(value);
+      status.textContent = "已复制 " + value;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(reference);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = document.execCommand("copy") ? "已复制 " + value : "编号已选中，可手动复制";
+    }
+  }
+
+  const fragment = document.createDocumentFragment();
+  const rows = manifest.entries.map(clip => {
+    const number = "#" + String(clip.number).padStart(3, "0");
+    const reference = number + " · " + clip.id;
+    const row = element("article", "clip");
+    const title = element("h2", "", clip.text);
+    title.lang = "ja";
+    const info = element("div", "text");
+    const id = element("p", "reference", reference);
+    info.append(title, element("p", "reading", clip.reading), id);
+    if (clip.context.length) info.append(element("p", "", clip.context.join(" · ")));
+    const play = element("button", "play", "播放");
+    const copy = element("button", "", "复制编号");
+    play.type = copy.type = "button";
+    play.setAttribute("aria-label", "播放 " + number);
+    copy.setAttribute("aria-label", "复制编号 " + number);
+    const item = {
+      row, number, play, clip, reference,
+      keywords: [reference, clip.text, clip.reading, clip.audio, ...clip.context, ...clip.aliases].join(" ").normalize("NFKC").toLocaleLowerCase(),
+    };
+    play.addEventListener("click", () => {
+      if (active === item && !audio.paused) {
+        audio.pause();
+      } else {
+        void start(item);
+      }
+    });
+    copy.addEventListener("click", () => copyId(reference, id));
+    const actions = element("div", "actions");
+    actions.append(play, copy);
+    row.append(element("div", "num", number), info, actions);
+    fragment.append(row);
+    return item;
+  });
+  list.append(fragment);
+  audio.addEventListener("ended", () => {
+    setPlaying();
+    if (!continuous.checked || !active || active.row.hidden) return;
+    const next = rows.find(({ row, clip }) => !row.hidden && clip.number > active.clip.number);
+    if (next) {
+      next.row.scrollIntoView({ block: "nearest" });
+      void start(next);
+    }
+  });
+
+  function render() {
+    const query = search.value.normalize("NFKC").trim().toLocaleLowerCase();
+    const number = /^#?(\\d+)$/.exec(query)?.[1];
+    const terms = query.split(/\\s+/).filter(Boolean);
+    let visible = 0;
+    for (const { row, clip, keywords } of rows) {
+      const matches = number !== undefined ? clip.number === Number(number) : terms.every(term => keywords.includes(term));
+      row.hidden = (group !== "all" && clip.group !== group) || !matches;
+      if (!row.hidden) visible++;
+    }
+    status.textContent = visible + " 段可见，共 " + rows.length + " 段";
+  }
+
+  for (const [key, label] of Object.entries({ all: "全部", ...manifest.groups })) {
+    const count = key === "all" ? rows.length : rows.filter(({ clip }) => clip.group === key).length;
+    const button = element("button", "", label + " " + count);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(key === group));
+    button.addEventListener("click", () => {
+      group = key;
+      for (const other of filters.children) other.setAttribute("aria-pressed", String(other === button));
+      render();
+    });
+    filters.append(button);
+  }
+  search.addEventListener("input", render);
+  render();
+})();
+</script>
+</html>
+`;
+
+mkdirSync(output, { recursive: true });
+writeFileSync(new URL("manifest.json", output), JSON.stringify(manifest, null, 2) + "\n");
+writeFileSync(new URL("index.html", output), page);
+for (const [group, label] of Object.entries(groups)) {
+  console.log(label, manifest.entries.filter(entry => entry.group === group).length);
+}
+console.log("试听页 " + new URL("index.html", output).pathname);
