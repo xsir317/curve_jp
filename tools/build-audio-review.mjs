@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 const content = new URL("../content/", import.meta.url);
 const output = new URL("../.local/audio-review/", import.meta.url);
@@ -69,6 +69,25 @@ for (const name of ["n5-word-materials.json", "n5-grammar-materials.json", "star
 }
 
 const manifest = { groups, entries: [...entries.values()] };
+const revisionIndex = new URL("revisions.json", output);
+if (existsSync(revisionIndex)) {
+  const revisions = JSON.parse(readFileSync(revisionIndex, "utf8"));
+  if (!revisions || typeof revisions !== "object" || Array.isArray(revisions)) {
+    throw new Error("试听修订清单必须按素材 ID 指定文件名");
+  }
+  const byId = new Map(manifest.entries.map(entry => [entry.id, entry]));
+  for (const [id, filename] of Object.entries(revisions)) {
+    const entry = byId.get(id);
+    if (!entry || typeof filename !== "string" || !/^[a-z0-9][a-z0-9._-]*\.mp3$/.test(filename)) {
+      throw new Error("无效的试听修订 " + id);
+    }
+    const revision = "revisions/" + filename;
+    if (!statSync(new URL(revision, output), { throwIfNoEntry: false })?.isFile()) {
+      throw new Error("试听修订文件不存在 " + id);
+    }
+    entry.revision = revision;
+  }
+}
 const payload = JSON.stringify(manifest).replaceAll("<", "\\u003c");
 const page = `<!doctype html>
 <html lang="zh-CN">
@@ -128,7 +147,8 @@ const page = `<!doctype html>
   const continuous = document.querySelector("#continuous");
   const status = document.querySelector("#status");
   const audio = new Audio();
-  let group = "all";
+  const revisionCount = manifest.entries.filter(clip => clip.revision).length;
+  let group = revisionCount && location.hash === "#revisions" ? "revisions" : "all";
   let active;
 
   function element(tag, className, text) {
@@ -155,7 +175,7 @@ const page = `<!doctype html>
         active.play.setAttribute("aria-label", "播放 " + active.number);
       }
       active = item;
-      audio.src = "../../content/" + item.clip.audio;
+      audio.src = item.clip.revision ?? "../../content/" + item.clip.audio;
     }
     try {
       await audio.play();
@@ -188,6 +208,7 @@ const page = `<!doctype html>
     const info = element("div", "text");
     const id = element("p", "reference", reference);
     info.append(title, element("p", "reading", clip.reading), id);
+    if (clip.revision) info.append(element("p", "", "修订待复听"));
     if (clip.context.length) info.append(element("p", "", clip.context.join(" · ")));
     const play = element("button", "play", "播放");
     const copy = element("button", "", "复制编号");
@@ -223,6 +244,12 @@ const page = `<!doctype html>
     }
   });
 
+  function inGroup(clip, key) {
+    if (key === "all") return true;
+    if (key === "revisions") return Boolean(clip.revision);
+    return clip.group === key;
+  }
+
   function render() {
     const query = search.value.normalize("NFKC").trim().toLocaleLowerCase();
     const number = /^#?(\\d+)$/.exec(query)?.[1];
@@ -230,16 +257,19 @@ const page = `<!doctype html>
     let visible = 0;
     for (const { row, clip, keywords } of rows) {
       const matches = number !== undefined ? clip.number === Number(number) : terms.every(term => keywords.includes(term));
-      row.hidden = (group !== "all" && clip.group !== group) || !matches;
+      row.hidden = !inGroup(clip, group) || !matches;
       if (!row.hidden) visible++;
     }
     status.textContent = visible + " 段可见，共 " + rows.length + " 段";
   }
 
-  for (const [key, label] of Object.entries({ all: "全部", ...manifest.groups })) {
-    const count = key === "all" ? rows.length : rows.filter(({ clip }) => clip.group === key).length;
+  const filterLabels = { all: "全部", ...manifest.groups };
+  if (revisionCount) filterLabels.revisions = "修订待复听";
+  for (const [key, label] of Object.entries(filterLabels)) {
+    const count = rows.filter(({ clip }) => inGroup(clip, key)).length;
     const button = element("button", "", label + " " + count);
     button.type = "button";
+    button.dataset.group = key;
     button.setAttribute("aria-pressed", String(key === group));
     button.addEventListener("click", () => {
       group = key;
@@ -248,6 +278,9 @@ const page = `<!doctype html>
     });
     filters.append(button);
   }
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#revisions") filters.querySelector('[data-group="revisions"]')?.click();
+  });
   search.addEventListener("input", render);
   render();
 })();
