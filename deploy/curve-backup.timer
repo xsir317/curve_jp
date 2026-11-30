@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Curve SQLite backup at 04:10 Beijing time
+
+[Timer]
+OnCalendar=*-*-* 04:10:00 Asia/Shanghai
+AccuracySec=1min
+Persistent=true
+Unit=curve-backup.service
+
+[Install]
+WantedBy=timers.target

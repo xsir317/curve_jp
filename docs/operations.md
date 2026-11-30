@@ -126,7 +126,20 @@ journalctl -u caddy -n 50 --no-pager
 
 ## Curve
 
-Curve 使用 `curve.pbpacer.com`。2026-11-30 只读 SSH 核对确认该域名已解析到共享主机，Docker 与 Caddy 均在运行，当次检查时回环端口 `18082` 空闲。Curve 站点和容器待部署。
+Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) 上线。首发于 2026-11-30 21:59（北京时间），应用镜像为 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
+
+| 项目 | 线上配置 |
+| --- | --- |
+| 应用目录与发布参数 | `/opt/curve`，`release.env` |
+| 容器及端口 | `curve-production-web-1`，仅绑定 `127.0.0.1:18082` |
+| 数据卷与数据库 | `curve-production_curve_data`，`/app-data/curve.sqlite` |
+| Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
+| 共享入口切换快照 | `/opt/curve/rollbacks/20261130T215909-db5f973` |
+| 自动备份 | `curve-backup.timer` 每天北京时间 04:10，宿主机私有备份在 `/opt/curve/backups/` |
+
+新增 Curve 站点前验证了完整 Caddy 配置。重载前等待既有 HTTPS 和上游连接释放。切换前后 PB Pacer、Suica 首页均为 `200`，其余探测响应、Caddy 主进程、既有站点配置和既有容器标识与基线一致。
+
+公网验收通过 HTTP 到 HTTPS 的 `308` 跳转、TLS 证书校验和静态资源加载。专用验收账号覆盖单次邀请码、HTTPS 会话 Cookie、学习引导、认读判分、MP3 分段播放、恢复听辨断点和注销。PB Pacer 与 Suica 首页也通过了公网复查。
 
 ### 生产包与演练
 
@@ -173,4 +186,6 @@ docker compose --env-file release.env -f compose.production.yaml run --rm --no-d
   npm run db:restore -- /app-data/backups/curve-20261130.sqlite /app-data/curve-restored.sqlite
 ```
 
-在 `release.env` 设置 `CURVE_DB_PATH=/app-data/curve-restored.sqlite`，再用同一文件运行 `up -d --wait`。定期快照的频率和实际备份存储在首发记录里确认。[Node.js SQLite 备份 API](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html#sqlitebackup-sourcedb-path-options)
+在 `release.env` 设置 `CURVE_DB_PATH=/app-data/curve-restored.sqlite`，再用同一文件运行 `up -d --wait`。恢复旧快照会回退该快照之后的邀请码兑换、会话和学习记录。需要恢复时，先保全当前库，再核对恢复后的账号与作答状态。[Node.js SQLite 备份 API](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html#sqlitebackup-sourcedb-path-options)
+
+每天的备份由 [Curve 定时单元](../deploy/curve-backup.timer)执行。脚本检查可用磁盘空间，复制并比对 SHA-256 后才发布宿主机副本。备份目录权限为 `0700`，文件权限为 `0600`。上线验收后的快照通过 `PRAGMA quick_check`，确认包含验收账号与作答记录。备份保存在同一台宿主机，历史备份由运维人员管理。[备份脚本](../deploy/backup.sh)

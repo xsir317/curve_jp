@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up the Curve SQLite database
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/curve
+ExecStart=/usr/bin/bash /opt/curve/deploy/backup.sh
+UMask=0077
+Nice=10
+CPUQuota=20%
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+IOWeight=10
+TimeoutStartSec=15min
