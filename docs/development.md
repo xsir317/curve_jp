@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-仓库处于阶段 0。`compose.yaml` 的 `tools` 服务使用 Node.js 24 运行 TypeScript、Zod 校验和单元测试。当前可在本地检查[内容数据](content.md)。网页服务和数据库的启动命令将在 M1 落地时补充。
+仓库处于阶段 0。`compose.yaml` 的 `tools` 服务使用 Node.js 24 运行 TypeScript、Zod 校验和单元测试。当前可在本地检查[内容数据](content.md)，也可打开手机兼容测试页。学习应用和数据库的启动命令将在 M1 落地时补充。
 
 ## 安装与校验
 
@@ -18,6 +18,16 @@ docker compose run --rm tools npm run content:check
 首次安装会从 npm 公共注册表下载锁定的依赖。`tools` 每次执行完即退出，源码从宿主机挂载，依赖保存在 Compose 的 `node_modules` 卷。修改依赖后重跑 `npm ci`。
 
 `content:check` 校验文件结构、唯一标识和跨文件引用，并输出实际条数与待审核条数。退出码 `0` 表示结构和引用通过。内容检查可离线运行，无需 API 密钥。
+
+## 手机兼容测试页
+
+先安装依赖，再启动本机预览：
+
+```powershell
+docker compose run --rm --publish 127.0.0.1:4173:4173 tools npm run probe:mobile
+```
+
+在开发机打开 `http://127.0.0.1:4173/`。手机连接、输入法设置和测试步骤见[手机输入与音频实测](mobile-verification.md)。
 
 ## 重建平假名与辨音音频
 

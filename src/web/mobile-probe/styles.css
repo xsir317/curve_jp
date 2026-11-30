@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  --page: #faf8f4;
+  --panel: #fff;
+  --ink: #1f2328;
+  --muted: #626970;
+  --border: #e5e2da;
+  --accent: #2f4b7c;
+  --on-accent: #fff;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #16171a;
+    --panel: #1f2125;
+    --ink: #e6e4df;
+    --muted: #aeb4bd;
+    --border: #3c4148;
+    --accent: #8fb0e8;
+    --on-accent: #16171a;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; background: var(--page); color: var(--ink); }
+main { max-width: 41rem; padding: 2.75rem 1rem; margin: auto; }
+header { margin-bottom: 1.75rem; }
+.project { color: var(--accent); font: 1.05rem Georgia, serif; }
+h1 { margin: .3rem 0 .35rem; font-size: clamp(1.85rem, 6vw, 2.45rem); }
+h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+p { margin: .45rem 0 .9rem; line-height: 1.6; }
+header p, section > p, .preview, .status { color: var(--muted); }
+section, details { margin: 0 0 .8rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--panel); }
+section { padding: 1.1rem; }
+label { display: block; margin-bottom: .35rem; font-weight: 600; }
+input { display: block; width: 100%; min-height: 2.8rem; padding: .5rem .65rem; border: 1px solid var(--border); border-radius: .35rem; background: var(--page); color: var(--ink); font: inherit; }
+[lang="ja"] { font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif; }
+output { padding-left: .3rem; color: var(--ink); font-weight: 600; }
+.preview { min-height: 1.6rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+button { padding: .5rem .8rem; min-height: 2.75rem; border: 1px solid var(--accent); border-radius: .35rem; font: inherit; font-weight: 600; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+button.secondary { background: var(--panel); color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.status { margin: .75rem 0 0; font-size: .9rem; }
+summary { min-height: 2.75rem; padding: .75rem 1.1rem; cursor: pointer; }
+pre { margin: 0; padding: .25rem 1.1rem 1.1rem; max-height: 14rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

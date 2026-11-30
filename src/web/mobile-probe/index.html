@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>手机兼容实测 · curve</title>
+    <link rel="stylesheet" href="/mobile.css">
+    <script type="module" src="/mobile.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="project">curve</span>
+        <h1>手机兼容实测</h1>
+        <p>在手机微信中检查日语输入与音频播放。</p>
+      </header>
+
+      <section aria-labelledby="input-title">
+        <h2 id="input-title">日语输入</h2>
+        <p>用英文键盘输入 <code>gakkou</code>，再切到日文键盘试写 <span lang="ja">学校</span>。确认候选后，再点提交。</p>
+        <form id="answer-form">
+          <label for="answer">输入读音</label>
+          <input id="answer" type="text" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+          <p class="preview">假名预览 <output id="preview" lang="ja" for="answer"></output></p>
+          <button type="submit">提交测试</button>
+        </form>
+        <p id="submission" class="status" role="status">已提交 0 次</p>
+      </section>
+
+      <section aria-labelledby="audio-title">
+        <h2 id="audio-title">音频播放</h2>
+        <p>先点播放，再试慢速和切换音频。</p>
+        <audio id="sample" preload="metadata" src="/audio/short.mp3"></audio>
+        <div class="actions">
+          <button id="play" type="button">播放 / 重听</button>
+          <button id="slow" class="secondary" type="button" aria-pressed="false">慢速</button>
+          <button id="next" class="secondary" type="button">切换音频</button>
+        </div>
+        <p id="audio-status" class="status" role="status">正在检查首次播放</p>
+      </section>
+
+      <details>
+        <summary>实测事件记录</summary>
+        <pre id="events" tabindex="0"></pre>
+      </details>
+    </main>
+  </body>
+</html>
