@@ -16,6 +16,7 @@
 | [docs/development.md](docs/development.md) | 本地环境状态、配置和运行说明 |
 | [docs/content.md](docs/content.md) | 已整理的内容、数据文件、来源和审核状态 |
 | [docs/mobile-verification.md](docs/mobile-verification.md) | 手机微信、日文输入法和音频实测 |
+| [docs/operations.md](docs/operations.md) | 共享服务器、Curve 部署与 SQLite 备份恢复 |
 
 ## 分工
 

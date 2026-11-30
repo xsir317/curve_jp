@@ -1,0 +1,37 @@
+name: curve-production
+
+services:
+  web:
+    image: "${CURVE_IMAGE:?Set CURVE_IMAGE to the published image tag or digest}"
+    init: true
+    restart: unless-stopped
+    cpus: 0.75
+    mem_limit: 512m
+    environment:
+      CURVE_DB_PATH: "${CURVE_DB_PATH:-/app-data/curve.sqlite}"
+      CURVE_SECURE_COOKIES: "1"
+    ports:
+      - "127.0.0.1:${CURVE_HOST_PORT:-18082}:3000"
+    volumes:
+      - curve_data:/app-data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/api/health', { signal: AbortSignal.timeout(3000) })
+          .then((response) => process.exit(response.ok ? 0 : 1), () => process.exit(1));
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 2s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  curve_data:

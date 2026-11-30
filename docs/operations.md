@@ -126,6 +126,51 @@ journalctl -u caddy -n 50 --no-pager
 
 ## Curve
 
-Curve 使用 `curve.pbpacer.com`。2026-11-30 只读 SSH 核对确认该域名已解析到共享主机，Docker 与 Caddy 均在运行，Curve 站点和容器待部署。
+Curve 使用 `curve.pbpacer.com`。2026-11-30 只读 SSH 核对确认该域名已解析到共享主机，Docker 与 Caddy 均在运行，当次检查时回环端口 `18082` 空闲。Curve 站点和容器待部署。
 
-接入时使用独立 Compose 项目、SQLite 数据卷和回环上游。Caddy 新增独立站点，变更前核对端口和现有站点，验证配置与回滚步骤。当前验证覆盖[本地开发环境](development.md)和共享主机的只读检查。
+### 生产包与演练
+
+从通过测试的提交构建 `linux/amd64` 镜像，镜像包含 SQLite 运维命令、Next.js 生产产物和日语内容。共享主机导入已构建镜像。以下是在 Windows 开发机上用隔离数据卷的演练命令。
+
+```powershell
+$env:CURVE_IMAGE = 'curve-web:m1-rehearsal'
+$env:CURVE_HOST_PORT = '18092'
+docker build --platform linux/amd64 --tag $env:CURVE_IMAGE .
+docker compose -f compose.production.yaml -p curve-pilot-rehearsal up -d --wait
+Invoke-RestMethod 'http://127.0.0.1:18092/api/health'
+docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
+```
+
+生产包使用独立的 `curve-production` Compose 项目、网络和 `curve_data` 卷。应用以 `node` 用户运行，容器上限为 0.75 vCPU 和 512 MiB，日志保留三份各 10 MB。SQLite 位于 `/app-data/curve.sqlite`。`/api/health` 在内容和 SQLite 就绪时返回 `200`，生产登录接口限制每来源及容器的认证请求速率。生产 Cookie 使用 HTTPS `Secure` 标记。
+
+2026-11-30 本地演练通过。实际生产镜像完成邀请注册、学习、MP3 分段读取和认证限流检查。在线备份后，停用应用并恢复到新文件，再启动时能登录同一测试用户并从听辨断点继续。原库保留。Curve 站点配置通过 Caddy 2.11.9 本地校验。
+
+### 接入与回滚
+
+1. 在共享主机的 `/opt/curve` 放置镜像与 [生产 Compose](../compose.production.yaml)。用 Curve 专用发布环境文件指定 `CURVE_IMAGE`，保留 `127.0.0.1:18082` 回源。启动后确认健康接口和匿名学习接口能正确响应。
+2. 记录现有 PB Pacer 与 Suica 的访问和重连表现。确认 `/etc/caddy/conf.d/curve.caddy` 可新增，保存当前配置快照。使用 [Curve 站点文件](../deploy/curve.caddy)。按共享 Caddy 小节验证合并后的完整配置，在合适窗口重载，并重新核对现有站点。
+3. 验证 Curve 的公网 HTTPS、匿名访问限制、邀请码注册、作答和音频。通过容器内 `npm run invite:create` 生成单次邀请码，交给受邀用户。记录镜像标识和实测结果。
+4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。后续版本回滚可先将 `CURVE_IMAGE` 指回已验证版本，再以同一流程验证健康和数据。
+
+共享 Caddy 重载可能让其他站点的 WebSocket 断开并重连。Curve 的接入使用独立站点文件，资产和数据库由 Curve 自己的容器管理。[Caddy 重载与 WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
+
+### SQLite 备份与恢复
+
+在 `/opt/curve` 用当次发布所用的 Compose 环境文件。约定 `release.env` 只包含 Curve 专用发布参数。备份可在运行期间生成，工具会校验完整性并拒绝覆盖旧文件。备份完成后，将快照复制到独立备份存储。以下文件名须用本次实际备份名替换。
+
+```bash
+docker compose --env-file release.env -f compose.production.yaml exec -T web \
+  npm run db:backup -- /app-data/backups/curve-20261130.sqlite
+docker compose --env-file release.env -f compose.production.yaml cp \
+  web:/app-data/backups/curve-20261130.sqlite ./curve-20261130.sqlite
+```
+
+恢复时保留当前数据库。将验证过的快照放在 Curve 数据卷内，停止应用，然后将快照恢复成同一卷内的**新文件**。通过 `CURVE_DB_PATH` 切换。健康和作答验证完成后再接受新写入，需要回退时可以恢复原路径。
+
+```bash
+docker compose --env-file release.env -f compose.production.yaml stop web
+docker compose --env-file release.env -f compose.production.yaml run --rm --no-deps web \
+  npm run db:restore -- /app-data/backups/curve-20261130.sqlite /app-data/curve-restored.sqlite
+```
+
+在 `release.env` 设置 `CURVE_DB_PATH=/app-data/curve-restored.sqlite`，再用同一文件运行 `up -d --wait`。定期快照的频率和实际备份存储在首发记录里确认。[Node.js SQLite 备份 API](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html#sqlitebackup-sourcedb-path-options)

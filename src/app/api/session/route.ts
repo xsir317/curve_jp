@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { CredentialWindow } from "../../../server/credential-window.ts";
 import { accounts, json, requestJson, route, sessionCookie, sessionToken, sessionView } from "../../../server/http.ts";
 
 export const runtime = "nodejs";
+const credentialsWindow = new CredentialWindow(20, 60);
 const credentials = { username: z.string().max(128), password: z.string().max(128) };
 const AccountRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("register"), ...credentials, inviteCode: z.string().max(128) }),
@@ -17,6 +19,15 @@ export const POST = route(async (request: Request) => {
   if (input.action === "logout") {
     service.logout(sessionToken(request));
     return json({ account: null }, 200, sessionCookie("", new Date(0)));
+  }
+  if (process.env.NODE_ENV === "production") {
+    // The loopback-only upstream receives this address from Curve's Caddy proxy.
+    const retryIn = credentialsWindow.take(request.headers.get("x-curve-client") ?? "");
+    if (retryIn > 0) {
+      return Response.json({ error: "请求过多，请稍后再试。" }, {
+        status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(retryIn) },
+      });
+    }
   }
   const issued = input.action === "register" ? service.register(input) : service.login(input);
   const session = service.getSession(issued.token);

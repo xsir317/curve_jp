@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "invite:create": "node src/server/create-invite.ts",
+    "db:backup": "node src/server/backup-cli.ts backup",
+    "db:restore": "node src/server/backup-cli.ts restore",
     "content:audio": "node src/content/synthesize-kana.ts",
     "content:check": "node src/content/check.ts",
     "probe:mobile": "node src/web/mobile-probe.ts",
