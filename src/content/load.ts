@@ -2,10 +2,14 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import {
   ExplanationSchema,
+  GrammarSkeletonSchema,
+  KanaDiscriminationSchema,
   KnowledgePointSchema,
   MaterialSchema,
   VocabularySkeletonSchema,
   type Explanation,
+  type GrammarSkeleton,
+  type KanaDiscrimination,
   type KnowledgePoint,
   type Material,
   type VocabularySkeleton,
@@ -16,6 +20,8 @@ export interface ContentCatalog {
   materials: Material[];
   explanations: Explanation[];
   vocabularySkeleton: VocabularySkeleton[];
+  grammarSkeleton: GrammarSkeleton[];
+  kanaDiscrimination: KanaDiscrimination[];
 }
 
 function readContentList<Schema extends z.ZodType>(file: string, schema: Schema): z.output<Schema>[] {
@@ -47,15 +53,25 @@ function requireReferences(ids: readonly string[], index: ReadonlyMap<string, un
   }
 }
 
-export function checkContentReferences({ knowledgePoints, materials, explanations, vocabularySkeleton }: ContentCatalog): void {
+export function checkContentReferences(catalog: ContentCatalog): void {
+  const { knowledgePoints, materials, explanations, vocabularySkeleton, grammarSkeleton, kanaDiscrimination } = catalog;
   const knowledgeIndex = indexUnique(knowledgePoints, ({ id }) => id, "知识点");
   const materialIndex = indexUnique(materials, ({ id }) => id, "语料");
   const explanationIndex = indexUnique(explanations, ({ id }) => id, "讲解");
   indexUnique(vocabularySkeleton, ({ form }) => form, "骨架词形");
+  indexUnique(grammarSkeleton, ({ id }) => id, "参考句型");
+  indexUnique(kanaDiscrimination, ({ id }) => id, "辨音题组");
 
   const kanjiReadings = new Map(knowledgePoints
     .filter((item) => item.type === "kanji_reading")
     .map((item) => [item.id, item]));
+  const grammar = new Map(knowledgePoints
+    .filter((item) => item.type === "grammar")
+    .map((item) => [item.id, item]));
+
+  for (const reference of grammarSkeleton) {
+    requireReferences(reference.sample_ids, grammar, "语法知识点", `${reference.id}.sample_ids`);
+  }
 
   for (const item of knowledgePoints) {
     requireReferences(item.relations.prereq, knowledgeIndex, "知识点", `${item.id}.relations.prereq`);
@@ -92,6 +108,8 @@ export function loadContent(): ContentCatalog {
       ...readContentList("n5-grammar-explanations.json", ExplanationSchema),
     ],
     vocabularySkeleton: readContentList("n5-vocabulary-skeleton.json", VocabularySkeletonSchema),
+    grammarSkeleton: readContentList("n5-grammar-skeleton.json", GrammarSkeletonSchema),
+    kanaDiscrimination: readContentList("kana-discrimination.json", KanaDiscriminationSchema),
   };
   checkContentReferences(catalog);
   return catalog;

@@ -6,5 +6,12 @@ services:
       - .:/workspace
       - node_modules:/workspace/node_modules
 
+  audio-tools:
+    build: ./tools/kana-audio
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+
 volumes:
   node_modules:

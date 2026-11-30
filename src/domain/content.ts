@@ -119,9 +119,33 @@ export const VocabularySkeletonSchema = z.strictObject({
   levels: Levels,
 });
 
+export const GrammarSkeletonSchema = z.strictObject({
+  id: NonBlankText,
+  pattern: NonBlankText,
+  levels: Levels,
+  sample_ids: References,
+});
+
+const KanaDiscriminationOption = z.strictObject({
+  kana: z.string().regex(/^[ぁ-ゖ]+$/u),
+  text: NonBlankText,
+  audio: NonBlankText.optional(),
+});
+
+export const KanaDiscriminationSchema = z.strictObject({
+  id: NonBlankText,
+  contrast: z.enum(["voicing", "vowel_length", "gemination"]),
+  options: z.tuple([KanaDiscriminationOption, KanaDiscriminationOption]),
+}).refine(({ options: [first, second] }) => first.kana !== second.kana, {
+  path: ["options"],
+  message: "辨音题的两个选项必须使用不同假名",
+});
+
 export type KnowledgePoint = z.infer<typeof KnowledgePointSchema>;
 export type MasteryDimension = z.infer<typeof MasteryDimensionSchema>;
 export type Material = z.infer<typeof MaterialSchema>;
 export type Explanation = z.infer<typeof ExplanationSchema>;
 export type Concept = z.infer<typeof ConceptSchema>;
 export type VocabularySkeleton = z.infer<typeof VocabularySkeletonSchema>;
+export type GrammarSkeleton = z.infer<typeof GrammarSkeletonSchema>;
+export type KanaDiscrimination = z.infer<typeof KanaDiscriminationSchema>;

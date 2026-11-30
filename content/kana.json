@@ -13,7 +13,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3042.mp3"
   },
   {
     "id": "k.い",
@@ -29,7 +30,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3044.mp3"
   },
   {
     "id": "k.う",
@@ -45,7 +47,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3046.mp3"
   },
   {
     "id": "k.え",
@@ -61,7 +64,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3048.mp3"
   },
   {
     "id": "k.お",
@@ -76,8 +80,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.を"]
-    }
+      "confusable": [
+        "k.を"
+      ]
+    },
+    "audio": "audio/kana/u304a.mp3"
   },
   {
     "id": "k.か",
@@ -92,8 +99,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.が"]
-    }
+      "confusable": [
+        "k.が"
+      ]
+    },
+    "audio": "audio/kana/u304b.mp3"
   },
   {
     "id": "k.き",
@@ -108,8 +118,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.さ", "k.ぎ"]
-    }
+      "confusable": [
+        "k.さ",
+        "k.ぎ"
+      ]
+    },
+    "audio": "audio/kana/u304d.mp3"
   },
   {
     "id": "k.く",
@@ -124,8 +138,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ぐ"]
-    }
+      "confusable": [
+        "k.ぐ"
+      ]
+    },
+    "audio": "audio/kana/u304f.mp3"
   },
   {
     "id": "k.け",
@@ -140,8 +157,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.げ"]
-    }
+      "confusable": [
+        "k.げ"
+      ]
+    },
+    "audio": "audio/kana/u3051.mp3"
   },
   {
     "id": "k.こ",
@@ -156,8 +176,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ご"]
-    }
+      "confusable": [
+        "k.ご"
+      ]
+    },
+    "audio": "audio/kana/u3053.mp3"
   },
   {
     "id": "k.さ",
@@ -172,8 +195,13 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.き", "k.ち", "k.ざ"]
-    }
+      "confusable": [
+        "k.き",
+        "k.ち",
+        "k.ざ"
+      ]
+    },
+    "audio": "audio/kana/u3055.mp3"
   },
   {
     "id": "k.し",
@@ -188,8 +216,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.つ", "k.じ"]
-    }
+      "confusable": [
+        "k.つ",
+        "k.じ"
+      ]
+    },
+    "audio": "audio/kana/u3057.mp3"
   },
   {
     "id": "k.す",
@@ -204,8 +236,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ず"]
-    }
+      "confusable": [
+        "k.ず"
+      ]
+    },
+    "audio": "audio/kana/u3059.mp3"
   },
   {
     "id": "k.せ",
@@ -220,8 +255,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ぜ"]
-    }
+      "confusable": [
+        "k.ぜ"
+      ]
+    },
+    "audio": "audio/kana/u305b.mp3"
   },
   {
     "id": "k.そ",
@@ -236,8 +274,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ぞ", "k.ん"]
-    }
+      "confusable": [
+        "k.ぞ",
+        "k.ん"
+      ]
+    },
+    "audio": "audio/kana/u305d.mp3"
   },
   {
     "id": "k.た",
@@ -252,8 +294,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.だ"]
-    }
+      "confusable": [
+        "k.だ"
+      ]
+    },
+    "audio": "audio/kana/u305f.mp3"
   },
   {
     "id": "k.ち",
@@ -268,8 +313,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.さ", "k.ぢ"]
-    }
+      "confusable": [
+        "k.さ",
+        "k.ぢ"
+      ]
+    },
+    "audio": "audio/kana/u3061.mp3"
   },
   {
     "id": "k.つ",
@@ -284,8 +333,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.し", "k.づ"]
-    }
+      "confusable": [
+        "k.し",
+        "k.づ"
+      ]
+    },
+    "audio": "audio/kana/u3064.mp3"
   },
   {
     "id": "k.て",
@@ -300,8 +353,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.で"]
-    }
+      "confusable": [
+        "k.で"
+      ]
+    },
+    "audio": "audio/kana/u3066.mp3"
   },
   {
     "id": "k.と",
@@ -316,8 +372,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ど"]
-    }
+      "confusable": [
+        "k.ど"
+      ]
+    },
+    "audio": "audio/kana/u3068.mp3"
   },
   {
     "id": "k.な",
@@ -333,7 +392,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u306a.mp3"
   },
   {
     "id": "k.に",
@@ -349,7 +409,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u306b.mp3"
   },
   {
     "id": "k.ぬ",
@@ -364,8 +425,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.め", "k.ね"]
-    }
+      "confusable": [
+        "k.め",
+        "k.ね"
+      ]
+    },
+    "audio": "audio/kana/u306c.mp3"
   },
   {
     "id": "k.ね",
@@ -380,8 +445,13 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ぬ", "k.れ", "k.わ"]
-    }
+      "confusable": [
+        "k.ぬ",
+        "k.れ",
+        "k.わ"
+      ]
+    },
+    "audio": "audio/kana/u306d.mp3"
   },
   {
     "id": "k.の",
@@ -397,7 +467,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u306e.mp3"
   },
   {
     "id": "k.は",
@@ -412,8 +483,13 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ほ", "k.ば", "k.ぱ"]
-    }
+      "confusable": [
+        "k.ほ",
+        "k.ば",
+        "k.ぱ"
+      ]
+    },
+    "audio": "audio/kana/u306f.mp3"
   },
   {
     "id": "k.ひ",
@@ -428,8 +504,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.び", "k.ぴ"]
-    }
+      "confusable": [
+        "k.び",
+        "k.ぴ"
+      ]
+    },
+    "audio": "audio/kana/u3072.mp3"
   },
   {
     "id": "k.ふ",
@@ -444,8 +524,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ぶ", "k.ぷ"]
-    }
+      "confusable": [
+        "k.ぶ",
+        "k.ぷ"
+      ]
+    },
+    "audio": "audio/kana/u3075.mp3"
   },
   {
     "id": "k.へ",
@@ -460,8 +544,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.べ", "k.ぺ"]
-    }
+      "confusable": [
+        "k.べ",
+        "k.ぺ"
+      ]
+    },
+    "audio": "audio/kana/u3078.mp3"
   },
   {
     "id": "k.ほ",
@@ -476,8 +564,13 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.は", "k.ぼ", "k.ぽ"]
-    }
+      "confusable": [
+        "k.は",
+        "k.ぼ",
+        "k.ぽ"
+      ]
+    },
+    "audio": "audio/kana/u307b.mp3"
   },
   {
     "id": "k.ま",
@@ -493,7 +586,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u307e.mp3"
   },
   {
     "id": "k.み",
@@ -509,7 +603,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u307f.mp3"
   },
   {
     "id": "k.む",
@@ -525,7 +620,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3080.mp3"
   },
   {
     "id": "k.め",
@@ -540,8 +636,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ぬ"]
-    }
+      "confusable": [
+        "k.ぬ"
+      ]
+    },
+    "audio": "audio/kana/u3081.mp3"
   },
   {
     "id": "k.も",
@@ -557,7 +656,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3082.mp3"
   },
   {
     "id": "k.や",
@@ -573,7 +673,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3084.mp3"
   },
   {
     "id": "k.ゆ",
@@ -589,7 +690,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3086.mp3"
   },
   {
     "id": "k.よ",
@@ -605,7 +707,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3088.mp3"
   },
   {
     "id": "k.ら",
@@ -621,7 +724,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u3089.mp3"
   },
   {
     "id": "k.り",
@@ -637,7 +741,8 @@
     "relations": {
       "prereq": [],
       "confusable": []
-    }
+    },
+    "audio": "audio/kana/u308a.mp3"
   },
   {
     "id": "k.る",
@@ -652,8 +757,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ろ"]
-    }
+      "confusable": [
+        "k.ろ"
+      ]
+    },
+    "audio": "audio/kana/u308b.mp3"
   },
   {
     "id": "k.れ",
@@ -668,8 +776,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ね", "k.わ"]
-    }
+      "confusable": [
+        "k.ね",
+        "k.わ"
+      ]
+    },
+    "audio": "audio/kana/u308c.mp3"
   },
   {
     "id": "k.ろ",
@@ -684,8 +796,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.る"]
-    }
+      "confusable": [
+        "k.る"
+      ]
+    },
+    "audio": "audio/kana/u308d.mp3"
   },
   {
     "id": "k.わ",
@@ -700,8 +815,12 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.ね", "k.れ"]
-    }
+      "confusable": [
+        "k.ね",
+        "k.れ"
+      ]
+    },
+    "audio": "audio/kana/u308f.mp3"
   },
   {
     "id": "k.を",
@@ -716,8 +835,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.お"]
-    }
+      "confusable": [
+        "k.お"
+      ]
+    },
+    "audio": "audio/kana/u3092.mp3"
   },
   {
     "id": "k.ん",
@@ -732,8 +854,11 @@
     "corpus_freq": {},
     "relations": {
       "prereq": [],
-      "confusable": ["k.そ"]
-    }
+      "confusable": [
+        "k.そ"
+      ]
+    },
+    "audio": "audio/kana/u3093.mp3"
   },
   {
     "id": "k.が",
@@ -747,9 +872,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.か"],
-      "confusable": ["k.か"]
-    }
+      "prereq": [
+        "k.か"
+      ],
+      "confusable": [
+        "k.か"
+      ]
+    },
+    "audio": "audio/kana/u304c.mp3"
   },
   {
     "id": "k.ぎ",
@@ -763,9 +893,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.き"],
-      "confusable": ["k.き"]
-    }
+      "prereq": [
+        "k.き"
+      ],
+      "confusable": [
+        "k.き"
+      ]
+    },
+    "audio": "audio/kana/u304e.mp3"
   },
   {
     "id": "k.ぐ",
@@ -779,9 +914,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.く"],
-      "confusable": ["k.く"]
-    }
+      "prereq": [
+        "k.く"
+      ],
+      "confusable": [
+        "k.く"
+      ]
+    },
+    "audio": "audio/kana/u3050.mp3"
   },
   {
     "id": "k.げ",
@@ -795,9 +935,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.け"],
-      "confusable": ["k.け"]
-    }
+      "prereq": [
+        "k.け"
+      ],
+      "confusable": [
+        "k.け"
+      ]
+    },
+    "audio": "audio/kana/u3052.mp3"
   },
   {
     "id": "k.ご",
@@ -811,9 +956,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.こ"],
-      "confusable": ["k.こ"]
-    }
+      "prereq": [
+        "k.こ"
+      ],
+      "confusable": [
+        "k.こ"
+      ]
+    },
+    "audio": "audio/kana/u3054.mp3"
   },
   {
     "id": "k.ざ",
@@ -827,9 +977,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.さ"],
-      "confusable": ["k.さ"]
-    }
+      "prereq": [
+        "k.さ"
+      ],
+      "confusable": [
+        "k.さ"
+      ]
+    },
+    "audio": "audio/kana/u3056.mp3"
   },
   {
     "id": "k.じ",
@@ -843,9 +998,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.し"],
-      "confusable": ["k.し", "k.ぢ"]
-    }
+      "prereq": [
+        "k.し"
+      ],
+      "confusable": [
+        "k.し",
+        "k.ぢ"
+      ]
+    },
+    "audio": "audio/kana/u3058.mp3"
   },
   {
     "id": "k.ず",
@@ -859,9 +1020,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.す"],
-      "confusable": ["k.す", "k.づ"]
-    }
+      "prereq": [
+        "k.す"
+      ],
+      "confusable": [
+        "k.す",
+        "k.づ"
+      ]
+    },
+    "audio": "audio/kana/u305a.mp3"
   },
   {
     "id": "k.ぜ",
@@ -875,9 +1042,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.せ"],
-      "confusable": ["k.せ"]
-    }
+      "prereq": [
+        "k.せ"
+      ],
+      "confusable": [
+        "k.せ"
+      ]
+    },
+    "audio": "audio/kana/u305c.mp3"
   },
   {
     "id": "k.ぞ",
@@ -891,9 +1063,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.そ"],
-      "confusable": ["k.そ"]
-    }
+      "prereq": [
+        "k.そ"
+      ],
+      "confusable": [
+        "k.そ"
+      ]
+    },
+    "audio": "audio/kana/u305e.mp3"
   },
   {
     "id": "k.だ",
@@ -907,9 +1084,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.た"],
-      "confusable": ["k.た"]
-    }
+      "prereq": [
+        "k.た"
+      ],
+      "confusable": [
+        "k.た"
+      ]
+    },
+    "audio": "audio/kana/u3060.mp3"
   },
   {
     "id": "k.ぢ",
@@ -923,9 +1105,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ち"],
-      "confusable": ["k.じ", "k.ち"]
-    }
+      "prereq": [
+        "k.ち"
+      ],
+      "confusable": [
+        "k.じ",
+        "k.ち"
+      ]
+    },
+    "audio": "audio/kana/u3062.mp3"
   },
   {
     "id": "k.づ",
@@ -939,9 +1127,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.つ"],
-      "confusable": ["k.ず", "k.つ"]
-    }
+      "prereq": [
+        "k.つ"
+      ],
+      "confusable": [
+        "k.ず",
+        "k.つ"
+      ]
+    },
+    "audio": "audio/kana/u3065.mp3"
   },
   {
     "id": "k.で",
@@ -955,9 +1149,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.て"],
-      "confusable": ["k.て"]
-    }
+      "prereq": [
+        "k.て"
+      ],
+      "confusable": [
+        "k.て"
+      ]
+    },
+    "audio": "audio/kana/u3067.mp3"
   },
   {
     "id": "k.ど",
@@ -971,9 +1170,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.と"],
-      "confusable": ["k.と"]
-    }
+      "prereq": [
+        "k.と"
+      ],
+      "confusable": [
+        "k.と"
+      ]
+    },
+    "audio": "audio/kana/u3069.mp3"
   },
   {
     "id": "k.ば",
@@ -987,9 +1191,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.は"],
-      "confusable": ["k.は", "k.ぱ"]
-    }
+      "prereq": [
+        "k.は"
+      ],
+      "confusable": [
+        "k.は",
+        "k.ぱ"
+      ]
+    },
+    "audio": "audio/kana/u3070.mp3"
   },
   {
     "id": "k.び",
@@ -1003,9 +1213,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ひ"],
-      "confusable": ["k.ひ", "k.ぴ"]
-    }
+      "prereq": [
+        "k.ひ"
+      ],
+      "confusable": [
+        "k.ひ",
+        "k.ぴ"
+      ]
+    },
+    "audio": "audio/kana/u3073.mp3"
   },
   {
     "id": "k.ぶ",
@@ -1019,9 +1235,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ふ"],
-      "confusable": ["k.ふ", "k.ぷ"]
-    }
+      "prereq": [
+        "k.ふ"
+      ],
+      "confusable": [
+        "k.ふ",
+        "k.ぷ"
+      ]
+    },
+    "audio": "audio/kana/u3076.mp3"
   },
   {
     "id": "k.べ",
@@ -1035,9 +1257,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.へ"],
-      "confusable": ["k.へ", "k.ぺ"]
-    }
+      "prereq": [
+        "k.へ"
+      ],
+      "confusable": [
+        "k.へ",
+        "k.ぺ"
+      ]
+    },
+    "audio": "audio/kana/u3079.mp3"
   },
   {
     "id": "k.ぼ",
@@ -1051,9 +1279,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ほ"],
-      "confusable": ["k.ほ", "k.ぽ"]
-    }
+      "prereq": [
+        "k.ほ"
+      ],
+      "confusable": [
+        "k.ほ",
+        "k.ぽ"
+      ]
+    },
+    "audio": "audio/kana/u307c.mp3"
   },
   {
     "id": "k.ぱ",
@@ -1067,9 +1301,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.は"],
-      "confusable": ["k.は", "k.ば"]
-    }
+      "prereq": [
+        "k.は"
+      ],
+      "confusable": [
+        "k.は",
+        "k.ば"
+      ]
+    },
+    "audio": "audio/kana/u3071.mp3"
   },
   {
     "id": "k.ぴ",
@@ -1083,9 +1323,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ひ"],
-      "confusable": ["k.ひ", "k.び"]
-    }
+      "prereq": [
+        "k.ひ"
+      ],
+      "confusable": [
+        "k.ひ",
+        "k.び"
+      ]
+    },
+    "audio": "audio/kana/u3074.mp3"
   },
   {
     "id": "k.ぷ",
@@ -1099,9 +1345,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ふ"],
-      "confusable": ["k.ふ", "k.ぶ"]
-    }
+      "prereq": [
+        "k.ふ"
+      ],
+      "confusable": [
+        "k.ふ",
+        "k.ぶ"
+      ]
+    },
+    "audio": "audio/kana/u3077.mp3"
   },
   {
     "id": "k.ぺ",
@@ -1115,9 +1367,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.へ"],
-      "confusable": ["k.へ", "k.べ"]
-    }
+      "prereq": [
+        "k.へ"
+      ],
+      "confusable": [
+        "k.へ",
+        "k.べ"
+      ]
+    },
+    "audio": "audio/kana/u307a.mp3"
   },
   {
     "id": "k.ぽ",
@@ -1131,9 +1389,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ほ"],
-      "confusable": ["k.ほ", "k.ぼ"]
-    }
+      "prereq": [
+        "k.ほ"
+      ],
+      "confusable": [
+        "k.ほ",
+        "k.ぼ"
+      ]
+    },
+    "audio": "audio/kana/u307d.mp3"
   },
   {
     "id": "k.ア",
@@ -1147,7 +1411,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.あ"],
+      "prereq": [
+        "k.あ"
+      ],
       "confusable": []
     }
   },
@@ -1163,7 +1429,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.い"],
+      "prereq": [
+        "k.い"
+      ],
       "confusable": []
     }
   },
@@ -1179,7 +1447,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.う"],
+      "prereq": [
+        "k.う"
+      ],
       "confusable": []
     }
   },
@@ -1195,7 +1465,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.え"],
+      "prereq": [
+        "k.え"
+      ],
       "confusable": []
     }
   },
@@ -1211,8 +1483,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.お"],
-      "confusable": ["k.ヲ", "k.ホ"]
+      "prereq": [
+        "k.お"
+      ],
+      "confusable": [
+        "k.ヲ",
+        "k.ホ"
+      ]
     }
   },
   {
@@ -1227,8 +1504,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.か"],
-      "confusable": ["k.ガ"]
+      "prereq": [
+        "k.か"
+      ],
+      "confusable": [
+        "k.ガ"
+      ]
     }
   },
   {
@@ -1243,8 +1524,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.き"],
-      "confusable": ["k.サ", "k.ギ"]
+      "prereq": [
+        "k.き"
+      ],
+      "confusable": [
+        "k.サ",
+        "k.ギ"
+      ]
     }
   },
   {
@@ -1259,8 +1545,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.く"],
-      "confusable": ["k.グ", "k.ワ"]
+      "prereq": [
+        "k.く"
+      ],
+      "confusable": [
+        "k.グ",
+        "k.ワ"
+      ]
     }
   },
   {
@@ -1275,8 +1566,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.け"],
-      "confusable": ["k.ゲ"]
+      "prereq": [
+        "k.け"
+      ],
+      "confusable": [
+        "k.ゲ"
+      ]
     }
   },
   {
@@ -1291,8 +1586,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.こ"],
-      "confusable": ["k.ゴ"]
+      "prereq": [
+        "k.こ"
+      ],
+      "confusable": [
+        "k.ゴ"
+      ]
     }
   },
   {
@@ -1307,8 +1606,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.さ"],
-      "confusable": ["k.キ", "k.チ", "k.ザ"]
+      "prereq": [
+        "k.さ"
+      ],
+      "confusable": [
+        "k.キ",
+        "k.チ",
+        "k.ザ"
+      ]
     }
   },
   {
@@ -1323,8 +1628,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.し"],
-      "confusable": ["k.ツ", "k.ジ"]
+      "prereq": [
+        "k.し"
+      ],
+      "confusable": [
+        "k.ツ",
+        "k.ジ"
+      ]
     }
   },
   {
@@ -1339,8 +1649,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.す"],
-      "confusable": ["k.ズ", "k.ヌ"]
+      "prereq": [
+        "k.す"
+      ],
+      "confusable": [
+        "k.ズ",
+        "k.ヌ"
+      ]
     }
   },
   {
@@ -1355,8 +1670,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.せ"],
-      "confusable": ["k.ゼ"]
+      "prereq": [
+        "k.せ"
+      ],
+      "confusable": [
+        "k.ゼ"
+      ]
     }
   },
   {
@@ -1371,8 +1690,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.そ"],
-      "confusable": ["k.ゾ", "k.ン"]
+      "prereq": [
+        "k.そ"
+      ],
+      "confusable": [
+        "k.ゾ",
+        "k.ン"
+      ]
     }
   },
   {
@@ -1387,8 +1711,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.た"],
-      "confusable": ["k.ダ", "k.ヌ"]
+      "prereq": [
+        "k.た"
+      ],
+      "confusable": [
+        "k.ダ",
+        "k.ヌ"
+      ]
     }
   },
   {
@@ -1403,8 +1732,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ち"],
-      "confusable": ["k.サ", "k.ヂ"]
+      "prereq": [
+        "k.ち"
+      ],
+      "confusable": [
+        "k.サ",
+        "k.ヂ"
+      ]
     }
   },
   {
@@ -1419,8 +1753,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.つ"],
-      "confusable": ["k.シ", "k.ヅ"]
+      "prereq": [
+        "k.つ"
+      ],
+      "confusable": [
+        "k.シ",
+        "k.ヅ"
+      ]
     }
   },
   {
@@ -1435,8 +1774,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.て"],
-      "confusable": ["k.デ"]
+      "prereq": [
+        "k.て"
+      ],
+      "confusable": [
+        "k.デ"
+      ]
     }
   },
   {
@@ -1451,8 +1794,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.と"],
-      "confusable": ["k.ド"]
+      "prereq": [
+        "k.と"
+      ],
+      "confusable": [
+        "k.ド"
+      ]
     }
   },
   {
@@ -1467,7 +1814,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.な"],
+      "prereq": [
+        "k.な"
+      ],
       "confusable": []
     }
   },
@@ -1483,7 +1832,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.に"],
+      "prereq": [
+        "k.に"
+      ],
       "confusable": []
     }
   },
@@ -1499,8 +1850,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぬ"],
-      "confusable": ["k.メ", "k.ネ", "k.ス", "k.タ"]
+      "prereq": [
+        "k.ぬ"
+      ],
+      "confusable": [
+        "k.メ",
+        "k.ネ",
+        "k.ス",
+        "k.タ"
+      ]
     }
   },
   {
@@ -1515,8 +1873,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ね"],
-      "confusable": ["k.ヌ", "k.レ", "k.ワ"]
+      "prereq": [
+        "k.ね"
+      ],
+      "confusable": [
+        "k.ヌ",
+        "k.レ",
+        "k.ワ"
+      ]
     }
   },
   {
@@ -1531,7 +1895,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.の"],
+      "prereq": [
+        "k.の"
+      ],
       "confusable": []
     }
   },
@@ -1547,8 +1913,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.は"],
-      "confusable": ["k.ホ", "k.バ", "k.パ"]
+      "prereq": [
+        "k.は"
+      ],
+      "confusable": [
+        "k.ホ",
+        "k.バ",
+        "k.パ"
+      ]
     }
   },
   {
@@ -1563,8 +1935,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ひ"],
-      "confusable": ["k.ビ", "k.ピ"]
+      "prereq": [
+        "k.ひ"
+      ],
+      "confusable": [
+        "k.ビ",
+        "k.ピ"
+      ]
     }
   },
   {
@@ -1579,8 +1956,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ふ"],
-      "confusable": ["k.ブ", "k.プ"]
+      "prereq": [
+        "k.ふ"
+      ],
+      "confusable": [
+        "k.ブ",
+        "k.プ"
+      ]
     }
   },
   {
@@ -1595,8 +1977,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.へ"],
-      "confusable": ["k.ベ", "k.ペ"]
+      "prereq": [
+        "k.へ"
+      ],
+      "confusable": [
+        "k.ベ",
+        "k.ペ"
+      ]
     }
   },
   {
@@ -1611,8 +1998,15 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ほ"],
-      "confusable": ["k.ハ", "k.ボ", "k.ポ", "k.オ"]
+      "prereq": [
+        "k.ほ"
+      ],
+      "confusable": [
+        "k.ハ",
+        "k.ボ",
+        "k.ポ",
+        "k.オ"
+      ]
     }
   },
   {
@@ -1627,7 +2021,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ま"],
+      "prereq": [
+        "k.ま"
+      ],
       "confusable": []
     }
   },
@@ -1643,7 +2039,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.み"],
+      "prereq": [
+        "k.み"
+      ],
       "confusable": []
     }
   },
@@ -1659,7 +2057,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.む"],
+      "prereq": [
+        "k.む"
+      ],
       "confusable": []
     }
   },
@@ -1675,8 +2075,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.め"],
-      "confusable": ["k.ヌ"]
+      "prereq": [
+        "k.め"
+      ],
+      "confusable": [
+        "k.ヌ"
+      ]
     }
   },
   {
@@ -1691,7 +2095,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.も"],
+      "prereq": [
+        "k.も"
+      ],
       "confusable": []
     }
   },
@@ -1707,7 +2113,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.や"],
+      "prereq": [
+        "k.や"
+      ],
       "confusable": []
     }
   },
@@ -1723,7 +2131,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ゆ"],
+      "prereq": [
+        "k.ゆ"
+      ],
       "confusable": []
     }
   },
@@ -1739,7 +2149,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.よ"],
+      "prereq": [
+        "k.よ"
+      ],
       "confusable": []
     }
   },
@@ -1755,7 +2167,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ら"],
+      "prereq": [
+        "k.ら"
+      ],
       "confusable": []
     }
   },
@@ -1771,7 +2185,9 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.り"],
+      "prereq": [
+        "k.り"
+      ],
       "confusable": []
     }
   },
@@ -1787,8 +2203,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.る"],
-      "confusable": ["k.ロ"]
+      "prereq": [
+        "k.る"
+      ],
+      "confusable": [
+        "k.ロ"
+      ]
     }
   },
   {
@@ -1803,8 +2223,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.れ"],
-      "confusable": ["k.ネ", "k.ワ"]
+      "prereq": [
+        "k.れ"
+      ],
+      "confusable": [
+        "k.ネ",
+        "k.ワ"
+      ]
     }
   },
   {
@@ -1819,8 +2244,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ろ"],
-      "confusable": ["k.ル"]
+      "prereq": [
+        "k.ろ"
+      ],
+      "confusable": [
+        "k.ル"
+      ]
     }
   },
   {
@@ -1835,8 +2264,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.わ"],
-      "confusable": ["k.ネ", "k.レ", "k.ク"]
+      "prereq": [
+        "k.わ"
+      ],
+      "confusable": [
+        "k.ネ",
+        "k.レ",
+        "k.ク"
+      ]
     }
   },
   {
@@ -1851,8 +2286,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.を"],
-      "confusable": ["k.オ"]
+      "prereq": [
+        "k.を"
+      ],
+      "confusable": [
+        "k.オ"
+      ]
     }
   },
   {
@@ -1867,8 +2306,12 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ん"],
-      "confusable": ["k.ソ"]
+      "prereq": [
+        "k.ん"
+      ],
+      "confusable": [
+        "k.ソ"
+      ]
     }
   },
   {
@@ -1883,8 +2326,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.が", "k.カ"],
-      "confusable": ["k.カ"]
+      "prereq": [
+        "k.が",
+        "k.カ"
+      ],
+      "confusable": [
+        "k.カ"
+      ]
     }
   },
   {
@@ -1899,8 +2347,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぎ", "k.キ"],
-      "confusable": ["k.キ"]
+      "prereq": [
+        "k.ぎ",
+        "k.キ"
+      ],
+      "confusable": [
+        "k.キ"
+      ]
     }
   },
   {
@@ -1915,8 +2368,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぐ", "k.ク"],
-      "confusable": ["k.ク"]
+      "prereq": [
+        "k.ぐ",
+        "k.ク"
+      ],
+      "confusable": [
+        "k.ク"
+      ]
     }
   },
   {
@@ -1931,8 +2389,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.げ", "k.ケ"],
-      "confusable": ["k.ケ"]
+      "prereq": [
+        "k.げ",
+        "k.ケ"
+      ],
+      "confusable": [
+        "k.ケ"
+      ]
     }
   },
   {
@@ -1947,8 +2410,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ご", "k.コ"],
-      "confusable": ["k.コ"]
+      "prereq": [
+        "k.ご",
+        "k.コ"
+      ],
+      "confusable": [
+        "k.コ"
+      ]
     }
   },
   {
@@ -1963,8 +2431,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ざ", "k.サ"],
-      "confusable": ["k.サ"]
+      "prereq": [
+        "k.ざ",
+        "k.サ"
+      ],
+      "confusable": [
+        "k.サ"
+      ]
     }
   },
   {
@@ -1979,8 +2452,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.じ", "k.シ"],
-      "confusable": ["k.シ", "k.ヂ"]
+      "prereq": [
+        "k.じ",
+        "k.シ"
+      ],
+      "confusable": [
+        "k.シ",
+        "k.ヂ"
+      ]
     }
   },
   {
@@ -1995,8 +2474,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ず", "k.ス"],
-      "confusable": ["k.ス", "k.ヅ"]
+      "prereq": [
+        "k.ず",
+        "k.ス"
+      ],
+      "confusable": [
+        "k.ス",
+        "k.ヅ"
+      ]
     }
   },
   {
@@ -2011,8 +2496,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぜ", "k.セ"],
-      "confusable": ["k.セ"]
+      "prereq": [
+        "k.ぜ",
+        "k.セ"
+      ],
+      "confusable": [
+        "k.セ"
+      ]
     }
   },
   {
@@ -2027,8 +2517,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぞ", "k.ソ"],
-      "confusable": ["k.ソ"]
+      "prereq": [
+        "k.ぞ",
+        "k.ソ"
+      ],
+      "confusable": [
+        "k.ソ"
+      ]
     }
   },
   {
@@ -2043,8 +2538,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.だ", "k.タ"],
-      "confusable": ["k.タ"]
+      "prereq": [
+        "k.だ",
+        "k.タ"
+      ],
+      "confusable": [
+        "k.タ"
+      ]
     }
   },
   {
@@ -2059,8 +2559,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぢ", "k.チ"],
-      "confusable": ["k.ジ", "k.チ"]
+      "prereq": [
+        "k.ぢ",
+        "k.チ"
+      ],
+      "confusable": [
+        "k.ジ",
+        "k.チ"
+      ]
     }
   },
   {
@@ -2075,8 +2581,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.づ", "k.ツ"],
-      "confusable": ["k.ズ", "k.ツ"]
+      "prereq": [
+        "k.づ",
+        "k.ツ"
+      ],
+      "confusable": [
+        "k.ズ",
+        "k.ツ"
+      ]
     }
   },
   {
@@ -2091,8 +2603,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.で", "k.テ"],
-      "confusable": ["k.テ"]
+      "prereq": [
+        "k.で",
+        "k.テ"
+      ],
+      "confusable": [
+        "k.テ"
+      ]
     }
   },
   {
@@ -2107,8 +2624,13 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ど", "k.ト"],
-      "confusable": ["k.ト"]
+      "prereq": [
+        "k.ど",
+        "k.ト"
+      ],
+      "confusable": [
+        "k.ト"
+      ]
     }
   },
   {
@@ -2123,8 +2645,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ば", "k.ハ"],
-      "confusable": ["k.ハ", "k.パ"]
+      "prereq": [
+        "k.ば",
+        "k.ハ"
+      ],
+      "confusable": [
+        "k.ハ",
+        "k.パ"
+      ]
     }
   },
   {
@@ -2139,8 +2667,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.び", "k.ヒ"],
-      "confusable": ["k.ヒ", "k.ピ"]
+      "prereq": [
+        "k.び",
+        "k.ヒ"
+      ],
+      "confusable": [
+        "k.ヒ",
+        "k.ピ"
+      ]
     }
   },
   {
@@ -2155,8 +2689,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぶ", "k.フ"],
-      "confusable": ["k.フ", "k.プ"]
+      "prereq": [
+        "k.ぶ",
+        "k.フ"
+      ],
+      "confusable": [
+        "k.フ",
+        "k.プ"
+      ]
     }
   },
   {
@@ -2171,8 +2711,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.べ", "k.ヘ"],
-      "confusable": ["k.ヘ", "k.ペ"]
+      "prereq": [
+        "k.べ",
+        "k.ヘ"
+      ],
+      "confusable": [
+        "k.ヘ",
+        "k.ペ"
+      ]
     }
   },
   {
@@ -2187,8 +2733,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぼ", "k.ホ"],
-      "confusable": ["k.ホ", "k.ポ"]
+      "prereq": [
+        "k.ぼ",
+        "k.ホ"
+      ],
+      "confusable": [
+        "k.ホ",
+        "k.ポ"
+      ]
     }
   },
   {
@@ -2203,8 +2755,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぱ", "k.ハ"],
-      "confusable": ["k.ハ", "k.バ"]
+      "prereq": [
+        "k.ぱ",
+        "k.ハ"
+      ],
+      "confusable": [
+        "k.ハ",
+        "k.バ"
+      ]
     }
   },
   {
@@ -2219,8 +2777,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぴ", "k.ヒ"],
-      "confusable": ["k.ヒ", "k.ビ"]
+      "prereq": [
+        "k.ぴ",
+        "k.ヒ"
+      ],
+      "confusable": [
+        "k.ヒ",
+        "k.ビ"
+      ]
     }
   },
   {
@@ -2235,8 +2799,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぷ", "k.フ"],
-      "confusable": ["k.フ", "k.ブ"]
+      "prereq": [
+        "k.ぷ",
+        "k.フ"
+      ],
+      "confusable": [
+        "k.フ",
+        "k.ブ"
+      ]
     }
   },
   {
@@ -2251,8 +2821,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぺ", "k.ヘ"],
-      "confusable": ["k.ヘ", "k.ベ"]
+      "prereq": [
+        "k.ぺ",
+        "k.ヘ"
+      ],
+      "confusable": [
+        "k.ヘ",
+        "k.ベ"
+      ]
     }
   },
   {
@@ -2267,8 +2843,14 @@
     "usage": [],
     "corpus_freq": {},
     "relations": {
-      "prereq": ["k.ぽ", "k.ホ"],
-      "confusable": ["k.ホ", "k.ボ"]
+      "prereq": [
+        "k.ぽ",
+        "k.ホ"
+      ],
+      "confusable": [
+        "k.ホ",
+        "k.ボ"
+      ]
     }
   }
 ]
