@@ -18,6 +18,7 @@
 
 ## Git 工作流
 
+- 项目维护者授权按本节流程，将检查通过并已提交的 `master` 普通推送到项目远端的 `master`。授权的推送地址为 [`https://github.com/xsir317/curve_jp.git`](https://github.com/xsir317/curve_jp.git)。
 - 简单的文档修改直接在 `master` 上进行，检查通过并提交后立即推送到远端。
 - 涉及功能的改动从 `master` 切出功能分支，配套文档随功能分支一起更新。
 - 每当开发告一段落，先按阶段交付标准验收，再将功能分支合回 `master`，合并完成后将 `master` 推送到远端。
