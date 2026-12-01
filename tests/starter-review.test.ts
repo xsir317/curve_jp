@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadContent } from "../src/content/load.ts";
+import type { MasteryDimension } from "../src/domain/content.ts";
+import { openDatabase } from "../src/server/database.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, readLearnerEvents } from "../src/server/learner-events.ts";
+import { StarterReview, StarterReviewError } from "../src/server/starter-review.ts";
+
+const catalog = loadContent();
+const user = "learner";
+const completed = "starter.01";
+const time = new Date("2026-12-01T01:20:00.000Z");
+const firstWords = ["w.それ.1", "w.これ.1", "w.水.1", "w.お茶.1"];
+
+function complete(database: ReturnType<typeof openDatabase>, userId = user, targetId = completed) {
+  appendLearnerMilestone(database, { userId, kind: "starter_completed", targetId, occurredAt: time.toISOString() });
+}
+
+function priorAttempt(database: ReturnType<typeof openDatabase>, item: string, dim: MasteryDimension, stamp: Date) {
+  const ts = stamp.toISOString();
+  appendLearnerAttempt(database, {
+    userId: user, source: "starter", attemptId: `prior:${item}:${dim}`, occurredAt: ts, correct: true, responseMs: null,
+    evidence: { user, item, dim, ts, outcome: "pass", evidence: "strong", modality: "typed" },
+  });
+}
+
+test("仅复习本人已经完成的起步课词汇，旧完成事件不会凭空产生证据", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const service = new StarterReview(database, catalog, () => time);
+  complete(database, "another", "starter.02");
+  database.prepare("INSERT INTO starter_study_progress VALUES (?, 'starter.02', 'complete', 1)").run(user);
+  assert.deepEqual(service.start(user, 5), { due: 0, nextDue: null, session: null });
+
+  complete(database);
+  assert.deepEqual(service.view(user, 0), { due: 4, nextDue: null, session: null });
+  assert.equal(service.start(user, 0).session, null);
+  const started = service.start(user, 1);
+  assert.equal(started.session?.total, 2);
+  const question = started.session?.question;
+  assert.equal(question?.kind, "listen");
+  assert.deepEqual(Object.keys(question).sort(), ["audio", "id", "kind", "options"]);
+  assert.equal(question.audio, `/api/starter-review/audio/${question.id}`);
+  assert.ok(question.options.length >= 2);
+  assert.ok(question.options.every((option) => !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(option.label)));
+  assert.equal(new Set(question.options.map(({ id }) => id)).size, question.options.length);
+  assert.match(service.audioFile(user, question.id) ?? "", /^audio\/n5\/[\w.-]+\.mp3$/);
+  assert.equal(service.audioFile("another", question.id), null);
+  assert.throws(() => service.answer("another", 1, question.id, question.options[0].id, 500), StarterReviewError);
+  assert.deepEqual(new StarterReview(database, catalog, () => time).start(user, 10), started);
+  assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "attempt").length, 0);
+});
+
+test("到期优先，同批每个词只练一次，作答事件与断点及重试一致", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const service = new StarterReview(database, catalog, () => time);
+  complete(database);
+  const past = new Date("2026-11-30T00:00:00.000Z");
+  priorAttempt(database, "w.水.1", "读音", past);
+  priorAttempt(database, "w.水.1", "听辨", past);
+  priorAttempt(database, "w.それ.1", "读音", past);
+  priorAttempt(database, "w.図書館.1", "读音", past);
+  let state = service.start(user, 10);
+  const read = state.session?.question;
+  assert.equal(read?.kind, "read");
+  assert.equal(read.prompt, "水");
+  assert.equal(state.session?.total, 4);
+  const first = service.answer(user, 10, read.id, "水", 321);
+  assert.equal(first.feedback?.correct, false);
+  assert.equal(first.feedback?.text, "水");
+  assert.ok(first.feedback?.nextDue && Date.parse(first.feedback.nextDue) > time.getTime());
+  assert.deepEqual(service.answer(user, 10, read.id, "mizu", 964), first);
+  state = first.state;
+  while (state.session?.question) {
+    const listen = state.session.question;
+    assert.equal(listen.kind, "listen");
+    assert.throws(() => service.answer(user, 10, listen.id, "arbitrary-option", 50), StarterReviewError);
+    const result = service.answer(user, 10, listen.id, "", 200);
+    assert.equal(result.feedback?.correct, false);
+    assert.equal(service.audioFile(user, listen.id), null);
+    state = result.state;
+  }
+  assert.equal(state.session?.position, 4);
+  assert.throws(() => service.answer(user, 10, read.id, "みず", 200), StarterReviewError);
+  const events = readLearnerEvents(database, user).filter((event) => event.kind === "attempt" && !event.attemptId.startsWith("prior:"));
+  assert.equal(events.length, 4);
+  const items = events.map((event) => {
+    assert.equal(event.kind, "attempt");
+    assert.equal(event.strength, "strong");
+    assert.ok(event.evidence && "dim" in event.evidence);
+    assert.equal(event.reviewDue, event.evidence.dim === "读音");
+    assert.equal(event.responseMs, event.evidence.item === "w.水.1" ? 321 : 200);
+    return event.evidence.item;
+  });
+  assert.deepEqual(new Set(items), new Set(firstWords));
+});
+
+test("产出以中文提示，接受日文写法和读音，听辨与产出分开计算", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const service = new StarterReview(database, catalog, () => time);
+  complete(database);
+  for (const item of firstWords) priorAttempt(database, item, "听辨", time);
+  let state = service.start(user, 2);
+  for (const answer of ["sore", "これ", "水", "ocha"]) {
+    const question = state.session?.question;
+    assert.equal(question?.kind, "produce");
+    if (answer === "水") assert.equal(question.prompt, "H₂O，平时用来解渴的无色液体");
+    const result = service.answer(user, 2, question.id, answer, null);
+    assert.equal(result.feedback?.correct, true);
+    state = result.state;
+  }
+  assert.equal(state.due, 0);
+  assert.ok(state.nextDue && Date.parse(state.nextDue) > time.getTime());
+  assert.deepEqual(service.start(user, 2), state);
+  const newDimensions = readLearnerEvents(database, user).flatMap((event) => event.kind === "attempt" && event.evidence &&
+    "dim" in event.evidence && !event.attemptId.startsWith("prior:") ? [event.evidence.dim] : []);
+  assert.deepEqual(newDimensions, ["产出", "产出", "产出", "产出"]);
+});

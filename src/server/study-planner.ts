@@ -31,6 +31,7 @@ type PlanInput<D extends MasteryDimension> = {
   prerequisiteTargets?: readonly RequiredDimensions[];
   isNewEligible?: (target: StudyTarget<D>) => boolean;
   reviewOnly?: boolean;
+  oneReviewPerItem?: boolean;
 };
 
 function answerDuration<D extends MasteryDimension>(target: StudyTarget<D>, dim: D): number {
@@ -40,6 +41,7 @@ function answerDuration<D extends MasteryDimension>(target: StudyTarget<D>, dim:
 
 export function planStudyDay<D extends MasteryDimension>({
   date, now, budgetMinutes, targets, mastery, prerequisiteTargets = [], isNewEligible, reviewOnly = false,
+  oneReviewPerItem = false,
 }: PlanInput<D>): StudyDailyPlan<D> {
   const requestedSeconds = Math.floor(budgetMinutes * 60);
   const budgetSeconds = Number.isFinite(requestedSeconds) ? Math.max(0, requestedSeconds) : 0;
@@ -56,10 +58,13 @@ export function planStudyDay<D extends MasteryDimension>({
   }));
 
   const plan: StudyDailyPlan<D> = { date, estimatedSeconds: 0, steps: [] };
+  const reviewed = new Set<string>();
   for (const { target, dim } of due.toSorted((a, b) => a.strength - b.strength || a.dueAt - b.dueAt)) {
+    if (oneReviewPerItem && reviewed.has(target.id)) continue;
     const seconds = answerDuration(target, dim);
     if (plan.estimatedSeconds + seconds > budgetSeconds) continue;
     plan.steps.push({ kind: "review", item: target.id, dim });
+    reviewed.add(target.id);
     plan.estimatedSeconds += seconds;
   }
   if (reviewOnly) return plan;

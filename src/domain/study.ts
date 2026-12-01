@@ -145,3 +145,23 @@ export type StarterStudyAction =
   | { action: "start" }
   | ({ action: "advance" | "reread" } & LessonVersion)
   | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
+
+export type StarterReviewQuestion =
+  | { id: string; kind: "listen"; audio: string; options: { id: string; label: string }[] }
+  | { id: string; kind: "produce" | "read"; prompt: string };
+
+export type StarterReviewState = {
+  due: number;
+  nextDue: string | null;
+  session: { id: string; position: number; total: number; question: StarterReviewQuestion | null } | null;
+};
+
+export type StarterReviewFeedback = {
+  correct: boolean;
+  text: string;
+  reading: string;
+  meaning: string;
+  nextDue: string | null;
+};
+
+export type StarterReviewResult = { state: StarterReviewState; feedback: StarterReviewFeedback | null };

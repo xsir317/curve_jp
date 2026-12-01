@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Account, LearningOverviewResult, Profile, StudyResult, StudyState, TodayActivityResult } from "../domain/study.ts";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
+import { StarterReviewView } from "./starter-review-view.tsx";
 import { StarterView } from "./starter-view.tsx";
 import { requestApi } from "./study-api.ts";
 import { StudyView } from "./study-view.tsx";
@@ -18,7 +19,7 @@ const GOALS = [
   ["hobby", "爱好"],
 ] as const;
 
-type Screen = "today" | "progress" | "settings" | "starter";
+type Screen = "today" | "progress" | "settings" | "starter" | "starter-review";
 type AccountResult = { account: Account | null };
 type AccessDetails = { action: "register" | "login"; username: string; password: string; inviteCode?: string };
 const learningLinks = [
@@ -173,6 +174,7 @@ function Today({ study, minutes, busy, onStart }: {
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
           <Link className="button primary full" href="/starter">进入起步期</Link>
+          {progress.kanaGraduated && <Link className="button full" href="/starter/review">词汇复习</Link>}
         </section>
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
@@ -382,6 +384,9 @@ export function LearningApp({ screen }: { screen: Screen }) {
   }
   if (screen === "starter") {
     return <StarterView />;
+  }
+  if (screen === "starter-review") {
+    return <StarterReviewView />;
   }
   if (inLesson && study) {
     return <StudyView state={study} onUpdate={setStudy} onExit={() => showLesson(false)} />;

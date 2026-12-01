@@ -3,9 +3,10 @@ import { migrateAccounts } from "./db-migrations/001-accounts.ts";
 import { migrateStudy } from "./db-migrations/002-study.ts";
 import { migrateStudyVersions } from "./db-migrations/003-study-versions.ts";
 import { migrateStarterWordCheckpoints } from "./db-migrations/004-starter-word-checkpoints.ts";
+import { migrateStarterReviewSessions } from "./db-migrations/005-starter-review-sessions.ts";
 import { catchUpLearnerEvents } from "./learner-events.ts";
 
-const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints];
+const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints, migrateStarterReviewSessions];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();

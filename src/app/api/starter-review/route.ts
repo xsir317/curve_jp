@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { json, requestJson, RequestError, route } from "../../../server/http.ts";
+import { StarterReviewError } from "../../../server/starter-review.ts";
+import { starterReviewLearner } from "./access.ts";
+
+export const runtime = "nodejs";
+
+const ReviewRequest = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("start") }),
+  z.strictObject({
+    action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200),
+    responseMs: z.number().int().min(0).max(86_400_000).optional(),
+  }),
+]);
+
+export const GET = route((request: Request) => {
+  const { userId, minutes, review } = starterReviewLearner(request);
+  return json(review.view(userId, minutes));
+});
+
+export const POST = route(async (request: Request) => {
+  const { userId, minutes, review } = starterReviewLearner(request);
+  const action = ReviewRequest.parse(await requestJson(request));
+  if (action.action === "start") return json({ state: review.start(userId, minutes), feedback: null });
+  try {
+    return json(review.answer(userId, minutes, action.questionId, action.answer, action.responseMs ?? null));
+  } catch (error) {
+    if (error instanceof StarterReviewError) throw new RequestError(409, error.message);
+    throw error;
+  }
+});

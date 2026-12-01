@@ -12,11 +12,11 @@ import {
 test("启动迁移一次性建立各业务表及索引，无需先构造业务服务", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 4);
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 5);
   const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all();
   assert.deepEqual(tables.map(({ name }) => name), [
     "account_invites", "account_profiles", "account_sessions", "account_users", "content_issue_reports",
-    "kana_audio_deliveries", "learner_event_log", "learning_answers", "learning_sessions", "starter_study_answers",
+    "kana_audio_deliveries", "learner_event_log", "learning_answers", "learning_sessions", "starter_review_sessions", "starter_study_answers",
     "starter_study_progress", "starter_word_checkpoints",
   ]);
   assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_kana_session'").get());
@@ -37,7 +37,7 @@ test("旧资料随数据库升级保留，新学习活动可见性默认为关�
   legacy.close();
   const upgraded = openDatabase(path);
   try {
-    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 4);
+    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 5);
     assert.deepEqual({ ...upgraded.prepare(`
       SELECT goals, minutes, domains, show_learning_activity FROM account_profiles WHERE user_id = 'old-user'
     `).get() }, { goals: '["jlpt"]', minutes: 12, domains: '["日常"]', show_learning_activity: 0 });
