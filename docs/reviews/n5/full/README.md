@@ -90,6 +90,8 @@
 
 当前收到 56 条人工意见，其中 47 段通过、9 段需复听修订。对后者分别试配 `loongtomoka_v3` 和 `loongyuuna_v2`，在原编号下保留两份候选及本批原录音。#016 与 #837 共用同一段录音。候选结论按各自指纹单独记录，可按「换音色待复听」筛选。
 
+候选播放器及对应结论并列显示，本批原录音、听写和原意见放在同一个对照区。#001、#029、#042 已确认选用 `loongtomoka_v3`，#016／#837 已确认选用 `loongyuuna_v2`。四项候选按音频指纹登记，另五项候选待复听。
+
 ### SSML 十条试配
 
 百炼华北 2（北京）的日语女声 `loongyuuna_v2` 和男声 `loongyuuma_v2` 支持 SSML。HTTP 请求在 `input` 中开启 `enable_ssml`，再用 `<speak><sub alias="ひとつき">一月</sub></speak>` 指定替换朗读的文本。官方 `<phoneme>` 音标没有列出日语。 [百炼音色列表](https://help.aliyun.com/zh/model-studio/cosyvoice-voice-list) · [HTTP API](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api) · [SSML 标签](https://help.aliyun.com/zh/model-studio/ssml-latex-user-guide)
