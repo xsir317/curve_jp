@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 const content = new URL("../content/", import.meta.url);
@@ -138,6 +139,23 @@ for (const { vocabularyForm, ...entry } of entries.values()) {
   }
   reviewEntries.push(entry);
 }
+const approvalIndex = new URL("approved.json", output);
+const approvedVersions = new Map();
+if (existsSync(approvalIndex)) {
+  const approvals = JSON.parse(readFileSync(approvalIndex, "utf8"));
+  if (!approvals || typeof approvals !== "object" || Array.isArray(approvals)) {
+    throw new Error("试听通过清单必须按试听卡素材 ID 指定文件 SHA-256");
+  }
+  for (const [id, version] of Object.entries(approvals)) {
+    if (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)) throw new Error("无效的试听通过版本 " + id);
+    approvedVersions.set(id, version);
+  }
+}
+for (const entry of reviewEntries) {
+  const source = entry.revision ? new URL(entry.revision, output) : new URL(entry.audio, content);
+  entry.audioVersion = createHash("sha256").update(readFileSync(source)).digest("hex");
+  if (approvedVersions.has(entry.id)) entry.approvedVersion = approvedVersions.get(entry.id);
+}
 const manifest = { groups, entries: reviewEntries };
 const payload = JSON.stringify(manifest).replaceAll("<", "\\u003c");
 const page = `<!doctype html>
@@ -159,16 +177,20 @@ const page = `<!doctype html>
   button[aria-pressed="true"],.play{background:var(--accent);color:white;border-color:var(--accent)}
   :focus-visible{outline:2px solid #a76018;outline-offset:2px}
   #filters{display:flex;gap:.4rem;flex-wrap:wrap}
-  .continuous{display:inline-flex;gap:.4rem;align-items:center;justify-self:start}
-  .continuous input{accent-color:var(--accent)}
+  .review-options{display:flex;gap:.4rem 1rem;flex-wrap:wrap}
+  .review-options label{display:inline-flex;gap:.4rem;align-items:center}
+  .review-options input{accent-color:var(--accent)}
   #status{min-height:1.6em;margin:0;color:var(--muted)}
+  #storage-notice{margin:0;color:#8a4e1a}
   #clips{display:grid;gap:.5rem}
   .clip{display:grid;grid-template-columns:4rem minmax(0,1fr) auto;gap:.6rem;align-items:center;border:1px solid var(--line);border-radius:.7rem;background:white;padding:.7rem .8rem}
   .clip[hidden]{display:none}
   .num{font-variant-numeric:tabular-nums;font-weight:650;color:var(--accent)}
   .text h2{font:650 1.1rem/1.5 system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
   .text p{margin:.1rem 0;font-size:.9rem;color:var(--muted);overflow-wrap:anywhere}
-  .actions{display:flex;gap:.4rem}
+  .review-label[data-state="pending"]{color:#8a4e1a;font-weight:650}
+  .review-label[data-state="approved"]{color:var(--accent)}
+  .actions{display:flex;gap:.4rem;flex-wrap:wrap}
   @media(max-width:35rem){
     main{padding:1rem}
     .clip{grid-template-columns:3.35rem minmax(0,1fr)}
@@ -183,8 +205,12 @@ const page = `<!doctype html>
   <div class="tools">
     <input type="search" id="search" aria-label="查找录音" placeholder="查找编号、日文、读音或素材 ID" autocomplete="off">
     <nav id="filters" aria-label="按类别筛选"></nav>
-    <label class="continuous"><input type="checkbox" id="continuous">连续播放当前列表</label>
+    <div class="review-options">
+      <label><input type="checkbox" id="continuous">连续播放当前列表</label>
+      <label><input type="checkbox" id="skip-approved">跳过已通过</label>
+    </div>
     <p id="status" role="status"></p>
+    <p id="storage-notice" role="status" hidden>浏览器无法保存试听进度，本次标记仅在当前页面有效。</p>
   </div>
   <div id="clips"></div>
 </main>
@@ -196,11 +222,51 @@ const page = `<!doctype html>
   const filters = document.querySelector("#filters");
   const search = document.querySelector("#search");
   const continuous = document.querySelector("#continuous");
+  const skipApproved = document.querySelector("#skip-approved");
   const status = document.querySelector("#status");
+  const storageNotice = document.querySelector("#storage-notice");
   const audio = new Audio();
-  const revisionCount = manifest.entries.filter(clip => clip.revision).length;
-  let group = revisionCount && location.hash === "#revisions" ? "revisions" : "all";
+  const storageKey = "curve-audio-review-approvals-v1:" + location.pathname;
+  const votes = new Map();
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    for (const [id, vote] of Object.entries(stored)) {
+      if (typeof vote?.approved === "boolean" && /^[a-f0-9]{64}$/.test(vote.version)) {
+        votes.set(id, { version: vote.version, approved: vote.approved, reviewRequired: vote.reviewRequired === true });
+      }
+    }
+  } catch {
+    storageNotice.hidden = false;
+  }
+  let group = location.hash === "#revisions" ? "revisions" : "all";
   let active;
+
+  function isApproved(clip) {
+    const vote = votes.get(clip.id);
+    if (vote?.version === clip.audioVersion) return vote.approved;
+    return clip.approvedVersion === clip.audioVersion;
+  }
+
+  function needsReview(clip) {
+    const vote = votes.get(clip.id);
+    return !isApproved(clip) && Boolean(clip.revision
+      || (clip.approvedVersion && clip.approvedVersion !== clip.audioVersion)
+      || vote?.reviewRequired
+      || (vote?.approved && vote.version !== clip.audioVersion));
+  }
+
+  function updateApproval(item) {
+    const approve = !isApproved(item.clip);
+    const reviewRequired = needsReview(item.clip) || votes.get(item.clip.id)?.reviewRequired === true;
+    votes.set(item.clip.id, { version: item.clip.audioVersion, approved: approve, reviewRequired });
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(votes)));
+    } catch {
+      storageNotice.hidden = false;
+    }
+    render();
+    status.textContent = (approve ? "已标记通过 " : "已撤销通过 ") + item.number + " · " + status.textContent;
+  }
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -267,15 +333,17 @@ const page = `<!doctype html>
       const uses = [...new Set([clip, ...related].map(entry => manifest.groups[entry.group]))];
       info.append(element("p", "", [...forms, "同词共用 · " + uses.join("／")].join(" · ")));
     }
-    if (clip.revision) info.append(element("p", "", "修订待复听"));
+    const reviewLabel = element("p", "review-label");
+    info.append(reviewLabel);
     if (clip.context.length) info.append(element("p", "", clip.context.join(" · ")));
     const play = element("button", "play", "播放");
     const copy = element("button", "", "复制编号");
-    play.type = copy.type = "button";
+    const approval = element("button", "approval");
+    play.type = copy.type = approval.type = "button";
     play.setAttribute("aria-label", "播放 " + number);
     copy.setAttribute("aria-label", "复制编号 " + number);
     const item = {
-      row, number, play, clip, reference,
+      row, number, play, clip, reference, approval, reviewLabel,
       numbers: [clip, ...related].map(entry => entry.number),
       keywords: [reference, clip.text, clip.reading, clip.audio, ...clip.context, ...clip.aliases,
         ...related.flatMap(entry => [entry.text, ...entry.aliases])].join(" ").normalize("NFKC").toLocaleLowerCase(),
@@ -288,8 +356,9 @@ const page = `<!doctype html>
       }
     });
     copy.addEventListener("click", () => copyId(reference, id));
+    approval.addEventListener("click", () => updateApproval(item));
     const actions = element("div", "actions");
-    actions.append(play, copy);
+    actions.append(play, copy, approval);
     row.append(element("div", "num", number), info, actions);
     fragment.append(row);
     return item;
@@ -307,7 +376,8 @@ const page = `<!doctype html>
 
   function inGroup(clip, key) {
     if (key === "all") return true;
-    if (key === "revisions") return Boolean(clip.revision);
+    if (key === "revisions") return needsReview(clip);
+    if (key === "approved") return isApproved(clip);
     if (key === "numbers") return Boolean(clip.numberRelated);
     if (key === "skip-numbers") return !clip.numberRelated;
     return clip.group === key || clip.sharedWith?.some(entry => entry.group === key);
@@ -318,10 +388,23 @@ const page = `<!doctype html>
     const number = /^#?(\\d+)$/.exec(query)?.[1];
     const terms = query.split(/\\s+/).filter(Boolean);
     let visible = 0;
-    for (const { row, clip, numbers, keywords } of rows) {
+    for (const { row, clip, number: label, numbers, keywords, approval, reviewLabel } of rows) {
       const matches = number !== undefined ? numbers.includes(Number(number)) : terms.every(term => keywords.includes(term));
-      row.hidden = !inGroup(clip, group) || !matches;
+      const approved = isApproved(clip);
+      const pending = needsReview(clip);
+      reviewLabel.hidden = !approved && !pending;
+      if (approved || pending) {
+        reviewLabel.textContent = approved ? "已听通过" : "修订待复听";
+        reviewLabel.dataset.state = approved ? "approved" : "pending";
+      }
+      approval.textContent = approved ? "撤销通过" : "标记通过";
+      approval.setAttribute("aria-label", approval.textContent + " " + label);
+      row.hidden = !inGroup(clip, group) || !matches || (skipApproved.checked && group !== "approved" && approved);
       if (!row.hidden) visible++;
+    }
+    for (const key of ["revisions", "approved"]) {
+      const count = rows.filter(({ clip }) => inGroup(clip, key)).length;
+      filterButtons.get(key).textContent = filterLabels[key] + " " + count;
     }
     status.textContent = visible + " 段可见，共 " + rows.length + " 段";
   }
@@ -331,12 +414,15 @@ const page = `<!doctype html>
     filterLabels.numbers = "数字相关";
     filterLabels["skip-numbers"] = "跳过数字";
   }
-  if (revisionCount) filterLabels.revisions = "修订待复听";
+  filterLabels.revisions = "修订待复听";
+  filterLabels.approved = "已听通过";
+  const filterButtons = new Map();
   for (const [key, label] of Object.entries(filterLabels)) {
     const count = rows.filter(({ clip }) => inGroup(clip, key)).length;
     const button = element("button", "", label + " " + count);
     button.type = "button";
     button.dataset.group = key;
+    filterButtons.set(key, button);
     button.setAttribute("aria-pressed", String(key === group));
     button.addEventListener("click", () => {
       group = key;
@@ -348,6 +434,7 @@ const page = `<!doctype html>
   window.addEventListener("hashchange", () => {
     if (location.hash === "#revisions") filters.querySelector('[data-group="revisions"]')?.click();
   });
+  skipApproved.addEventListener("change", render);
   search.addEventListener("input", render);
   render();
 })();

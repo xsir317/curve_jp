@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,11 +31,16 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   const zero = "audio/n5/w-09.mp3";
   const unrelated = "audio/n5/w-10.mp3";
   const clip = new URL("../content/audio/kana/cosyvoice-u3042.mp3", import.meta.url);
+  const originalBytes = readFileSync(clip);
+  const revisedBytes = Buffer.concat([originalBytes, Buffer.from([0])]);
+  const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+  const originalVersion = hash(originalBytes);
+  const revisedVersion = hash(revisedBytes);
   for (const file of [first, second, contrast, grandfather, duplicate, homophone, alternate, bread, breadKatakana,
     seventhContrast, seventh, twentieth, zero, unrelated]) {
     copyFileSync(clip, join(root, "content", file));
   }
-  copyFileSync(clip, join(output, "revisions", "gi-r2.mp3"));
+  writeFileSync(join(output, "revisions", "gi-r2.mp3"), revisedBytes);
   const content = {
     "kana.json": [
       { id: "k.ぎ", form: "ぎ", reading: "gi", audio: first },
@@ -72,6 +78,7 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   const original = run();
   assert.equal(original.status, 0, original.stderr);
   const initial = manifest();
+  assert.ok(initial.every(({ audioVersion }: { audioVersion?: string }) => audioVersion === originalVersion));
   assert.deepEqual(initial.map(({ number }: { number: number }) => number), [1, 2, 3, 4, 6, 8, 10, 12, 13, 14]);
   assert.deepEqual(initial[1].sharedWith, [{ number: 5, id: "w-02", group: "vocabulary", text: "鳥", aliases: [] }]);
   assert.equal(initial[1].audio, contrast);
@@ -90,18 +97,42 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   assert.deepEqual(initial.filter(({ numberRelated }: { numberRelated?: boolean }) => numberRelated)
     .map(({ id }: { id: string }) => id), ["date:1", "w-08", "w-09"]);
   assert.equal("numberRelated" in initial[9], false);
+  const approved = join(output, "approved.json");
+  writeFileSync(approved, JSON.stringify({ "k.ぎ": originalVersion, "length:1": revisedVersion }));
   writeFileSync(join(output, "revisions.json"), JSON.stringify({ "k.ぎ": "gi-r2.mp3", "w-04": "gi-r2.mp3" }));
   const withRevision = run();
   assert.equal(withRevision.status, 0, withRevision.stderr);
 
   assert.deepEqual(initial[0].aliases, ["k.ギ", "voicing:1"]);
-  assert.deepEqual(manifest(), initial.map((entry: { number: number }) => [1, 3].includes(entry.number)
-    ? { ...entry, revision: "revisions/gi-r2.mp3" }
-    : entry));
+  const revised = manifest();
+  assert.deepEqual(revised[0], { ...initial[0], revision: "revisions/gi-r2.mp3", audioVersion: revisedVersion,
+    approvedVersion: originalVersion });
+  assert.deepEqual(revised[2], { ...initial[2], revision: "revisions/gi-r2.mp3", audioVersion: revisedVersion,
+    approvedVersion: revisedVersion });
+  assert.deepEqual(revised.filter(({ number }: { number: number }) => number !== 1 && number !== 3),
+    initial.filter(({ number }: { number: number }) => number !== 1 && number !== 3));
   const page = readFileSync(join(output, "index.html"), "utf8");
   assert.match(page, /修订待复听/);
+  assert.match(page, /标记通过/);
+  assert.match(page, /跳过已通过/);
+  assert.match(page, /已听通过/);
   assert.match(page, /数字相关/);
   assert.match(page, /跳过数字/);
+
+  writeFileSync(join(root, "content", first), revisedBytes);
+  writeFileSync(join(output, "revisions.json"), JSON.stringify({ "w-04": "gi-r2.mp3" }));
+  writeFileSync(approved, JSON.stringify({ "k.ぎ": revisedVersion, "length:1": revisedVersion }));
+  const promoted = run();
+  assert.equal(promoted.status, 0, promoted.stderr);
+  assert.equal(manifest()[0].revision, undefined);
+  assert.equal(manifest()[0].audioVersion, revisedVersion);
+  assert.equal(manifest()[0].approvedVersion, revisedVersion);
+
+  writeFileSync(join(root, "content", first), originalBytes);
+  const overwritten = run();
+  assert.equal(overwritten.status, 0, overwritten.stderr);
+  assert.equal(manifest()[0].audioVersion, originalVersion);
+  assert.equal(manifest()[0].approvedVersion, revisedVersion);
 
   const date = content["audio/n5/vocabulary.json"].find(({ audio }) => audio === seventh)!;
   date.reading = "七日";
