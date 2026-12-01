@@ -11,6 +11,7 @@
     "db:backup": "node src/server/backup-cli.ts backup",
     "db:restore": "node src/server/backup-cli.ts restore",
     "db:prepare-audio-rollback": "node src/server/prepare-audio-rollback.ts",
+    "learner:export": "node src/server/learner-event-export-cli.ts",
     "content:audio": "node src/content/synthesize-kana.ts",
     "content:check": "node src/content/check.ts",
     "content:segment": "node src/content/check-n5-segmentation.ts",

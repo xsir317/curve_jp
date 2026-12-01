@@ -31,6 +31,19 @@ docker compose run --rm -T tools npm run --silent content:segment -- --json
 
 简报列出词形收录、读法候选、词表未收录和分词未知的计数。JSON 按语料给出分词、原形、从 1 开始的位置、候选词形与知识点 ID，以及未找到候选的人工词汇标注。命令只读，成功生成报告即以 `0` 退出，待复核项随结果输出。样例结果和适用范围见 [N5 分词实测](content.md#n5-分词实测)。
 
+### 导出学习事件
+
+本地 `web` 运行期间，可从开发机导出学习事件。目标文件可放在已被 Git 忽略的 `.local` 目录。
+
+```powershell
+New-Item -ItemType Directory -Path .local -Force | Out-Null
+docker compose exec -T web npm run --silent learner:export > .local/learner-events.ndjson
+```
+
+命令只读打开 `CURVE_DB_PATH`（缺省为 `data/curve.sqlite`），按事件序号向标准输出逐行写入 JSON。第一行的 `format` 为 `curve.learner-events`，`version` 为 `1`，后续每行是一条事件。导出保留系统生成的学习者 ID、内容标识、作答结果、证据和用时。完整起步对话播放以 `starter_dialogue_played` 标记，并提供课次及录音版本。导出内容省略账号资料、凭据和会话标识。学习者 ID 可以关联同一人的学习记录，文件供项目维护者分析。
+
+命令需要已经迁移出学习事件表的数据库。出错时退出码为非零，忽略该次输出。
+
 ## 启动学习应用
 
 先按前文安装锁定依赖，再启动网页和生成单次邀请码。

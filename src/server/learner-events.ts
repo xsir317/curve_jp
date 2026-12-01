@@ -85,6 +85,7 @@ type EventRow = {
 };
 
 const keepFirstWrite = "ON CONFLICT(user_id, kind, source, target_id) DO NOTHING";
+export const starterPlaybackEventPrefix = "starter-dialogue-playback:";
 
 export function starterAttemptId(lessonId: string, version: number) {
   return `${lessonId}:${version}`;
@@ -162,23 +163,30 @@ export function readKanaExitSummary(database: DatabaseSync, userId: string, sess
   return { total, correct, averageMs: Math.round(averageMs) };
 }
 
+function decodeEvent(row: EventRow): LearnerLogEvent {
+  const position = { seq: row.seq, userId: row.user_id, occurredAt: row.occurred_at, day: row.day };
+  if (row.kind !== "attempt") return { ...position, kind: row.kind, targetId: row.target_id };
+  return {
+    ...position, kind: row.kind, source: row.source, attemptId: row.target_id,
+    correct: row.correct === null ? null : row.correct === 1,
+    responseMs: row.response_ms, reviewDue: row.review_due === 1, strength: row.strength,
+    evidence: row.evidence_json ? EventSchema.parse(JSON.parse(row.evidence_json)) : null,
+    sentence: row.sentence_json ? JSON.parse(row.sentence_json) as StarterSentenceEvidence : null,
+    sessionId: row.session_id, questionKind: row.question_kind,
+    lessonId: row.lesson_id, stage: row.stage,
+    contentVersion: row.content_version,
+    audioVersions: row.audio_versions_json ? JSON.parse(row.audio_versions_json) as string[] : [],
+  };
+}
+
 export function readLearnerEvents(database: DatabaseSync, userId: string): LearnerLogEvent[] {
   const rows = database.prepare("SELECT * FROM learner_event_log WHERE user_id = ? ORDER BY seq").all(userId) as EventRow[];
-  return rows.map((row) => {
-    const position = { seq: row.seq, userId: row.user_id, occurredAt: row.occurred_at, day: row.day };
-    if (row.kind !== "attempt") return { ...position, kind: row.kind, targetId: row.target_id };
-    return {
-      ...position, kind: row.kind, source: row.source, attemptId: row.target_id,
-      correct: row.correct === null ? null : row.correct === 1,
-      responseMs: row.response_ms, reviewDue: row.review_due === 1, strength: row.strength,
-      evidence: row.evidence_json ? EventSchema.parse(JSON.parse(row.evidence_json)) : null,
-      sentence: row.sentence_json ? JSON.parse(row.sentence_json) as StarterSentenceEvidence : null,
-      sessionId: row.session_id, questionKind: row.question_kind,
-      lessonId: row.lesson_id, stage: row.stage,
-      contentVersion: row.content_version,
-      audioVersions: row.audio_versions_json ? JSON.parse(row.audio_versions_json) as string[] : [],
-    };
-  });
+  return rows.map(decodeEvent);
+}
+
+export function iterateLearnerEvents(database: DatabaseSync) {
+  const rows = database.prepare("SELECT * FROM learner_event_log ORDER BY seq").iterate() as unknown as Iterable<EventRow>;
+  return Iterator.from(rows).map(decodeEvent);
 }
 
 export function readLearnerEvidence(database: DatabaseSync, userId: string): LearnerEvent[] {
