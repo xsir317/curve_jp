@@ -1,5 +1,7 @@
 node_modules/
 /.next/
+/.local/
+/.workbuddy/
 /.release/
 /next-env.d.ts
 /*.tsbuildinfo
