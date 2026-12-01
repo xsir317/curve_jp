@@ -30,7 +30,7 @@ function kana(form: string, prereq: string[] = []): KanaItem {
 }
 
 function plan(items: KanaItem[], events: LearnerEvent[], budgetMinutes: number) {
-  return planKanaDay({ date: "2026-12-01", now, budgetMinutes, kana: items, mastery: replayKanaEvents(events, "u1", now) });
+  return planKanaDay({ date: "2026-12-01", now, budgetMinutes, kana: items, mastery: replayKanaEvents(events, "u1", now, items) });
 }
 
 test("按时间和维度重放强作答，忽略弱证据、其他学习者和未来事件", () => {
@@ -47,8 +47,9 @@ test("按时间和维度重放强作答，忽略弱证据、其他学习者和�
     { ...firstReading, item: "w.人.1" },
     firstReading,
   ];
-  const mastery = replayKanaEvents(clean, "u1", now);
-  assert.deepEqual(replayKanaEvents(withIgnored, "u1", now), mastery);
+  const items = [kana("か"), kana("き")];
+  const mastery = replayKanaEvents(clean, "u1", now, items);
+  assert.deepEqual(replayKanaEvents(withIgnored, "u1", now, items), mastery);
   const reading = mastery.find((card) => card.dim === "认读")!;
   const listening = mastery.find((card) => card.dim === "听辨")!;
   assert.equal(reading.lastOutcome, "fail");
@@ -56,14 +57,15 @@ test("按时间和维度重放强作答，忽略弱证据、其他学习者和�
   assert.equal(isKanaMastered(reading), false);
   assert.equal(isKanaMastered(listening), true);
   assert.match(listening.due, /T09:10:00\.000Z$/);
-  const later = replayKanaEvents(clean, "u1", new Date("2026-12-31T09:30:00Z"));
+  const later = replayKanaEvents(clean, "u1", new Date("2026-12-31T09:30:00Z"), items);
   assert.ok(later.find((card) => card.dim === "听辨")!.retrievability < listening.retrievability);
 });
 
 test("答错和求助同用 Again，首个强答对有更长的复习间隔", () => {
-  const [fail] = replayKanaEvents([answer("k.か", "认读", "fail")], "u1", now);
-  const [hint] = replayKanaEvents([answer("k.か", "认读", "hint")], "u1", now);
-  const [pass] = replayKanaEvents([answer("k.か", "认读", "pass")], "u1", now);
+  const items = [kana("か")];
+  const [fail] = replayKanaEvents([answer("k.か", "认读", "fail")], "u1", now, items);
+  const [hint] = replayKanaEvents([answer("k.か", "认读", "hint")], "u1", now, items);
+  const [pass] = replayKanaEvents([answer("k.か", "认读", "pass")], "u1", now, items);
   assert.deepEqual(fail, { ...hint, lastOutcome: "fail" });
   assert.equal(fail.hasPassed, false);
   assert.ok(pass.due > fail.due);

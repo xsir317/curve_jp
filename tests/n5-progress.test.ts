@@ -51,12 +51,22 @@ test("仅强作答计入已学，两个维度都保持掌握才计入课程进�
   ]);
 });
 
+test("假名进度按目录核对题目，其他阶段或目录外的作答不影响下次复习", () => {
+  const events = [answer("k.カ", "认读"), answer("k.已删条目", "听辨")];
+  const progress = buildN5Progress({ catalog, events, user: "u1", now });
+  assert.equal(progress.nextDue, null);
+  assert.equal(progress.unlearned, 71);
+});
+
 test("复习答错或保持率下降时，从已掌握退回已学待掌握", () => {
   const events = [answer("k.あ", "认读"), answer("k.あ", "听辨")];
   const afterMiss = buildN5Progress({ catalog, user: "u1", now, events: [
     ...events, answer("k.あ", "听辨", { outcome: "fail", ts: "2026-12-01T09:10:00Z" }),
   ] });
-  const later = buildN5Progress({ catalog, events, user: "u1", now: new Date("2026-12-31T09:30:00Z") });
+  const afterDue = buildN5Progress({ catalog, events, user: "u1", now: new Date("2026-12-31T09:30:00Z") });
+  assert.equal(afterDue.mastered, 1);
+  assert.equal(afterDue.nextDue, "2026-12-01T09:10:00.000Z");
+  const later = buildN5Progress({ catalog, events, user: "u1", now: new Date("2027-12-01T09:30:00Z") });
   for (const progress of [afterMiss, later]) {
     assert.equal(progress.mastered, 0);
     assert.equal(progress.learning, 1);

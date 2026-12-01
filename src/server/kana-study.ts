@@ -1,102 +1,29 @@
-import { DefaultScheduler, Rating } from "ts-fsrs";
 import { toHiragana } from "wanakana";
 import { MASTERY_DIMENSIONS_BY_TYPE, type KnowledgePoint } from "../domain/content.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
 import { transliterateJapaneseInput } from "../web/japanese-input.ts";
+import { isMastered, replayMastery, type MasteryCard } from "./mastery.ts";
+import { planStudyDay, type StudyDailyPlan } from "./study-planner.ts";
 
 const dimensions = MASTERY_DIMENSIONS_BY_TYPE.kana;
-const retention = 0.9;
-const scheduler = await DefaultScheduler({
-  version: "FSRS-7",
-  desiredRetention: retention,
-  enableShortTerm: true,
-  learningSteps: ["1m", "10m"],
-  relearningSteps: ["10m"],
-  allowModelOverride: false,
-  enableFuzz: false,
-});
 
 export type KanaItem = Extract<KnowledgePoint, { type: "kana" }>;
 export type KanaDimension = (typeof dimensions)[number];
-export type KanaMastery = {
-  user: string;
-  item: string;
-  dim: KanaDimension;
-  due: string;
-  stability: number;
-  difficulty: number;
-  retrievability: number;
-  lastOutcome: "pass" | "fail" | "hint";
-  hasPassed: boolean;
-};
+export type KanaMastery = MasteryCard<KanaDimension>;
+export type KanaDailyPlan = StudyDailyPlan<KanaDimension>;
 
-export type KanaPlanStep =
-  | { kind: "learn"; item: string }
-  | { kind: "review"; item: string; dim: KanaDimension }
-  | { kind: "practice"; item: string; dim: KanaDimension };
-
-export type KanaDailyPlan = { date: string; estimatedSeconds: number; steps: KanaPlanStep[] };
-
-type ReplayedCard = {
-  item: string;
-  dim: KanaDimension;
-  card: ReturnType<typeof scheduler.newCard>;
-  reviewedAt: Date;
-  lastOutcome: KanaMastery["lastOutcome"];
-  hasPassed: boolean;
-};
-
-export function replayKanaEvents(events: readonly LearnerEvent[], user: string, now: Date): KanaMastery[] {
-  const cards = new Map<string, ReplayedCard>();
-  const orderedEvents = events.toSorted((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
-
-  for (const event of orderedEvents) {
-    if (event.user !== user || !("outcome" in event) || event.evidence !== "strong" || !event.item.startsWith("k.")) {
-      continue;
-    }
-
-    const dim = dimensions.find((value) => value === event.dim);
-    const reviewedAt = new Date(event.ts);
-    if (!dim || reviewedAt > now) continue;
-
-    const key = `${event.item}:${dim}`;
-    const previous = cards.get(key);
-    const grade = event.outcome === "pass" ? Rating.Good : Rating.Again;
-    const { card } = scheduler.review({
-      card: previous?.card ?? scheduler.newCard({ cardId: key, now: reviewedAt }),
-      grade,
-      now: reviewedAt,
-    });
-    cards.set(key, {
-      item: event.item,
-      dim,
-      card,
-      reviewedAt,
-      lastOutcome: event.outcome,
-      hasPassed: event.outcome === "pass" || Boolean(previous?.hasPassed),
-    });
-  }
-
-  return [...cards.entries()].toSorted(([a], [b]) => a.localeCompare(b, "ja")).map(([, state]) => ({
-    user,
-    item: state.item,
-    dim: state.dim,
-    due: state.card.dueAt.toISOString(),
-    stability: state.card.stability,
-    difficulty: state.card.difficulty,
-    retrievability: scheduler.model.forgettingCurve(state.card, scheduler.chrono.difference(state.reviewedAt, now)),
-    lastOutcome: state.lastOutcome,
-    hasPassed: state.hasPassed,
-  }));
+export function replayKanaEvents(events: readonly LearnerEvent[], user: string, now: Date, kana: readonly KanaItem[]): KanaMastery[] {
+  const ids = new Set(kana.map(({ id }) => id));
+  const relevant = events.filter((event) => "outcome" in event && ids.has(event.item));
+  return replayMastery(relevant, user, now).filter(
+    (card): card is KanaMastery => dimensions.some((dim) => dim === card.dim),
+  );
 }
 
-export function isKanaMastered(card: KanaMastery | undefined): boolean {
-  return card?.lastOutcome === "pass" && card.retrievability >= retention;
-}
+export { isMastered as isKanaMastered };
 
 const answerSeconds = 15;
 const introductionSeconds = 20;
-const newKanaSeconds = introductionSeconds + dimensions.length * answerSeconds;
 
 function isVoiced(form: string): boolean {
   return /[\u3099\u309a]/u.test(form.normalize("NFD"));
@@ -109,38 +36,19 @@ export function planKanaDay({ date, now, budgetMinutes, kana, mastery }: {
   kana: readonly KanaItem[];
   mastery: readonly KanaMastery[];
 }): KanaDailyPlan {
-  const budgetSeconds = Number.isFinite(budgetMinutes) ? Math.max(0, Math.floor(budgetMinutes * 60)) : 0;
   const hiragana = kana.filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
-  const cards = new Map(mastery.map((card) => [`${card.item}:${card.dim}`, card]));
-  const started = new Set(mastery.map(({ item }) => item));
-  const at = now.getTime();
-  const due = hiragana.flatMap(({ id }) => {
-    if (!started.has(id)) return [];
-    return dimensions.flatMap((dim) => {
-      const card = cards.get(`${id}:${dim}`);
-      const dueAt = card ? Date.parse(card.due) : Number.MIN_SAFE_INTEGER;
-      return dueAt <= at ? [{ item: id, dim, dueAt, strength: card?.lastOutcome === "pass" ? card.retrievability : 0 }] : [];
-    });
-  });
-
-  const steps: KanaPlanStep[] = due.toSorted((a, b) => a.strength - b.strength || a.dueAt - b.dueAt)
-    .slice(0, Math.floor(budgetSeconds / answerSeconds))
-    .map(({ item, dim }) => ({ kind: "review", item, dim }));
-  let estimatedSeconds = steps.length * answerSeconds;
-
+  const passed = new Set(mastery.filter(({ hasPassed }) => hasPassed).map(({ item, dim }) => `${item}:${dim}`));
   const finishedClearKana = hiragana.every(({ id, form }) => isVoiced(form)
-    || dimensions.every((dim) => cards.get(`${id}:${dim}`)?.hasPassed));
-  for (const item of hiragana) {
-    if (estimatedSeconds + newKanaSeconds > budgetSeconds) break;
-    if (started.has(item.id) || (isVoiced(item.form) && !finishedClearKana)) continue;
-    if (!item.relations.prereq.every((id) => dimensions.every((dim) => isKanaMastered(cards.get(`${id}:${dim}`))))) continue;
-
-    steps.push({ kind: "learn", item: item.id });
-    for (const dim of dimensions) steps.push({ kind: "practice", item: item.id, dim });
-    estimatedSeconds += newKanaSeconds;
-  }
-
-  return { date, estimatedSeconds, steps };
+    || dimensions.every((dim) => passed.has(`${id}:${dim}`)));
+  const voiced = new Set(hiragana.filter(({ form }) => isVoiced(form)).map(({ id }) => id));
+  return planStudyDay({
+    date, now, budgetMinutes, mastery,
+    targets: hiragana.map(({ id, relations }) => ({
+      id, dimensions, prerequisites: relations.prereq, introductionSeconds, answerSeconds,
+    })),
+    prerequisiteTargets: kana.map(({ id }) => ({ id, dimensions })),
+    isNewEligible: ({ id }) => finishedClearKana || !voiced.has(id),
+  });
 }
 
 const exactRomaji: ReadonlyMap<string, string> = new Map([["wo", "を"], ["di", "ぢ"], ["du", "づ"]]);

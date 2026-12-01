@@ -46,12 +46,12 @@ export function buildN5Progress({ catalog, events, user, now }: {
   user: string;
   now: Date;
 }): N5Progress {
-  const mastery = replayKanaEvents(events, user, now);
-  const practised = new Set(mastery.map(({ item }) => item));
-  const mastered = new Set(mastery.filter(isKanaMastered).map(({ item, dim }) => `${item}:${dim}`));
   const kana = catalog.knowledgePoints.filter((item) => item.type === "kana");
   const kanaDimensions = MASTERY_DIMENSIONS_BY_TYPE.kana;
   const hiragana = kana.filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
+  const mastery = replayKanaEvents(events, user, now, hiragana);
+  const practised = new Set(mastery.map(({ item }) => item));
+  const mastered = new Set(mastery.filter(isKanaMastered).map(({ item, dim }) => `${item}:${dim}`));
   const hiraganaItems = hiragana.map(({ id, form, reading }): ProgressItem => {
     const fullyMastered = kanaDimensions.every((dim) => mastered.has(`${id}:${dim}`));
     const state = fullyMastered ? "mastered" : practised.has(id) ? "learning" : "unlearned";
