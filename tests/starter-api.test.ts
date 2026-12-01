@@ -126,4 +126,22 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   assert.equal(phaseProgress.kana.exitPassed, true);
   assert.deepEqual(phaseProgress.starter, { eligible: true, completed: 1, total: 3 });
   assert.deepEqual((await phases(other.token)).starter, { eligible: false, completed: 0, total: 3 });
+
+  appendLearnerMilestone(database, {
+    userId: session.userId, kind: "starter_completed", targetId: "starter.02", occurredAt: new Date().toISOString(),
+  });
+  const third = await (await POST(request(session.token, { action: "start" }))).json() as StarterStudyState;
+  assert.equal(third.lesson?.id, "starter.03");
+  current = third;
+  current = await submit({ action: "advance" });
+  const beforeHelp = await activity(session.token);
+  const lookup = { action: "lookup", lessonId: current.lesson?.id, version: current.lesson?.version, itemId: "w.水.1" };
+  assert.equal((await POST(request(undefined, lookup))).status, 401);
+  assert.equal((await POST(request(other.token, lookup))).status, 409);
+  assert.equal((await POST(request(session.token, { ...lookup, version: -1 }))).status, 400);
+  current = await submit({ action: "lookup", itemId: "w.水.1" });
+  assert.ok(current.lesson?.step.kind === "read");
+  assert.ok(current.lesson.step.dialogue[1]?.lookups?.some(({ details }) => details?.reading === "みず"));
+  assert.deepEqual(await (await GET(request(session.token))).json(), current);
+  assert.deepEqual(await activity(session.token), beforeHelp);
 });

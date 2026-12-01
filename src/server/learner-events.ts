@@ -118,6 +118,15 @@ export function appendStarterConceptEvent(database: DatabaseSync, user: string, 
   `).run(user, key, occurredAt, event ? JSON.stringify(EventSchema.parse(event)) : null);
 }
 
+export function appendStarterEvidenceEvent(database: DatabaseSync, key: string, event: LearnerEvent, lessonId?: string) {
+  database.prepare(`
+    INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, strength, evidence_json, lesson_id)
+    VALUES (?, 'attempt', 'starter', ?, ?, ?, ?, ?)
+    ${keepFirstWrite}
+  `).run(event.user, key, event.ts, "evidence" in event ? event.evidence : null,
+    JSON.stringify(EventSchema.parse(event)), lessonId ?? null);
+}
+
 export function rememberKanaAudioDelivery(database: DatabaseSync, userId: string, questionId: string, version: string) {
   database.prepare(`
     INSERT INTO kana_audio_deliveries (user_id, question_id, version) VALUES (?, ?, ?)
