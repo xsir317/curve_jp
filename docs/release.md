@@ -52,4 +52,4 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
 3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
 4. 发生回归且数据库与旧版兼容时，恢复上一版的发布参数及对应 Compose 文件，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
 
-每次保留实际传输方式、体积、耗时、验收项和回退结果。[最近一次实测](operations.md#2026-12-01-邀请试用更新)已用于整理 `$curve-release` skill。
+每次保留实际传输方式、体积、耗时、验收项和回退结果。最近一次[差量发布实测](operations.md#2026-12-01-邀请试用音频定稿)记录了复用旧镜像层和标准 Docker 导入的结果。发布流程已整理为 `$curve-release` skill。
