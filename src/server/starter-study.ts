@@ -107,7 +107,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   });
 }
 
-function gradeSentence({ text, reading }: Pick<SentenceResult, "text" | "reading">, raw: string) {
+export function gradeSentence({ text, reading }: Pick<SentenceResult, "text" | "reading">, raw: string) {
   const compact = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
   const answer = compact(raw);
   const written = compact(text);

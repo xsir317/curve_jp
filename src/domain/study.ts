@@ -148,7 +148,8 @@ export type StarterStudyAction =
 
 export type StarterReviewQuestion =
   | { id: string; kind: "listen"; audio: string; options: { id: string; label: string }[] }
-  | { id: string; kind: "produce" | "read"; prompt: string; hint?: string };
+  | { id: string; kind: "produce" | "read"; prompt: string; hint?: string }
+  | { id: string; kind: "grammar-connection" | "grammar-production"; prompt: string; hint: string };
 
 export type StarterReviewState = {
   due: number;
@@ -157,6 +158,7 @@ export type StarterReviewState = {
 };
 
 export type StarterReviewFeedback = {
+  kind?: "grammar";
   correct: boolean;
   text: string;
   reading: string;

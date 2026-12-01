@@ -5,6 +5,10 @@
     "dialogue": ["s.starter.01.a", "s.starter.01.b"],
     "targets": ["w.それ.1", "w.これ.1", "w.水.1", "w.お茶.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
     "readingPrompts": {"w.水.1": "H₂O，平时用来解渴的无色液体"},
+    "grammarReview": [
+      {"item": "g.は.主題", "dimension": "产出", "material": "s.starter.01.b", "hint": "以「これ」为话题，用「お茶」写成礼貌的判断句。"},
+      {"item": "g.か.疑問", "dimension": "产出", "material": "s.starter.01.a", "hint": "以「それ」为话题，用「水」写成礼貌的疑问句，句末加疑问助词。"}
+    ],
     "dictation": "s.starter.01.a",
     "substitution": "s.starter.01.practice"
   },
@@ -13,6 +17,10 @@
     "title": "找书",
     "dialogue": ["s.starter.02.a", "s.n5.w.049"],
     "targets": ["w.部屋.1", "w.本.1", "w.図書館.1", "w.ある.1", "g.に.存在場所", "g.が.主語", "g.ます.1"],
+    "grammarReview": [
+      {"item": "g.ます.1", "dimension": "接续", "prompt": "ある", "hint": "写出这个动词的肯定、非过去的ます形。", "answer": "あります", "acceptedWriting": "有ります"},
+      {"item": "g.ます.1", "dimension": "产出", "material": "s.starter.02.practice", "hint": "依次使用「部屋」「水」「ある」，写成礼貌的肯定句。", "acceptedWriting": "部屋に水が有ります。"}
+    ],
     "dictation": "s.n5.w.049",
     "substitution": "s.starter.02.practice"
   },
@@ -21,6 +29,9 @@
     "title": "早上喝什么",
     "dialogue": ["s.starter.03.a", "s.starter.03.b"],
     "targets": ["w.朝.1", "w.飲む.1", "g.を.対象"],
+    "grammarReview": [
+      {"item": "g.を.対象", "dimension": "产出", "material": "s.starter.03.practice", "hint": "以「朝」为话题，用助词标出「飲む」的对象「お茶」，写成礼貌的肯定句。"}
+    ],
     "dictation": "s.starter.03.b",
     "substitution": "s.starter.03.practice"
   }

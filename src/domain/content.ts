@@ -87,12 +87,20 @@ export const MaterialSchema = z.strictObject({
   }),
 });
 
+const StarterGrammarReviewFields = { item: NonBlankText, hint: NonBlankText, acceptedWriting: NonBlankText.optional() };
+const StarterGrammarReviewSchema = z.discriminatedUnion("dimension", [
+  z.strictObject({ ...StarterGrammarReviewFields, dimension: z.literal("接续"),
+    prompt: NonBlankText, answer: NonBlankText.regex(/^[ぁ-ゖー]+$/u) }),
+  z.strictObject({ ...StarterGrammarReviewFields, dimension: z.literal("产出"), material: NonBlankText }),
+]);
+
 export const StarterLessonSchema = z.strictObject({
   id: NonBlankText,
   title: NonBlankText,
   dialogue: References.min(2).max(3),
   targets: References.min(1),
   readingPrompts: z.record(NonBlankText, NonBlankText).optional(),
+  grammarReview: z.array(StarterGrammarReviewSchema).optional(),
   dictation: NonBlankText,
   substitution: NonBlankText,
 });

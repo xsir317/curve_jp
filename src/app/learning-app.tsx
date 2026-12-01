@@ -174,7 +174,7 @@ function Today({ study, minutes, busy, onStart }: {
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
           <Link className="button primary full" href="/starter">进入起步期</Link>
-          {progress.kanaGraduated && <Link className="button full" href="/starter/review">词汇复习</Link>}
+          {progress.kanaGraduated && <Link className="button full" href="/starter/review">起步课复习</Link>}
         </section>
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}

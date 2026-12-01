@@ -6,7 +6,8 @@ import { openDatabase } from "../src/server/database.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, readLearnerEvents } from "../src/server/learner-events.ts";
 import { StarterReview, StarterReviewError } from "../src/server/starter-review.ts";
 
-const catalog = loadContent();
+const fullCatalog = loadContent();
+const catalog = { ...fullCatalog, starterLessons: fullCatalog.starterLessons.map((lesson) => ({ ...lesson, grammarReview: undefined })) };
 const user = "learner";
 const completed = "starter.01";
 const time = new Date("2026-12-01T01:20:00.000Z");
@@ -23,6 +24,66 @@ function priorAttempt(database: ReturnType<typeof openDatabase>, item: string, d
     evidence: { user, item, dim, ts, outcome: "pass", evidence: "strong", modality: "typed" },
   });
 }
+
+test("完成找书课后，ます形的接续与整句产出各自记录强证据", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const onlyMasu = { ...fullCatalog, starterLessons: fullCatalog.starterLessons.filter(({ id }) => id === "starter.02")
+    .map((lesson) => ({ ...lesson, targets: ["g.ます.1"], grammarReview: lesson.grammarReview?.filter(({ item }) => item === "g.ます.1") })) };
+  const service = new StarterReview(database, onlyMasu, () => time);
+  complete(database, "another", "starter.02");
+  assert.equal(service.start(user, 2).session, null);
+  complete(database, user, "starter.02");
+
+  const initial = service.start(user, 2);
+  assert.equal(initial.session?.total, 1);
+  const connection = initial.session?.question;
+  assert.ok(connection?.kind === "grammar-connection");
+  assert.equal(connection.prompt, "ある");
+  assert.deepEqual(Object.keys(connection).sort(), ["hint", "id", "kind", "prompt"]);
+  assert.deepEqual(new StarterReview(database, onlyMasu, () => time).start(user, 2), initial);
+  const connected = service.answer(user, 2, connection.id, "arimasu", 1250);
+  assert.equal(connected.feedback?.correct, true);
+  assert.equal(connected.feedback?.text, "あります");
+  assert.equal(connected.feedback?.kind, "grammar");
+  assert.deepEqual(service.answer(user, 2, connection.id, "ある", 999), connected);
+
+  const production = service.start(user, 2).session?.question;
+  assert.ok(production?.kind === "grammar-production");
+  assert.equal(production.prompt, "房间里有水。");
+  assert.equal(service.answer(user, 2, production.id, "へやに水が有ります。", 2450).feedback?.correct, true);
+  const attempts = readLearnerEvents(database, user).flatMap((event) => event.kind === "attempt" ? [event] : []);
+  assert.deepEqual(attempts.map((event) => [
+    event.evidence && "dim" in event.evidence ? event.evidence.dim : null, event.strength, event.reviewDue, event.responseMs,
+  ]), [["接续", "strong", false, 1250], ["产出", "strong", false, 2450]]);
+
+  const later = new StarterReview(database, onlyMasu, () => new Date("2026-12-20T01:20:00.000Z"));
+  const due = later.start(user, 2).session;
+  assert.equal(due?.total, 1);
+  assert.equal(due?.question?.kind, "grammar-connection");
+  assert.equal(later.answer(user, 2, due.question.id, "ある", 120).feedback?.correct, false);
+  const last = readLearnerEvents(database, user).at(-1);
+  assert.ok(last?.kind === "attempt" && last.reviewDue);
+});
+
+test("语法题接受罗马字和有效汉字写法，不能把助词的同音字算对", (t) => {
+  for (const [item, lessonId, answer, correct] of [
+    ["g.ます.1", "starter.02", "有ります", true],
+    ["g.は.主題", "starter.01", "korehaochadesu", true],
+    ["g.は.主題", "starter.01", "これわおちゃです", false],
+    ["g.を.対象", "starter.03", "朝はお茶お飲みます", false],
+  ] as const) {
+    const database = openDatabase(":memory:");
+    t.after(() => database.close());
+    const selected = { ...fullCatalog, starterLessons: fullCatalog.starterLessons.filter(({ id }) => id === lessonId)
+      .map((lesson) => ({ ...lesson, targets: [item] })) };
+    const service = new StarterReview(database, selected, () => time);
+    complete(database, user, lessonId);
+    const question = service.start(user, 1).session?.question;
+    assert.ok(question?.kind === (item === "g.ます.1" ? "grammar-connection" : "grammar-production"));
+    assert.equal(service.answer(user, 1, question.id, answer, null).feedback?.correct, correct);
+  }
+});
 
 test("仅复习本人已经完成的起步课词汇，旧完成事件不会凭空产生证据", (t) => {
   const database = openDatabase(":memory:");

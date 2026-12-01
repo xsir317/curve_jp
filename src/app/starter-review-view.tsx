@@ -8,7 +8,19 @@ import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
 const endpoint = "/api/starter-review";
-const questionLabels = { listen: "听音辨义", produce: "看中文写日语", read: "读音" } as const;
+const questionLabels = {
+  listen: "听音辨义",
+  produce: "看中文写日语",
+  read: "读音",
+  "grammar-connection": "语法接续",
+  "grammar-production": "语法产出",
+} as const;
+const answerInstructions = {
+  read: "用假名或罗马字写出这个词的读音",
+  produce: "写出对应的日语词，可用汉字、假名或罗马字",
+  "grammar-connection": "写出变形结果，可用汉字、假名或罗马字",
+  "grammar-production": "按提示写出完整的日语句子，可用汉字、假名或罗马字",
+} as const;
 const reviewTime = new Intl.DateTimeFormat("zh-CN", {
   month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", timeZone: "Asia/Shanghai",
 });
@@ -41,26 +53,26 @@ function ReviewPrompt({ question, busy, onAnswer }: {
     );
   }
 
+  const japanesePrompt = question.kind === "read" || question.kind === "grammar-connection";
   return (
     <>
-      {question.kind === "read"
+      {japanesePrompt
         ? <p className={styles.sentence} lang="ja">{question.prompt}</p>
         : <p className={styles.chinesePrompt}>{question.prompt}</p>}
-      {question.kind === "read" && question.hint && <p className="muted">这里指「{question.hint}」</p>}
-      <AnswerForm instruction={question.kind === "read"
-        ? "用假名或罗马字写出这个词的读音"
-        : "写出对应的日语词，可用汉字、假名或罗马字"} busy={busy} onAnswer={onAnswer} />
+      {question.hint && <p className="muted">{question.kind === "read" ? `这里指「${question.hint}」` : question.hint}</p>}
+      <AnswerForm instruction={answerInstructions[question.kind]} busy={busy} onAnswer={onAnswer} />
     </>
   );
 }
 
 function ReviewAnswer({ feedback }: { feedback: StarterReviewFeedback }) {
+  const grammar = feedback.kind === "grammar";
   return (
     <>
       <dl className={styles.result}>
-        <div><dt>写法</dt><dd className={styles.sentence} lang="ja">{feedback.text}</dd></div>
+        <div><dt>{grammar ? "示例答案" : "写法"}</dt><dd className={styles.sentence} lang="ja">{feedback.text}</dd></div>
         <div><dt>读音</dt><dd lang="ja">{[feedback.reading, ...(feedback.alternateReadings ?? [])].join("／")}</dd></div>
-        <div><dt>词义</dt><dd>{feedback.meaning}</dd></div>
+        <div><dt>{grammar ? "用法" : "词义"}</dt><dd>{feedback.meaning}</dd></div>
       </dl>
       <NextReview nextDue={feedback.nextDue} />
     </>
@@ -135,7 +147,7 @@ export function StarterReviewView() {
     <div className="app-shell">
       <header className={`study-top ${styles.top}`}>
         <Link className="button minimal" href="/starter">返回起步课</Link>
-        <h1>词汇复习</h1>
+        <h1>起步课复习</h1>
         {session && question && <span className="muted">第 {session.position} / {session.total} 题</span>}
       </header>
       <main className={`study-main ${styles.main}`}>
@@ -145,7 +157,7 @@ export function StarterReviewView() {
             <button className="button" type="button" disabled={busy} onClick={reload}>重新加载复习</button>
           </div>
         )}
-        {!state && !error && <p className="muted" role="status">正在加载词汇复习…</p>}
+        {!state && !error && <p className="muted" role="status">正在加载复习…</p>}
         {feedback && (
           <section className={`panel stack ${styles.centered}`} aria-labelledby="starter-review-heading">
             <h2 ref={heading} id="starter-review-heading" tabIndex={-1}
@@ -167,7 +179,7 @@ export function StarterReviewView() {
         {state && !question && !feedback && (
           <section className="panel stack" aria-labelledby="starter-review-heading">
             <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>
-              {session ? "本轮复习完成" : state.due > 0 ? `待复习 ${state.due} 项` : "暂无到期词汇"}
+              {session ? "本轮复习完成" : state.due > 0 ? `待复习 ${state.due} 项` : "暂无待复习内容"}
             </h2>
             {state.due > 0 ? (
               <button className="button primary full" type="button" disabled={busy} onClick={() => submit({ action: "start" })}>

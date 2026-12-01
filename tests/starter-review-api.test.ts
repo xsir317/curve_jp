@@ -8,7 +8,7 @@ import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone } from "../src/server/learner-events.ts";
 
-test("起步词汇复习按试用范围、阶段和账户开放，听辨只提供本题的私有音频", async () => {
+test("起步课复习按范围、阶段和账户开放，词汇与语法共用接口和队列", async () => {
   process.env.CURVE_DB_PATH = ":memory:";
   process.env.CURVE_CONTENT_SCOPE = "trial";
   const database = getDatabase();
@@ -71,4 +71,24 @@ test("起步词汇复习按试用范围、阶段和账户开放，听辨只提�
   assert.equal(resumed.session?.position, 2);
   const overview = await progress(request(learner.token, "/api/progress"));
   assert.equal((await overview.json()).n5.nextDue, gradedResult.feedback.nextDue);
+
+  let state = resumed;
+  while (state.session?.question?.kind === "listen") {
+    const skipped = await POST(request(learner.token, undefined, {
+      action: "answer", questionId: state.session.question.id, answer: "", responseMs: 400,
+    }));
+    assert.equal(skipped.status, 200);
+    state = ((await skipped.json()) as StarterReviewResult).state;
+  }
+  const grammar = state.session?.question;
+  assert.ok(grammar?.kind === "grammar-production");
+  assert.equal(grammar.prompt, "这是茶。");
+  assert.deepEqual(Object.keys(grammar).sort(), ["hint", "id", "kind", "prompt"]);
+  const grammarResponse = await POST(request(learner.token, undefined, {
+    action: "answer", questionId: grammar.id, answer: "これはお茶です", responseMs: 2000,
+  }));
+  assert.equal(grammarResponse.status, 200);
+  const grammarResult: StarterReviewResult = await grammarResponse.json();
+  assert.equal(grammarResult.feedback?.correct, true);
+  assert.equal(grammarResult.feedback?.kind, "grammar");
 });

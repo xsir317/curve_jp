@@ -64,3 +64,16 @@ test("起步期拒绝片假名词和带汉字的假名读音", () => {
     }), /片假名|假名读音/);
   }
 });
+
+test("语法复习只引用本课目标和含有该目标的本课例句，同维度不能重复", () => {
+  const catalog = loadContent();
+  const [first, ...rest] = catalog.starterLessons;
+  const review = first.grammarReview?.[0];
+  assert.ok(review?.dimension === "产出");
+  const validate = (grammarReview: typeof first.grammarReview) =>
+    checkContentReferences({ ...catalog, starterLessons: [{ ...first, grammarReview }, ...rest] });
+  assert.throws(() => validate([{ ...review, item: "w.これ.1" }]), /对应本课语法/);
+  assert.throws(() => validate([{ ...review, material: "s.starter.02.a" }]), /包含目标语法的本课语料/);
+  assert.throws(() => validate([{ ...review, item: "g.か.疑問" }]), /包含目标语法的本课语料/);
+  assert.throws(() => validate([review, review]), /重复.*语法复习题/);
+});

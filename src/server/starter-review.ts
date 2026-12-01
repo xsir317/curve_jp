@@ -11,29 +11,38 @@ import { gradeKanaAnswer } from "./kana-study.ts";
 import { appendLearnerAttempt, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
 import { studyDay } from "./learning-activity.ts";
 import { replayMastery, type MasteryCard } from "./mastery.ts";
+import { gradeSentence } from "./starter-study.ts";
 import { planStudyDay, type StudyTarget } from "./study-planner.ts";
 
-const dimensions = ["读音", "听辨", "产出"] as const;
-type ReviewDimension = (typeof dimensions)[number];
+const wordDimensions = ["读音", "听辨", "产出"] as const;
+const grammarDimensions = ["接续", "产出"] as const;
+type GrammarDimension = (typeof grammarDimensions)[number];
+type ReviewDimension = (typeof wordDimensions)[number] | GrammarDimension;
 const questionSeconds = 30;
 
-type ReviewWord = {
-  item: string; lessonId: string; text: string; reading: string; meaning: string; cue: string; asset?: string;
+type ReviewAnswer = {
+  item: string; lessonId: string; text: string; reading: string; meaning: string;
+  asset?: string;
   alternateReadings?: string[]; readingHint?: string;
 };
-type ReviewStep = ReviewWord & {
+type ReviewWord = ReviewAnswer & { cue: string };
+type GrammarAnswer = { materialId?: string; acceptedWriting?: string };
+type ReviewGrammar = ReviewAnswer & GrammarAnswer & { dim: GrammarDimension; prompt: string; hint: string };
+type ReviewStep = ReviewAnswer & {
   question: StarterReviewQuestion; dim: ReviewDimension; reviewDue: boolean; correctOption?: string;
-};
+} & GrammarAnswer;
 type SavedFeedback = { questionId: string; value: StarterReviewFeedback };
 type ReviewSession = { id: string; steps: ReviewStep[]; cursor: number; feedback: SavedFeedback | null };
 type SessionRow = { id: string; questions_json: string; cursor: number; feedback_json: string | null };
 
-function makeWordCatalog(catalog: ContentCatalog) {
+function makeReviewCatalog(catalog: ContentCatalog) {
   const manifest = JSON.parse(readFileSync(resolve("content", "audio", "n5", "vocabulary.json"), "utf8")) as {
     items: string[]; audio: string; reading: string;
   }[];
   const audioById = new Map(manifest.flatMap((row) => row.items.map((id) => [id, row] as const)));
   const itemById = new Map(catalog.knowledgePoints.filter((item) => item.type === "word").map((item) => [item.id, item]));
+  const grammarById = new Map(catalog.knowledgePoints.filter((item) => item.type === "grammar").map((item) => [item.id, item]));
+  const materials = new Map(catalog.materials.map((material) => [material.id, material]));
   const readingsByForm = new Map<string, Set<string>>();
   for (const word of itemById.values()) {
     const form = word.form.normalize("NFKC");
@@ -42,7 +51,7 @@ function makeWordCatalog(catalog: ContentCatalog) {
     readingsByForm.set(form, readings);
   }
   const cues = new Map(catalog.starterLessons.flatMap((lesson) => Object.entries(lesson.readingPrompts ?? {})));
-  return catalog.starterLessons.map(({ id, targets }) => ({
+  return catalog.starterLessons.map(({ id, targets, grammarReview = [] }) => ({
     id, words: targets.flatMap((item): ReviewWord[] => {
       const word = itemById.get(item);
       if (!word) return [];
@@ -53,6 +62,17 @@ function makeWordCatalog(catalog: ContentCatalog) {
       const known = new Set([word.reading, ...(alternateReadings ?? [])]);
       const readingHint = [...(readingsByForm.get(word.form.normalize("NFKC")) ?? [])].some((reading) => !known.has(reading)) ? cue : undefined;
       return [{ item, lessonId: id, text: word.form, reading: word.reading, meaning: word.sense, cue, asset, alternateReadings, readingHint }];
+    }),
+    grammar: grammarReview.flatMap((exercise): ReviewGrammar[] => {
+      const { item, dimension: dim, hint, acceptedWriting } = exercise;
+      const grammar = grammarById.get(item);
+      if (!grammar || !targets.includes(item)) return [];
+      const common = { item, lessonId: id, dim, hint, meaning: grammar.meaning, acceptedWriting };
+      if (exercise.dimension === "接续") {
+        return [{ ...common, prompt: exercise.prompt, text: exercise.answer, reading: exercise.answer }];
+      }
+      const material = materials.get(exercise.material);
+      return material ? [{ ...common, materialId: material.id, prompt: material.zh, text: material.text, reading: material.reading }] : [];
     }),
   }));
 }
@@ -80,10 +100,20 @@ function makeStep(word: ReviewWord, dim: ReviewDimension, reviewDue: boolean, cu
   return { ...word, dim, reviewDue, question: { id, kind: dim === "读音" ? "read" : "produce", prompt, ...hint } };
 }
 
+function makeGrammarStep({ prompt, hint, ...answer }: ReviewGrammar, reviewDue: boolean): ReviewStep {
+  const kind = answer.dim === "接续" ? "grammar-connection" : "grammar-production";
+  return { ...answer, reviewDue, question: { id: randomUUID(), kind, prompt, hint } };
+}
+
+function isGrammarQuestion(question: StarterReviewQuestion): question is Extract<StarterReviewQuestion, { kind: "grammar-connection" | "grammar-production" }> {
+  return question.kind === "grammar-connection" || question.kind === "grammar-production";
+}
+
 function contentVersion(step: ReviewStep) {
   const { question, item, text, reading, meaning, asset } = step;
   const prompt = question.kind === "listen" ? question.options.map(({ label }) => label).sort() : question.prompt;
   const fields = [question.kind, item, prompt, text, reading, meaning, question.kind === "listen" ? asset : null];
+  if (isGrammarQuestion(question)) fields.push(question.hint, step.materialId, step.acceptedWriting);
   const readingRules = [step.alternateReadings, step.readingHint];
   return createHash("sha256").update(JSON.stringify(readingRules.some(Boolean) ? [...fields, ...readingRules] : fields)).digest("hex");
 }
@@ -94,6 +124,10 @@ function grade(step: ReviewStep, answer: string) {
     if (answer === "") return false;
     if (!question.options.some(({ id }) => id === answer)) throw new StarterReviewError("请选择当前题目的选项。");
     return answer === step.correctOption;
+  }
+  if (isGrammarQuestion(question)) {
+    return gradeSentence(step, answer) || Boolean(step.acceptedWriting &&
+      gradeSentence({ text: step.acceptedWriting, reading: step.reading }, answer));
   }
   return [step.reading, ...(step.alternateReadings ?? [])].some((reading) => gradeKanaAnswer(reading, answer, false)) || (question.kind === "produce" &&
     answer.normalize("NFKC").trim() === step.text.normalize("NFKC"));
@@ -107,12 +141,12 @@ export class StarterReviewError extends Error {}
 
 export class StarterReview {
   readonly #database: DatabaseSync;
-  readonly #catalog: ReturnType<typeof makeWordCatalog>;
+  readonly #catalog: ReturnType<typeof makeReviewCatalog>;
   readonly #clock: () => Date;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
     this.#database = database;
-    this.#catalog = makeWordCatalog(catalog);
+    this.#catalog = makeReviewCatalog(catalog);
     this.#clock = clock;
   }
 
@@ -141,13 +175,22 @@ export class StarterReview {
   #projection(user: string, now: Date) {
     const complete = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
     const words = new Map<string, ReviewWord>();
+    const grammar = new Map<string, Map<GrammarDimension, ReviewGrammar>>();
     for (const lesson of this.#catalog) {
       if (!complete.has(lesson.id)) continue;
       for (const word of lesson.words) if (!words.has(word.item)) words.set(word.item, word);
+      for (const exercise of lesson.grammar) {
+        const byDimension = grammar.get(exercise.item) ?? new Map();
+        if (!byDimension.has(exercise.dim)) byDimension.set(exercise.dim, exercise);
+        grammar.set(exercise.item, byDimension);
+      }
     }
     const cues = [...new Set([...words.values()].map(({ cue }) => cue))];
     const canListen = (word: ReviewWord) => Boolean(word.asset && cues.length > 1);
-    const mastery = words.size ? replayMastery(readLearnerEvidence(this.#database, user), user, now).filter((card) => {
+    const mastery = words.size || grammar.size ? replayMastery(readLearnerEvidence(this.#database, user), user, now).filter((card) => {
+      if (card.dim === "接续" || card.dim === "产出") {
+        if (grammar.get(card.item)?.has(card.dim)) return true;
+      }
       const word = words.get(card.item);
       if (!word) return false;
       if (card.dim === "听辨") return canListen(word);
@@ -166,7 +209,7 @@ export class StarterReview {
     const firstPractice: StudyTarget<ReviewDimension>[] = [];
     for (const word of words.values()) {
       const cards = byItem.get(word.item);
-      const known = dimensions.filter((dim) => cards?.has(dim));
+      const known = wordDimensions.filter((dim) => cards?.has(dim));
       if (known.length) scheduled.push(target(word.item, known));
       const missing = canListen(word) && !cards?.has("听辨") ? "听辨" : !cards?.has("产出") ? "产出" : null;
       if (missing) {
@@ -174,9 +217,19 @@ export class StarterReview {
         ready.add(word.item);
       }
     }
+    for (const [id, exercises] of grammar) {
+      const cards = byItem.get(id);
+      const known = grammarDimensions.filter((dim) => cards?.has(dim));
+      if (known.length) scheduled.push(target(id, known));
+      const missing = grammarDimensions.find((dim) => exercises.has(dim) && !cards?.has(dim));
+      if (missing) {
+        firstPractice.push(target(id, [missing]));
+        ready.add(id);
+      }
+    }
 
     return {
-      words, cues, mastery, scheduled, firstPractice, due: ready.size,
+      words, grammar, cues, mastery, scheduled, firstPractice, due: ready.size,
       nextDue: mastery.map(({ due }) => due).sort()[0] ?? null,
     };
   }
@@ -205,9 +258,14 @@ export class StarterReview {
       const seen = new Set(due.steps.map(({ item }) => item));
       const intro = planStudyDay({ ...input, budgetMinutes: minutes - due.estimatedSeconds / 60,
         targets: projected.firstPractice.filter(({ id }) => !seen.has(id)), mastery: [] });
-      const steps = [...due.steps, ...intro.steps].flatMap((step) => step.kind === "learn" ? [] : [
-        makeStep(projected.words.get(step.item)!, step.dim, step.kind === "review", projected.cues),
-      ]);
+      const steps = [...due.steps, ...intro.steps].flatMap((step) => {
+        if (step.kind === "learn") return [];
+        const word = projected.words.get(step.item);
+        const reviewDue = step.kind === "review";
+        if (word) return [makeStep(word, step.dim, reviewDue, projected.cues)];
+        const exercise = step.dim === "接续" || step.dim === "产出" ? projected.grammar.get(step.item)?.get(step.dim) : undefined;
+        return exercise ? [makeGrammarStep(exercise, reviewDue)] : [];
+      });
       if (!steps.length) return this.#view(prior, projected);
 
       const session: ReviewSession = { id: randomUUID(), steps, cursor: 0, feedback: null };
@@ -239,7 +297,8 @@ export class StarterReview {
       });
       const projected = this.#projection(user, now);
       const nextDue = projected.mastery.find(({ item, dim }) => item === step.item && dim === step.dim)?.due ?? null;
-      const feedback = { correct, text: step.text, reading: step.reading, meaning: step.meaning, nextDue,
+      const feedback: StarterReviewFeedback = { correct, text: step.text, reading: step.reading, meaning: step.meaning, nextDue,
+        ...(isGrammarQuestion(step.question) ? { kind: "grammar" } : {}),
         ...(step.alternateReadings?.length ? { alternateReadings: step.alternateReadings } : {}) };
       session.cursor++;
       session.feedback = { questionId, value: feedback };

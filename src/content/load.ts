@@ -93,7 +93,7 @@ function checkStarterLessons(lessons: StarterLesson[], materials: ReadonlyMap<st
   }
 
   indexUnique(lessons, ({ id }) => id, "起步期课程");
-  for (const { id, dialogue, targets, readingPrompts, dictation, substitution } of lessons) {
+  for (const { id, dialogue, targets, readingPrompts, grammarReview = [], dictation, substitution } of lessons) {
     if (new Set(dialogue).size !== dialogue.length) throw new Error(`${id} 对话句重复`);
     if (!dialogue.includes(dictation)) throw new Error(`${id} 听写句必须来自本课对话`);
     if (dialogue.includes(substitution)) throw new Error(`${id} 替换练习必须有独立语料`);
@@ -106,6 +106,16 @@ function checkStarterLessons(lessons: StarterLesson[], materials: ReadonlyMap<st
     for (const target of Object.keys(readingPrompts ?? {})) {
       if (!targets.includes(target) || starterItems.get(target)?.type !== "word" || taughtWords.has(target)) {
         throw new Error(`${id} 的读音提示必须对应本课首次教学的词 ${target}`);
+      }
+    }
+    indexUnique(grammarReview, ({ item, dimension }) => `${item}:${dimension}`, `${id} 语法复习题`);
+    for (const review of grammarReview) {
+      if (!targets.includes(review.item) || starterItems.get(review.item)?.type !== "grammar") {
+        throw new Error(`${id} 的语法复习必须对应本课语法 ${review.item}`);
+      }
+      if (review.dimension === "产出" &&
+          (![...dialogue, substitution].includes(review.material) || !materials.get(review.material)?.items.includes(review.item))) {
+        throw new Error(`${id} 的语法产出必须使用包含目标语法的本课语料 ${review.material}`);
       }
     }
     for (const target of targets) if (starterItems.get(target)?.type === "word") taughtWords.add(target);

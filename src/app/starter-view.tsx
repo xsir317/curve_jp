@@ -332,7 +332,7 @@ export function StarterView() {
                 <Link className="button primary full" href="/">返回今日</Link>
               </>
             )}
-            {state.completed > 0 && <Link className="button full" href="/starter/review">词汇复习</Link>}
+            {state.completed > 0 && <Link className="button full" href="/starter/review">复习词汇与语法</Link>}
           </section>
         )}
       </main>
