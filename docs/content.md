@@ -105,7 +105,31 @@ Nemo 的生成音频按发布方条款署名 `VOICEVOX Nemo`。发音示范重�
 | 词形和多义 | `s.n5.w.025` 今日，`.039` 与 `.051` 各一处「聞き→聞く」，`s.n5.g.031` 図書館 |
 | 教学词条边界 | `s.n5.w.013` お茶，`.014` ご飯，`.020` 日本語，`.032` 日曜日 |
 
-回归用例另覆盖「検討」的词表缺项、`QZXV` 的分词未知和「わたし」的读法候选。「椅子」会被标为词表未收录，因为现有骨架只写「いす」。词表提示仍需考虑异写和上下文义项。语法用法与超纲判断还需独立标注样例后评估。
+回归用例另覆盖「検討」的词表缺项、`QZXV` 的分词未知和「わたし」的读法候选。「椅子」会被标为词表未收录，因为现有骨架只写「いす」。词表提示仍需考虑异写和上下文义项。
+
+### N5 独立语料实测
+
+2026-12-02 用 UD Japanese-GSD r2.18 测试集的 9 句短句核对 Kuromoji。UD 短单位词切分和 UniDic 原形作为外部对照。Curve 另按当前 N5 词形和复核后的语法用法标注 21 处词汇及 8 处语法，涵盖复合词、活用、异写、生词和范围外接续。样本按这些情形选取，所得比例仅描述本批。 [UD Japanese-GSD r2.18](https://github.com/UniversalDependencies/UD_Japanese-GSD/tree/r2.18) · [样本编号和标注](../tools/fixtures/n5-independent-segmentation.json)
+
+| 检查 | 结果 |
+| --- | --- |
+| UD 非标点参考词 | 65 处中，60 处表层词和位置一致，49 处表层词、位置和原形都一致 |
+| 11 处范围内词 | 识别 10 处，误报为范围外 0 处，1 处未判定 |
+| 10 处范围外词 | 识别 9 处，漏报为范围内 0 处，1 处未判定 |
+| 8 处语法用法 | 人工标注 4 处范围内用法和 4 处范围外用法 |
+
+`test-s290` 的教学词「誕生日」和 `test-s450` 的范围外词「槍槓」都被切开，两个词无法作为整体判定。`test-s15` 的「この」与 UD 的「此の」只有词典原形写法不同，仍识别为已收录。仅按词表也无法识别 `test-s205` 的动词句名词化「行くのが」和 `test-s240` 的「〜きる」用法。读法候选、分词未知和切分未对齐在报告中保留为未判定。后续实时生成应在学习者已学词形上单独验证词表边界，语法用法由人工标注用于对照。
+
+在仓库根目录下载固定版本，再运行离线报告。工具核对测试集的 SHA-256，`--json` 会输出逐句参考切分、标注及实际分词。
+
+```powershell
+New-Item -ItemType Directory -Force .local | Out-Null
+Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/r2.18/ja_gsd-ud-test.conllu' -OutFile .local/ja_gsd-ud-test.conllu
+docker compose run --rm -T tools npm run --silent content:segment -- --independent
+docker compose run --rm -T tools npm run --silent content:segment -- --independent --json
+```
+
+外部数据来自 Universal Dependencies 的 UD Japanese-GSD 贡献者和 Google Universal Dependency Treebanks v2.0。上游形态和依存标注采用 CC BY-SA 4.0，原句权利由原权利人保留。源文件保留于本地忽略目录，仓库只登记样本编号和 Curve 的词汇及语法对照。 [上游署名及原句条款](https://github.com/UniversalDependencies/UD_Japanese-GSD/blob/r2.18/README.md#acknowledgments) · [Google UDT 论文](https://aclanthology.org/P13-2017/) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 ## 内容批次与发布
 
