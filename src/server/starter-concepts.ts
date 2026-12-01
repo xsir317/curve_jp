@@ -2,7 +2,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
 import type { StarterConceptLesson } from "../domain/content.ts";
-import type { DialogueLine, StarterConceptAction, StarterConceptCard, StarterConceptResult, StarterConceptState } from "../domain/study.ts";
+import type {
+  DialogueLine, StarterConceptAction, StarterConceptCard, StarterConceptResult, StarterConceptState, StarterReferenceItem,
+} from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
 import { appendStarterConceptEvent, readLearnerEvents, type LearnerAttemptEvent } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
@@ -31,12 +33,20 @@ function revisitTrigger(attempts: LearnerAttemptEvent[], items: readonly string[
 export class StarterConcepts {
   readonly #database: DatabaseSync;
   readonly #plans: Plan[];
+  readonly #lessonExplanations: Map<string, StarterReferenceItem[]>;
   readonly #clock: () => Date;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
     this.#database = database;
     this.#clock = clock;
     const materials = new Map(catalog.materials.map((material) => [material.id, material]));
+    const items = new Map(catalog.knowledgePoints.map((item) => [item.id, item]));
+    this.#lessonExplanations = new Map(catalog.starterLessons.map(({ id, targets }) => [id, targets.flatMap((target): StarterReferenceItem[] => {
+      const item = items.get(target);
+      if (item?.type === "word") return [{ id: target, kind: "word", label: item.reading, meaning: item.sense }];
+      if (item?.type === "grammar") return [{ id: target, kind: "grammar", label: item.pattern, meaning: item.meaning }];
+      return [];
+    })]));
     const audioUrl = createStarterAudioLookup();
     this.#plans = catalog.starterConcepts.map((plan) => ({
       ...plan,
@@ -60,7 +70,7 @@ export class StarterConcepts {
     const mastered = new Set(replayMastery(attempts.flatMap(({ evidence }) => evidence ? [evidence] : []), user, now)
       .filter(isMastered).map(({ item }) => item));
 
-    return this.#plans.flatMap(({ concept, body, checks, lessons, examples }) => {
+    const entries = this.#plans.flatMap(({ concept, body, checks, lessons, examples }) => {
       const { id, title, trigger, applies_to: items } = concept;
       if (!lessons.some((lesson) => exposed.has(lesson))) return [];
       const read = records.get(conceptKey(id, "read"));
@@ -77,10 +87,21 @@ export class StarterConcepts {
       };
       return [{ card, checks, answered, next, repeat }];
     });
+    const explanations = new Map<string, StarterReferenceItem>();
+    for (const [lesson, items] of this.#lessonExplanations) {
+      if (!exposed.has(lesson)) continue;
+      for (const item of items) explanations.set(item.id, item);
+    }
+    return { entries, explanations: [...explanations.values()] };
+  }
+
+  #view(user: string, now: Date): StarterConceptState {
+    const { entries, explanations } = this.#project(user, now);
+    return { concepts: entries.map(({ card }) => card), ...(explanations.length ? { explanations } : {}) };
   }
 
   view(user: string): StarterConceptState {
-    return { concepts: this.#project(user, this.#clock()).map(({ card }) => card) };
+    return this.#view(user, this.#clock());
   }
 
   act(user: string, input: StarterConceptAction): StarterConceptResult {
@@ -89,7 +110,7 @@ export class StarterConcepts {
       const now = this.#clock();
       const stamp = now.toISOString();
       const { id } = input;
-      const entry = this.#project(user, now).find(({ card }) => card.id === id);
+      const entry = this.#project(user, now).entries.find(({ card }) => card.id === id);
       if (!entry) throw new StarterConceptError("这个概念尚未开放。");
 
       const complete = () => appendStarterConceptEvent(this.#database, user, conceptKey(id, "read"), stamp,
@@ -115,7 +136,7 @@ export class StarterConcepts {
           { user, concept: id, kind: "concept_reshown", ts: stamp });
       }
 
-      const state = { concepts: this.#project(user, now).map(({ card }) => card) };
+      const state = this.#view(user, now);
       this.#database.exec("COMMIT");
       return correct === undefined ? { state } : { state, correct };
     } catch (error) {

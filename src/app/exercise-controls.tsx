@@ -17,11 +17,12 @@ export function useAnswerDuration(attempt: string | number | undefined) {
   }, []);
 }
 
-export function AudioControls({ src, autoPlay = false, label = "播放", activeAudio }: {
+export function AudioControls({ src, autoPlay = false, label = "播放", activeAudio, onComplete }: {
   src: string | readonly string[];
   autoPlay?: boolean;
   label?: string;
   activeAudio?: RefObject<HTMLAudioElement | null>;
+  onComplete?: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const attempt = useRef(0);
@@ -70,6 +71,8 @@ export function AudioControls({ src, autoPlay = false, label = "播放", activeA
         onEnded={({ currentTarget }) => {
           if (typeof src !== "string" && playingIndex.current + 1 < src.length) {
             void play(currentTarget.playbackRate, playingIndex.current + 1);
+          } else {
+            onComplete?.();
           }
         }} />
       <button className="button borderless" type="button" onClick={() => void play(1)}>{autoPlay ? "再听一次" : label}</button>

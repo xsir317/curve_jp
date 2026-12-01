@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { LearningActivity, LearningActivityDay, LearningPhases, N5Progress } from "../domain/study.ts";
+import { StarterReplayView } from "./starter-replay-view.tsx";
 import styles from "./learning-overview.module.css";
 
 type Category = N5Progress["groups"][number];
@@ -273,6 +274,10 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
       <StarterPhase phase={phases.starter} />
       {phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
       {showLearningActivity && <ActivityCalendar activity={activity} />}
+      {phases.starter?.eligible && <>
+        <StarterReplayView />
+        <Link className="button full" href="/starter/concepts">打开起步手册</Link>
+      </>}
       <section className={styles.categories} aria-labelledby="progress-categories-heading">
         <h2 id="progress-categories-heading">按内容查看</h2>
         {groups.map((group) => <ProgressCategory key={group.id} group={group} />)}

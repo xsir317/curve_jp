@@ -126,7 +126,10 @@ export type StarterConceptCard = {
   suggested: "learn" | "revisit" | null;
   lessonIds: string[];
 };
-export type StarterConceptState = { concepts: StarterConceptCard[] };
+export type StarterReferenceItem = { id: string; kind: "word" | "grammar"; label: string; meaning: string };
+export type StarterConceptState = { concepts: StarterConceptCard[]; explanations?: StarterReferenceItem[] };
+export type StarterReplayItem = { lessonId: string; title: string; playedAt: string; audio: string[] };
+export type StarterReplayState = { replays: StarterReplayItem[] };
 export type StarterConceptResult = { state: StarterConceptState; correct?: boolean };
 export type StarterConceptAction = { id: string } & (
   | { action: "complete" | "revisit" }

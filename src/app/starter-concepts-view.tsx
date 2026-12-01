@@ -104,10 +104,10 @@ export function StarterConceptsView() {
     <div className="app-shell">
       <header className={`study-top ${styles.top}`}>
         <Link className="button minimal" href="/starter">返回起步课</Link>
-        <h1>起步概念手册</h1>
+        <h1>起步手册</h1>
       </header>
       <main className={`study-main ${styles.main}`}>
-        {!state && !loadError && <p className="muted" role="status">正在加载概念手册…</p>}
+        {!state && !loadError && <p className="muted" role="status">正在加载起步手册…</p>}
         {loadError && (
           <section className="panel stack">
             <p className="error-message" role="alert">{loadError}</p>
@@ -117,7 +117,7 @@ export function StarterConceptsView() {
             }}>重新加载</button>
           </section>
         )}
-        {state?.concepts.length === 0 && <p className="panel">接触课内例句后，相关讲解会出现在这里。</p>}
+        {state?.concepts.length === 0 && !state.explanations?.length && <p className="panel">接触课内例句后，相关讲解会出现在这里。</p>}
         {state?.concepts.map(({ id, title, examples, body, check, state: readingState, suggested }) => {
           const message = messages[id];
           return (
@@ -162,6 +162,16 @@ export function StarterConceptsView() {
             </article>
           );
         })}
+        {Boolean(state?.explanations?.length) && (
+          <section className="panel stack" aria-labelledby="starter-explanations-heading">
+            <h2 id="starter-explanations-heading">词汇与句型</h2>
+            <dl className={styles.examples}>
+              {state?.explanations?.map(({ id, label, meaning }) => (
+                <div key={id}><dt lang="ja">{label}</dt><dd>{meaning}</dd></div>
+              ))}
+            </dl>
+          </section>
+        )}
       </main>
     </div>
   );

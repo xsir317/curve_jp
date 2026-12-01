@@ -139,7 +139,11 @@ function StarterExercise({ lesson, busy, submit }: {
       return (
         <section className={`panel stack ${styles.centered}`} aria-label="先听对话">
           <h2>先听一遍对话</h2>
-          <AudioControls src={step.audio} label="播放对话" />
+          <AudioControls src={step.audio} label="播放对话" onComplete={() => {
+            void requestApi("/api/starter-replay", { lessonId, audio: step.audio }).catch(() => {
+              // A missing replay record must not interrupt the lesson.
+            });
+          }} />
           <SubmittingButton busy={busy} onClick={advance}>显示对话</SubmittingButton>
         </section>
       );

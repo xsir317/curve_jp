@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Accounts } from "../src/server/accounts.ts";
+import { openDatabase } from "../src/server/database.ts";
+import { exportLearnerEvents } from "../src/server/learner-event-export.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, appendStarterEvidenceEvent } from "../src/server/learner-events.ts";
+
+test("事件导出以可判别的版本头开头，按顺序保留学习证据且省略认证和课次会话", (context) => {
+  const dir = mkdtempSync(join(tmpdir(), "curve-export-"));
+  const path = join(dir, "source.sqlite");
+  const database = openDatabase(path);
+  context.after(() => {
+    database.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const accounts = new Accounts(database);
+  const inviteCode = accounts.createInvite();
+  const { userId, token } = accounts.register({ username: "export-test-account", password: "private-auth-password", inviteCode });
+  const occurredAt = "2026-12-02T06:00:00.000Z";
+  const declarationId = "a80f9e3d-12b5-4572-9b98-678d5dcee5bb";
+  const proof = { user: userId, item: "w.水.1", dim: "读音", outcome: "pass", evidence: "strong", modality: "typed",
+    context: "starter-review:internal-session", ts: occurredAt, spot_check_for: declarationId } as const;
+  appendLearnerMilestone(database, { userId, kind: "exit_passed", targetId: "internal-exit-session", occurredAt });
+  appendLearnerAttempt(database, {
+    userId, source: "kana", attemptId: "detailed-attempt", occurredAt, responseMs: 175, correct: true,
+    reviewDue: true, evidence: proof, contentVersion: "content-sha", audioVersions: ["audio-sha"],
+    kana: { sessionId: "internal-lesson-session", questionKind: "read" },
+  });
+  appendLearnerMilestone(database, { userId: "another-learner", kind: "starter_completed", targetId: "starter.03", occurredAt });
+  appendStarterEvidenceEvent(database, "declaration", {
+    user: userId, item: "w.水.1", kind: "declare_mastered", declaration_id: declarationId, ts: occurredAt,
+  });
+
+  const output = [...exportLearnerEvents(path)];
+  const decoded = output.map((line) => JSON.parse(line));
+  assert.deepEqual(decoded[0], { format: "curve.learner-events", version: 1 });
+  assert.deepEqual(decoded.slice(1).map(({ seq, kind }) => ({ seq, kind })), [
+    { seq: 1, kind: "exit_passed" }, { seq: 2, kind: "attempt" }, { seq: 3, kind: "starter_completed" }, { seq: 4, kind: "attempt" },
+  ]);
+  assert.equal(decoded[2].userId, userId);
+  assert.equal(decoded[2].evidence.item, "w.水.1");
+  assert.equal(decoded[2].responseMs, 175);
+  assert.equal(decoded[2].reviewDue, true);
+  assert.deepEqual(decoded[2].audioVersions, ["audio-sha"]);
+  assert.equal(decoded[3].targetId, "starter.03");
+  assert.equal(decoded[2].evidence.spot_check_for, decoded[4].evidence.declaration_id);
+  assert.equal(decoded[4].evidence.declaration_id, declarationId);
+  for (const secret of [token, inviteCode, "private-auth-password", "export-test-account", "internal-"]) {
+    assert.ok(output.every((row) => !row.includes(secret)));
+  }
+});
+
+test("导出拒绝无日志的旧库并且不会新建数据库", (context) => {
+  const dir = mkdtempSync(join(tmpdir(), "curve-export-old-"));
+  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  const blank = join(dir, "blank.sqlite");
+  writeFileSync(blank, "");
+  assert.throws(() => [...exportLearnerEvents(blank)], /no such table: learner_event_log/iu);
+  assert.throws(() => [...exportLearnerEvents(join(dir, "missing.sqlite"))], /open database file/iu);
+});
