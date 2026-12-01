@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -83,6 +83,10 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
     { id: "w-08", form: "２０日", reading: "はつか", text: "はつか。", audio: twentieth },
     { id: "w-09", form: "ゼロ", reading: "ゼロ", text: "ゼロ。", audio: zero },
   ]);
+  const vocabularyPlan = JSON.parse(readFileSync(join(output, "vocabulary-plan.json"), "utf8"));
+  assert.equal(vocabularyPlan.length, content["audio/n5/vocabulary.json"].length);
+  assert.deepEqual(vocabularyPlan.find(({ audio }: { audio: string }) => audio === unrelated),
+    { id: "w-10", form: "万年筆", reading: "まんねんひつ", text: "まんねんひつ。", audio: unrelated });
   assert.deepEqual(initial.filter(({ numberRelated }: { numberRelated?: boolean }) => numberRelated)
     .map(({ id }: { id: string }) => id), ["date:1", "w-08", "w-09"]);
   assert.equal("numberRelated" in initial[9], false);
@@ -112,4 +116,34 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   assert.notEqual(run().status, 0);
   writeFileSync(join(output, "revisions.json"), JSON.stringify({ "k.ぐ": "gi-r2.mp3" }));
   assert.notEqual(run().status, 0);
+});
+
+test("词汇合成计划可在没有录音时使用，并拒绝无效注音", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "curve-vocabulary-plan-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "tools"));
+  mkdirSync(join(root, "content", "audio", "n5"), { recursive: true });
+  copyFileSync(new URL("../tools/build-audio-review.mjs", import.meta.url), join(root, "tools", "build-audio-review.mjs"));
+
+  const index = join(root, "content", "audio", "n5", "vocabulary.json");
+  const rows = [
+    { form: "昨夜", reading: "ゆうべ", audio: "audio/n5/w-01.mp3", items: [] },
+    { form: "時々", reading: "ときどき", audio: "audio/n5/w-02.mp3", items: [] },
+  ];
+  const run = () => spawnSync(process.execPath, ["tools/build-audio-review.mjs", "--vocabulary-plan"], { cwd: root, encoding: "utf8" });
+  writeFileSync(index, JSON.stringify(rows));
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), [
+    { id: "w-01", form: "昨夜", reading: "ゆうべ", text: "ゆうべ。", audio: "audio/n5/w-01.mp3" },
+    { id: "w-02", form: "時々", reading: "ときどき", text: "ときどき。", audio: "audio/n5/w-02.mp3" },
+  ]);
+  assert.equal(existsSync(join(root, ".local")), false);
+
+  for (const reading of ["昨夜", "", undefined]) {
+    writeFileSync(index, JSON.stringify([{ ...rows[0], reading }]));
+    const invalid = run();
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /w-01/);
+  }
 });

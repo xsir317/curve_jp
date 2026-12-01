@@ -13,6 +13,21 @@ function load(name) {
   return JSON.parse(readFileSync(new URL(name, content), "utf8"));
 }
 
+const vocabulary = load("audio/n5/vocabulary.json").map(({ form, reading, audio, items }) => {
+  const match = typeof audio === "string" && /^audio\/n5\/([a-z0-9][a-z0-9._-]*)\.mp3$/.exec(audio);
+  if (!match) throw new Error("词汇音频地址无效 " + form);
+  const [, id] = match;
+  if (typeof reading !== "string" || !reading || /[^ぁ-ゖァ-ヺー]/u.test(reading)) {
+    throw new Error("词汇缺少有效假名注音 " + id);
+  }
+  return { items, plan: { id, form, reading, text: reading + "。", audio } };
+});
+const vocabularyPlan = JSON.stringify(vocabulary.map(({ plan }) => plan), null, 2) + "\n";
+if (process.argv[2] === "--vocabulary-plan") {
+  writeFileSync(process.stdout.fd, vocabularyPlan);
+  process.exit(0);
+}
+
 function register({ group, audio, id, text, reading, vocabularyForm, context = [] }) {
   if (!/^audio\/(?:kana|n5)\/[a-z0-9][a-z0-9._-]*\.mp3$/.test(audio)
     || !statSync(new URL(audio, content)).isFile()) {
@@ -54,19 +69,15 @@ for (const item of load("kana-discrimination.json")) {
   });
 }
 
-for (const item of load("audio/n5/vocabulary.json")) {
-  const { form, reading, audio, items } = item;
-  const id = audio.split("/").at(-1).slice(0, -4);
+for (const { plan, items } of vocabulary) {
+  const { id, form, reading, audio } = plan;
   const clip = register({
     group: "vocabulary", audio, id, text: form, reading,
     context: [...new Set(items.flatMap(itemId => lessonRefs.get(itemId) ?? []))],
   });
   const normalizedForm = form.normalize("NFKC");
   if (numberForm.test(normalizedForm) || otherNumberWords.has(normalizedForm)) {
-    if (typeof reading !== "string" || !reading || /[^ぁ-ゖァ-ヺー]/u.test(reading)) {
-      throw new Error("数字词汇缺少假名注音 " + id);
-    }
-    numberPlan.push({ id, form, reading, text: reading + "。", audio });
+    numberPlan.push(plan);
     clip.numberRelated = true;
   }
 }
@@ -346,6 +357,7 @@ const page = `<!doctype html>
 
 mkdirSync(output, { recursive: true });
 writeFileSync(new URL("manifest.json", output), JSON.stringify(manifest, null, 2) + "\n");
+writeFileSync(new URL("vocabulary-plan.json", output), vocabularyPlan);
 writeFileSync(new URL("number-plan.json", output), JSON.stringify(numberPlan, null, 2) + "\n");
 writeFileSync(new URL("index.html", output), page);
 for (const [group, label] of Object.entries(groups)) {
