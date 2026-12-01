@@ -88,6 +88,14 @@
 
 另用 `qwen3-asr-flash` 对三组已知旧错音与人工通过的新版做文字听写。#859 旧版得到「父とは、母と」，新版得到「父と母と」。#862 的新旧文字听写完全相同。文字听写可以核对词语，声学假名可提示发音疑点。
 
+### SSML 十条试配
+
+百炼华北 2（北京）的日语女声 `loongyuuna_v2` 和男声 `loongyuuma_v2` 支持 SSML。HTTP 请求在 `input` 中开启 `enable_ssml`，再用 `<speak><sub alias="ひとつき">一月</sub></speak>` 指定替换朗读的文本。官方 `<phoneme>` 音标没有列出日语。 [百炼音色列表](https://help.aliyun.com/zh/model-studio/cosyvoice-voice-list) · [HTTP API](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api) · [SSML 标签](https://help.aliyun.com/zh/model-studio/ssml-latex-user-guide)
+
+两种音色在同一十条素材上分别测试原文、直接替换成假名、SSML 别名，共 60 段。另加两段故意把「一月」指定为「さんがつ」的控制音频。62 段全部通过解码，并取得本地声学和 Omni 听写。两种音色的本地听写都出现了「さんがつ」，确认别名能够实际改变朗读。#494 两种音色的原文版均被本地模型听写为「いちがつ」，直接替换和 SSML 版均听写为所需的「ひとつき」。
+
+本地听写出现目标假名的条数按原文、直接替换、SSML 顺序计数，女声为 5、2、4，男声为 6、3、3。计数只看目标读音线索。#862 的自然原文中两处「はやい」在两个音色的本地听写里都保留了，SSML 版均出现了「わやい」。本次试配作为按词指定读法的验证，当前全量女声批次仍使用已确认的合成方案。人工对照页在 `.local/n5-full-audio/ssml-10/index.html`，含现用女声、全部候选和强制改读对照。
+
 ### 上一版和人工试配记录
 
 2026-12-01 完成 882 个编号的 876 个独立 MP3，含 18 个从数量与时间试验批次复用的文件。全批完成本地解码和假名识别，并用百炼 `qwen3.5-omni-plus` 复筛。Omni 对首轮未返回完整假名的 334 段补听，最终有 593 段取得完整假名。
