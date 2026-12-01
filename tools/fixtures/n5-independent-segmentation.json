@@ -1,0 +1,207 @@
+[
+  {
+    "id": "test-s12",
+    "words": [
+      {
+        "surface": "新しい",
+        "position": 1,
+        "scope": "in"
+      },
+      {
+        "surface": "産業",
+        "position": 4,
+        "scope": "out"
+      },
+      {
+        "surface": "構造",
+        "position": 6,
+        "scope": "out"
+      },
+      {
+        "surface": "作ら",
+        "position": 9,
+        "scope": "in"
+      }
+    ],
+    "grammar": []
+  },
+  {
+    "id": "test-s15",
+    "words": [
+      {
+        "surface": "本音",
+        "position": 1,
+        "scope": "out"
+      },
+      {
+        "surface": "この",
+        "position": 7,
+        "scope": "in"
+      },
+      {
+        "surface": "注ぎ",
+        "position": 13,
+        "scope": "out"
+      }
+    ],
+    "grammar": [
+      {
+        "surface": "注ぎたい",
+        "usage": "愿望「〜たい」",
+        "scope": "in"
+      },
+      {
+        "surface": "けれど",
+        "usage": "句末转折并省略后句",
+        "scope": "out"
+      }
+    ]
+  },
+  {
+    "id": "test-s31",
+    "words": [
+      {
+        "surface": "身勝手",
+        "position": 1,
+        "scope": "out"
+      }
+    ],
+    "grammar": [
+      {
+        "surface": "すぎる",
+        "usage": "程度过量「〜すぎる」",
+        "scope": "out"
+      }
+    ]
+  },
+  {
+    "id": "test-s61",
+    "words": [
+      {
+        "surface": "どうぞ",
+        "position": 1,
+        "scope": "in"
+      },
+      {
+        "surface": "取材",
+        "position": 4,
+        "scope": "out"
+      },
+      {
+        "surface": "来",
+        "position": 7,
+        "scope": "in"
+      }
+    ],
+    "grammar": [
+      {
+        "surface": "来てください",
+        "usage": "て形请求",
+        "scope": "in"
+      }
+    ]
+  },
+  {
+    "id": "test-s205",
+    "words": [
+      {
+        "surface": "夜",
+        "position": 1,
+        "scope": "in"
+      },
+      {
+        "surface": "行く",
+        "position": 6,
+        "scope": "in"
+      }
+    ],
+    "grammar": [
+      {
+        "surface": "5時に",
+        "usage": "用「に」标明确切时点",
+        "scope": "in"
+      },
+      {
+        "surface": "行くのが",
+        "usage": "用「の」将动词句名词化，再用「が」标记",
+        "scope": "out"
+      }
+    ]
+  },
+  {
+    "id": "test-s240",
+    "words": [
+      {
+        "surface": "食べ",
+        "position": 1,
+        "scope": "in"
+      },
+      {
+        "surface": "出",
+        "position": 10,
+        "scope": "in"
+      }
+    ],
+    "grammar": [
+      {
+        "surface": "食べきれない",
+        "usage": "复合动词「〜きる」的可能否定",
+        "scope": "out"
+      }
+    ]
+  },
+  {
+    "id": "test-s290",
+    "words": [
+      {
+        "surface": "誕生日",
+        "position": 1,
+        "scope": "in"
+      }
+    ],
+    "grammar": []
+  },
+  {
+    "id": "test-s450",
+    "words": [
+      {
+        "surface": "詳細",
+        "position": 1,
+        "scope": "out"
+      },
+      {
+        "surface": "槍槓",
+        "position": 4,
+        "scope": "out"
+      },
+      {
+        "surface": "参照",
+        "position": 7,
+        "scope": "out"
+      }
+    ],
+    "grammar": []
+  },
+  {
+    "id": "test-s516",
+    "words": [
+      {
+        "surface": "また",
+        "position": 1,
+        "scope": "in"
+      },
+      {
+        "surface": "利用",
+        "position": 3,
+        "scope": "out"
+      }
+    ],
+    "grammar": [
+      {
+        "surface": "したい",
+        "usage": "愿望「〜たい」",
+        "scope": "in"
+      }
+    ]
+  }
+]
