@@ -4,6 +4,11 @@ import { acousticTranscripts, audioPlans, checkTranscript, phoneticRequest, reco
 
 const date = { id: "s.n5.qd.012", text: "四月一日に行きます。", reading: "しがつついたちにいきます。", zh: "四月一日去。" };
 
+test("potential particles without an explicit pronunciation stay in manual review", () => {
+  const [plan] = audioPlans([{ ...date, text: "今日は休みです。", reading: "きょうはやすみです。" }]);
+  assert.deepEqual(checkTranscript(plan, "きょうはやすみです", "phonetic"), { status: "unverifiable", priority: true });
+});
+
 test("local acoustic readings are keyed by exact audio and reject conflicting results", () => {
   const sha256 = "a".repeat(64);
   const row = { sha256, transcript: "はつか" };

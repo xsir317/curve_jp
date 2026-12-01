@@ -44,6 +44,7 @@ const WordSchema = z.strictObject({
   type: z.literal("word"),
   form: NonBlankText,
   reading: NonBlankText,
+  alternate_readings: z.array(NonBlankText).optional(),
   pitch: z.number().int().nonnegative().optional(),
   sense: NonBlankText,
   zh_relation: z.enum(["同形同义", "同形近义", "同形异义", "无对应"]),

@@ -120,6 +120,17 @@ function clipFor(example) {
     ...(example.spoken ? { spoken: readForAudio(example.spoken) } : {}) };
 }
 
+export function missingWordAudio(word) {
+  const readings = new Map([[word.reading, word.audio]]);
+  for (const { reading, audio } of word.variants ?? []) {
+    if (audio || !readings.has(reading)) readings.set(reading, audio);
+  }
+  return [...readings].filter(([, audio]) => !audio).map(([reading]) => ({
+    id: "w.n5.full." + digest(reading === word.reading ? word.id : [word.id, reading]).slice(0, 16),
+    text: word.form, reading: reading + "。", zh: word.meaning,
+  }));
+}
+
 function spokenContent(example) {
   return digest([example.text.normalize("NFKC").trim(), example.reading.normalize("NFKC").trim()]);
 }
@@ -170,10 +181,7 @@ function readSections() {
       const row = reviewRow(item.id, [lines([item.form + "（" + item.reading + "）", item.pos, item.meaning, item.usage,
         variants.length && "骨架异写或读音 " + side(variants), item.notes]),
         lines(item.examples.map(exampleText)), "产出接受 " + side(item.answers)], item);
-      const missingWordClip = item.audio ? [] : [{
-        id: "w.n5.full." + digest(item.id).slice(0, 16), text: item.form, reading: item.reading + "。", zh: item.meaning,
-      }];
-      row.audio = [...missingWordClip, ...item.examples.filter((example) => !example.reuse).map(clipFor)];
+      row.audio = [...missingWordAudio(item), ...item.examples.filter((example) => !example.reuse).map(clipFor)];
       return row;
     }));
   }

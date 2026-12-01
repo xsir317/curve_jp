@@ -81,12 +81,13 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
       const item = itemById.get(id);
       if (item?.type === "word") {
         const audio = audioByWord.get(id);
-        const word = { reading: item.reading, meaning: item.sense, audio: audio && audioUrl(audio) };
+        const word = { reading: item.reading, meaning: item.sense, audio: audio && audioUrl(audio),
+          ...(item.alternate_readings?.length ? { alternateReadings: item.alternate_readings } : {}) };
         words.push(word);
         if (!taughtWords.has(id)) {
           const prompt = lesson.readingPrompts?.[id] ?? item.sense;
           const text = item.form;
-          const contentVersion = createHash("sha256").update(JSON.stringify([prompt, text, word.reading])).digest("hex");
+          const contentVersion = createHash("sha256").update(JSON.stringify([prompt, text, word.reading, ...(word.alternateReadings ?? [])])).digest("hex");
           wordPractice.push({ ...word, id, prompt, text, contentVersion });
           taughtWords.add(id);
         }
@@ -176,8 +177,9 @@ export class StarterStudy {
           return { kind: "word", prompt: practice.word.prompt, incorrect: progress.word_incorrect === 1 };
         }
         if (practice?.phase === "word-result") {
-          const { text, reading, meaning, audio } = practice.word;
-          return { kind: "word-result", text, reading, meaning, audio, next: practice.next ? "word" : "dictation" };
+          const { text, reading, meaning, audio, alternateReadings } = practice.word;
+          return { kind: "word-result", text, reading, meaning, audio, next: practice.next ? "word" : "dictation",
+            ...(alternateReadings?.length ? { alternateReadings } : {}) };
         }
         return { kind: "read", dialogue: plan.dialogue.map(({ reading, zh, audio }) => ({ reading, zh, audio })),
           words: plan.words, patterns: plan.patterns, resumeAt: stage === "review-dialogue" ? "substitution" : practice ? "word" : "dictation" };
@@ -297,7 +299,7 @@ export class StarterStudy {
     }
     if (phase !== "word" || input.action !== "answer") throw new StarterStudyError("请按当前课程步骤继续。");
 
-    const correct = gradeKanaAnswer(word.reading, input.answer, false);
+    const correct = [word.reading, ...(word.alternateReadings ?? [])].some((reading) => gradeKanaAnswer(reading, input.answer, false));
     const occurredAt = this.#clock().toISOString();
     appendLearnerAttempt(this.#database, {
       userId: user, source: "starter", starterLessonId: lesson, attemptId: `word:${starterAttemptId(lesson, version)}`,

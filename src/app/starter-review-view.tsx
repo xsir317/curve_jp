@@ -46,6 +46,7 @@ function ReviewPrompt({ question, busy, onAnswer }: {
       {question.kind === "read"
         ? <p className={styles.sentence} lang="ja">{question.prompt}</p>
         : <p className={styles.chinesePrompt}>{question.prompt}</p>}
+      {question.kind === "read" && question.hint && <p className="muted">这里指「{question.hint}」</p>}
       <AnswerForm instruction={question.kind === "read"
         ? "用假名或罗马字写出这个词的读音"
         : "写出对应的日语词，可用汉字、假名或罗马字"} busy={busy} onAnswer={onAnswer} />
@@ -58,7 +59,7 @@ function ReviewAnswer({ feedback }: { feedback: StarterReviewFeedback }) {
     <>
       <dl className={styles.result}>
         <div><dt>写法</dt><dd className={styles.sentence} lang="ja">{feedback.text}</dd></div>
-        <div><dt>读音</dt><dd lang="ja">{feedback.reading}</dd></div>
+        <div><dt>读音</dt><dd lang="ja">{[feedback.reading, ...(feedback.alternateReadings ?? [])].join("／")}</dd></div>
         <div><dt>词义</dt><dd>{feedback.meaning}</dd></div>
       </dl>
       <NextReview nextDue={feedback.nextDue} />

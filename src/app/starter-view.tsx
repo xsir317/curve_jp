@@ -126,7 +126,7 @@ function StarterExercise({ lesson, busy, submit }: {
           <h2 className="feedback-correct" role="status">读音正确</h2>
           <dl className={styles.result}>
             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
-            <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>
+            <div><dt>读音</dt><dd lang="ja">{[step.reading, ...(step.alternateReadings ?? [])].join("／")}</dd></div>
             <div><dt>词义</dt><dd>{step.meaning}</dd></div>
           </dl>
           {step.audio && <AudioControls src={step.audio} label="播放单词" />}
@@ -306,6 +306,9 @@ export function StarterView() {
           <section className="panel stack" aria-label={lesson ? "起步课小结" : "起步课安排"}>
             <h2>{lesson ? "本课已完成" : "固定对话练习"}</h2>
             <p className="muted">已完成 {state.completed} / {state.total} 课。</p>
+            {!lesson && state.nextLesson?.number === 1 && (
+              <p>起步对话多用「です・ます」礼貌体。词典里常见的「行く」和对话里的「行きます」是同一个词的两种形式。</p>
+            )}
             {chineseUsageNotes && chineseUsageNotes.length > 0 && (
               <section className="stack" aria-labelledby="starter-chinese-usage">
                 <h3 id="starter-chinese-usage">中日词义辨析</h3>

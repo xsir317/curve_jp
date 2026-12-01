@@ -47,6 +47,10 @@
 
 ## 例句与验证
 
+起步对话与词卡主例句通常以「です・ます」结尾。一开始说明这套示范的语体，第一次学习普通体时并列「学校に行きます／学校に行く」，说明词典通常列普通形，亲近的人之间也常用普通体。同一段对话沿用符合说话关系的语体。未学结构若容易从场景理解，可以作为补充认识。题目所要求的结构须已讲过。 [东京外国语大学《文体》](https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson24/step1/explanation/089.html)
+
+词条按义项合并。已核准的同义读法放在同一卡，注明主读法与语体差别，孤立读音题接受所有已列读法的假名或罗马字。对于「一月」这类同形异义词，读音题用义项提示消歧。句子根据语境列出可接受的读法，听写按录音判定。例如「家（いえ）」可指房屋或住处，「うち」在「うちに来ませんか」里指自己家，「うちの会社」指自己所属的公司，「内（うち）」也可表示内部。避免把表记相同的形式当成各场合都可互换。 [《いろどり》入门第 7 课](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L07.pdf#page=10) · [《大辞泉》内](https://kotobank.jp/word/%E5%86%85-440222)
+
 [人工复核与试听清单](content-review.md)列出待审条数、试听时长、优先范围和手机实机检查。
 
 - N5 词汇与语法样例中，已编写 83 条日语例句和 71 份中文讲解。例句配假名、译文和人工知识点标注。词汇与语法可以引用同一句，编号可因合并而不连续。语法按入门用途选取，粒度按用法拆分。[东京外国语大学格助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/053.html) · [副助词](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/095.html) · [礼貌体](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/091.html) · [《いろどり》入门第 18 课](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L18.pdf)

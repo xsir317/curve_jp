@@ -19,6 +19,7 @@ const questionSeconds = 30;
 
 type ReviewWord = {
   item: string; lessonId: string; text: string; reading: string; meaning: string; cue: string; asset?: string;
+  alternateReadings?: string[]; readingHint?: string;
 };
 type ReviewStep = ReviewWord & {
   question: StarterReviewQuestion; dim: ReviewDimension; reviewDue: boolean; correctOption?: string;
@@ -33,6 +34,13 @@ function makeWordCatalog(catalog: ContentCatalog) {
   }[];
   const audioById = new Map(manifest.flatMap((row) => row.items.map((id) => [id, row] as const)));
   const itemById = new Map(catalog.knowledgePoints.filter((item) => item.type === "word").map((item) => [item.id, item]));
+  const readingsByForm = new Map<string, Set<string>>();
+  for (const word of itemById.values()) {
+    const form = word.form.normalize("NFKC");
+    const readings = readingsByForm.get(form) ?? new Set<string>();
+    readings.add(word.reading);
+    readingsByForm.set(form, readings);
+  }
   const cues = new Map(catalog.starterLessons.flatMap((lesson) => Object.entries(lesson.readingPrompts ?? {})));
   return catalog.starterLessons.map(({ id, targets }) => ({
     id, words: targets.flatMap((item): ReviewWord[] => {
@@ -40,7 +48,11 @@ function makeWordCatalog(catalog: ContentCatalog) {
       if (!word) return [];
       const sound = audioById.get(item);
       const asset = sound?.reading === word.reading && /^audio\/n5\/[a-z0-9._-]+\.mp3$/u.test(sound.audio) ? sound.audio : undefined;
-      return [{ item, lessonId: id, text: word.form, reading: word.reading, meaning: word.sense, cue: cues.get(item) ?? word.sense, asset }];
+      const cue = cues.get(item) ?? word.sense;
+      const alternateReadings = word.alternate_readings;
+      const known = new Set([word.reading, ...(alternateReadings ?? [])]);
+      const readingHint = [...(readingsByForm.get(word.form.normalize("NFKC")) ?? [])].some((reading) => !known.has(reading)) ? cue : undefined;
+      return [{ item, lessonId: id, text: word.form, reading: word.reading, meaning: word.sense, cue, asset, alternateReadings, readingHint }];
     }),
   }));
 }
@@ -64,14 +76,16 @@ function makeStep(word: ReviewWord, dim: ReviewDimension, reviewDue: boolean, cu
     return { ...word, dim, reviewDue, question, correctOption };
   }
   const prompt = dim === "读音" ? word.text : word.cue;
-  return { ...word, dim, reviewDue, question: { id, kind: dim === "读音" ? "read" : "produce", prompt } };
+  const hint = dim === "读音" && word.readingHint ? { hint: word.readingHint } : {};
+  return { ...word, dim, reviewDue, question: { id, kind: dim === "读音" ? "read" : "produce", prompt, ...hint } };
 }
 
 function contentVersion(step: ReviewStep) {
   const { question, item, text, reading, meaning, asset } = step;
   const prompt = question.kind === "listen" ? question.options.map(({ label }) => label).sort() : question.prompt;
-  return createHash("sha256").update(JSON.stringify([question.kind, item, prompt, text, reading, meaning,
-    question.kind === "listen" ? asset : null])).digest("hex");
+  const fields = [question.kind, item, prompt, text, reading, meaning, question.kind === "listen" ? asset : null];
+  const readingRules = [step.alternateReadings, step.readingHint];
+  return createHash("sha256").update(JSON.stringify(readingRules.some(Boolean) ? [...fields, ...readingRules] : fields)).digest("hex");
 }
 
 function grade(step: ReviewStep, answer: string) {
@@ -81,7 +95,7 @@ function grade(step: ReviewStep, answer: string) {
     if (!question.options.some(({ id }) => id === answer)) throw new StarterReviewError("请选择当前题目的选项。");
     return answer === step.correctOption;
   }
-  return gradeKanaAnswer(step.reading, answer, false) || (question.kind === "produce" &&
+  return [step.reading, ...(step.alternateReadings ?? [])].some((reading) => gradeKanaAnswer(reading, answer, false)) || (question.kind === "produce" &&
     answer.normalize("NFKC").trim() === step.text.normalize("NFKC"));
 }
 
@@ -225,7 +239,8 @@ export class StarterReview {
       });
       const projected = this.#projection(user, now);
       const nextDue = projected.mastery.find(({ item, dim }) => item === step.item && dim === step.dim)?.due ?? null;
-      const feedback = { correct, text: step.text, reading: step.reading, meaning: step.meaning, nextDue };
+      const feedback = { correct, text: step.text, reading: step.reading, meaning: step.meaning, nextDue,
+        ...(step.alternateReadings?.length ? { alternateReadings: step.alternateReadings } : {}) };
       session.cursor++;
       session.feedback = { questionId, value: feedback };
       this.#database.prepare("UPDATE starter_review_sessions SET cursor = ?, feedback_json = ? WHERE user_id = ?")

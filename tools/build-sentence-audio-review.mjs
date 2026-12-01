@@ -13,7 +13,7 @@ const readingPattern = /^[ぁ-ゖー][ぁ-ゖー、。！？!?・…\s]*$/u;
 const sensitivityPattern = /[0-9０-９〇零一二三四五六七八九十百千万億]|図書館|今日|今朝|何時|毎年|毎月/u;
 
 /** @typedef {{id: string, text: string, reading: string, spoken?: string, zh: string}} Example */
-/** @typedef {Example & { spoken: string, audio: string, number: string, sensitive: boolean }} Plan */
+/** @typedef {Example & { spoken: string, readingNeedsReview: boolean, audio: string, number: string, sensitive: boolean }} Plan */
 
 /** @param {string} reading */
 export function synthesisRequest(reading) {
@@ -39,6 +39,7 @@ export function audioPlans(examples) {
     seen.add(id);
     const version = createHash("sha256").update(JSON.stringify(synthesisRequest(row.reading))).digest("hex");
     return { id, text: row.text, reading: row.reading, spoken: row.spoken ?? row.reading, zh: row.zh, number,
+      readingNeedsReview: row.spoken === undefined && /[はへを]/u.test(row.reading),
       audio: `audio/${version}.mp3`, sensitive: sensitivityPattern.test(row.text) };
   });
 }
@@ -89,7 +90,7 @@ export function checkTranscript(plan, transcript, source = "asr") {
   const recognized = transcript && normalizeTranscript(transcript);
   const kana = /^[ぁ-ゖー]+$/u.test(recognized ?? "");
   const status = transcript === null ? "unavailable" : !recognized || recognized === "不明" ? "empty" :
-    kana && normalizeTranscript(plan.spoken) === recognized ? "matches" :
+    kana && !plan.readingNeedsReview && normalizeTranscript(plan.spoken) === recognized ? "matches" :
     (source === "phonetic" && !kana) || [plan.text, plan.reading].some((reference) => normalizeTranscript(reference) === recognized) ?
       "unverifiable" : "differs";
   return { priority: plan.sensitive || status !== "matches", status };

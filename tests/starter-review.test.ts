@@ -118,3 +118,33 @@ test("产出以中文提示，接受日文写法和读音，听辨与产出分�
     "dim" in event.evidence && !event.attemptId.startsWith("prior:") ? [event.evidence.dim] : []);
   assert.deepEqual(newDimensions, ["产出", "产出", "产出", "产出"]);
 });
+
+test("看汉字写读音时接受同义的假名和罗马字变体，异义条目给出语义提示", (t) => {
+  const word = catalog.knowledgePoints.find((item) => item.type === "word");
+  assert.ok(word?.type === "word");
+  const custom = {
+    ...catalog, knowledgePoints: [...catalog.knowledgePoints,
+      { ...word, id: "word.monthly", form: "毎月", reading: "まいつき", alternate_readings: ["まいげつ"], sense: "每月" },
+      { ...word, id: "word.duration", form: "一月", reading: "ひとつき", sense: "一个月" },
+      { ...word, id: "word.january", form: "一月", reading: "いちがつ", sense: "一月份" },
+    ],
+    starterLessons: catalog.starterLessons.map((lesson) => ({ ...lesson, targets: ["word.monthly", "word.duration"] })),
+  };
+  for (const input of ["まいつき", "まいげつ", "maigetsu"]) {
+    const database = openDatabase(":memory:");
+    t.after(() => database.close());
+    complete(database);
+    priorAttempt(database, "word.monthly", "读音", new Date("2026-11-23T00:00:00.000Z"));
+    priorAttempt(database, "word.duration", "读音", new Date("2026-11-27T00:00:00.000Z"));
+    const service = new StarterReview(database, custom, () => time);
+    const first = service.start(user, 2).session?.question;
+    assert.ok(first?.kind === "read" && first.prompt === "毎月");
+    const graded = service.answer(user, 2, first.id, input, null);
+    assert.equal(graded.feedback?.correct, true);
+    assert.deepEqual(graded.feedback?.alternateReadings, ["まいげつ"]);
+    const second = graded.state.session?.question;
+    assert.ok(second?.kind === "read" && second.prompt === "一月");
+    assert.equal(second.hint, "一个月");
+    assert.equal(service.answer(user, 2, second.id, "いちがつ", null).feedback?.correct, false);
+  }
+});

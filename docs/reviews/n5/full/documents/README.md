@@ -18,7 +18,7 @@
 | [N5 汉字读音第 04 册](kanji-04.md) | 100 |
 | [N5 汉字读音第 05 册](kanji-05.md) | 100 |
 | [N5 汉字读音第 06 册](kanji-06.md) | 39 |
-| [N5 概念与理解题](concepts.md) | 17 |
+| [N5 概念与理解题](concepts.md) | 18 |
 | [N5 起步课续编](curriculum.md) | 31 |
 | [N5 综合听读与产出](materials.md) | 12 |
 | [N5 数量、日期与时间](quantities-dates.md) | 18 |

@@ -185,5 +185,48 @@
     "examples": [{"id": "s.n5.c.katakana-01", "text": "コートを着ます。", "reading": "こーとをきます。", "spoken": "こーとおきます。", "zh": "穿上外套。"}, {"id": "s.n5.c.katakana-02", "text": "カップに水を入れます。", "reading": "かっぷにみずをいれます。", "spoken": "かっぷにみずおいれます。", "zh": "往杯子里倒水。"}, {"id": "s.n5.c.katakana-03", "text": "パーティーに行きます。", "reading": "ぱーてぃーにいきます。", "zh": "去参加派对。"}],
     "checks": [{"prompt": "「コート」里的「ー」表示什么？", "accepted": ["把前面的元音延长一拍", "长音", "延长前面的元音"]}, {"prompt": "「パーティー」中，小「ィ」和它前面的片假名组成了什么？", "accepted": ["ティ"]}],
     "sources": ["https://www.irodori.jpf.go.jp/assets/data/Kana_all.pdf"]
+  },
+  {
+    "id": "c.丁寧体と普通体",
+    "title": "同一句话的礼貌体和普通体",
+    "kind": "system",
+    "body": "起步课先用「です・ます」表达，在和不熟悉的人说话时容易直接使用。词典常写普通形「行く」；「行きます」是同一个动词的礼貌形式。普通体在亲近的人之间、日记或句子内部都常见。看对话发生的场景，再决定用哪一种语体。",
+    "covers": [
+      "g.ます.1",
+      "grammar:da",
+      "grammar:ta"
+    ],
+    "trigger": {
+      "type": "after_examples",
+      "min": 2,
+      "stage": "starter"
+    },
+    "examples": [
+      {
+        "id": "s.n5.c.style-01",
+        "text": "明日、学校に行きます。",
+        "reading": "あした、がっこうにいきます。",
+        "zh": "明天去学校（礼貌体）。"
+      },
+      {
+        "id": "s.n5.c.style-02",
+        "text": "明日、学校に行く。",
+        "reading": "あした、がっこうにいく。",
+        "zh": "明天去学校（普通体）。"
+      }
+    ],
+    "checks": [
+      {
+        "prompt": "「行く」和「行きます」在这两句里分别是什么语体？",
+        "accepted": [
+          "普通体／礼貌体",
+          "普通体/礼貌体",
+          "普通体、礼貌体"
+        ]
+      }
+    ],
+    "sources": [
+      "https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson24/step1/explanation/089.html"
+    ]
   }
 ]

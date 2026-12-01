@@ -113,7 +113,7 @@ export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progres
 
 export type DialogueLine = { reading: string; zh: string; audio: string };
 export type SentenceResult = DialogueLine & { text: string };
-export type StarterWord = { reading: string; meaning: string; audio?: string };
+export type StarterWord = { reading: string; meaning: string; audio?: string; alternateReadings?: string[] };
 export type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
 export type StarterPattern = { pattern: string; meaning: string };
 export type LessonInfo = { id: string; title: string; number: number };
@@ -148,7 +148,7 @@ export type StarterStudyAction =
 
 export type StarterReviewQuestion =
   | { id: string; kind: "listen"; audio: string; options: { id: string; label: string }[] }
-  | { id: string; kind: "produce" | "read"; prompt: string };
+  | { id: string; kind: "produce" | "read"; prompt: string; hint?: string };
 
 export type StarterReviewState = {
   due: number;
@@ -160,6 +160,7 @@ export type StarterReviewFeedback = {
   correct: boolean;
   text: string;
   reading: string;
+  alternateReadings?: string[];
   meaning: string;
   nextDue: string | null;
 };

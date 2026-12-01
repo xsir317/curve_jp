@@ -1,6 +1,6 @@
 [
   {"id":"kr.一.いち","form":"一","reading":"いち","kind":"on","examples":[{"form":"もう一度","reading":"もういちど"},{"form":"一","reading":"いち"},{"form":"一日","reading":"いちにち"},{"form":"一月","reading":"いちがつ"}]},
-  {"id":"kr.一.いっ","form":"一","reading":"いっ","kind":"contextual","examples":[{"form":"一緒","reading":"いっしょ"}],"note":"在所列词中核对这段读音。单字读法和复用条件随词一起复核。"},
+  {"id":"kr.一.いっ","form":"一","reading":"いっ","kind":"contextual","examples":[{"form":"一緒","reading":"いっしょ"},{"form":"一杯","reading":"いっぱい"}],"note":"在所列词中核对这段读音。单字读法和复用条件随词一起复核。"},
   {"id":"kr.一.ひと","form":"一","reading":"ひと","kind":"kun","examples":[{"form":"一つ","reading":"ひとつ"},{"form":"一月","reading":"ひとつき"}]},
   {"id":"kr.一人.ひとり","form":"一人","reading":"ひとり","kind":"whole-word","examples":[{"form":"一人","reading":"ひとり"}],"note":"将给出的字或部分一起读。沿用完整词条的练习。"},
   {"id":"kr.一日.ついたち","form":"一日","reading":"ついたち","kind":"whole-word","examples":[{"form":"一日","reading":"ついたち"}],"note":"将给出的字或部分一起读。沿用完整词条的练习。"},

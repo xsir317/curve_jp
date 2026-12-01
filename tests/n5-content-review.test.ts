@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inventoryMissing, isKanaReading, reviewRow, renderReviewTable, readReviewDecisions, approvedAudio } from "../tools/build-n5-content-review.mjs";
+import { inventoryMissing, isKanaReading, reviewRow, renderReviewTable, readReviewDecisions, approvedAudio, missingWordAudio } from "../tools/build-n5-content-review.mjs";
 
 test("N5 scope counts exact source spellings and all listed readings", () => {
   const catalog = [{ form: "一月", readings: ["ひとつき", "いちがつ"] }, { form: "パン", readings: ["パン"] }];
@@ -36,4 +36,12 @@ test("audio planning waits for the reviewed version and deduplicates reused sent
   assert.throws(() => approvedAudio([first, second], decisions), /g.01/);
   decisions.set("g.01", { version: second.version, status: "通过", note: "" });
   assert.deepEqual(approvedAudio([first, second], decisions), [example]);
+});
+
+test("词汇配音清单包含缺少录音的同义读法，已有录音按读法复用", () => {
+  const word = { id: "w.昨夜.1", form: "昨夜", meaning: "昨晚", reading: "ゆうべ", audio: "old.mp3", variants: [
+    { reading: "さくや" }, { reading: "ゆうべ", audio: "old.mp3" },
+  ] };
+  assert.deepEqual(missingWordAudio(word).map(({ reading }) => reading), ["さくや。"]);
+  assert.equal(missingWordAudio({ ...word, audio: undefined }).length, 1);
 });
