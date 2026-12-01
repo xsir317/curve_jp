@@ -39,6 +39,13 @@ test("词汇音频按词形和读音索引，多义词保留各自的知识点�
   }
   assert.deepEqual(vocabulary.find(({ form, reading }) => form === "聞く" && reading === "きく")?.items,
     ["w.聞く.1", "w.聞く.2"]);
+
+  const aunt = vocabulary.find(({ form, reading }) => form === "伯母さん" && reading === "おばさん");
+  const contrast = loadContent().kanaDiscrimination.find(({ id }) => id === "kd.vowel_length.01")
+    ?.options.find(({ kana }) => kana === "おばさん");
+  assert.ok(aunt?.audio && contrast?.audio);
+  assert.ok(readFileSync(new URL(aunt.audio, contentRoot)).equals(readFileSync(new URL(contrast.audio, contentRoot))),
+    "「伯母さん」应复用已确认的「おばさん」辨音录音");
 });
 
 test("平片假名共用单音，当前与已保存课次的试用地址播放修订版", () => {
