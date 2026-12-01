@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
-import { readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
+import { openDatabase } from "../src/server/database.ts";
+import { appendLearnerMilestone, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { readTodayLearningActivity } from "../src/server/learning-activity.ts";
 import { StarterStudy, StarterStudyError, type StarterStudyState } from "../src/server/starter-study.ts";
 
@@ -24,7 +27,7 @@ function current(state: StarterStudyState) {
 }
 
 test("起步课通过出口测试后开放，先听再读，听写答对后才显示对应汉字", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     const firstLine = audioUrl("/audio/n5/s.starter.01.a.mp3");
     let study = new StarterStudy(database, catalog, () => now);
@@ -118,7 +121,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
 });
 
 test("起步课听写和替换接受正确汉字及有明确读法的汉字假名混写", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     const study = new StarterStudy(database, catalog, () => now);
     const answers = [
@@ -163,7 +166,7 @@ test("起步课听写和替换接受正确汉字及有明确读法的汉字假�
 });
 
 test("汉字与假名对齐有歧义时只认可已知的完整写法和读法", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     const text = "鳥も桃を食べます。";
     const reading = "とりもももをたべます。";
@@ -184,10 +187,17 @@ test("汉字与假名对齐有歧义时只认可已知的完整写法和读法",
   }
 });
 
-test("起步课程的旧作答保留时间戳，升级后可以继续记录用时", () => {
-  const database = new DatabaseSync(":memory:");
+test("起步课程的旧作答保留时间戳，升级后可以继续记录用时", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-starter-migration-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "curve.sqlite");
+  const legacy = new DatabaseSync(path);
+  const insertAnswer = `
+    INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct)
+    VALUES (?, 'starter.01', ?, 'dictation', ?, 0)
+  `;
   try {
-    database.exec(`
+    legacy.exec(`
       CREATE TABLE starter_study_progress (
         user_id TEXT NOT NULL, lesson_id TEXT NOT NULL, stage TEXT NOT NULL, version INTEGER NOT NULL,
         PRIMARY KEY (user_id, lesson_id)
@@ -200,14 +210,14 @@ test("起步课程的旧作答保留时间戳，升级后可以继续记录用�
         FOREIGN KEY (user_id, lesson_id) REFERENCES starter_study_progress(user_id, lesson_id)
       ) STRICT;
     `);
-    database.prepare("INSERT INTO starter_study_progress VALUES (?, 'starter.01', 'dictation', 3)").run(user);
-    const oldInsert = database.prepare(`
-      INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct)
-      VALUES (?, 'starter.01', ?, 'dictation', ?, 0)
-    `);
-    oldInsert.run(user, 2, "2026-12-01T01:19:00.000Z");
+    legacy.prepare("INSERT INTO starter_study_progress VALUES (?, 'starter.01', 'dictation', 3)").run(user);
+    legacy.prepare(insertAnswer).run(user, 2, "2026-12-01T01:19:00.000Z");
+  } finally {
+    legacy.close();
+  }
 
-    new StarterStudy(database, catalog);
+  const database = openDatabase(path);
+  try {
     const reloaded = new StarterStudy(database, catalog, () => now);
     const state = reloaded.view(user, true);
     assert.equal(state.lesson?.version, 3);
@@ -215,7 +225,7 @@ test("起步课程的旧作答保留时间戳，升级后可以继续记录用�
     reloaded.act(user, true, {
       action: "answer", ...current(state), answer: "それはみずですか", responseMs: 3000,
     });
-    oldInsert.run(user, 4, "2026-12-01T01:21:00.000Z");
+    database.prepare(insertAnswer).run(user, 4, "2026-12-01T01:21:00.000Z");
     assert.deepEqual(database.prepare(`
       SELECT submitted_at, response_ms FROM starter_study_answers WHERE user_id = ? ORDER BY version
     `).all(user).map((row) => ({ ...row })), [
@@ -229,7 +239,7 @@ test("起步课程的旧作答保留时间戳，升级后可以继续记录用�
 });
 
 test("重新加载后保留完成记录和学习断点，三节课程只能依次学习", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     let study = new StarterStudy(database, catalog);
     const materials = new Map(catalog.materials.map((material) => [material.id, material]));
@@ -262,4 +272,33 @@ test("重新加载后保留完成记录和学习断点，三节课程只能依�
   } finally {
     database.close();
   }
+});
+
+test("起步课按本人完成事件计数和选择下一课，旧断点只用于续学", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const study = new StarterStudy(database, catalog, () => now);
+  database.exec(`
+    INSERT INTO starter_study_progress (user_id, lesson_id, stage, version)
+    VALUES ('stale', 'starter.01', 'dictation', 2), ('flag-only', 'starter.01', 'complete', 7);
+  `);
+  for (const [userId, targetId] of [
+    ["stale", "starter.01"], ["event-only", "starter.01"], ["event-only", "starter.99"],
+  ]) {
+    appendLearnerMilestone(database, { userId, kind: "starter_completed", targetId, occurredAt: now.toISOString() });
+  }
+
+  for (const userId of ["stale", "event-only"]) {
+    const state = study.view(userId, true);
+    assert.equal(state.completed, 1);
+    assert.equal(state.nextLesson?.id, "starter.02");
+    assert.equal(study.act(userId, true, { action: "start" }).lesson?.id, "starter.02");
+  }
+  const flagOnly = study.view("flag-only", true);
+  assert.equal(flagOnly.completed, 0);
+  assert.equal(flagOnly.nextLesson?.id, "starter.01");
+  const restarted = study.act("flag-only", true, { action: "start" });
+  assert.equal(restarted.lesson?.id, "starter.01");
+  assert.equal(restarted.lesson?.version, 8);
+  assert.equal(restarted.lesson?.step.kind, "listen");
 });

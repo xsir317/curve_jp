@@ -4,7 +4,7 @@ import { POST as report } from "../src/app/api/content-issues/route.ts";
 import { GET as starterState, POST as starter } from "../src/app/api/starter/route.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
-import { getLearningCycle } from "../src/server/learning.ts";
+import { appendLearnerMilestone } from "../src/server/learner-events.ts";
 
 test("起步期报错限定为本人当前步骤，保存服务端内容标识并去重", async () => {
   process.env.CURVE_DB_PATH = ":memory:";
@@ -48,10 +48,12 @@ test("起步期报错限定为本人当前步骤，保存服务端内容标识�
     assert.equal((await starterStatus(session.token)).status, 404);
     assert.equal((await starter(request("starter", { action: "start" }, session.token))).status, 404);
     assert.equal((await report(request("content-issues", issue, session.token))).status, 404);
-    assert.deepEqual(database.prepare(`
-      SELECT name FROM sqlite_master
-      WHERE name IN ('learning_sessions', 'starter_study_progress', 'starter_study_answers', 'content_issue_reports')
-    `).all(), []);
+    assert.deepEqual({ ...database.prepare(`
+      SELECT (SELECT count(*) FROM learning_sessions) AS sessions,
+        (SELECT count(*) FROM starter_study_progress) AS progress,
+        (SELECT count(*) FROM starter_study_answers) AS answers,
+        (SELECT count(*) FROM content_issue_reports) AS reports
+    `).get() }, { sessions: 0, progress: 0, answers: 0, reports: 0 });
   } finally {
     if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
     else process.env.CURVE_CONTENT_SCOPE = previousScope;
@@ -59,13 +61,11 @@ test("起步期报错限定为本人当前步骤，保存服务端内容标识�
 
   assert.equal((await report(request("content-issues", issue, session.token))).status, 409);
 
-  getLearningCycle();
-  const passExit = database.prepare(`
-    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, cursor, step_count, exit_passed)
-    VALUES (?, ?, '2026-12-01', 'exit', '[]', 20, 20, 1)
-  `);
-  passExit.run("reporter-exit", session.userId);
-  passExit.run("another-reporter-exit", another.userId);
+  for (const userId of [session.userId, another.userId]) {
+    appendLearnerMilestone(database, {
+      userId, kind: "exit_passed", targetId: "exit-fixture", occurredAt: new Date().toISOString(),
+    });
+  }
   assert.equal((await report(request("content-issues", issue, session.token))).status, 409);
   assert.equal((await starter(request("starter", { action: "start" }, session.token))).status, 200);
   assert.equal((await report(request("content-issues", issue, another.token))).status, 409);

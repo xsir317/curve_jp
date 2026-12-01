@@ -42,7 +42,7 @@ docker compose exec web npm run invite:create
 
 在 [http://localhost:3000/](http://localhost:3000/) 选择「邀请码注册」，填入邀请码、用户名和密码，再选择学习目的、时间预算和兴趣。之后使用用户名和密码登录。`web` 的端口默认绑定宿主机回环，源码支持热更新。
 
-SQLite 保存在 `curve_data` 卷，`CURVE_DB_PATH` 在应用容器内默认为 `/app-data/curve.sqlite`。账号、引导资料、作答事件和学习断点随卷保留。页面编译使用独立的 `next_build` 卷。Node.js 24 提供原生 SQLite 驱动，Drizzle 已固定到支持该驱动的 RC 版本。部署到 HTTPS 时设置 `CURVE_SECURE_COOKIES=1`。
+SQLite 保存在 `curve_data` 卷，`CURVE_DB_PATH` 在应用容器内默认为 `/app-data/curve.sqlite`。账号、引导资料、作答事件和学习断点随卷保留。页面编译使用独立的 `next_build` 卷。项目使用 Node.js 24 的原生 SQLite 驱动。数据库打开时自动执行[编号迁移](../src/server/db-migrations)。部署到 HTTPS 时设置 `CURVE_SECURE_COOKIES=1`。
 
 ```powershell
 docker compose logs --tail 60 web

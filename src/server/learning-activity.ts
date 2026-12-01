@@ -22,21 +22,6 @@ export function studyDay(now: Date) {
   return dayFormatter.format(now);
 }
 
-export function ensureLearningActivitySchema(database: DatabaseSync) {
-  const columns = database.prepare("PRAGMA table_info(learning_answers)");
-  const hasTimestamp = () => columns.all().some(({ name }) => name === "submitted_at");
-  if (hasTimestamp()) return;
-
-  database.exec("BEGIN IMMEDIATE");
-  try {
-    if (!hasTimestamp()) database.exec("ALTER TABLE learning_answers ADD COLUMN submitted_at TEXT");
-    database.exec("COMMIT");
-  } catch (error) {
-    database.exec("ROLLBACK");
-    throw error;
-  }
-}
-
 function intensity(answers: number): LearningActivityDay["intensity"] {
   if (answers >= 20) return 4;
   if (answers >= 10) return 3;

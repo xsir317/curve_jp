@@ -5,6 +5,7 @@ import { GET, POST } from "../src/app/api/starter/route.ts";
 import type { LearningOverviewResult } from "../src/app/study-types.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
+import { appendLearnerMilestone } from "../src/server/learner-events.ts";
 import type { StarterStudyState } from "../src/server/starter-study.ts";
 
 test("起步期要求完成引导和出口测试，实作题计入本人的学习活动", async () => {
@@ -54,10 +55,9 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
     starter: { eligible: false, completed: 0, total: 3 },
   });
 
-  database.prepare(`
-    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, cursor, step_count, exit_passed)
-    VALUES ('completed-exit-fixture', ?, '2026-12-01', 'exit', '[]', 20, 20, 1)
-  `).run(session.userId);
+  appendLearnerMilestone(database, {
+    userId: session.userId, kind: "exit_passed", targetId: "completed-exit-fixture", occurredAt: new Date().toISOString(),
+  });
   const started = await POST(request(session.token, { action: "start" }));
   assert.equal(started.status, 200);
   let current = await started.json() as StarterStudyState;

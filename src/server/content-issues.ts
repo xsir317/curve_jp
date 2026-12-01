@@ -20,20 +20,6 @@ class ContentIssues {
   constructor(database: DatabaseSync, starter: StarterStudy) {
     this.#database = database;
     this.#starter = starter;
-    database.exec(`
-      CREATE TABLE IF NOT EXISTS content_issue_reports (
-        id INTEGER PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES account_users(id) ON DELETE CASCADE,
-        lesson_id TEXT NOT NULL,
-        lesson_version INTEGER NOT NULL CHECK (lesson_version >= 0),
-        step TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('audio', 'text', 'other')),
-        target_ids_json TEXT NOT NULL,
-        note TEXT NOT NULL CHECK (length(note) <= 200),
-        reported_at TEXT NOT NULL,
-        UNIQUE (user_id, lesson_id, lesson_version, kind)
-      ) STRICT;
-    `);
   }
 
   recordStarter(user: string, input: ContentIssue) {

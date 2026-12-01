@@ -43,6 +43,27 @@ test("用户名冲突会回滚邀请码的兑换", (t) => {
   assert.notEqual(prior.userId, second.userId);
 });
 
+test("会话未写入时注册失败，账号和邀请码兑换一并回滚", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const accounts = new Accounts(database);
+  const inviteCode = accounts.createInvite();
+  database.exec(`
+    CREATE TRIGGER ignore_session_insert BEFORE INSERT ON account_sessions
+    BEGIN
+      SELECT RAISE(IGNORE);
+    END;
+  `);
+
+  assert.throws(() => accounts.register({ ...credentials, inviteCode }));
+  assert.equal(database.prepare("SELECT count(*) AS total FROM account_users").get()?.total, 0);
+  assert.equal(database.prepare("SELECT redeemed_by FROM account_invites").get()?.redeemed_by, null);
+
+  database.exec("DROP TRIGGER ignore_session_insert");
+  const registration = accounts.register({ ...credentials, inviteCode });
+  assert.equal(accounts.getSession(registration.token)?.userId, registration.userId);
+});
+
 test("会话独立且可注销，到期的令牌不能使用", (t) => {
   const database = openDatabase(":memory:");
   t.after(() => database.close());

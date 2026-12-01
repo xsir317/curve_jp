@@ -1,19 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DatabaseSync } from "node:sqlite";
+import { openDatabase } from "../src/server/database.ts";
 import { catchUpLearnerEvents } from "../src/server/learner-events.ts";
-import { ensureLearningActivitySchema, readLearningActivity, readTodayLearningActivity } from "../src/server/learning-activity.ts";
+import { readLearningActivity, readTodayLearningActivity } from "../src/server/learning-activity.ts";
 
 function legacyStudyDatabase() {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   database.exec(`
-    CREATE TABLE learning_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL);
-    CREATE TABLE learning_answers (
-      seq INTEGER PRIMARY KEY, user_id TEXT NOT NULL, session_id TEXT NOT NULL, question_id TEXT NOT NULL,
-      evidence_json TEXT, feedback_json TEXT, response_ms INTEGER NOT NULL,
-      review_due INTEGER NOT NULL DEFAULT 0, UNIQUE (user_id, question_id)
-    );
-    INSERT INTO learning_sessions VALUES ('lesson', 'learner', '2026-11-30'), ('other', 'other', '2026-12-02');
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count)
+      VALUES ('lesson', 'learner', '2026-11-30', 'daily', '[]', 0), ('other', 'other', '2026-12-02', 'daily', '[]', 0);
   `);
   return database;
 }
@@ -31,8 +26,6 @@ test("旧数据库可重复升级，早期作答保留，证据时间优先于�
         ('learner', 'lesson', 'word', NULL, '{"correct":true}', 600),
         ('learner', 'lesson', 'read', ?, '{"correct":false}', 600)
     `).run(practice("learner", "k.あ", "2026-11-30T16:00:00Z"));
-    ensureLearningActivitySchema(database);
-    ensureLearningActivitySchema(database);
     catchUpLearnerEvents(database);
     database.prepare(`
       INSERT INTO learning_answers (user_id, session_id, question_id, feedback_json, response_ms, review_due)
@@ -57,7 +50,6 @@ test("旧数据库可重复升级，早期作答保留，证据时间优先于�
 test("续学按北京时间归档，新练去重，同题重试只记作答，他人及未来作答不计", () => {
   const database = legacyStudyDatabase();
   try {
-    ensureLearningActivitySchema(database);
     const log = database.prepare(`
       INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, feedback_json, response_ms,
         review_due, submitted_at) VALUES (?, ?, ?, ?, '{"correct":false}', 600, ?, ?)

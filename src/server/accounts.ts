@@ -1,39 +1,9 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { and, eq, gt } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-sqlite";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { LearnerProfileSchema, type LearnerProfile } from "../domain/learner.ts";
 
-const users = sqliteTable("account_users", {
-  id: text("id").primaryKey(),
-  username: text("username").notNull(),
-  usernameKey: text("username_key").notNull().unique(),
-  passwordSalt: text("password_salt").notNull(),
-  passwordHash: text("password_hash").notNull(),
-});
-
-const invites = sqliteTable("account_invites", {
-  codeHash: text("code_hash").primaryKey(),
-  redeemedBy: text("redeemed_by").references(() => users.id),
-});
-
-const sessions = sqliteTable("account_sessions", {
-  tokenHash: text("token_hash").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id),
-  expiresAt: integer("expires_at").notNull(),
-});
-
 export type AccountProfile = Omit<LearnerProfile, "user"> & { minutes: number; showLearningActivity: boolean };
-
-const profiles = sqliteTable("account_profiles", {
-  userId: text("user_id").primaryKey().references(() => users.id),
-  goals: text("goals", { mode: "json" }).$type<AccountProfile["goals"]>().notNull(),
-  minutes: integer("minutes").notNull(),
-  domains: text("domains", { mode: "json" }).$type<AccountProfile["domains"]>().notNull(),
-  showLearningActivity: integer("show_learning_activity", { mode: "boolean" }).notNull().default(false),
-});
 
 const profileSchema = LearnerProfileSchema.extend({
   minutes: z.number().int().min(1).max(1440),
@@ -74,6 +44,12 @@ interface ProfileInput {
   showLearningActivity?: boolean;
 }
 
+type LoginRow = { id: string; password_salt: string; password_hash: string };
+type SessionRow = { user_id: string; username: string; expires_at: number } & (
+  | { goals: null; minutes: null; domains: null; show_learning_activity: null }
+  | { goals: string; minutes: number; domains: string; show_learning_activity: number }
+);
+
 type AccountErrorCode = "invalid_input" | "invalid_invite" | "username_taken" | "invalid_credentials";
 
 export class AccountError extends Error {
@@ -110,11 +86,11 @@ function sessionTokenIsValid(token: string | null | undefined): token is string 
 }
 
 export class Accounts {
-  private readonly db: ReturnType<typeof drizzle>;
+  private readonly db: DatabaseSync;
   private readonly clock: () => Date;
 
   constructor(database: DatabaseSync, clock: () => Date = () => new Date()) {
-    this.db = drizzle({ client: database });
+    this.db = database;
     this.clock = clock;
   }
 
@@ -124,9 +100,10 @@ export class Accounts {
       throw new AccountError("invalid_input", "邀请码必须由 8 至 128 个字母、数字、短横线或下划线组成");
     }
 
-    const codeHash = hashOpaqueSecret(normalizedCode);
-    const created = this.db.insert(invites).values({ codeHash }).onConflictDoNothing().returning().get();
-    if (!created) throw new AccountError("invalid_invite", "该邀请码已存在");
+    const { changes } = this.db.prepare(`
+      INSERT INTO account_invites (code_hash) VALUES (?) ON CONFLICT(code_hash) DO NOTHING
+    `).run(hashOpaqueSecret(normalizedCode));
+    if (!changes) throw new AccountError("invalid_invite", "该邀请码已存在");
     return normalizedCode;
   }
 
@@ -143,22 +120,30 @@ export class Accounts {
     const userId = randomUUID();
     const passwordSalt = randomBytes(16).toString("hex");
     const passwordHash = scryptSync(password, passwordSalt, passwordKeyLength).toString("hex");
-    return this.db.transaction((transaction) => {
-      const invite = transaction.select().from(invites).where(eq(invites.codeHash, codeHash)).get();
-      if (!invite || invite.redeemedBy) throw new AccountError("invalid_invite", "邀请码无效或已被使用");
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const invite = this.db.prepare(`
+        SELECT 1 FROM account_invites WHERE code_hash = ? AND redeemed_by IS NULL
+      `).get(codeHash);
+      if (!invite) throw new AccountError("invalid_invite", "邀请码无效或已被使用");
 
-      const user = transaction.insert(users).values({
-        id: userId,
-        username: name.displayName,
-        usernameKey: name.key,
-        passwordSalt,
-        passwordHash,
-      }).onConflictDoNothing({ target: users.usernameKey }).returning({ id: users.id }).get();
-      if (!user) throw new AccountError("username_taken", "用户名已被使用");
+      const user = this.db.prepare(`
+        INSERT INTO account_users (id, username, username_key, password_salt, password_hash) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(username_key) DO NOTHING
+      `).run(userId, name.displayName, name.key, passwordSalt, passwordHash);
+      if (!user.changes) throw new AccountError("username_taken", "用户名已被使用");
 
-      transaction.update(invites).set({ redeemedBy: userId }).where(eq(invites.codeHash, codeHash)).run();
-      return this.issueSession(userId, transaction);
-    }, { behavior: "immediate" });
+      const redemption = this.db.prepare("UPDATE account_invites SET redeemed_by = ? WHERE code_hash = ?")
+        .run(userId, codeHash);
+      if (!redemption.changes) throw new AccountError("invalid_invite", "邀请码无效或已被使用");
+
+      const session = this.issueSession(userId);
+      this.db.exec("COMMIT");
+      return session;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   login({ username, password }: Credentials): IssuedSession {
@@ -167,9 +152,10 @@ export class Accounts {
       throw new AccountError("invalid_credentials", "用户名或密码不正确");
     }
 
-    const user = this.db.select().from(users).where(eq(users.usernameKey, name.key)).get();
-    const expected = user ? Buffer.from(user.passwordHash, "hex") : dummyKey;
-    const actual = scryptSync(password, user?.passwordSalt ?? dummySalt, passwordKeyLength);
+    const user = this.db.prepare("SELECT id, password_salt, password_hash FROM account_users WHERE username_key = ?")
+      .get(name.key) as LoginRow | undefined;
+    const expected = user ? Buffer.from(user.password_hash, "hex") : dummyKey;
+    const actual = scryptSync(password, user?.password_salt ?? dummySalt, passwordKeyLength);
     if (!timingSafeEqual(expected, actual) || !user) {
       throw new AccountError("invalid_credentials", "用户名或密码不正确");
     }
@@ -180,29 +166,27 @@ export class Accounts {
   getSession(token?: string | null): AccountSession | null {
     if (!sessionTokenIsValid(token)) return null;
 
-    const row = this.db.select({
-      userId: sessions.userId,
-      expiresAt: sessions.expiresAt,
-      username: users.username,
-      profile: {
-        goals: profiles.goals,
-        minutes: profiles.minutes,
-        domains: profiles.domains,
-        showLearningActivity: profiles.showLearningActivity,
-      },
-    }).from(sessions)
-      .innerJoin(users, eq(sessions.userId, users.id))
-      .leftJoin(profiles, eq(profiles.userId, users.id))
-      .where(and(eq(sessions.tokenHash, hashOpaqueSecret(token)), gt(sessions.expiresAt, this.clock().getTime())))
-      .get();
+    const row = this.db.prepare(`
+      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity
+      FROM account_sessions AS s
+      JOIN account_users AS u ON u.id = s.user_id
+      LEFT JOIN account_profiles AS p ON p.user_id = u.id
+      WHERE s.token_hash = ? AND s.expires_at > ?
+    `).get(hashOpaqueSecret(token), this.clock().getTime()) as SessionRow | undefined;
     if (!row) return null;
 
-    return { ...row, expiresAt: new Date(row.expiresAt) };
+    const profile: AccountProfile | null = row.goals === null ? null : {
+      goals: JSON.parse(row.goals),
+      minutes: row.minutes,
+      domains: JSON.parse(row.domains),
+      showLearningActivity: row.show_learning_activity === 1,
+    };
+    return { userId: row.user_id, username: row.username, expiresAt: new Date(row.expires_at), profile };
   }
 
   logout(token?: string | null): void {
     if (!sessionTokenIsValid(token)) return;
-    this.db.delete(sessions).where(eq(sessions.tokenHash, hashOpaqueSecret(token))).run();
+    this.db.prepare("DELETE FROM account_sessions WHERE token_hash = ?").run(hashOpaqueSecret(token));
   }
 
   saveProfile(userId: string, profile: ProfileInput): void {
@@ -211,20 +195,25 @@ export class Accounts {
       throw new AccountError("invalid_input", "请检查学习目的、每日学习时间和兴趣领域");
     }
 
-    const { user, ...settings } = parsed.data;
-    this.db.insert(profiles).values({ userId: user, ...settings })
-      .onConflictDoUpdate({ target: profiles.userId, set: settings })
-      .run();
+    const { user, goals, minutes, domains, showLearningActivity } = parsed.data;
+    const activity = showLearningActivity === undefined ? null : Number(showLearningActivity);
+    this.db.prepare(`
+      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity)
+      VALUES (?, ?, ?, ?, COALESCE(?, 0))
+      ON CONFLICT(user_id) DO UPDATE SET
+        goals = excluded.goals,
+        minutes = excluded.minutes,
+        domains = excluded.domains,
+        show_learning_activity = COALESCE(?, account_profiles.show_learning_activity)
+    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, activity);
   }
 
-  private issueSession(userId: string, database: Pick<ReturnType<typeof drizzle>, "insert"> = this.db): IssuedSession {
+  private issueSession(userId: string): IssuedSession {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(this.clock().getTime() + sessionLifetimeMs);
-    database.insert(sessions).values({
-      userId,
-      tokenHash: hashOpaqueSecret(token),
-      expiresAt: expiresAt.getTime(),
-    }).run();
+    const session = this.db.prepare("INSERT INTO account_sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
+      .run(userId, hashOpaqueSecret(token), expiresAt.getTime());
+    if (!session.changes) throw new Error("无法写入登录会话。");
     return { userId, token, expiresAt };
   }
 }

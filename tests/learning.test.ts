@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DatabaseSync } from "node:sqlite";
 import { toRomaji } from "wanakana";
 import { loadContent } from "../src/content/load.ts";
-import { catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
+import { openDatabase } from "../src/server/database.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { LearningCycle } from "../src/server/learning.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
 
 test("每日活动记录实际作答日期，进度区分初练和掌握", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     let now = new Date("2026-11-30T15:59:59.000Z");
     const learner = new LearningCycle(database, loadContent(), () => now);
@@ -45,7 +45,7 @@ test("每日活动记录实际作答日期，进度区分初练和掌握", () =>
 });
 
 test("平假名课可继续，答案只由服务器判定，下一次到期可以复习", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     const catalog = loadContent();
     let now = new Date("2026-11-30T01:00:00.000Z");
@@ -120,7 +120,7 @@ for (const { name, forms, includeContrast, expectedWord } of [
   { name: "没有可用的辨音时照常安排拼读", forms: ["そこ"], includeContrast: false, expectedWord: "そこ" },
 ]) {
   test(`平假名日课${name}`, () => {
-    const database = new DatabaseSync(":memory:");
+    const database = openDatabase(":memory:");
     try {
       const catalog = loadContent();
       const learner = new LearningCycle(database, {
@@ -149,7 +149,7 @@ for (const { name, forms, includeContrast, expectedWord } of [
 }
 
 test("首次练习促音时先单独讲解，再用同一组词听辨，答对后记录完成", (context) => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   context.after(() => database.close());
   let now = new Date("2026-12-01T01:00:00Z");
   const catalog = loadContent();
@@ -221,7 +221,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
     { kana: "は", isolated: "ha", particle: "wa", exampleId: "s.n5.w.001", exampleReading: "watashi wa gakusei desu" },
     { kana: "へ", isolated: "he", particle: "e", exampleId: "s.n5.w.005", exampleReading: "tomodachi to gakkou e ikimasu" },
   ]) {
-    const database = new DatabaseSync(":memory:");
+    const database = openDatabase(":memory:");
     try {
       const audio = `audio/n5/${exampleId}.mp3`;
       const singleKanaCatalog = {
@@ -285,7 +285,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
 });
 
 test("平假名课保存首发版本可播放的路径，发布范围可以切回已发布内容", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
     process.env.CURVE_CONTENT_SCOPE = "trial";
@@ -325,7 +325,7 @@ test("平假名课保存首发版本可播放的路径，发布范围可以切�
 });
 
 test("修订单音使用旧镜像已具备的课次地址，试用续学仍播放新版", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
     const catalog = loadContent();
@@ -361,7 +361,7 @@ test("修订单音使用旧镜像已具备的课次地址，试用续学仍播�
 });
 
 test("首发课次在试用续学中统一播放当前的单音和辨音录音", (context) => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   context.after(() => database.close());
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   context.after(() => {
@@ -409,7 +409,7 @@ test("首发课次在试用续学中统一播放当前的单音和辨音录音",
 });
 
 test("日课结束后，同一天到期的 FSRS 卡片也能复习", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     let now = new Date("2026-11-30T01:00:00.000Z");
     const learner = new LearningCycle(database, loadContent(), () => now);
@@ -437,7 +437,7 @@ test("日课结束后，同一天到期的 FSRS 卡片也能复习", () => {
 });
 
 test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题通过，用时只记录", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
     const now = new Date("2026-11-30T01:00:00.000Z");
     const catalog = loadContent();
@@ -512,7 +512,7 @@ test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题�
 });
 
 test("历史出口测试按已保存的通过结果显示", (context) => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   context.after(() => database.close());
   const now = new Date("2026-12-01T01:00:00Z");
   const learner = new LearningCycle(database, loadContent(), () => now);
@@ -527,7 +527,44 @@ test("历史出口测试按已保存的通过结果显示", (context) => {
   for (let index = 0; index < 20; index += 1) {
     insert.run(`question-${index}`, JSON.stringify({ correct: index < 18 }));
   }
+  catchUpLearnerEvents(database);
   const state = learner.view("old-learner", 5);
   assert.deepEqual(state.exitResult, { total: 20, correct: 18, averageMs: 4_000, passed: false });
   assert.equal(state.progress.exitPassed, false);
+});
+
+test("出口解锁、成绩和通过结果以本人对应场次的事件为准", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const now = new Date("2026-12-01T01:00:00Z");
+  const occurredAt = now.toISOString();
+  const learner = new LearningCycle(database, loadContent(), () => now);
+  database.exec(`
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, cursor, step_count, exit_passed)
+    VALUES ('current-exit', 'learner', '2026-12-01', 'exit', '[]', 20, 20, 0),
+           ('flag-only', 'other', '2026-12-01', 'exit', '[]', 20, 20, 1);
+    INSERT INTO learning_answers (user_id, session_id, question_id, feedback_json, response_ms)
+    VALUES ('learner', 'current-exit', 'legacy-answer', '{"correct":false}', 1);
+  `);
+  appendLearnerMilestone(database, { userId: "learner", kind: "exit_passed", targetId: "current-exit", occurredAt });
+  appendLearnerMilestone(database, { userId: "event-only", kind: "exit_passed", targetId: "missing-exit", occurredAt });
+  for (const [index, userId, sessionId, questionKind, correct, responseMs] of [
+    [0, "learner", "current-exit", "exit", true, 3000],
+    [1, "learner", "current-exit", "exit", false, 4000],
+    [2, "learner", "current-exit", "read", true, 100],
+    [3, "learner", "previous-exit", "exit", true, 100],
+    [4, "other", "current-exit", "exit", true, 100],
+  ] as const) {
+    appendLearnerAttempt(database, {
+      userId, source: "kana", attemptId: `event-${index}`, occurredAt, correct, responseMs,
+      kana: { sessionId, questionKind },
+    });
+  }
+
+  assert.deepEqual(learner.view("learner", 5).exitResult, { total: 2, correct: 1, averageMs: 3500, passed: true });
+  assert.equal(learner.hasPassedExit("event-only"), true);
+  assert.equal(learner.view("event-only", 5).progress.exitPassed, true);
+  assert.doesNotThrow(() => learner.start("event-only", 5, "exit"));
+  assert.equal(learner.hasPassedExit("other"), false);
+  assert.deepEqual(learner.view("other", 5).exitResult, { total: 0, correct: 0, averageMs: 0, passed: false });
 });

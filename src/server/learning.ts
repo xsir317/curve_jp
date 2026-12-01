@@ -7,8 +7,8 @@ import type { LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
 import { isKanaMastered, replayKanaEvents } from "./kana-study.ts";
-import { appendLearnerAttempt, appendLearnerMilestone, ensureLearnerEventLog, readLearnerEvidence } from "./learner-events.ts";
-import { ensureLearningActivitySchema, readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
+import { readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
 import { buildN5Progress } from "./n5-progress.ts";
 
 type Mode = "daily" | "exit";
@@ -34,24 +34,6 @@ export class LearningCycle {
     this.#catalog = catalog;
     this.#clock = clock;
     this.#kanaLesson = new KanaLesson(catalog);
-    this.#database.exec(`
-      CREATE TABLE IF NOT EXISTS learning_sessions (
-        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL,
-        mode TEXT NOT NULL CHECK (mode IN ('daily', 'exit')),
-        steps_json TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0,
-        step_count INTEGER NOT NULL, exit_passed INTEGER NOT NULL DEFAULT 0
-      );
-      DROP INDEX IF EXISTS learning_one_daily_session;
-      CREATE INDEX IF NOT EXISTS learning_user_sessions ON learning_sessions(user_id, day);
-      CREATE TABLE IF NOT EXISTS learning_answers (
-        seq INTEGER PRIMARY KEY, user_id TEXT NOT NULL,
-        session_id TEXT NOT NULL REFERENCES learning_sessions(id), question_id TEXT NOT NULL,
-        evidence_json TEXT, feedback_json TEXT, response_ms INTEGER NOT NULL,
-        review_due INTEGER NOT NULL DEFAULT 0, submitted_at TEXT, UNIQUE (user_id, question_id)
-      );
-    `);
-    ensureLearningActivitySchema(this.#database);
-    ensureLearnerEventLog(this.#database);
   }
 
   #runTransaction<T>(operation: () => T): T {
@@ -91,9 +73,7 @@ export class LearningCycle {
   }
 
   hasPassedExit(user: string) {
-    return Boolean(this.#database.prepare(
-      "SELECT 1 FROM learning_sessions WHERE user_id = ? AND exit_passed = 1 LIMIT 1",
-    ).get(user));
+    return readLearnerMilestoneTargets(this.#database, user, "exit_passed").size > 0;
   }
 
   #kanaPhase(user: string, now: Date, events: LearnerEvent[]) {
@@ -133,16 +113,6 @@ export class LearningCycle {
     };
   }
 
-  #exitSummary(sessionId: string) {
-    const answers = this.#database.prepare(
-      "SELECT feedback_json, response_ms FROM learning_answers WHERE session_id = ? ORDER BY seq",
-    ).all(sessionId) as { feedback_json: string; response_ms: number }[];
-    const total = answers.length;
-    const correct = answers.filter(({ feedback_json }) => JSON.parse(feedback_json).correct).length;
-    const duration = answers.reduce((sum, { response_ms }) => sum + response_ms, 0);
-    return { total, correct, averageMs: total ? Math.round(duration / total) : 0 };
-  }
-
   view(user: string, minutes: number) {
     const now = this.#clock();
     const day = studyDay(now);
@@ -155,12 +125,15 @@ export class LearningCycle {
       SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
     `).get(user, day));
     const latestExit = this.#database.prepare(`
-      SELECT id, exit_passed FROM learning_sessions
+      SELECT id FROM learning_sessions
       WHERE user_id = ? AND mode = 'exit' AND cursor >= step_count ORDER BY rowid DESC LIMIT 1
-    `).get(user) as { id: string; exit_passed: number } | undefined;
+    `).get(user) as { id: string } | undefined;
     return {
       day, dailyCompleted,
-      exitResult: latestExit ? { ...this.#exitSummary(latestExit.id), passed: latestExit.exit_passed === 1 } : null,
+      exitResult: latestExit ? {
+        ...readKanaExitSummary(this.#database, user, latestExit.id),
+        passed: readLearnerMilestoneTargets(this.#database, user, "exit_passed").has(latestExit.id),
+      } : null,
       starterEnabled: trialContentEnabled(),
       due: mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
       newItems: dailyCompleted ? 0 : session?.day === day && session.mode === "daily"
@@ -187,8 +160,8 @@ export class LearningCycle {
       let steps: KanaStep[];
       if (mode === "exit") {
         const { progress } = this.#progress(user, now, this.#events(user));
-        if (!progress.levelReady) throw new StudyError("两种平假名练习都完成后可开始出口测试。");
         if (progress.exitPassed) return this.view(user, minutes);
+        if (!progress.levelReady) throw new StudyError("两种平假名练习都完成后可开始出口测试。");
         const exitSteps = this.#kanaLesson.exitSteps();
         if (!exitSteps) throw new StudyError("出口测试的词语暂不足 20 个。");
         steps = exitSteps;
@@ -238,7 +211,8 @@ export class LearningCycle {
         session.steps.push({ ...step, id: randomUUID(), retry: true });
       }
       const cursor = session.cursor + 1;
-      const exit = session.mode === "exit" && cursor === session.steps.length ? this.#exitSummary(session.id) : undefined;
+      const exit = session.mode === "exit" && cursor === session.steps.length
+        ? readKanaExitSummary(this.#database, user, session.id) : undefined;
       const passed = didPassKanaExit(exit);
       this.#database.prepare(`
         UPDATE learning_sessions SET cursor = ?, steps_json = ?, step_count = ?, exit_passed = ? WHERE id = ?

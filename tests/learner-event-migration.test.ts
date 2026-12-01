@@ -6,8 +6,20 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { openDatabase } from "../src/server/database.ts";
 import {
-  appendLearnerAttempt, appendLearnerMilestone, ensureLearnerEventLog, readLearnerEvents, starterAttemptId,
+  appendLearnerAttempt, appendLearnerMilestone, readLearnerEvents, starterAttemptId,
 } from "../src/server/learner-events.ts";
+
+test("启动迁移一次性建立各业务表及索引，无需先构造业务服务", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 2);
+  const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all();
+  assert.deepEqual(tables.map(({ name }) => name), [
+    "account_invites", "account_profiles", "account_sessions", "account_users", "content_issue_reports",
+    "learner_event_log", "learning_answers", "learning_sessions", "starter_study_answers", "starter_study_progress",
+  ]);
+  assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_kana_session'").get());
+});
 
 test("旧资料随数据库升级保留，新学习活动可见性默认为关闭", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-events-test-"));
@@ -24,7 +36,7 @@ test("旧资料随数据库升级保留，新学习活动可见性默认为关�
   legacy.close();
   const upgraded = openDatabase(path);
   try {
-    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 1);
+    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 2);
     assert.deepEqual({ ...upgraded.prepare(`
       SELECT goals, minutes, domains, show_learning_activity FROM account_profiles WHERE user_id = 'old-user'
     `).get() }, { goals: '["jlpt"]', minutes: 12, domains: '["日常"]', show_learning_activity: 0 });
@@ -106,7 +118,8 @@ test("升级导入旧作答和已完成课程，回退期间新增的记录在�
   rolledBack.exec(`
     INSERT INTO learning_answers (user_id, session_id, question_id, feedback_json, response_ms)
       VALUES ('learner', 'session', 'rollback-answer', '{"correct":true}', 432);
-    INSERT INTO starter_study_answers VALUES ('learner', 'starter.01', 9, 'substitution', '${timestamp}', 0);
+    INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct)
+      VALUES ('learner', 'starter.01', 9, 'substitution', '${timestamp}', 0);
   `);
   rolledBack.close();
 
@@ -122,10 +135,8 @@ test("升级导入旧作答和已完成课程，回退期间新增的记录在�
 });
 
 test("统一事件按来源、用户及作答标识去重，重复写入保留原始上下文", () => {
-  const database = new DatabaseSync(":memory:");
+  const database = openDatabase(":memory:");
   try {
-    ensureLearnerEventLog(database);
-    ensureLearnerEventLog(database);
     const occurredAt = "2026-12-01T16:00:00Z";
     const sentence = {
       strength: "weak" as const, lessonId: "starter.01", stage: "dictation" as const,

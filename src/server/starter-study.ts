@@ -6,7 +6,7 @@ import { loadContent, type ContentCatalog } from "../content/load.ts";
 import type { StarterLesson } from "../domain/content.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
-import { appendLearnerAttempt, appendLearnerMilestone, ensureLearnerEventLog, starterAttemptId } from "./learner-events.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, readLearnerMilestoneTargets, starterAttemptId } from "./learner-events.ts";
 
 type DialogueLine = { reading: string; zh: string; audio: string };
 type SentenceResult = DialogueLine & { text: string };
@@ -58,23 +58,6 @@ const nextStage: Partial<Record<StepKind, StepKind>> = {
   listen: "read", read: "dictation", "review-dialogue": "substitution",
   "dictation-result": "substitution", "substitution-result": "complete",
 };
-
-const responseTimeColumn = "response_ms INTEGER CHECK (response_ms BETWEEN 0 AND 86400000)";
-
-function ensureResponseTimeColumn(database: DatabaseSync) {
-  const columns = database.prepare("PRAGMA table_info(starter_study_answers)");
-  const hasResponseTime = () => columns.all().some(({ name }) => name === "response_ms");
-  if (hasResponseTime()) return;
-
-  database.exec("BEGIN IMMEDIATE");
-  try {
-    if (!hasResponseTime()) database.exec(`ALTER TABLE starter_study_answers ADD COLUMN ${responseTimeColumn}`);
-    database.exec("COMMIT");
-  } catch (error) {
-    database.exec("ROLLBACK");
-    throw error;
-  }
-}
 
 function getLessonInfo({ id, title, number }: LessonInfo): LessonInfo {
   return { id, title, number };
@@ -164,32 +147,6 @@ export class StarterStudy {
     this.#database = database;
     this.#lessons = makePlans(catalog);
     this.#clock = clock;
-    database.exec(`
-      CREATE TABLE IF NOT EXISTS starter_study_progress (
-        user_id TEXT NOT NULL,
-        lesson_id TEXT NOT NULL,
-        stage TEXT NOT NULL CHECK (stage IN (
-          'listen', 'read', 'dictation', 'dictation-result', 'substitution', 'review-dialogue',
-          'substitution-result', 'complete'
-        )),
-        version INTEGER NOT NULL,
-        PRIMARY KEY (user_id, lesson_id)
-      ) STRICT;
-      CREATE TABLE IF NOT EXISTS starter_study_answers (
-        user_id TEXT NOT NULL,
-        lesson_id TEXT NOT NULL,
-        version INTEGER NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('dictation', 'substitution')),
-        submitted_at TEXT NOT NULL,
-        correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
-        ${responseTimeColumn},
-        PRIMARY KEY (user_id, lesson_id, version),
-        FOREIGN KEY (user_id, lesson_id) REFERENCES starter_study_progress(user_id, lesson_id)
-      ) STRICT;
-      CREATE INDEX IF NOT EXISTS starter_answers_by_date ON starter_study_answers(user_id, submitted_at);
-    `);
-    ensureResponseTimeColumn(database);
-    ensureLearnerEventLog(database);
   }
 
   #course(user: string) {
@@ -197,11 +154,13 @@ export class StarterStudy {
       "SELECT lesson_id, stage, version FROM starter_study_progress WHERE user_id = ?",
     ).all(user) as LessonProgress[];
     const byId = new Map(records.map((record) => [record.lesson_id, record]));
-    const course = this.#lessons.map((plan) => ({ plan, progress: byId.get(plan.id) }));
-    const current = course.find(({ progress }) => progress && progress.stage !== "complete");
-    const lastComplete = course.findLast(({ progress }) => progress?.stage === "complete");
-    const next = current ? undefined : course.find(({ progress }) => !progress);
-    const completed = course.filter(({ progress }) => progress?.stage === "complete").length;
+    const milestones = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
+    const course = this.#lessons.map((plan) => ({ plan, progress: byId.get(plan.id), completed: milestones.has(plan.id) }));
+    const unfinished = course.filter(({ completed }) => !completed);
+    const current = unfinished.find(({ progress }) => progress && progress.stage !== "complete");
+    const lastComplete = course.findLast(({ progress, completed }) => completed && progress?.stage === "complete");
+    const next = current ? undefined : unfinished[0];
+    const completed = course.length - unfinished.length;
     return { current: current ?? lastComplete, next, completed };
   }
 
@@ -297,6 +256,7 @@ export class StarterStudy {
       if (input.action === "start") {
         if (next) this.#database.prepare(`
           INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'listen', 0)
+          ON CONFLICT (user_id, lesson_id) DO UPDATE SET stage = 'listen', version = starter_study_progress.version + 1
         `).run(user, next.plan.id);
       } else {
         const progress = current?.progress;
