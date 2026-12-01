@@ -15,10 +15,17 @@ const endpoint = "/api/starter";
 const stages = [
   { stage: "listen", label: "先听" },
   { stage: "read", label: "看对话" },
+  { stage: "word", label: "单词读音" },
   { stage: "dictation", label: "听写" },
   { stage: "substitution", label: "替换" },
   { stage: "complete", label: "小结" },
 ] as const;
+
+const readAdvanceLabel = {
+  word: "开始单词读音",
+  dictation: "开始听写",
+  substitution: "继续替换练习",
+} as const;
 
 function SubmittingButton({ children, busy, onClick }: {
   children: string;
@@ -100,9 +107,31 @@ function StarterExercise({ lesson, busy, submit }: {
         <>
           <ReadDialogue step={step} />
           <SubmittingButton busy={busy} onClick={advance}>
-            {step.resumeAt === "substitution" ? "继续替换练习" : "开始听写"}
+            {readAdvanceLabel[step.resumeAt]}
           </SubmittingButton>
         </>
+      );
+    case "word":
+      return (
+        <section className={`panel stack ${styles.centered}`} aria-label="单词读音">
+          <p className={styles.chinesePrompt}>{step.prompt}</p>
+          {step.incorrect && <p className="error-message" role="status">读音有出入。可以回看对话再试一次。</p>}
+          <AnswerForm key={version} instruction="用假名或罗马字写出这个词的读音" busy={busy} onAnswer={answer} />
+          <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
+        </section>
+      );
+    case "word-result":
+      return (
+        <section className={`panel stack ${styles.centered}`} aria-label="单词写法">
+          <h2 className="feedback-correct" role="status">读音正确</h2>
+          <dl className={styles.result}>
+            <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
+            <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>
+            <div><dt>词义</dt><dd>{step.meaning}</dd></div>
+          </dl>
+          {step.audio && <AudioControls src={step.audio} label="播放单词" />}
+          <SubmittingButton busy={busy} onClick={advance}>{step.next === "word" ? "下一个单词" : "开始听写"}</SubmittingButton>
+        </section>
       );
     case "dictation":
     case "substitution": {
@@ -257,7 +286,7 @@ export function StarterView() {
         {state && !state.eligible && (
           <section className="panel stack" aria-label="起步课解锁条件">
             <h2>通过平假名出口测试后开放</h2>
-            <p className="muted">通过后可学首批三节简短对话，练习听写和替换句型。</p>
+            <p className="muted">通过后可学首批三节简短对话，练习单词读音、听写和句型替换。</p>
             <Link className="button primary full" href="/">继续平假名学习</Link>
           </section>
         )}

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { appendLearnerMilestone, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
+import { appendLearnerMilestone, readLearnerEvents, type LearnerAttemptEvent, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { readTodayLearningActivity } from "../src/server/learning-activity.ts";
 import { StarterStudy, StarterStudyError, type StarterStudyState } from "../src/server/starter-study.ts";
 
@@ -25,6 +25,92 @@ function current(state: StarterStudyState) {
   const { id, version } = state.lesson;
   return { lessonId: id, version };
 }
+
+const lessonReadings = new Map([
+  ["starter.01", ["それ", "これ", "みず", "おちゃ"]],
+  ["starter.02", ["へや", "ほん", "としょかん", "ある"]],
+  ["starter.03", ["あさ", "のむ"]],
+]);
+
+function advanceToDictation(study: StarterStudy, state: StarterStudyState) {
+  const readings = lessonReadings.get(current(state).lessonId)!;
+  let next = study.act(user, true, { action: "advance", ...current(state) });
+  for (const reading of readings) {
+    assert.equal(next.lesson?.step.kind, "word");
+    next = study.act(user, true, { action: "answer", ...current(next), answer: reading });
+    assert.equal(next.lesson?.step.kind, "word-result");
+    next = study.act(user, true, { action: "advance", ...current(next) });
+  }
+  assert.equal(next.lesson?.step.kind, "dictation");
+  return next;
+}
+
+test("新词独立验证读音，错答和续学不泄露答案，答对后才显示写法", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  let study = new StarterStudy(database, catalog, () => now);
+  const advance = (state: StarterStudyState) => study.act(user, true, { action: "advance", ...current(state) });
+  const submit = (state: StarterStudyState, answer: string, responseMs?: number) =>
+    study.act(user, true, { action: "answer", ...current(state), answer, responseMs });
+  const read = advance(study.act(user, true, { action: "start" }));
+  assert.equal(read.lesson?.step.kind, "read");
+  assert.equal(read.lesson.step.resumeAt, "word");
+  let word = advance(read);
+  for (const answer of ["sore", "これ"]) {
+    assert.equal(word.lesson?.step.kind, "word");
+    word = advance(submit(word, answer));
+  }
+  const third = word;
+  assert.deepEqual(third.lesson?.step, { kind: "word", prompt: "H₂O，平时用来解渴的无色液体", incorrect: false });
+  assert.deepEqual(study.currentReportTarget(user, current(third).lessonId, current(third).version), {
+    step: "word", targetIds: ["w.水.1"],
+  });
+  assert.throws(() => advance(third), StarterStudyError);
+  const wrong = submit(third, "水", 500);
+  assert.deepEqual(wrong.lesson?.step, { ...third.lesson!.step, incorrect: true });
+  assert.throws(() => submit(third, "mizu"), StarterStudyError);
+  study = new StarterStudy(database, catalog, () => now);
+  assert.deepEqual(study.view(user, true), wrong);
+  const reread = study.act(user, true, { action: "reread", ...current(wrong) });
+  assert.equal(reread.lesson?.step.kind, "read");
+  const correct = submit(advance(reread), "mizu", 1200);
+  assert.deepEqual(correct.lesson?.step, {
+    kind: "word-result", text: "水", reading: "みず", meaning: "水", next: "word", audio: audioUrl("/audio/n5/w-28ddfdc9290cd67d.mp3"),
+  });
+  assert.deepEqual(new StarterStudy(database, catalog, () => now).view(user, true), correct);
+  const attempts = readLearnerEvents(database, user).filter((event): event is LearnerAttemptEvent => event.kind === "attempt" &&
+    Boolean(event.evidence && "item" in event.evidence && event.evidence.item === "w.水.1"));
+  assert.deepEqual(attempts.map(({ strength, correct, responseMs }) => [strength, correct, responseMs]), [
+    ["strong", false, 500], ["strong", true, 1200],
+  ]);
+  assert.equal(attempts[1]?.contentVersion, createHash("sha256")
+    .update(JSON.stringify(["H₂O，平时用来解渴的无色液体", "水", "みず"])).digest("hex"));
+  assert.deepEqual(attempts[1]?.evidence, {
+    user, item: "w.水.1", dim: "读音", outcome: "pass", evidence: "strong", modality: "typed",
+    ts: now.toISOString(), response_ms: 1200,
+  });
+});
+
+test("旧版继续推进后的起步课沿用已保存步骤，完成的词仍保留强证据", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const study = new StarterStudy(database, catalog, () => now);
+  const listen = study.act(user, true, { action: "start" });
+  const read = study.act(user, true, { action: "advance", ...current(listen) });
+  const word = study.act(user, true, { action: "advance", ...current(read) });
+  assert.equal(word.lesson?.step.kind, "word");
+  const passed = study.act(user, true, { action: "answer", ...current(word), answer: "sore" });
+  // Old server advances from the persisted read stage without writing a word checkpoint.
+  const updateOldStage = database.prepare("UPDATE starter_study_progress SET stage = 'dictation', version = version + 1 WHERE user_id = ?");
+  updateOldStage.run(user);
+  const reopened = new StarterStudy(database, catalog, () => now);
+  assert.equal(reopened.view(user, true).lesson?.step.kind, "dictation");
+  assert.equal(reopened.view(user, true).lesson?.version, current(passed).version + 1);
+  const reread = reopened.act(user, true, { action: "reread", ...current(reopened.view(user, true)) });
+  assert.equal(reread.lesson?.step.kind, "read");
+  assert.equal(reread.lesson.step.resumeAt, "dictation");
+  assert.equal(readLearnerEvents(database, user).length, 1);
+});
 
 test("起步课通过出口测试后开放，先听再读，听写答对后才显示对应汉字", () => {
   const database = openDatabase(":memory:");
@@ -55,7 +141,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     assert.ok(reading.lesson.step.words.every((word) => !("form" in word)));
     assert.ok(reading.lesson.step.patterns.some(({ pattern }) => pattern.includes("です")));
 
-    const dictation = study.act(user, true, { action: "advance", ...current(reading) });
+    const dictation = advanceToDictation(study, reading);
     assert.deepEqual(dictation.lesson?.step, { kind: "dictation", audio: firstLine, incorrect: false });
     assert.throws(() => study.act(user, true, { action: "advance", ...current(dictation) }), StarterStudyError);
     const incorrect = study.act(user, true, {
@@ -92,7 +178,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
       { kind: "dictation", submitted_at: now.toISOString(), correct: 1, response_ms: 0 },
       { kind: "substitution", submitted_at: now.toISOString(), correct: 0, response_ms: null },
     ]);
-    const events = readLearnerEvents(database, user);
+    const events = readLearnerEvents(database, user).filter((event) => event.kind === "attempt" && event.strength === "weak");
     assert.deepEqual(events.map((event) => event.kind === "attempt" && [
       event.attemptId, event.strength, event.correct, event.responseMs,
     ]), [
@@ -113,7 +199,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
       assert.deepEqual(event.sentence.itemIds, catalog.materials.find((item) => item.id === materialId)?.items);
     }
     assert.deepEqual(readTodayLearningActivity(database, user, now), {
-      date: "2026-12-01", newItems: 0, answers: 3, reviews: 0, intensity: 1,
+      date: "2026-12-01", newItems: 4, answers: 7, reviews: 0, intensity: 2,
     });
   } finally {
     database.close();
@@ -133,7 +219,7 @@ test("起步课听写和替换接受正确汉字及有明确读法的汉字假�
     for (const { dictation, substitution } of answers) {
       const listen = study.act(user, true, { action: "start" });
       const read = study.act(user, true, { action: "advance", ...current(listen) });
-      let question = study.act(user, true, { action: "advance", ...current(read) });
+      let question = advanceToDictation(study, read);
       if (listen.lesson?.id === "starter.02") {
         question = study.act(user, true, { action: "answer", ...current(question), answer: "図書官に本があります" });
         assert.equal(question.lesson?.step.kind, "dictation");
@@ -176,7 +262,7 @@ test("汉字与假名对齐有歧义时只认可已知的完整写法和读法",
     const study = new StarterStudy(database, { ...catalog, materials }, () => now);
     const listen = study.act(user, true, { action: "start" });
     const read = study.act(user, true, { action: "advance", ...current(listen) });
-    const dictation = study.act(user, true, { action: "advance", ...current(read) });
+    const dictation = advanceToDictation(study, read);
     const wrong = study.act(user, true, { action: "answer", ...current(dictation), answer: "とりもも桃を食べます" });
     assert.equal(wrong.lesson?.step.kind, "dictation");
     assert.equal(wrong.lesson.step.incorrect, true);
@@ -241,7 +327,12 @@ test("起步课程的旧作答保留时间戳，升级后可以继续记录用�
 test("重新加载后保留完成记录和学习断点，三节课程只能依次学习", () => {
   const database = openDatabase(":memory:");
   try {
-    let study = new StarterStudy(database, catalog);
+    const repeated = {
+      ...catalog,
+      starterLessons: catalog.starterLessons.map((lesson) => lesson.id === "starter.03"
+        ? { ...lesson, targets: ["w.水.1", ...lesson.targets] } : lesson),
+    };
+    let study = new StarterStudy(database, repeated);
     const materials = new Map(catalog.materials.map((material) => [material.id, material]));
     for (const [index, lesson] of catalog.starterLessons.entries()) {
       const initial = study.act(user, true, { action: "start" });
@@ -252,12 +343,12 @@ test("重新加载后保留完成记录和学习断点，三节课程只能依�
         action: "advance", lessonId: "starter.99", version: current(initial).version,
       }), StarterStudyError);
       let state = study.act(user, true, { action: "advance", ...current(initial) });
-      state = study.act(user, true, { action: "advance", ...current(state) });
+      state = advanceToDictation(study, state);
       const dictationAnswer = lesson.id === "starter.02" ? "Toshokan ni hon ga arimasu." : materials.get(lesson.dictation)!.reading;
       state = study.act(user, true, { action: "answer", ...current(state), answer: dictationAnswer });
       assert.equal(state.lesson?.step.kind, "dictation-result");
       state = study.act(user, true, { action: "advance", ...current(state) });
-      study = new StarterStudy(database, catalog);
+      study = new StarterStudy(database, repeated);
       assert.deepEqual(study.view(user, true), state);
       assert.equal(state.lesson?.step.kind, "substitution");
       state = study.act(user, true, { action: "answer", ...current(state), answer: materials.get(lesson.substitution)!.reading });

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import type { StarterLesson } from "../domain/content.ts";
+import { EventSchema } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, readLearnerMilestoneTargets, starterAttemptId } from "./learner-events.ts";
@@ -12,6 +13,7 @@ type DialogueLine = { reading: string; zh: string; audio: string };
 type SentenceResult = DialogueLine & { text: string };
 type SentencePlan = { result: SentenceResult; materialId: string; materialVersion: string; itemIds: string[] };
 type StarterWord = { reading: string; meaning: string; audio?: string };
+type WordPlan = StarterWord & { id: string; prompt: string; text: string; contentVersion: string };
 type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
 type StarterPattern = { pattern: string; meaning: string };
 type LessonInfo = { id: string; title: string; number: number };
@@ -19,6 +21,7 @@ type LessonPlan = LessonInfo & {
   content: StarterLesson;
   dialogue: SentenceResult[];
   words: StarterWord[];
+  wordPractice: WordPlan[];
   chineseUsageNotes: ChineseUsageNote[];
   patterns: StarterPattern[];
   dictation: SentencePlan;
@@ -29,8 +32,10 @@ export type StarterStudyStep =
   | { kind: "listen"; audio: string[] }
   | {
     kind: "read"; dialogue: DialogueLine[]; words: StarterWord[]; patterns: StarterPattern[];
-    resumeAt: "dictation" | "substitution";
+    resumeAt: "word" | "dictation" | "substitution";
   }
+  | { kind: "word"; prompt: string; incorrect: boolean }
+  | ({ kind: "word-result"; text: string; next: "word" | "dictation" } & StarterWord)
   | { kind: "dictation"; audio: string; incorrect: boolean }
   | ({ kind: "dictation-result" } & SentenceResult)
   | { kind: "substitution"; zh: string; incorrect: boolean }
@@ -51,8 +56,12 @@ export type StarterStudyAction =
   | ({ action: "advance" | "reread" } & LessonVersion)
   | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
 
-type StepKind = StarterStudyStep["kind"] | "review-dialogue";
-type LessonProgress = { lesson_id: string; stage: StepKind; version: number };
+type StepKind = Exclude<StarterStudyStep["kind"], "word" | "word-result"> | "review-dialogue";
+type WordPhase = "read" | "word" | "word-result";
+type LessonProgress = {
+  lesson_id: string; stage: StepKind; version: number;
+  word_id: string | null; word_phase: WordPhase | null; word_incorrect: number | null;
+};
 
 const nextStage: Partial<Record<StepKind, StepKind>> = {
   listen: "read", read: "dictation", "review-dialogue": "substitution",
@@ -71,6 +80,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   }[];
   const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
   const audioUrls = new Map<string, string>();
+  const taughtWords = new Set<string>();
 
   function audioUrl(audio: string): string {
     const cached = audioUrls.get(audio);
@@ -93,13 +103,22 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
 
   return catalog.starterLessons.map((lesson, index) => {
     const words: StarterWord[] = [];
+    const wordPractice: WordPlan[] = [];
     const chineseUsageNotes: ChineseUsageNote[] = [];
     const patterns: StarterPattern[] = [];
     for (const id of lesson.targets) {
       const item = itemById.get(id);
       if (item?.type === "word") {
         const audio = audioByWord.get(id);
-        words.push({ reading: item.reading, meaning: item.sense, audio: audio && audioUrl(audio) });
+        const word = { reading: item.reading, meaning: item.sense, audio: audio && audioUrl(audio) };
+        words.push(word);
+        if (!taughtWords.has(id)) {
+          const prompt = lesson.readingPrompts?.[id] ?? item.sense;
+          const text = item.form;
+          const contentVersion = createHash("sha256").update(JSON.stringify([prompt, text, word.reading])).digest("hex");
+          wordPractice.push({ ...word, id, prompt, text, contentVersion });
+          taughtWords.add(id);
+        }
         if (item.zh_trap && (item.zh_relation === "同形近义" || item.zh_relation === "同形异义")) {
           chineseUsageNotes.push({ id, form: item.form, reading: item.reading, meaning: item.sense, hint: item.zh_trap });
         }
@@ -110,7 +129,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     return {
       id: lesson.id, title: lesson.title, number: index + 1,
       content: lesson,
-      dialogue: lesson.dialogue.map((id) => sentence(id).result), words, chineseUsageNotes, patterns,
+      dialogue: lesson.dialogue.map((id) => sentence(id).result), words, wordPractice, chineseUsageNotes, patterns,
       dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
     };
   });
@@ -136,6 +155,13 @@ function gradeSentence({ text, reading }: Pick<SentenceResult, "text" | "reading
   return new RegExp(`^${mixed.join("")}$`, "u").test(answer);
 }
 
+function getWordPractice(plan: LessonPlan, progress: LessonProgress) {
+  if (!progress.word_phase || (progress.stage !== "read" && progress.stage !== "listen")) return undefined;
+  const index = plan.wordPractice.findIndex(({ id }) => id === progress.word_id);
+  if (index < 0) return undefined;
+  return { phase: progress.word_phase, word: plan.wordPractice[index], next: plan.wordPractice[index + 1] };
+}
+
 export class StarterStudyError extends Error {}
 
 export class StarterStudy {
@@ -150,9 +176,12 @@ export class StarterStudy {
   }
 
   #course(user: string) {
-    const records = this.#database.prepare(
-      "SELECT lesson_id, stage, version FROM starter_study_progress WHERE user_id = ?",
-    ).all(user) as LessonProgress[];
+    const records = this.#database.prepare(`
+      SELECT p.lesson_id, p.stage, p.version, w.word_id, w.phase AS word_phase, w.incorrect AS word_incorrect
+      FROM starter_study_progress AS p
+      LEFT JOIN starter_word_checkpoints AS w ON w.user_id = p.user_id AND w.lesson_id = p.lesson_id AND w.version = p.version
+      WHERE p.user_id = ?
+    `).all(user) as LessonProgress[];
     const byId = new Map(records.map((record) => [record.lesson_id, record]));
     const milestones = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
     const course = this.#lessons.map((plan) => ({ plan, progress: byId.get(plan.id), completed: milestones.has(plan.id) }));
@@ -164,14 +193,23 @@ export class StarterStudy {
     return { current: current ?? lastComplete, next, completed };
   }
 
-  #step(user: string, plan: LessonPlan, { stage, version }: LessonProgress): StarterStudyStep {
+  #step(user: string, plan: LessonPlan, progress: LessonProgress): StarterStudyStep {
+    const { stage, version } = progress;
+    const practice = getWordPractice(plan, progress);
     switch (stage) {
       case "listen":
         return { kind: stage, audio: plan.dialogue.map(({ audio }) => audio) };
       case "read":
       case "review-dialogue":
+        if (practice?.phase === "word") {
+          return { kind: "word", prompt: practice.word.prompt, incorrect: progress.word_incorrect === 1 };
+        }
+        if (practice?.phase === "word-result") {
+          const { text, reading, meaning, audio } = practice.word;
+          return { kind: "word-result", text, reading, meaning, audio, next: practice.next ? "word" : "dictation" };
+        }
         return { kind: "read", dialogue: plan.dialogue.map(({ reading, zh, audio }) => ({ reading, zh, audio })),
-          words: plan.words, patterns: plan.patterns, resumeAt: stage === "read" ? "dictation" : "substitution" };
+          words: plan.words, patterns: plan.patterns, resumeAt: stage === "review-dialogue" ? "substitution" : practice ? "word" : "dictation" };
       case "dictation":
       case "substitution": {
         const previous = this.#database.prepare(`
@@ -209,6 +247,10 @@ export class StarterStudy {
     if (!progress || progress.lesson_id !== lessonId || progress.version !== version) return null;
 
     const lesson = current.plan.content;
+    const practice = getWordPractice(current.plan, progress);
+    if (progress.stage === "read" && practice && practice.phase !== "read") {
+      return { step: practice.phase, targetIds: [practice.word.id] };
+    }
     switch (progress.stage) {
       case "listen":
         return { step: "listen", targetIds: lesson.dialogue };
@@ -226,8 +268,24 @@ export class StarterStudy {
     }
   }
 
+  #saveWordCheckpoint(user: string, lesson: string, version: number, word: string, phase: WordPhase, incorrect = false) {
+    this.#database.prepare(`
+      INSERT INTO starter_word_checkpoints (user_id, lesson_id, version, word_id, phase, incorrect)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (user_id, lesson_id) DO UPDATE SET
+        version = excluded.version, word_id = excluded.word_id, phase = excluded.phase, incorrect = excluded.incorrect
+    `).run(user, lesson, version, word, phase, Number(incorrect));
+  }
+
   #transition(user: string, input: Exclude<StarterStudyAction, { action: "start" }>, plan: LessonPlan, progress: LessonProgress) {
     const { stage, version } = progress;
+    const practice = getWordPractice(plan, progress);
+    if (practice && stage === "listen" && input.action === "advance") {
+      this.#saveWordCheckpoint(user, plan.id, version + 1, practice.word.id, "read");
+      return "read";
+    }
+    if (practice && stage === "read") return this.#transitionWord(user, input, plan.id, version, practice);
+
     if (input.action === "advance" && nextStage[stage]) return nextStage[stage];
     const answering = stage === "dictation" || stage === "substitution";
     if (input.action === "reread" && answering) return stage === "dictation" ? "read" : "review-dialogue";
@@ -248,16 +306,55 @@ export class StarterStudy {
     return correct ? `${stage}-result` as const : stage;
   }
 
+  #transitionWord(user: string, input: Exclude<StarterStudyAction, { action: "start" }>, lesson: string, version: number,
+    { phase, word, next }: NonNullable<ReturnType<typeof getWordPractice>>): StepKind {
+    if (phase === "read" && input.action === "advance") {
+      this.#saveWordCheckpoint(user, lesson, version + 1, word.id, "word");
+      return "read";
+    }
+    if (phase === "word" && input.action === "reread") {
+      this.#saveWordCheckpoint(user, lesson, version + 1, word.id, "read");
+      return "read";
+    }
+    if (phase === "word-result" && input.action === "advance") {
+      if (next) {
+        this.#saveWordCheckpoint(user, lesson, version + 1, next.id, "word");
+        return "read";
+      }
+      this.#database.prepare("DELETE FROM starter_word_checkpoints WHERE user_id = ? AND lesson_id = ?").run(user, lesson);
+      return "dictation";
+    }
+    if (phase !== "word" || input.action !== "answer") throw new StarterStudyError("请按当前课程步骤继续。");
+
+    const correct = gradeKanaAnswer(word.reading, input.answer, false);
+    const occurredAt = this.#clock().toISOString();
+    appendLearnerAttempt(this.#database, {
+      userId: user, source: "starter", starterLessonId: lesson, attemptId: `word:${starterAttemptId(lesson, version)}`,
+      occurredAt, responseMs: input.responseMs ?? null, correct, contentVersion: word.contentVersion,
+      evidence: EventSchema.parse({
+        user, item: word.id, dim: "读音", outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
+        ts: occurredAt, response_ms: input.responseMs,
+      }),
+    });
+    this.#saveWordCheckpoint(user, lesson, version + 1, word.id, correct ? "word-result" : "word", !correct);
+    return "read";
+  }
+
   act(user: string, eligible: boolean, input: StarterStudyAction): StarterStudyState {
     if (!eligible) throw new StarterStudyError("通过平假名出口测试后可以学习起步课程。");
     this.#database.exec("BEGIN IMMEDIATE");
     try {
       const { current, next } = this.#course(user);
       if (input.action === "start") {
-        if (next) this.#database.prepare(`
-          INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'listen', 0)
-          ON CONFLICT (user_id, lesson_id) DO UPDATE SET stage = 'listen', version = starter_study_progress.version + 1
-        `).run(user, next.plan.id);
+        if (next) {
+          const { version } = this.#database.prepare(`
+            INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'listen', 0)
+            ON CONFLICT (user_id, lesson_id) DO UPDATE SET stage = 'listen', version = starter_study_progress.version + 1
+            RETURNING version
+          `).get(user, next.plan.id) as { version: number };
+          const firstWord = next.plan.wordPractice[0];
+          if (firstWord) this.#saveWordCheckpoint(user, next.plan.id, version, firstWord.id, "read");
+        }
       } else {
         const progress = current?.progress;
         if (!progress || progress.lesson_id !== input.lessonId || progress.version !== input.version) {

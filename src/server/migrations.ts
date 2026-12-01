@@ -2,9 +2,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { migrateAccounts } from "./db-migrations/001-accounts.ts";
 import { migrateStudy } from "./db-migrations/002-study.ts";
 import { migrateStudyVersions } from "./db-migrations/003-study-versions.ts";
+import { migrateStarterWordCheckpoints } from "./db-migrations/004-starter-word-checkpoints.ts";
 import { catchUpLearnerEvents } from "./learner-events.ts";
 
-const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions];
+const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();

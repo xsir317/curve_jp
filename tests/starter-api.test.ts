@@ -71,20 +71,36 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
     assert.equal(response.status, 200);
     current = await response.json() as StarterStudyState;
   }
+  assert.deepEqual(current.lesson?.step, { kind: "word", prompt: "那个", incorrect: false });
+  const submit = async (action: object) => {
+    assert.ok(current.lesson);
+    const next = await POST(request(session.token, {
+      ...action, lessonId: current.lesson.id, version: current.lesson.version,
+    }));
+    assert.equal(next.status, 200);
+    return await next.json() as StarterStudyState;
+  };
+  for (const reading of ["sore", "これ", "mizu", "おちゃ"]) {
+    assert.equal(current.lesson?.step.kind, "word");
+    current = await submit({ action: "answer", answer: reading, responseMs: 800 });
+    assert.equal(current.lesson?.step.kind, "word-result");
+    current = await submit({ action: "advance" });
+  }
   assert.ok(current.lesson);
+  assert.equal(current.lesson.step.kind, "dictation");
   const answer = { action: "answer", lessonId: current.lesson.id, version: current.lesson.version, answer: "わかりません" };
   for (const responseMs of [-1, 1.5, 86_400_001, "1000"]) {
     assert.equal((await POST(request(session.token, { ...answer, responseMs }))).status, 400);
   }
-  assert.equal((await activity(session.token)).answers, 0);
+  assert.equal((await activity(session.token)).answers, 4);
   const response = await POST(request(session.token, { ...answer, responseMs: 86_400_000 }));
   assert.equal(response.status, 200);
   const row = database.prepare("SELECT response_ms, submitted_at FROM starter_study_answers WHERE user_id = ?").get(session.userId);
   assert.ok(row);
   assert.equal(row.response_ms, 86_400_000);
   assert.ok(typeof row.submitted_at === "string" && Number.isFinite(Date.parse(row.submitted_at)));
-  assert.equal((await activity(session.token)).answers, 1);
-  assert.equal((await activity(session.token)).newItems, 0);
+  assert.equal((await activity(session.token)).answers, 5);
+  assert.equal((await activity(session.token)).newItems, 4);
   assert.equal((await activity(other.token)).answers, 0);
   assert.equal((await GET(request(other.token))).status, 200);
   assert.equal((await (await GET(request(other.token))).json()).lesson, null);

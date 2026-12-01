@@ -54,6 +54,7 @@ type AttemptWrite = {
   reviewDue?: boolean;
   evidence?: LearnerEvent | null;
   sentence?: StarterSentenceEvidence;
+  starterLessonId?: string;
   kana?: { sessionId: string; questionKind: KanaQuestionKind };
   contentVersion?: string;
   audioVersions?: string[];
@@ -91,10 +92,10 @@ export function starterAttemptId(lessonId: string, version: number) {
 
 export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite) {
   const {
-    userId, source, attemptId, occurredAt, responseMs, correct, reviewDue, evidence, sentence, kana,
+    userId, source, attemptId, occurredAt, responseMs, correct, reviewDue, evidence, sentence, starterLessonId, kana,
     contentVersion, audioVersions,
   } = input;
-  const strength = source === "starter" ? "weak" : evidence && "evidence" in evidence ? evidence.evidence : null;
+  const strength = evidence && "evidence" in evidence ? evidence.evidence : source === "starter" ? "weak" : null;
   database.prepare(`
     INSERT INTO learner_event_log
       (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
@@ -103,7 +104,7 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
     ${keepFirstWrite}
   `).run(userId, source, attemptId, occurredAt, Number(correct), responseMs, Number(Boolean(reviewDue)), strength,
     evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
-    kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? null, sentence?.stage ?? null,
+    kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? starterLessonId ?? null, sentence?.stage ?? null,
     contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null);
 }
 

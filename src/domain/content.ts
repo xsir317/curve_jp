@@ -91,6 +91,7 @@ export const StarterLessonSchema = z.strictObject({
   title: NonBlankText,
   dialogue: References.min(2).max(3),
   targets: References.min(1),
+  readingPrompts: z.record(NonBlankText, NonBlankText).optional(),
   dictation: NonBlankText,
   substitution: NonBlankText,
 });
