@@ -6,8 +6,76 @@ import { legacyKanaAudioPath } from "../src/content/release-scope.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { LearningCycle } from "../src/server/learning.ts";
+import { StarterStudy } from "../src/server/starter-study.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
+
+test("通过出口并开始起步课后停止排平假名，旧课次和作答仍保留", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  let now = new Date("2026-12-01T01:00:00Z");
+  const clock = () => now;
+  const catalog = loadContent();
+  const learner = new LearningCycle(database, catalog, clock, "trial");
+  const starter = new StarterStudy(database, catalog, clock);
+  const user = "kana-graduate";
+  const learn = learner.start(user, 1).lesson?.question;
+  assert.equal(learn?.kind, "learn");
+  const read = learner.answer(user, 1, learn.id, "", 500).state.lesson?.question;
+  assert.equal(read?.kind, "read");
+  const listen = learner.answer(user, 1, read.id, "a", 500).state.lesson?.question;
+  assert.equal(listen?.kind, "listen");
+  assert.equal(learner.answer(user, 1, listen.id, "あ", 500).feedback?.correct, true);
+
+  appendLearnerMilestone(database, {
+    userId: user, kind: "exit_passed", targetId: "successful-exit", occurredAt: now.toISOString(),
+  });
+  now = new Date("2026-12-02T01:00:00Z");
+  assert.ok(learner.view(user, 1).due > 0);
+  assert.ok(learner.learningOverview(user).n5.nextDue);
+  assert.equal(starter.view(user, true).lesson, null);
+  const pending = learner.start(user, 1).lesson?.question;
+  assert.ok(pending);
+  const sessionsBefore = database.prepare("SELECT count(*) AS total FROM learning_sessions WHERE user_id = ?").get(user)?.total;
+
+  assert.equal(starter.act(user, true, { action: "start" }).lesson?.step.kind, "listen");
+  for (const cycle of [learner, new LearningCycle(database, catalog, clock, "published")]) {
+    const state = cycle.view(user, 1);
+    assert.equal(state.progress.kanaGraduated, true);
+    assert.equal(state.progress.exitPassed, true);
+    assert.equal(state.progress.recognitionVerified, 1);
+    assert.equal(state.progress.listeningVerified, 1);
+    assert.equal(state.progress.nextDue, null);
+    assert.equal(state.due, 0);
+    assert.equal(state.newItems, 0);
+    assert.equal(state.lesson, null);
+    assert.equal(cycle.learningOverview(user).n5.nextDue, null);
+    assert.equal(cycle.start(user, 1).lesson, null);
+  }
+  assert.throws(() => learner.answer(user, 1, pending.id, "a", 500), /入门已完成/);
+  assert.equal(learner.answer(user, 1, read.id, "a", 500).feedback?.correct, true);
+  assert.equal(database.prepare("SELECT count(*) AS total FROM learning_sessions WHERE user_id = ?").get(user)?.total, sessionsBefore);
+
+  now = new Date("2027-12-01T01:00:00Z");
+  assert.equal(learner.view(user, 1).due, 0);
+  assert.equal(starter.view(user, true).lesson?.step.kind, "listen");
+  assert.ok(learner.view("another-learner", 1).newItems > 0);
+});
+
+test("可以从已恢复的起步课完成事件判断毕业，仍要求本人通过出口", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const now = new Date("2026-12-01T01:00:00Z");
+  const learner = new LearningCycle(database, loadContent(), () => now, "published");
+  const user = "recovered-starter";
+  const occurredAt = now.toISOString();
+  appendLearnerMilestone(database, { userId: user, kind: "starter_completed", targetId: "starter.01", occurredAt });
+  assert.equal(learner.view(user, 1).progress.kanaGraduated, false);
+
+  appendLearnerMilestone(database, { userId: user, kind: "exit_passed", targetId: "old-exit", occurredAt });
+  assert.equal(learner.start(user, 1).progress.kanaGraduated, true);
+  assert.equal(database.prepare("SELECT count(*) AS total FROM learning_sessions").get()?.total, 0);
+});
 
 test("每日活动记录实际作答日期，进度区分初练和掌握", () => {
   const database = openDatabase(":memory:");

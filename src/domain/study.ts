@@ -59,6 +59,7 @@ export type StudyState = {
     learned: number;
     levelReady: boolean;
     exitPassed: boolean;
+    kanaGraduated: boolean;
   };
 };
 
@@ -104,7 +105,8 @@ export type N5Progress = ProgressCounts & {
 
 export type TodayActivityResult = { today: LearningActivityDay };
 export type LearningPhases = {
-  kana: Pick<StudyState["progress"], "total" | "recognitionVerified" | "listeningVerified" | "levelReady" | "exitPassed">;
+  kana: Pick<StudyState["progress"],
+    "total" | "recognitionVerified" | "listeningVerified" | "levelReady" | "exitPassed" | "kanaGraduated">;
   starter: { eligible: boolean; completed: number; total: number } | null;
 };
 export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases };

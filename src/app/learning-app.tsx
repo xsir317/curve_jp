@@ -159,14 +159,14 @@ function Today({ study, minutes, busy, onStart }: {
   const canBegin = active || due > 0 || (!dailyCompleted && newItems > 0);
   const startLabel = active ? (lesson.mode === "exit" ? "继续出口测试" : "继续学习")
     : due > 0 && (dailyCompleted || newItems === 0) ? "开始复习" : "开始学习";
+  const phaseSummary = progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
+    ? "已通过平假名出口测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
 
   return (
     <>
       <header className="dashboard-title">
         <h1>今日</h1>
-        <p className="muted">{progress.exitPassed
-          ? "已通过平假名出口测试"
-          : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`}</p>
+        <p className="muted">{phaseSummary}</p>
       </header>
       {showStarter && (
         <section className="panel learning-overview starter-entry" aria-labelledby="starter-entry-heading">
@@ -175,25 +175,28 @@ function Today({ study, minutes, busy, onStart }: {
           <Link className="button primary full" href="/starter">进入起步期</Link>
         </section>
       )}
-      <section className="panel learning-overview" aria-labelledby="today-heading">
-        <div className="overview-heading">
-          <h2 id="today-heading">{progress.exitPassed ? "平假名复习" : "今天这一节"}</h2>
-          <Link className="daily-plan-link" href="/settings">每日安排 {minutes} 分钟</Link>
-        </div>
-        <dl className="metric-grid">
-          <div><dt>待复习</dt><dd>{due} 项</dd></div>
-          <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
-        </dl>
-        {canBegin
-          ? <button className={`button full${showStarter ? "" : " primary"}`} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
-          : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
-        {progress.levelReady && !progress.exitPassed && !active && (
-          <>
-            <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>平假名出口测试</button>
-            <p className="muted">20 题中答对至少 18 题即可通过。</p>
-          </>
-        )}
-      </section>
+      {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
+      {!progress.kanaGraduated && (
+        <section className="panel learning-overview" aria-labelledby="today-heading">
+          <div className="overview-heading">
+            <h2 id="today-heading">{progress.exitPassed ? "平假名复习" : "今天这一节"}</h2>
+            <Link className="daily-plan-link" href="/settings">每日安排 {minutes} 分钟</Link>
+          </div>
+          <dl className="metric-grid">
+            <div><dt>待复习</dt><dd>{due} 项</dd></div>
+            <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
+          </dl>
+          {canBegin
+            ? <button className={`button full${showStarter ? "" : " primary"}`} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
+            : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
+          {progress.levelReady && !progress.exitPassed && !active && (
+            <>
+              <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>平假名出口测试</button>
+              <p className="muted">20 题中答对至少 18 题即可通过。</p>
+            </>
+          )}
+        </section>
+      )}
     </>
   );
 }
@@ -208,7 +211,9 @@ function Progress({ result, showLearningActivity }: { result: LearningOverviewRe
     <>
       <header className="dashboard-title">
         <h1>进度</h1>
-        <p className="muted">下次复习 {nextDue ? <time dateTime={nextDue}>{nextReviewLabel}</time> : "暂无"}</p>
+        {(!result.phases.kana.kanaGraduated || nextDue) && (
+          <p className="muted">下次复习 {nextDue ? <time dateTime={nextDue}>{nextReviewLabel}</time> : "暂无"}</p>
+        )}
       </header>
       <LearningProgressOverview activity={result.activity} progress={result.n5} phases={result.phases}
         showLearningActivity={showLearningActivity} />
@@ -344,7 +349,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
       const { state } = await requestApi<StudyResult>("/api/study", { action: "start", ...(exit ? { mode: "exit" } : {}) });
       setStudy(state);
       setStudyError("");
-      if (state.lesson?.question) showLesson(true);
+      if (state.lesson?.question && !state.progress.kanaGraduated) showLesson(true);
     });
   }
 

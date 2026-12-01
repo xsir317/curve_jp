@@ -23,11 +23,12 @@ function unavailableGroup(
   };
 }
 
-export function buildN5Progress({ catalog, events, user, now }: {
+export function buildN5Progress({ catalog, events, user, now, scheduleHiragana = true }: {
   catalog: ContentCatalog;
   events: readonly LearnerEvent[];
   user: string;
   now: Date;
+  scheduleHiragana?: boolean;
 }): N5Progress {
   const kana = catalog.knowledgePoints.filter((item) => item.type === "kana");
   const kanaDimensions = MASTERY_DIMENSIONS_BY_TYPE.kana;
@@ -64,7 +65,7 @@ export function buildN5Progress({ catalog, events, user, now }: {
   return {
     ...counts,
     percent: counts.total ? Math.round(counts.mastered * 1000 / counts.total) / 10 : 0,
-    nextDue: mastery.map(({ due }) => due).sort()[0] ?? null,
+    nextDue: scheduleHiragana ? mastery.map(({ due }) => due).sort()[0] ?? null : null,
     groups,
   };
 }

@@ -224,11 +224,11 @@ function ProgressCategory({ group }: { group: Category }) {
 }
 
 function KanaPhase({ phase }: { phase: LearningPhases["kana"] }) {
-  const { total, recognitionVerified, listeningVerified, exitPassed, levelReady } = phase;
+  const { total, recognitionVerified, listeningVerified, exitPassed, levelReady, kanaGraduated } = phase;
   const exitStatus = exitPassed ? "已通过" : levelReady ? "可参加" : "待解锁";
   return (
     <section className="panel stack" aria-labelledby="kana-progress-heading">
-      <h2 id="kana-progress-heading">假名入门</h2>
+      <h2 id="kana-progress-heading">{kanaGraduated ? "假名入门已完成" : "假名入门"}</h2>
       {([["平假名认读", recognitionVerified], ["平假名听辨", listeningVerified]] as const).map(([label, count]) => (
         <div key={label}>
           <div className="meter-label"><span>{label}已验证</span><span>{count} / {total}</span></div>
@@ -262,6 +262,7 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
   phases: LearningPhases;
   showLearningActivity: boolean;
 }) {
+  const groups = phases.kana.kanaGraduated ? progress.groups.filter(({ id }) => id !== "hiragana") : progress.groups;
   return (
     <div className={styles.overview}>
       <KanaPhase phase={phases.kana} />
@@ -269,7 +270,7 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
       {showLearningActivity && <ActivityCalendar activity={activity} />}
       <section className={styles.categories} aria-labelledby="progress-categories-heading">
         <h2 id="progress-categories-heading">按内容查看</h2>
-        {progress.groups.map((group) => <ProgressCategory key={group.id} group={group} />)}
+        {groups.map((group) => <ProgressCategory key={group.id} group={group} />)}
       </section>
     </div>
   );

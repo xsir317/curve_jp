@@ -51,17 +51,20 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   assert.equal((await POST(request(session.token, { action: "start" }))).status, 409);
   assert.equal((await activity(session.token)).answers, 0);
   assert.deepEqual(await phases(session.token), {
-    kana: { total: 71, recognitionVerified: 0, listeningVerified: 0, levelReady: false, exitPassed: false },
+    kana: { total: 71, recognitionVerified: 0, listeningVerified: 0, levelReady: false, exitPassed: false, kanaGraduated: false },
     starter: { eligible: false, completed: 0, total: 3 },
   });
 
   appendLearnerMilestone(database, {
     userId: session.userId, kind: "exit_passed", targetId: "completed-exit-fixture", occurredAt: new Date().toISOString(),
   });
+  assert.equal((await phases(session.token)).kana.kanaGraduated, false);
   const started = await POST(request(session.token, { action: "start" }));
   assert.equal(started.status, 200);
   let current = await started.json() as StarterStudyState;
   assert.equal(current.eligible, true);
+  assert.equal((await phases(session.token)).kana.kanaGraduated, true);
+  assert.equal((await phases(other.token)).kana.kanaGraduated, false);
   assert.equal(current.lesson?.id, "starter.01");
   for (let step = 0; step < 2; step++) {
     assert.ok(current.lesson);
