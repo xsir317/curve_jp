@@ -74,6 +74,7 @@ export class LearningCycle {
   readonly #clock: () => Date;
   readonly #hiragana: Kana[];
   readonly #byId: Map<string, Kana>;
+  readonly #contrastAudioByLegacyPath: ReadonlyMap<string, string>;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
     this.#database = database;
@@ -82,6 +83,9 @@ export class LearningCycle {
     this.#hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
       .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
     this.#byId = new Map(this.#hiragana.map((item) => [item.id, item]));
+    const contrastOptions = catalog.kanaDiscrimination.flatMap(({ options }) => options);
+    this.#contrastAudioByLegacyPath = new Map(contrastOptions
+      .flatMap(({ audio }) => audio ? [[legacyKanaAudioPath(audio), audio] as const] : []));
     this.#database.exec(`
       CREATE TABLE IF NOT EXISTS learning_sessions (
         id TEXT PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL,
@@ -379,12 +383,11 @@ export class LearningCycle {
     if (example !== "particle") {
       if (trialContentEnabled()) {
         const saved = step.trialAsset ?? step.asset;
+        if (!saved) return null;
+        const legacy = legacyKanaAudioPath(saved);
+        if (step.kind === "contrast" && !step.item) return this.#contrastAudioByLegacyPath.get(legacy) ?? saved;
         const current = step.item ? this.#byId.get(step.item)?.audio : undefined;
-        if (saved && current && current !== unversionedKanaAudioPath(current)
-          && legacyKanaAudioPath(current) === legacyKanaAudioPath(saved)) {
-          return current;
-        }
-        return saved ?? null;
+        return current && legacyKanaAudioPath(current) === legacy ? current : saved;
       }
       const legacy = step.asset && legacyKanaAudioPath(step.asset);
       const prefix = "audio/kana/";

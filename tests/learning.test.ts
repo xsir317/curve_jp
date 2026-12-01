@@ -185,7 +185,8 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(savedSteps), user);
       const resumed = new LearningCycle(database, singleKanaCatalog, clock);
       assert.deepEqual(resumed.view(user, 1).lesson?.question, learn);
-      assert.equal(resumed.audioFile(user, learn.id), kana === "へ" ? "audio/kana/cosyvoice-u3078-r3.mp3" : legacyAsset);
+      const trialAsset = kana === "へ" ? "audio/kana/cosyvoice-u3078-r3.mp3" : "audio/kana/cosyvoice-u306f.mp3";
+      assert.equal(resumed.audioFile(user, learn.id), trialAsset);
       assert.equal(resumed.audioFile(user, learn.id, "particle"), audio);
 
       const read = learner.answer(user, 1, learn.id, "", 500).state.lesson?.question;
@@ -291,6 +292,54 @@ test("修订单音使用旧镜像已具备的课次地址，试用续学仍播�
     else process.env.CURVE_CONTENT_SCOPE = previousScope;
     database.close();
   }
+});
+
+test("首发课次在试用续学中统一播放当前的单音和辨音录音", (context) => {
+  const database = new DatabaseSync(":memory:");
+  context.after(() => database.close());
+  const previousScope = process.env.CURVE_CONTENT_SCOPE;
+  context.after(() => {
+    if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
+    else process.env.CURVE_CONTENT_SCOPE = previousScope;
+  });
+  const catalog = loadContent();
+  const learner = new LearningCycle(database, catalog, () => new Date("2026-12-01T01:00:00Z"));
+  const user = "legacy-audio-learner";
+  const cases = [
+    { id: "old-learn", kind: "learn", kana: "あ", item: "k.あ", file: "u3042.mp3", current: "cosyvoice-u3042.mp3", answer: "" },
+    { id: "old-read", kind: "read", kana: "い", item: "k.い", file: "u3044.mp3", current: "cosyvoice-u3044.mp3", answer: "e" },
+    { id: "old-listen", kind: "listen", kana: "う", item: "k.う", file: "u3046.mp3", current: "cosyvoice-u3046.mp3", answer: "う" },
+    {
+      id: "old-length", kind: "contrast", kana: "おじいさん", options: ["おじさん", "おじいさん"],
+      file: "kd.vowel_length.02.2.mp3", current: "cosyvoice-kd.vowel_length.02.2.mp3", answer: "おじいさん",
+    },
+    {
+      id: "old-voicing", kind: "contrast", kana: "ぎ", options: ["き", "ぎ"],
+      file: "u304e.mp3", current: "cosyvoice-u304e-r2.mp3", answer: "ぎ",
+    },
+  ] as const;
+  const steps = cases.map(({ file, current, answer, ...step }) => ({ ...step, asset: `audio/kana/${file}` }));
+  database.prepare(`
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count) VALUES (?, ?, ?, 'daily', ?, ?)
+  `).run("old-day", user, "2026-11-30", JSON.stringify(steps), steps.length);
+  assert.equal(learner.audioFile(user, cases[1].id), null);
+  for (const { id, kind, file, current, answer } of cases) {
+    process.env.CURVE_CONTENT_SCOPE = "published";
+    assert.equal(learner.audioFile(user, id), `audio/kana/${file}`, id);
+    process.env.CURVE_CONTENT_SCOPE = "trial";
+    assert.equal(learner.view(user, 1).lesson?.question?.id, id);
+    assert.equal(learner.audioFile("other-user", id), null);
+    assert.equal(learner.audioFile(user, id), `audio/kana/${current}`, id);
+    const result = learner.answer(user, 1, id, answer, 600);
+    if (kind === "read") {
+      assert.equal(result.feedback?.correct, false);
+      assert.equal(result.feedback?.audio, `/api/study/audio/${id}`);
+      assert.equal(learner.audioFile(user, id), `audio/kana/${current}`);
+    }
+  }
+  const retry = learner.view(user, 1).lesson?.question;
+  assert.equal(retry?.kind, "read");
+  assert.equal(learner.audioFile(user, retry.id), "audio/kana/cosyvoice-u3044.mp3");
 });
 
 test("日课结束后，同一天到期的 FSRS 卡片也能复习", () => {
