@@ -205,4 +205,4 @@ git archive --format=zip "--output=$bundle" $revision content/
 Get-FileHash -Algorithm SHA256 -LiteralPath $bundle
 ```
 
-接收方先核对提交、SHA-256、归档路径和许可，在暂存目录解包。只接收 `content/` 下预期的普通文件，拒绝越界路径及符号链接。将审核通过的文件合并到开发分支，检查 Git 状态与内容差异，再执行上面的校验及镜像发布。内容导入数据库仍是 M3 的计划，实际学习者数据的导出与恢复见[SQLite 流程](operations.md#sqlite-备份与恢复)。
+接收方先核对提交、SHA-256、归档路径和许可，在暂存目录解包。只接收 `content/` 下预期的普通文件，拒绝越界路径及符号链接。将审核通过的文件合并到开发分支，检查 Git 状态与内容差异，再执行上面的校验及镜像发布。首批起步课已在独立 SQLite [试验内容入库](#首批起步课试导入)，M3 将扩展为构建时入库。实际学习者数据的导出与恢复见 [SQLite 流程](operations.md#sqlite-备份与恢复)。
