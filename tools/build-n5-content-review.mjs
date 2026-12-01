@@ -140,11 +140,14 @@ function readSections() {
   const words = raw.vocabulary.items;
   const wordCatalog = read("content/n5-vocabulary-skeleton.json");
   const grammarCatalog = read("content/n5-grammar-skeleton.json");
+  const grammarSupplements = read(resolve(full, "grammar-supplements.json"));
   const { missing, unknown } = inventoryMissing(wordCatalog, words);
   if (missing.length || unknown.length) fail("词汇覆盖", "未覆盖 " + side(missing) + "，非骨架来源 " + side(unknown));
-  const patternById = new Map(grammarCatalog.map((row) => [row.id, row]));
+  const grammarReferences = [...grammarCatalog, ...grammarSupplements];
+  const patternById = new Map(grammarReferences.map((row) => [row.id, row]));
+  if (patternById.size !== grammarReferences.length) fail("语法覆盖", "参考编号重复");
   const refs = new Set(raw.grammar.flatMap((row) => row.referenceIds));
-  const missingGrammar = grammarCatalog.filter(({ id }) => !refs.has(id));
+  const missingGrammar = grammarReferences.filter(({ id }) => !refs.has(id));
   const extraGrammar = [...refs].filter((id) => !patternById.has(id));
   if (missingGrammar.length || extraGrammar.length) fail("语法覆盖", "缺少 " + side(missingGrammar.map(({ id }) => id)) + "，未知来源 " + side(extraGrammar));
   const existingMaterials = ["n5-word-materials", "n5-grammar-materials", "starter-materials"]
@@ -166,6 +169,7 @@ function readSections() {
   for (let start = 0; start < words.length; start += 80) {
     const part = String(start / 80 + 1).padStart(2, "0");
     add("N5 词汇第 " + part + " 册", "vocabulary-" + part + ".md", words.slice(start, start + 80).map((item) => {
+      if (!item.pos?.trim() || item.pos === "已收录词汇") fail(item.id, "缺少具体词性");
       if (!item.form?.trim() || !isKanaReading(item.reading) || !item.meaning?.trim() || !item.usage?.trim() ||
           !item.examples?.length || !item.answers?.length) fail(item.id, "词形、读音、词义、讲解、例句和答案均须填写");
       if (item.existing && !wordById.has(item.id)) fail(item.id, "复用的词汇编号找不到");

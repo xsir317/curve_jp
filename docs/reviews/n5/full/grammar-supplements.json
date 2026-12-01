@@ -1,0 +1,8 @@
+[
+  { "id": "shika-nai", "pattern": "〜しか〜ない", "source": "https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/095.html" },
+  { "id": "zutsu", "pattern": "〜ずつ", "source": "https://yg.jpf.go.jp/wp-content/uploads/2023/09/Grammar_Worksheets_%E5%85%A5%E9%96%80.pdf#page=45" },
+  { "id": "giving-ageru", "pattern": "〜に〜をあげる", "source": "https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson22/step1/explanation/085.html" },
+  { "id": "giving-kureru", "pattern": "〜に〜をくれる", "source": "https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson22/step1/explanation/085.html" },
+  { "id": "receiving-morau", "pattern": "〜に／から〜をもらう", "source": "https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson22/step1/explanation/085.html" },
+  { "id": "toki", "pattern": "〜とき", "source": "https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/093.html" }
+]

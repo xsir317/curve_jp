@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { inventoryMissing, isKanaReading, reviewRow, renderReviewTable, readReviewDecisions, approvedAudio, missingWordAudio } from "../tools/build-n5-content-review.mjs";
 
 test("N5 scope counts exact source spellings and all listed readings", () => {
@@ -44,4 +45,17 @@ test("词汇配音清单包含缺少录音的同义读法，已有录音按读�
   ] };
   assert.deepEqual(missingWordAudio(word).map(({ reading }) => reading), ["さくや。"]);
   assert.equal(missingWordAudio({ ...word, audio: undefined }).length, 1);
+});
+
+test("N5 增补句型都有讲解和例题，原有词条也都有具体词性", () => {
+  const draft = (name: string) => JSON.parse(readFileSync(`docs/reviews/n5/full/${name}.json`, "utf8"));
+  const grammar = draft("grammar") as { referenceIds: string[]; example?: { reading: string }; exercise: { answers: string[] } }[];
+  for (const id of ["shika-nai", "zutsu", "giving-ageru", "giving-kureru", "receiving-morau", "toki"]) {
+    const entry = grammar.find(({ referenceIds }) => referenceIds.includes(id));
+    assert.ok(entry?.example && isKanaReading(entry.example.reading), id);
+    assert.ok(entry.exercise.answers.length > 0, id);
+  }
+  const words = draft("vocabulary").items as { pos: string; form: string }[];
+  assert.ok(words.every(({ pos }) => pos?.trim() && pos !== "已收录词汇"));
+  for (const form of ["あげる", "くれる", "もらう"]) assert.ok(words.some((word) => word.form === form), form);
 });
