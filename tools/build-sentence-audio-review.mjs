@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -8,6 +8,8 @@ const asrModel = "qwen-audio-3.1-asr-flash";
 const phoneticModel = "qwen3.8-omni-flash";
 const phoneticInstruction = "音声を聞いて、日本語の実際に聞こえた音を先頭から最後までひらがなだけで書いてください。音や単語の誤りを直したり、文脈で補ったりしないでください。助詞も表記でなく、発音がワなら「わ」、エなら「え」、オなら「お」と書いてください。促音や長音を省かないでください。聞き取れない箇所があれば「不明」とだけ返してください。解説は不要です。";
 const sampleRate = 24_000;
+const ttsPath = "/api/v1/services/audio/tts/SpeechSynthesizer";
+const ttsRequestGapMs = 350;
 const maxAudioBytes = 5_000_000;
 const readingPattern = /^[ぁ-ゖー][ぁ-ゖー、。！？!?・…\s]*$/u;
 const sensitivityPattern = /[0-9０-９〇零一二三四五六七八九十百千万億]|図書館|今日|今朝|何時|毎年|毎月/u;
@@ -76,10 +78,13 @@ export async function phoneticTranscript(audio, call = dashScope()) {
 const digits = "零一二三四五六七八九";
 
 /** @param {string} value */
-function normalizeTranscript(value) {
+function normalizeKana(value) {
   return value.normalize("NFKC").replace(/[\p{P}\s]/gu, "")
-    .replace(/[ァ-ヶ]/gu, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60))
-    .replace(/(?<!\d)[1-9][0-9]?(?!\d)/gu, (group) => {
+    .replace(/[ァ-ヶ]/gu, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
+}
+
+function normalizeWriting(value) {
+  return normalizeKana(value).replace(/(?<!\d)[1-9][0-9]?(?!\d)/gu, (group) => {
       const [first, last] = [...group].map(Number);
       return last === undefined ? digits[first] : `${first === 1 ? "" : digits[first]}十${last ? digits[last] : ""}`;
     });
@@ -87,11 +92,12 @@ function normalizeTranscript(value) {
 
 /** @param {Plan} plan @param {string|null} transcript @param {"asr"|"phonetic"} source */
 export function checkTranscript(plan, transcript, source = "asr") {
-  const recognized = transcript && normalizeTranscript(transcript);
-  const kana = /^[ぁ-ゖー]+$/u.test(recognized ?? "");
+  const recognized = transcript && normalizeKana(transcript);
+  const kana = /^[ぁ-ゖー]+$/u.test(recognized ?? "") && !/[\p{Script=Han}\p{Number}]/u.test(transcript ?? "");
   const status = transcript === null ? "unavailable" : !recognized || recognized === "不明" ? "empty" :
-    kana && !plan.readingNeedsReview && normalizeTranscript(plan.spoken) === recognized ? "matches" :
-    (source === "phonetic" && !kana) || [plan.text, plan.reading].some((reference) => normalizeTranscript(reference) === recognized) ?
+    kana && !plan.readingNeedsReview && normalizeKana(plan.spoken) === recognized ? "matches" :
+    normalizeKana(plan.reading) === recognized || (source === "phonetic" ? !kana :
+      normalizeWriting(plan.text) === normalizeWriting(transcript)) ?
       "unverifiable" : "differs";
   return { priority: plan.sensitive || status !== "matches", status };
 }
@@ -104,8 +110,15 @@ function dashScope() {
       !/^(?:[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com|dashscope\.aliyuncs\.com)$/u.test(api.hostname)) {
     throw new Error("DashScope 密钥或阿里云服务地址未配置。");
   }
+  let nextSynthesis = 0;
   return async (path, body) => {
     for (let attempt = 0; ; attempt++) {
+      if (path === ttsPath) {
+        const now = performance.now();
+        const start = Math.max(nextSynthesis, now);
+        nextSynthesis = start + ttsRequestGapMs;
+        if (start > now) await new Promise((done) => setTimeout(done, start - now));
+      }
       const response = await fetch(new URL(path, api.origin), {
         method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-DashScope-SSE": "disable" },
         body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(45_000),
@@ -130,7 +143,7 @@ function looksLikeMp3(clip) {
 }
 
 async function synthesize(call, reading) {
-  const result = await call("/api/v1/services/audio/tts/SpeechSynthesizer", synthesisRequest(reading));
+  const result = await call(ttsPath, synthesisRequest(reading));
   const payload = result.output?.audio;
   if (payload?.data) return Buffer.from(payload.data, "base64");
   if (!payload?.url) throw new Error("合成接口未返回音频。");
@@ -150,6 +163,17 @@ function readIfPresent(path) {
     if (error.code === "ENOENT") return null;
     throw error;
   }
+}
+
+/** @template Item @param {Item[]} jobs @param {number} concurrency @param {(job: Item) => Promise<void>} work */
+export async function runAudioJobs(jobs, concurrency, work) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++];
+      await work(job);
+    }
+  }));
 }
 
 function html(value) {
@@ -174,7 +198,7 @@ export function acousticTranscripts(report) {
 
 function page(rows) {
   const labels = { matches: "假名转写一致", unverifiable: "读音待确认", differs: "转写有差异", empty: "无有效转写", unavailable: "未完成转写" };
-  const group = (title, items) => items.length ? `<section><h2>${title}（${items.length}）</h2>${items.map((row) => `
+  const group = (items) => items.map((row) => `
     <article id="${html(row.id)}"><h3>#${row.number} · ${html(row.id)}</h3>
       <p lang="ja" class="jp">${html(row.text)}</p><p lang="ja">${html(row.reading)}</p><p>${html(row.zh)}</p>
       ${row.spoken !== row.reading ? `<p>听写核对用音 ${html(row.spoken)}</p>` : ""}
@@ -183,23 +207,51 @@ function page(rows) {
       ${row.phonetic ? `<p>假名听写 <span lang="ja">${html(row.phonetic)}</span></p>` : ""}
       ${row.acousticStatus ? `<p>本地假名识别 · ${labels[row.acousticStatus]} <span lang="ja">${html(row.acoustic ?? "")}</span></p>` : ""}
       ${row.transcript ? `<p>普通转写 <span lang="ja">${html(row.transcript)}</span></p>` : ""}
-    </article>`).join("")}</section>` : "";
+    </article>`).join("");
   const order = (row) => row.status === "differs" || row.acousticStatus === "differs" ? 0 : row.status !== "matches" ? 1 : 2;
   const priority = rows.filter((row) => row.priority).sort((a, b) => order(a) - order(b));
   const normal = rows.filter((row) => !row.priority);
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>例句音频试听</title><style>body{font:1rem/1.55 system-ui,sans-serif;color:#182b28;background:#faf9f4;max-width:48rem;margin:2rem auto;padding:0 1rem}article{border-block-start:1px solid #d6dcd4;padding:0.6rem 0}p{margin:0.35rem 0}.jp{font-size:1.25rem}audio{width:min(100%,30rem);margin-block:0.4rem}h2{margin-block-start:2rem}</style></head>
-<body><h1>例句音频试听（${rows.length}）</h1><p>先试听转写有差异、读音待确认或标为易误读的条目。仅使用模型直接输出的假名核对读音。假名一致时仍可能有错误的音调、语速或尾音。所有录音均待人工复核。</p>
-${group("优先试听", priority)}${group("其余录音", normal)}
-<script>document.addEventListener("play",function(event){if(event.target instanceof HTMLAudioElement){document.querySelectorAll("audio").forEach(function(clip){if(clip!==event.target)clip.pause();});}},true);</script></body></html>\n`;
+<title>日语音频试听</title><style>body{font:1rem/1.55 system-ui,sans-serif;color:#182b28;background:#faf9f4;max-width:48rem;margin:2rem auto;padding:0 1rem}article{border-block-start:1px solid #d6dcd4;padding:0.6rem 0}p{margin:0.35rem 0}.jp{font-size:1.25rem}audio{width:min(100%,30rem);margin-block:0.4rem}h2,details{margin-block-start:2rem}summary{cursor:pointer;font-weight:600}input{box-sizing:border-box;display:block;width:min(100%,30rem);margin-block:0.35rem;padding:0.5rem;font:inherit}</style></head>
+<body><h1>日语音频试听（${rows.length}）</h1><p>优先区汇集转写差异、读音待确认和容易误读的条目。比对使用模型直接输出的假名。含汉字或数字的转写无法确认读音。普通录音可以抽听音调、语速和尾音。</p>
+<label for="find-clip">查找编号、素材 ID 或日文</label><input id="find-clip" type="search" placeholder="#015">
+<output id="search-count" aria-live="polite"></output>
+<section><h2>优先试听（${priority.length}）</h2>${group(priority)}</section>
+<details id="other-clips"><summary>其他录音（${normal.length}）</summary>${group(normal)}</details>
+<script>
+const search = document.querySelector("#find-clip");
+const clips = Array.from(document.querySelectorAll("article"));
+const others = document.querySelector("#other-clips");
+search.addEventListener("input", () => {
+  const term = search.value.trim().normalize("NFKC").toLowerCase();
+  let shown = 0;
+  for (const clip of clips) {
+    clip.hidden = !clip.textContent.normalize("NFKC").toLowerCase().includes(term);
+    if (!clip.hidden) shown++;
+  }
+  if (term) others.open = true;
+  document.querySelector("#search-count").textContent = term ? "找到 " + shown + " 条" : "";
+});
+if (location.hash) {
+  const clip = document.getElementById(location.hash.slice(1));
+  if (clip && others.contains(clip)) { others.open = true; clip.scrollIntoView(); }
+}
+document.addEventListener("play", (event) => {
+  if (event.target instanceof HTMLAudioElement) {
+    for (const clip of document.querySelectorAll("audio")) if (clip !== event.target) clip.pause();
+  }
+}, true);
+</script></body></html>\n`;
 }
 
 async function main() {
   const [input, directory, ...flags] = process.argv.slice(2);
   if (!input || !directory || flags.some((flag) => !["--synthesize", "--asr", "--phonetic"].includes(flag) &&
-      !/^--(?:only|acoustic)=.+$/u.test(flag))) {
-    throw new Error("用法 node --env-file=.env tools/build-sentence-audio-review.mjs INPUT .local/OUTPUT [--synthesize] [--asr] [--phonetic] [--acoustic=report.json] [--only=id,id]");
+      !/^--(?:only|acoustic|jobs)=.+$/u.test(flag))) {
+    throw new Error("用法 node --env-file=.env tools/build-sentence-audio-review.mjs INPUT .local/OUTPUT [--synthesize] [--asr] [--phonetic] [--acoustic=report.json] [--only=id,id] [--jobs=1]");
   }
+  const concurrency = Number(flags.find((flag) => flag.startsWith("--jobs="))?.slice(7) ?? 1);
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error("并行数范围为 1 至 16。");
   const output = resolve(directory);
   const subpath = relative(resolve(".local"), output);
   if (!subpath || subpath === ".." || subpath.startsWith(`..${sep}`) || resolve(".local", subpath) !== output) {
@@ -219,9 +271,11 @@ async function main() {
   mkdirSync(resolve(output, "asr"), { recursive: true });
   const result = new Map();
   let failed = 0;
-  const jobs = [...plans].sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)));
-  for (const plan of jobs) {
-    if (result.has(plan.audio)) continue;
+  const jobs = new Map();
+  for (const plan of [...plans].sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))) {
+    if (!jobs.has(plan.audio)) jobs.set(plan.audio, plan);
+  }
+  await runAudioJobs([...jobs.values()], concurrency, async (plan) => {
     const target = resolve(output, plan.audio);
     let audio = readIfPresent(target);
     if (audio && !looksLikeMp3(audio)) audio = null;
@@ -231,7 +285,8 @@ async function main() {
       if (!audio && tts && selected.has(plan.id)) {
         const clip = await synthesize(call, plan.reading);
         if (!looksLikeMp3(clip) || clip.length > maxAudioBytes) throw new Error("合成结果与预期 MP3 格式不一致。");
-        writeFileSync(target, clip);
+        writeFileSync(target + ".part", clip);
+        renameSync(target + ".part", target);
         audio = clip;
         console.log(`#${plan.number} 已生成`);
       }
@@ -270,7 +325,7 @@ async function main() {
     }
     const acoustic = audio && acousticReport ? acousticReport.transcripts.get(createHash("sha256").update(audio).digest("hex")) ?? null : null;
     result.set(plan.audio, { transcript, phonetic, acoustic, available: Boolean(audio) });
-  }
+  });
   const rows = plans.map((plan) => {
     const audio = result.get(plan.audio);
     const asrStatus = checkTranscript(plan, audio.transcript).status;

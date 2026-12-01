@@ -1,12 +1,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acousticTranscripts, audioPlans, checkTranscript, phoneticRequest, recognitionRequest, synthesisRequest } from "../tools/build-sentence-audio-review.mjs";
+import { acousticTranscripts, audioPlans, checkTranscript, phoneticRequest, recognitionRequest, runAudioJobs, synthesisRequest } from "../tools/build-sentence-audio-review.mjs";
 
 const date = { id: "s.n5.qd.012", text: "四月一日に行きます。", reading: "しがつついたちにいきます。", zh: "四月一日去。" };
+
+test("batch dispatch bounds simultaneous audio jobs and visits each once", async () => {
+  let active = 0;
+  let peak = 0;
+  const visited: number[] = [];
+  await runAudioJobs([0, 1, 2, 3, 4], 2, async (job: number) => {
+    peak = Math.max(peak, ++active);
+    await new Promise((done) => setTimeout(done, 1));
+    visited.push(job);
+    active--;
+  });
+  assert.equal(peak, 2);
+  assert.deepEqual(visited.sort(), [0, 1, 2, 3, 4]);
+});
 
 test("potential particles without an explicit pronunciation stay in manual review", () => {
   const [plan] = audioPlans([{ ...date, text: "今日は休みです。", reading: "きょうはやすみです。" }]);
   assert.deepEqual(checkTranscript(plan, "きょうはやすみです", "phonetic"), { status: "unverifiable", priority: true });
+});
+
+test("phonetic comparison never promotes written digits or han to a pronunciation match", () => {
+  const [plan] = audioPlans([date]);
+  assert.equal(checkTranscript(plan, "しがつ１にちにいきます。", "phonetic").status, "unverifiable");
+  assert.equal(checkTranscript(plan, "四月一日ニイキマス", "phonetic").status, "unverifiable");
+  assert.equal(checkTranscript(plan, "シガツ・ツイタチニイキマス", "phonetic").status, "matches");
 });
 
 test("local acoustic readings are keyed by exact audio and reject conflicting results", () => {

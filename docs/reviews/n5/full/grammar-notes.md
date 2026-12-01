@@ -29,4 +29,4 @@ DeepSeek 对 80 条逐条给出结果，共提出 13 项意见。复核后修改
 | 「しか〜ない」 | 在「だけ」和否定词尾之后教。对照「百円だけあります／百円しかありません」。 [东京外国语大学《副助词》](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/095.html) |
 | 「ずつ」 | 学过基础量词后教「二つずつ」的逐项分配，再认识「少しずつ」的渐进意思。 [国际交流基金《いろどり》入门第 16 课](https://yg.jpf.go.jp/wp-content/uploads/2023/09/Grammar_Worksheets_%E5%85%A5%E9%96%80.pdf#page=45) |
 | 物品授受 | 三条相邻学习，先识别主语是给的人还是收的人，再根据东西是否给自己一方选动词。动词て形的授受进入后续用法。 [东京外国语大学《やりもらい》](https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson22/step1/explanation/085.html) |
-| 「〜とき」 | 和「前に／後で」一起回看。使用出门前关灯、到站后打电话的例子对照动词原形和た形。 [东京外国语大学《〜とき》](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/093.html) |
+| 「〜とき」 | 和「前に／後で」一起回看。使用出门前关灯、到站时打电话的例子对照动词原形和た形。 [东京外国语大学《〜とき》](https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/093.html) |
