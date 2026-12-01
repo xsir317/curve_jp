@@ -1,9 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { migrateAccounts } from "./db-migrations/001-accounts.ts";
 import { migrateStudy } from "./db-migrations/002-study.ts";
+import { migrateStudyVersions } from "./db-migrations/003-study-versions.ts";
 import { catchUpLearnerEvents } from "./learner-events.ts";
 
-const migrations = [migrateAccounts, migrateStudy];
+const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();

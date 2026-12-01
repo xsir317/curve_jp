@@ -42,6 +42,66 @@ test("同一份内容禁止重复标识和悬空引用", () => {
   );
 });
 
+test("假名专栏引用正式语料，促音沿用五组复核过的词对", () => {
+  const catalog = loadContent();
+  assert.deepEqual(catalog.kanaParticleNotes.map(({ kanaId, grammarId, exampleId, particleReading }) =>
+    [kanaId, grammarId, exampleId, particleReading]), [
+    ["k.は", "g.は.主題", "s.n5.w.001", "wa"],
+    ["k.へ", "g.へ.方向", "s.n5.w.005", "e"],
+  ]);
+  const [lesson] = catalog.kanaConcepts;
+  assert.equal(catalog.kanaConcepts.length, 1);
+  assert.equal(lesson.concept.id, "c.促音");
+  assert.deepEqual(lesson.concept.trigger, { mode: "at_first" });
+  assert.deepEqual(lesson.body.title, ["促音 ", { ja: "っ／ッ" }]);
+  assert.deepEqual(lesson.body.paragraphs.flat().filter((part) => typeof part === "object" && "key" in part), [
+    { key: "sakka" }, { key: "k" }, { key: "xtu" }, { key: "ltu" },
+  ]);
+  assert.equal(lesson.body.retryHint, "再听一次，有小「っ」的一侧多一拍。");
+  const pairs = new Map(catalog.kanaDiscrimination.map((pair) => [pair.id, pair]));
+  assert.deepEqual(lesson.check.pairs.map((id) => pairs.get(id)?.options.map(({ meaning }) => meaning)), [
+    ["坡道", "作家"], ["声音", "丈夫"], ["前面", "刚才"], ["穿上（着る的て形）", "邮票"], ["鱿鱼", "一家人"],
+  ]);
+});
+
+test("假名专栏拒绝不匹配的普通读法和助词例句", () => {
+  const catalog = loadContent();
+  const [first, second] = catalog.kanaParticleNotes;
+  assert.throws(() => checkContentReferences({ ...catalog, kanaParticleNotes: [first, first] }), /重复的假名读音专栏/);
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaParticleNotes: [{ ...first, exampleId: second.exampleId }, second],
+  }), /没有使用.*g\.は\.主題/);
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaParticleNotes: [{ ...first, word: second.word }, second],
+  }), /普通读法/);
+});
+
+test("假名概念拒绝悬空的讲解、适用项和词对，以及缺少词义的选项", () => {
+  const catalog = loadContent();
+  const [lesson] = catalog.kanaConcepts;
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaConcepts: [{ ...lesson, concept: { ...lesson.concept, body_id: "exp.missing" } }],
+  }), /找不到假名概念讲解 exp\.missing/);
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaConcepts: [{ ...lesson, concept: { ...lesson.concept, applies_to: ["k.missing"] } }],
+  }), /找不到平假名 k\.missing/);
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaConcepts: [{ ...lesson, concept: {
+      ...lesson.concept, trigger: { mode: "after_examples", min_mastered: lesson.concept.applies_to.length + 1 },
+    } }],
+  }), /触发门槛不可达到/);
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaConcepts: [{ ...lesson, check: { ...lesson.check, pairs: ["kd.missing"] } }],
+  }), /找不到辨音题组 kd\.missing/);
+
+  const [id] = lesson.check.pairs;
+  assert.throws(() => checkContentReferences({
+    ...catalog, kanaDiscrimination: catalog.kanaDiscrimination.map((pair) => pair.id === id ? {
+      ...pair, options: [{ ...pair.options[0], meaning: undefined }, pair.options[1]],
+    } : pair),
+  }), /需要词义和音频/);
+});
+
 test("N5 参考词形采用教学写法，同形词保留经复核的读法", () => {
   const catalog = loadContent();
   const vocabulary = new Map(catalog.vocabularySkeleton.map(({ form, readings }) => [form, readings]));

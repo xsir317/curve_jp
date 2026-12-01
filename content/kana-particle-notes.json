@@ -1,0 +1,21 @@
+[
+  {
+    "kanaId": "k.は",
+    "grammarId": "g.は.主題",
+    "particleReading": "wa",
+    "role": "助词「は」提示话题，相当于「说到……」。",
+    "word": { "kana": "はな", "romaji": "hana", "meaning": "花" },
+    "exampleId": "s.n5.w.001",
+    "exampleReading": "watashi wa gakusei desu",
+    "reminder": "「こんにちは」「こんばんは」结尾的「は」也读 wa。"
+  },
+  {
+    "kanaId": "k.へ",
+    "grammarId": "g.へ.方向",
+    "particleReading": "e",
+    "role": "助词「へ」表示移动的方向，相当于「朝……」。",
+    "word": { "kana": "へや", "romaji": "heya", "meaning": "房间" },
+    "exampleId": "s.n5.w.005",
+    "exampleReading": "tomodachi to gakkou e ikimasu"
+  }
+]

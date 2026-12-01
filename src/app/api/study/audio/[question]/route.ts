@@ -12,13 +12,17 @@ const sendAudio = route(async (request: Request, { params }: AudioContext) => {
   const { question } = await params;
   const example = new URL(request.url).searchParams.get("example");
   if (example !== null && example !== "particle") throw new RequestError(404, "音频未找到。");
-  const asset = getLearningCycle().audioFile(userId, question, example ?? undefined);
+  const cycle = getLearningCycle();
+  const asset = cycle.audioFile(userId, question, example ?? undefined);
   const path = example === "particle" ? /^audio\/n5\/[a-z0-9._-]+\.mp3$/ : /^audio\/kana\/[a-z0-9._-]+\.mp3$/;
   if (!asset || !path.test(asset)) {
     throw new RequestError(404, "音频未找到。");
   }
 
-  return mp3Response(request, new Uint8Array(readFileSync(resolve("content", asset))), "private, no-store");
+  const body = new Uint8Array(readFileSync(resolve("content", asset)));
+  const response = mp3Response(request, body, "private, no-store");
+  if (request.method === "GET" && response.ok && !example) cycle.recordAudioDelivery(userId, question, body);
+  return response;
 });
 
 export const GET = sendAudio;

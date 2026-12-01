@@ -4,14 +4,18 @@ import { z } from "zod";
 import {
   ExplanationSchema,
   GrammarSkeletonSchema,
+  KanaConceptLessonSchema,
   KanaDiscriminationSchema,
+  KanaParticleNoteSchema,
   KnowledgePointSchema,
   MaterialSchema,
   StarterLessonSchema,
   VocabularySkeletonSchema,
   type Explanation,
   type GrammarSkeleton,
+  type KanaConceptLesson,
   type KanaDiscrimination,
+  type KanaParticleNote,
   type KnowledgePoint,
   type Material,
   type StarterLesson,
@@ -26,6 +30,8 @@ export interface ContentCatalog {
   vocabularySkeleton: VocabularySkeleton[];
   grammarSkeleton: GrammarSkeleton[];
   kanaDiscrimination: KanaDiscrimination[];
+  kanaParticleNotes: KanaParticleNote[];
+  kanaConcepts: KanaConceptLesson[];
 }
 
 function readContentList<Schema extends z.ZodType>(file: string, schema: Schema): z.output<Schema>[] {
@@ -104,13 +110,14 @@ function checkStarterLessons(lessons: StarterLesson[], materials: ReadonlyMap<st
 }
 
 export function checkContentReferences(catalog: ContentCatalog): void {
-  const { knowledgePoints, materials, starterLessons, explanations, vocabularySkeleton, grammarSkeleton, kanaDiscrimination } = catalog;
+  const { knowledgePoints, materials, starterLessons, explanations, vocabularySkeleton, grammarSkeleton,
+    kanaDiscrimination, kanaParticleNotes, kanaConcepts } = catalog;
   const knowledgeIndex = indexUnique(knowledgePoints, ({ id }) => id, "知识点");
   const materialIndex = indexUnique(materials, ({ id }) => id, "语料");
   const explanationIndex = indexUnique(explanations, ({ id }) => id, "讲解");
   indexUnique(vocabularySkeleton, ({ form }) => form, "骨架词形");
   indexUnique(grammarSkeleton, ({ id }) => id, "参考句型");
-  indexUnique(kanaDiscrimination, ({ id }) => id, "辨音题组");
+  const contrastIndex = indexUnique(kanaDiscrimination, ({ id }) => id, "辨音题组");
 
   const kanjiReadings = new Map(knowledgePoints
     .filter((item) => item.type === "kanji_reading")
@@ -118,6 +125,58 @@ export function checkContentReferences(catalog: ContentCatalog): void {
   const grammar = new Map(knowledgePoints
     .filter((item) => item.type === "grammar")
     .map((item) => [item.id, item]));
+  const hiragana = new Map(knowledgePoints.filter((item) => item.type === "kana")
+    .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form)).map((item) => [item.id, item]));
+
+  indexUnique(kanaParticleNotes, ({ kanaId }) => kanaId, "假名读音专栏");
+  for (const { kanaId, grammarId, particleReading, word, exampleId, exampleReading } of kanaParticleNotes) {
+    const kana = hiragana.get(kanaId);
+    if (!kana) throw new Error(`${kanaId} 找不到平假名 ${kanaId}`);
+    if (!grammar.get(grammarId)?.pattern.includes(kana.form)) {
+      throw new Error(`${kanaId} 找不到对应的助词语法 ${grammarId}`);
+    }
+    if (!word.kana.startsWith(kana.form) || !word.romaji.startsWith(kana.reading)) {
+      throw new Error(`${kanaId} 专栏例词需要使用普通读法`);
+    }
+    const example = materialIndex.get(exampleId);
+    if (example?.kind !== "sentence" || example.source !== "curated") {
+      throw new Error(`${kanaId} 找不到固定短句 ${exampleId}`);
+    }
+    if (!example.items.includes(grammarId) || !example.reading.includes(kana.form) ||
+      !exampleReading.split(" ").includes(particleReading) || kana.reading === particleReading) {
+      throw new Error(`${kanaId} 的例句 ${exampleId} 没有使用对应的助词读法 ${grammarId}`);
+    }
+  }
+
+  indexUnique(kanaConcepts, ({ concept }) => concept.id, "假名概念");
+  indexUnique(kanaConcepts, ({ body }) => body.id, "假名概念讲解");
+  indexUnique(kanaConcepts, ({ check }) => check.id, "假名概念理解题");
+  const conceptPairs = new Set<string>();
+  for (const { concept, body, check } of kanaConcepts) {
+    if (concept.body_id !== body.id) throw new Error(`${concept.id} 找不到假名概念讲解 ${concept.body_id}`);
+    if (concept.check.length !== 1 || concept.check[0] !== check.id) {
+      throw new Error(`${concept.id} 需要对应的一道假名概念理解题 ${check.id}`);
+    }
+    requireReferences(concept.applies_to, hiragana, "平假名", `${concept.id}.applies_to`);
+    requireReferences(check.pairs, contrastIndex, "辨音题组", `${check.id}.pairs`);
+    const kanaForms = new Set(concept.applies_to.map((id) => hiragana.get(id)!.form));
+    if (concept.applies_to.length !== kanaForms.size ||
+      (concept.trigger.mode === "after_examples" && concept.trigger.min_mastered > kanaForms.size)) {
+      throw new Error(`${concept.id} 的适用假名重复或触发门槛不可达到`);
+    }
+    for (const pairId of check.pairs) {
+      if (conceptPairs.has(pairId)) throw new Error(`重复的假名概念词对 ${pairId}`);
+      conceptPairs.add(pairId);
+      const { options } = contrastIndex.get(pairId)!;
+      if (options.some(({ meaning, audio }) => !meaning || !audio)) {
+        throw new Error(`${pairId} 概念词对的选项需要词义和音频`);
+      }
+      if (!options.some(({ kana }) => kana.includes(body.prompt)) ||
+        options.some(({ kana }) => [...kana].some((form) => form !== body.prompt && !kanaForms.has(form)))) {
+        throw new Error(`${pairId} 与 ${concept.id} 的提示假名或适用范围不匹配`);
+      }
+    }
+  }
 
   for (const reference of grammarSkeleton) {
     requireReferences(reference.sample_ids, grammar, "语法知识点", `${reference.id}.sample_ids`);
@@ -163,6 +222,8 @@ export function loadContent(): ContentCatalog {
     vocabularySkeleton: readContentList("n5-vocabulary-skeleton.json", VocabularySkeletonSchema),
     grammarSkeleton: readContentList("n5-grammar-skeleton.json", GrammarSkeletonSchema),
     kanaDiscrimination: readContentList("kana-discrimination.json", KanaDiscriminationSchema),
+    kanaParticleNotes: readContentList("kana-particle-notes.json", KanaParticleNoteSchema),
+    kanaConcepts: readContentList("kana-concepts.json", KanaConceptLessonSchema),
   };
   checkContentReferences(catalog);
   return catalog;

@@ -37,6 +37,8 @@ export type LearnerAttemptEvent = EventPosition & {
   questionKind: KanaQuestionKind | null;
   lessonId: string | null;
   stage: StarterStage | null;
+  contentVersion: string | null;
+  audioVersions: string[];
 };
 
 export type LearnerMilestoneEvent = EventPosition & { kind: Milestone; targetId: string };
@@ -53,6 +55,8 @@ type AttemptWrite = {
   evidence?: LearnerEvent | null;
   sentence?: StarterSentenceEvidence;
   kana?: { sessionId: string; questionKind: KanaQuestionKind };
+  contentVersion?: string;
+  audioVersions?: string[];
 };
 
 type MilestoneWrite = { userId: string; kind: Milestone; targetId: string; occurredAt: string };
@@ -75,6 +79,8 @@ type EventRow = {
   question_kind: KanaQuestionKind | null;
   lesson_id: string | null;
   stage: StarterStage | null;
+  content_version: string | null;
+  audio_versions_json: string | null;
 };
 
 const keepFirstWrite = "ON CONFLICT(user_id, kind, source, target_id) DO NOTHING";
@@ -86,17 +92,34 @@ export function starterAttemptId(lessonId: string, version: number) {
 export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite) {
   const {
     userId, source, attemptId, occurredAt, responseMs, correct, reviewDue, evidence, sentence, kana,
+    contentVersion, audioVersions,
   } = input;
   const strength = source === "starter" ? "weak" : evidence && "evidence" in evidence ? evidence.evidence : null;
   database.prepare(`
     INSERT INTO learner_event_log
       (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
-       evidence_json, sentence_json, session_id, question_kind, lesson_id, stage)
-    VALUES (?, 'attempt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       evidence_json, sentence_json, session_id, question_kind, lesson_id, stage, content_version, audio_versions_json)
+    VALUES (?, 'attempt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ${keepFirstWrite}
   `).run(userId, source, attemptId, occurredAt, Number(correct), responseMs, Number(Boolean(reviewDue)), strength,
     evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
-    kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? null, sentence?.stage ?? null);
+    kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? null, sentence?.stage ?? null,
+    contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null);
+}
+
+export function rememberKanaAudioDelivery(database: DatabaseSync, userId: string, questionId: string, version: string) {
+  database.prepare(`
+    INSERT INTO kana_audio_deliveries (user_id, question_id, version) VALUES (?, ?, ?)
+    ON CONFLICT (user_id, question_id, version) DO NOTHING
+  `).run(userId, questionId, version);
+}
+
+export function takeKanaAudioVersions(database: DatabaseSync, userId: string, questionId: string) {
+  const rows = database.prepare(`
+    SELECT version FROM kana_audio_deliveries WHERE user_id = ? AND question_id = ? ORDER BY rowid
+  `).all(userId, questionId) as { version: string }[];
+  database.prepare("DELETE FROM kana_audio_deliveries WHERE user_id = ? AND question_id = ?").run(userId, questionId);
+  return rows.map(({ version }) => version);
 }
 
 function milestoneSource(kind: Milestone): AttemptSource {
@@ -141,6 +164,8 @@ export function readLearnerEvents(database: DatabaseSync, userId: string): Learn
       sentence: row.sentence_json ? JSON.parse(row.sentence_json) as StarterSentenceEvidence : null,
       sessionId: row.session_id, questionKind: row.question_kind,
       lessonId: row.lesson_id, stage: row.stage,
+      contentVersion: row.content_version,
+      audioVersions: row.audio_versions_json ? JSON.parse(row.audio_versions_json) as string[] : [],
     };
   });
 }

@@ -1,0 +1,31 @@
+[
+  {
+    "concept": {
+      "id": "c.促音",
+      "type": "concept",
+      "kind": "pattern",
+      "title": "促音",
+      "body_id": "exp.c.促音",
+      "levels": ["N5"],
+      "trigger": { "mode": "at_first" },
+      "applies_to": ["k.さ", "k.か", "k.お", "k.と", "k.き", "k.て", "k.い"],
+      "check": ["q.c.促音.1"]
+    },
+    "body": {
+      "id": "exp.c.促音",
+      "prompt": "っ",
+      "title": ["促音 ", { "ja": "っ／ッ" }],
+      "paragraphs": [
+        ["小", { "ja": "「っ」" }, "占一拍，片假名写成", { "ja": "「ッ」" }, "。大", { "ja": "「つ」" }, "读作 tsu。"],
+        ["读", { "ja": "「さっか」" }, "时，读完", { "ja": "「さ」" }, "，摆好发 k 的口形，保持一拍再发", { "ja": "「か」" }, "。小", { "ja": "「っ」" }, "在", { "ja": "「さ」" }, "行前时，下一拍开头的摩擦声要拉长。"],
+        ["输入", { "ja": "「さっか」" }, "时键入 ", { "key": "sakka" }, "，把 ", { "key": "k" }, " 打两次。单独输入小", { "ja": "「っ」" }, "时，用 ", { "key": "xtu" }, " 或 ", { "key": "ltu" }, "。"],
+        ["先分别听两个词。跟着录音数一数，各有几拍？"]
+      ],
+      "retryHint": "再听一次，有小「っ」的一侧多一拍。"
+    },
+    "check": {
+      "id": "q.c.促音.1",
+      "pairs": ["kd.gemination.01", "kd.gemination.02", "kd.gemination.03", "kd.gemination.04", "kd.gemination.05"]
+    }
+  }
+]

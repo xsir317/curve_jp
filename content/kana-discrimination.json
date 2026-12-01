@@ -167,11 +167,13 @@
       {
         "kana": "さか",
         "text": "坂",
+        "meaning": "坡道",
         "audio": "audio/kana/cosyvoice-kd.gemination.01.1.mp3"
       },
       {
         "kana": "さっか",
         "text": "作家",
+        "meaning": "作家",
         "audio": "audio/kana/cosyvoice-kd.gemination.01.2.mp3"
       }
     ]
@@ -183,11 +185,13 @@
       {
         "kana": "おと",
         "text": "音",
+        "meaning": "声音",
         "audio": "audio/kana/cosyvoice-kd.gemination.02.1.mp3"
       },
       {
         "kana": "おっと",
         "text": "夫",
+        "meaning": "丈夫",
         "audio": "audio/kana/cosyvoice-kd.gemination.02.2.mp3"
       }
     ]
@@ -199,11 +203,13 @@
       {
         "kana": "さき",
         "text": "先",
+        "meaning": "前面",
         "audio": "audio/kana/cosyvoice-kd.gemination.03.1.mp3"
       },
       {
         "kana": "さっき",
         "text": "さっき",
+        "meaning": "刚才",
         "audio": "audio/kana/cosyvoice-kd.gemination.03.2.mp3"
       }
     ]
@@ -215,11 +221,13 @@
       {
         "kana": "きて",
         "text": "着て",
+        "meaning": "穿上（着る的て形）",
         "audio": "audio/kana/cosyvoice-kd.gemination.04.1.mp3"
       },
       {
         "kana": "きって",
         "text": "切手",
+        "meaning": "邮票",
         "audio": "audio/kana/cosyvoice-kd.gemination.04.2.mp3"
       }
     ]
@@ -231,11 +239,13 @@
       {
         "kana": "いか",
         "text": "イカ",
+        "meaning": "鱿鱼",
         "audio": "audio/kana/cosyvoice-kd.gemination.05.1.mp3"
       },
       {
         "kana": "いっか",
         "text": "一家",
+        "meaning": "一家人",
         "audio": "audio/kana/cosyvoice-kd.gemination.05.2.mp3"
       }
     ]

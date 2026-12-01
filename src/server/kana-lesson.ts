@@ -1,16 +1,19 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { KanaReadingFocus, SokuonFocus, StudyFeedback } from "../app/study-types.ts";
 import type { ContentCatalog } from "../content/load.ts";
-import { isLegacyKanaAudioFilename, legacyKanaAudioPath, releasedKanaAudioPath, trialContentEnabled, unversionedKanaAudioPath } from "../content/release-scope.ts";
-import type { KanaDiscrimination } from "../domain/content.ts";
+import { releasedKanaAudioPath, trialContentEnabled } from "../content/release-scope.ts";
+import { MASTERY_DIMENSIONS_BY_TYPE, type KanaConceptLesson, type KanaDiscrimination, type KanaParticleNote } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
-import { gradeKanaAnswer, planKanaDay, type KanaDailyPlan, type KanaItem, type KanaMastery } from "./kana-study.ts";
+import { KanaAudio, type KanaAudioRef } from "./kana-audio.ts";
+import { gradeKanaAnswer, isKanaMastered, planKanaDay, type KanaDailyPlan, type KanaItem, type KanaMastery } from "./kana-study.ts";
 
 export type KanaStep = {
   id: string;
   kind: "learn" | "read" | "listen" | "contrast" | "word" | "exit";
   kana: string;
   item?: string;
+  audioRef?: KanaAudioRef;
+  // Compatibility fields on older snapshots and on snapshots prepared for rollback.
   asset?: string;
   trialAsset?: string;
   options?: string[];
@@ -19,54 +22,12 @@ export type KanaStep = {
   retry?: boolean;
 };
 
-type KanaParticleNote = Pick<KanaReadingFocus, "particleReading" | "role" | "word" | "reminder"> & {
-  exampleId: string;
-  exampleReading: string;
-};
-
-const kanaParticleNotes: ReadonlyMap<string, KanaParticleNote> = new Map([
-  ["は", {
-    particleReading: "wa",
-    role: "助词「は」提示话题，相当于「说到……」。",
-    word: { kana: "はな", romaji: "hana", meaning: "花" },
-    exampleId: "s.n5.w.001",
-    exampleReading: "watashi wa gakusei desu",
-    reminder: "「こんにちは」「こんばんは」结尾的「は」也读 wa。",
-  }],
-  ["へ", {
-    particleReading: "e",
-    role: "助词「へ」表示移动的方向，相当于「朝……」。",
-    word: { kana: "へや", romaji: "heya", meaning: "房间" },
-    exampleId: "s.n5.w.005",
-    exampleReading: "tomodachi to gakkou e ikimasu",
-  }],
-]);
-
-const sokuonConcept = "c.促音";
 const practicePairSeconds = 24;
 const exitQuestionCount = 20;
 const exitPassCount = 18;
-const sokuonMeanings: ReadonlyMap<string, readonly [string, string]> = new Map([
-  ["kd.gemination.01", ["坡道", "作家"]],
-  ["kd.gemination.02", ["声音", "丈夫"]],
-  ["kd.gemination.03", ["前面", "刚才"]],
-  ["kd.gemination.04", ["穿上（着る的て形）", "邮票"]],
-  ["kd.gemination.05", ["鱿鱼", "一家人"]],
-]);
 
-function canUseContrast({ options }: KanaDiscrimination, available: ReadonlySet<string>) {
-  return options.every(({ kana, audio }) => audio && [...kana].every((char) => char === "っ" || available.has(char)));
-}
-
-function audioUrl(step: KanaStep) {
-  return step.asset ? `/api/study/audio/${step.id}` : undefined;
-}
-
-function kanaStepAudio(trialPath: string | undefined): Pick<KanaStep, "asset" | "trialAsset"> {
-  if (!trialPath) return {};
-  const asset = legacyKanaAudioPath(trialPath);
-  const trialAsset = unversionedKanaAudioPath(trialPath);
-  return asset === trialAsset ? { asset } : { asset, trialAsset };
+function canUseContrast({ options }: KanaDiscrimination, available: ReadonlySet<string>, conceptMarks: ReadonlySet<string>) {
+  return options.every(({ kana, audio }) => audio && [...kana].every((char) => available.has(char) || conceptMarks.has(char)));
 }
 
 export function didPassKanaExit(exit: { total: number; correct: number } | undefined) {
@@ -77,16 +38,26 @@ export class KanaLesson {
   readonly hiragana: readonly KanaItem[];
   readonly #catalog: ContentCatalog;
   readonly #byId: Map<string, KanaItem>;
-  readonly #contrastAudioByLegacyPath: ReadonlyMap<string, string>;
+  readonly #particleNotes: ReadonlyMap<string, KanaParticleNote>;
+  readonly #contrastById: ReadonlyMap<string, KanaDiscrimination>;
+  readonly #conceptByPair: ReadonlyMap<string, KanaConceptLesson>;
+  readonly #conceptMarks: ReadonlySet<string>;
+  readonly #audio: KanaAudio;
 
   constructor(catalog: ContentCatalog) {
     this.#catalog = catalog;
     this.hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
       .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
     this.#byId = new Map(this.hiragana.map((item) => [item.id, item]));
-    const contrastOptions = catalog.kanaDiscrimination.flatMap(({ options }) => options);
-    this.#contrastAudioByLegacyPath = new Map(contrastOptions
-      .flatMap(({ audio }) => audio ? [[legacyKanaAudioPath(audio), audio] as const] : []));
+    this.#particleNotes = new Map(catalog.kanaParticleNotes.flatMap((note) => {
+      const form = this.#byId.get(note.kanaId)?.form;
+      return form ? [[form, note] as const] : [];
+    }));
+    this.#contrastById = new Map(catalog.kanaDiscrimination.map((pair) => [pair.id, pair]));
+    this.#conceptByPair = new Map(catalog.kanaConcepts.flatMap((lesson) =>
+      lesson.check.pairs.map((id) => [id, lesson] as const)));
+    this.#conceptMarks = new Set(catalog.kanaConcepts.map(({ body }) => body.prompt));
+    this.#audio = new KanaAudio(catalog);
   }
 
   hasKana(id: string) {
@@ -118,11 +89,27 @@ export class KanaLesson {
     const plan = this.#plan(day, now, minutes, mastery);
     const available = this.#availableKana(plan, mastery);
     const normal = { plan, available, sokuon: undefined };
-    if (!trialContentEnabled() || events.some((event) =>
-      "kind" in event && event.kind === "concept_read" && event.concept === sokuonConcept)) return normal;
+    if (!trialContentEnabled()) return normal;
 
-    const choosePair = (kana: ReadonlySet<string>) => this.#catalog.kanaDiscrimination.find((pair) =>
-      pair.contrast === "gemination" && sokuonMeanings.has(pair.id) && canUseContrast(pair, kana));
+    const read = new Set(events.flatMap((event) =>
+      "kind" in event && event.kind === "concept_read" ? [event.concept] : []));
+    const mastered = new Set(mastery.filter(isKanaMastered).map(({ item, dim }) => `${item}:${dim}`));
+    const choosePair = (kana: ReadonlySet<string>) => {
+      for (const { concept, body, check } of this.#catalog.kanaConcepts) {
+        if (read.has(concept.id)) continue;
+        const { trigger, applies_to } = concept;
+        const ready = trigger.mode === "at_first"
+          ? this.hiragana.some(({ id, form }) => applies_to.includes(id) && kana.has(form))
+          : applies_to.filter((id) => MASTERY_DIMENSIONS_BY_TYPE.kana.every((dim) =>
+            mastered.has(`${id}:${dim}`))).length >= trigger.min_mastered;
+        if (!ready) continue;
+        const marks = new Set([body.prompt]);
+        for (const id of check.pairs) {
+          const pair = this.#contrastById.get(id);
+          if (pair && canUseContrast(pair, kana, marks)) return { pair, prompt: body.prompt };
+        }
+      }
+    };
     const sokuon = choosePair(available);
     if (!sokuon) return normal;
     if (minutes * 60 - plan.estimatedSeconds >= practicePairSeconds) return { plan, available, sokuon };
@@ -150,11 +137,12 @@ export class KanaLesson {
       ? { plan: planKanaDay({ date: day, now, budgetMinutes: minutes, kana: this.hiragana, mastery }), available: new Set<string>(), sokuon: undefined }
       : this.dailyPlan(day, now, minutes, mastery, events);
     const entries = reviewOnly ? plan.steps.filter(({ kind }) => kind === "review") : plan.steps;
-    const steps: KanaStep[] = entries.map((entry) => {
+    const steps = entries.map<KanaStep>((entry) => {
       const item = this.#byId.get(entry.item);
       if (!item) throw new Error(`缺少假名知识点 ${entry.item}`);
       return {
-        id: randomUUID(), item: item.id, kana: item.form, ...kanaStepAudio(item.audio),
+        id: randomUUID(), item: item.id, kana: item.form,
+        audioRef: item.audio ? { kind: "kana", itemId: item.id } : undefined,
         kind: entry.kind === "learn" ? "learn" : entry.dim === "认读" ? "read" : "listen", due: entry.kind === "review",
       };
     });
@@ -162,19 +150,21 @@ export class KanaLesson {
     if (reviewOnly || (!sokuon && (!steps.length || practiceSeconds < 12))) return steps;
 
     const contrasts = !sokuon && practiceSeconds >= practicePairSeconds
-      ? this.#catalog.kanaDiscrimination.filter((pair) => canUseContrast(pair, available)) : [];
-    const options = sokuon?.options ?? (contrasts.length ? contrasts[randomInt(contrasts.length)].options : undefined);
+      ? this.#catalog.kanaDiscrimination.filter((pair) => canUseContrast(pair, available, this.#conceptMarks)) : [];
+    const pair = sokuon?.pair ?? (contrasts.length ? contrasts[randomInt(contrasts.length)] : undefined);
     if (sokuon) {
-      steps.push({ id: randomUUID(), kind: "learn", kana: "っ", sokuonPair: sokuon.id });
+      steps.push({ id: randomUUID(), kind: "learn", kana: sokuon.prompt, sokuonPair: sokuon.pair.id });
     } else {
-      const words = this.#words(available).filter(word => !options?.some(({ kana }) => kana === word));
+      const words = this.#words(available).filter(word => !pair?.options.some(({ kana }) => kana === word));
       if (words.length) steps.push({ id: randomUUID(), kind: "word", kana: words[randomInt(words.length)] });
     }
-    if (options) {
+    if (pair) {
+      const { options } = pair;
       const target = options[randomInt(options.length)];
       steps.push({
-        id: randomUUID(), kind: "contrast", kana: target.kana, ...kanaStepAudio(target.audio),
-        options: options.map(({ kana }) => kana), sokuonPair: sokuon?.id,
+        id: randomUUID(), kind: "contrast", kana: target.kana,
+        audioRef: { kind: "contrast", pairId: pair.id, optionKana: target.kana },
+        options: options.map(({ kana }) => kana), sokuonPair: sokuon?.pair.id,
       });
     }
     return steps;
@@ -196,7 +186,7 @@ export class KanaLesson {
 
   #readingFocus(kana: KanaItem, learnQuestionId?: string): KanaReadingFocus | undefined {
     if (!trialContentEnabled()) return undefined;
-    const note = kanaParticleNotes.get(kana.form);
+    const note = this.#particleNotes.get(kana.form);
     if (!note) return undefined;
     const material = this.#particleMaterial(note);
     return {
@@ -217,14 +207,20 @@ export class KanaLesson {
 
   #sokuonFocus(pairId: string | undefined): SokuonFocus | undefined {
     if (!pairId || !trialContentEnabled()) return undefined;
-    const pair = this.#catalog.kanaDiscrimination.find(({ id }) => id === pairId);
-    const meanings = sokuonMeanings.get(pairId);
-    if (!pair || !meanings) return undefined;
+    const pair = this.#contrastById.get(pairId);
+    const lesson = this.#conceptByPair.get(pairId);
+    if (!pair || !lesson) return undefined;
     return {
-      id: sokuonConcept,
-      examples: pair.options.flatMap(({ kana, text, audio }, index) =>
-        audio ? [{ kana, text, meaning: meanings[index], audio: releasedKanaAudioPath(`/${audio}`) }] : []),
+      id: lesson.concept.id,
+      title: lesson.body.title,
+      paragraphs: lesson.body.paragraphs,
+      examples: pair.options.flatMap(({ kana, text, meaning, audio }) =>
+        meaning && audio ? [{ kana, text, meaning, audio: releasedKanaAudioPath(`/${audio}`) }] : []),
     };
+  }
+
+  #audioUrl(step: KanaStep) {
+    return this.audioFile(step) ? `/api/study/audio/${step.id}` : undefined;
   }
 
   publicQuestion(step: KanaStep) {
@@ -232,7 +228,7 @@ export class KanaLesson {
     const prompt = ["learn", "read", "word", "exit"].includes(step.kind) ? step.kana : undefined;
     return {
       id: step.id, kind: step.kind, prompt, options: step.options,
-      audio: step.kind === "read" ? undefined : audioUrl(step),
+      audio: step.kind === "read" ? undefined : this.#audioUrl(step),
       reading: step.kind === "learn" ? kana?.reading : undefined,
       origin: step.kind === "learn" ? kana?.origin : undefined,
       hint: step.kind === "learn" ? kana?.hint : undefined,
@@ -246,38 +242,28 @@ export class KanaLesson {
     if (kind === "learn") return { correct: false, feedback: null, evidence: null };
     const correct = gradeKanaAnswer(step.kana, raw, kind === "listen" || kind === "read");
     const record = step.item ? this.#byId.get(step.item) : undefined;
+    const lesson = step.sokuonPair ? this.#conceptByPair.get(step.sokuonPair) : undefined;
     const feedback: StudyFeedback = {
       correct, answer: kind === "read" ? record?.reading ?? step.kana : step.kana,
-      hint: !correct ? record?.hint ?? (step.sokuonPair ? "再听一次，有小「っ」的一侧多一拍。" : undefined) : undefined,
-      audio: audioUrl(step),
+      hint: !correct ? record?.hint ?? lesson?.body.retryHint : undefined,
+      audio: this.#audioUrl(step),
       readingFocus: !correct && record ? this.#readingFocus(record) : undefined,
     };
     const evidence = step.item && (kind === "read" || kind === "listen") ? EventSchema.parse({
       user, item: step.item, dim: kind === "read" ? "认读" : "听辨",
       outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
       ts: occurredAt, response_ms: responseMs,
-    }) : kind === "contrast" && step.sokuonPair && correct && trialContentEnabled() ? EventSchema.parse({
-      user, kind: "concept_read", concept: sokuonConcept, ts: occurredAt,
+    }) : kind === "contrast" && lesson && correct && trialContentEnabled() ? EventSchema.parse({
+      user, kind: "concept_read", concept: lesson.concept.id, ts: occurredAt,
     }) : null;
     return { correct, feedback, evidence };
   }
 
   audioFile(step: KanaStep, example?: "particle") {
-    if (example !== "particle") {
-      if (trialContentEnabled()) {
-        const saved = step.trialAsset ?? step.asset;
-        if (!saved) return null;
-        const legacy = legacyKanaAudioPath(saved);
-        if (step.kind === "contrast" && !step.item) return this.#contrastAudioByLegacyPath.get(legacy) ?? saved;
-        const current = step.item ? this.#byId.get(step.item)?.audio : undefined;
-        return current && legacyKanaAudioPath(current) === legacy ? current : saved;
-      }
-      const legacy = step.asset && legacyKanaAudioPath(step.asset);
-      const prefix = "audio/kana/";
-      return legacy?.startsWith(prefix) && isLegacyKanaAudioFilename(legacy.slice(prefix.length)) ? legacy : null;
-    }
-    if (!trialContentEnabled()) return null;
-    const note = step.kind === "learn" ? kanaParticleNotes.get(step.kana) : undefined;
+    const trial = trialContentEnabled();
+    if (example !== "particle") return this.#audio.file(step, trial);
+    if (!trial) return null;
+    const note = step.kind === "learn" ? this.#particleNotes.get(step.kana) : undefined;
     return note ? this.#particleMaterial(note)?.audio ?? null : null;
   }
 }

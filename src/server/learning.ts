@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { StudyFeedback } from "../app/study-types.ts";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
@@ -7,7 +7,10 @@ import type { LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
 import { isKanaMastered, replayKanaEvents } from "./kana-study.ts";
-import { appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
+import {
+  appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readLearnerEvidence, readLearnerMilestoneTargets,
+  rememberKanaAudioDelivery, takeKanaAudioVersions,
+} from "./learner-events.ts";
 import { readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
 import { buildN5Progress } from "./n5-progress.ts";
 
@@ -201,9 +204,12 @@ export class LearningCycle {
       `).run(user, session.id, questionId, evidence ? JSON.stringify(evidence) : null,
         feedback ? JSON.stringify(feedback) : null, responseMs, Number(reviewDue), occurredAt);
       if (kind !== "learn") {
+        const prompt = JSON.stringify([kind, step.item ?? null, step.kana, step.options ?? [], step.sokuonPair ?? null]);
         appendLearnerAttempt(this.#database, {
           userId: user, source: "kana", attemptId: questionId, occurredAt, responseMs, correct, reviewDue, evidence,
           kana: { sessionId: session.id, questionKind: kind },
+          contentVersion: createHash("sha256").update(prompt).digest("hex"),
+          audioVersions: takeKanaAudioVersions(this.#database, user, questionId),
         });
       }
 
@@ -230,6 +236,14 @@ export class LearningCycle {
     if (!session || index < 0 || index > session.cursor) return null;
     const step = session.steps[index];
     return this.#kanaLesson.audioFile(step, example);
+  }
+
+  recordAudioDelivery(user: string, questionId: string, bytes: Uint8Array) {
+    const session = this.#session(user, studyDay(this.#clock()));
+    const question = session?.steps[session.cursor];
+    if (question?.id !== questionId || question.kind === "learn") return;
+    const version = createHash("sha256").update(bytes).digest("hex");
+    rememberKanaAudioDelivery(this.#database, user, questionId, version);
   }
 }
 

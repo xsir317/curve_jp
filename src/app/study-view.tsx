@@ -127,26 +127,21 @@ function LearnCard({ question, busy, onNext }: {
   );
 }
 
+function conceptText(parts: SokuonFocus["title"]) {
+  return parts.map((part, index) => {
+    if (typeof part === "string") return part;
+    if ("ja" in part) return <span lang="ja" key={index}>{part.ja}</span>;
+    return <kbd key={index}>{part.key}</kbd>;
+  });
+}
+
 function SokuonLearnCard({ focus, busy, onNext }: { focus: SokuonFocus; busy: boolean; onNext: () => void }) {
   const activeAudio = useRef<HTMLAudioElement>(null);
   return (
     <>
       <section className="panel stack" aria-labelledby="sokuon-focus-title">
-        <h2 id="sokuon-focus-title">促音 <span lang="ja">っ／ッ</span></h2>
-        <p>
-          小<span lang="ja">「っ」</span>占一拍，片假名写成<span lang="ja">「ッ」</span>。
-          大<span lang="ja">「つ」</span>读作 tsu。
-        </p>
-        <p>
-          读<span lang="ja">「さっか」</span>时，读完<span lang="ja">「さ」</span>，摆好发 k 的口形，
-          保持一拍再发<span lang="ja">「か」</span>。小<span lang="ja">「っ」</span>在
-          <span lang="ja">「さ」</span>行前时，下一拍开头的摩擦声要拉长。
-        </p>
-        <p>
-          输入<span lang="ja">「さっか」</span>时键入 <kbd>sakka</kbd>，把 <kbd>k</kbd> 打两次。
-          单独输入小<span lang="ja">「っ」</span>时，用 <kbd>xtu</kbd> 或 <kbd>ltu</kbd>。
-        </p>
-        <p>先分别听两个词。跟着录音数一数，各有几拍？</p>
+        <h2 id="sokuon-focus-title">{focus.title ? conceptText(focus.title) : "促音"}</h2>
+        {focus.paragraphs?.map((paragraph, index) => <p key={index}>{conceptText(paragraph)}</p>)}
         <dl className="origin-details">
           {focus.examples.map((example) => {
             const morae = example.kana.match(/.[ぁぃぅぇぉゃゅょゎ]?/gu) ?? [example.kana];

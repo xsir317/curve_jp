@@ -134,14 +134,19 @@ for (const { name, forms, includeContrast, expectedWord } of [
       assert.equal(state.newItems, 4);
       const saved = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user)?.steps_json;
       assert.ok(typeof saved === "string");
-      const steps = JSON.parse(saved) as { kind: string; kana: string; options?: string[] }[];
+      const steps = JSON.parse(saved) as { kind: string; kana: string; options?: string[]; audioRef?: unknown }[];
+      assert.ok(steps.every((step) => !("asset" in step) && !("trialAsset" in step)));
       const practice = steps.filter(({ kind }) => kind === "word" || kind === "contrast");
       assert.deepEqual(practice.map(({ kind }) => kind), [
         ...(expectedWord ? ["word"] : []),
         ...(includeContrast ? ["contrast"] : []),
       ]);
       assert.equal(practice.find(({ kind }) => kind === "word")?.kana, expectedWord);
-      assert.deepEqual(practice.find(({ kind }) => kind === "contrast")?.options, includeContrast ? ["そこ", "そうこ"] : undefined);
+      const contrast = practice.find(({ kind }) => kind === "contrast");
+      assert.deepEqual(contrast?.options, includeContrast ? ["そこ", "そうこ"] : undefined);
+      if (contrast) assert.deepEqual(contrast.audioRef, {
+        kind: "contrast", pairId: "kd.vowel_length.04", optionKana: contrast.kana,
+      });
     } finally {
       database.close();
     }
@@ -178,13 +183,11 @@ test("首次练习促音时先单独讲解，再用同一组词听辨，答对�
   assert.equal(lesson?.kind, "learn");
   assert.equal(lesson.prompt, "っ");
   assert.equal(lesson.audio, undefined);
-  assert.deepEqual(lesson.sokuon, {
-    id: "c.促音",
-    examples: [
-      { kana: "さか", text: "坂", meaning: "坡道", audio: "/audio/kana/cosyvoice-kd.gemination.01.1.mp3" },
-      { kana: "さっか", text: "作家", meaning: "作家", audio: "/audio/kana/cosyvoice-kd.gemination.01.2.mp3" },
-    ],
-  });
+  assert.equal(lesson.sokuon?.id, "c.促音");
+  assert.deepEqual(lesson.sokuon.examples, [
+    { kana: "さか", text: "坂", meaning: "坡道", audio: "/audio/kana/cosyvoice-kd.gemination.01.1.mp3" },
+    { kana: "さっか", text: "作家", meaning: "作家", audio: "/audio/kana/cosyvoice-kd.gemination.01.2.mp3" },
+  ]);
   learner = new LearningCycle(database, subset, () => now);
   assert.deepEqual(learner.start(user, 3).lesson?.question, lesson);
   const question = learner.answer(user, 3, lesson.id, "", 500).state.lesson?.question;
@@ -248,6 +251,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
       const savedSteps = JSON.parse(savedStepsJson);
       savedSteps[0].asset = legacyAsset;
       delete savedSteps[0].trialAsset;
+      delete savedSteps[0].audioRef;
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(savedSteps), user);
       const resumed = new LearningCycle(database, singleKanaCatalog, clock);
       assert.deepEqual(resumed.view(user, 1).lesson?.question, learn);
@@ -284,7 +288,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
   }
 });
 
-test("平假名课保存首发版本可播放的路径，发布范围可以切回已发布内容", () => {
+test("平假名课只保存音频引用，发布范围可以切回已发布内容", () => {
   const database = openDatabase(":memory:");
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
@@ -301,7 +305,9 @@ test("平假名课保存首发版本可播放的路径，发布范围可以切�
     const persisted = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user);
     assert.ok(typeof persisted?.steps_json === "string");
     const [step] = JSON.parse(persisted.steps_json);
-    assert.equal(step.asset, "audio/kana/u306f.mp3");
+    assert.deepEqual(step.audioRef, { kind: "kana", itemId: "k.は" });
+    assert.equal(step.asset, undefined);
+    assert.equal(step.trialAsset, undefined);
     assert.equal(learner.audioFile(user, question.id), "audio/kana/cosyvoice-u306f.mp3");
     assert.ok(learner.audioFile(user, question.id, "particle"));
     assert.equal(initial.starterEnabled, true);
@@ -314,6 +320,7 @@ test("平假名课保存首发版本可播放的路径，发布范围可以切�
     assert.equal(learner.audioFile(user, question.id, "particle"), null);
 
     const steps = JSON.parse(persisted.steps_json);
+    delete steps[0].audioRef;
     steps[0].asset = "audio/kana/unpublished-clip.mp3";
     database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
     assert.equal(learner.audioFile(user, question.id), null);
@@ -324,7 +331,7 @@ test("平假名课保存首发版本可播放的路径，发布范围可以切�
   }
 });
 
-test("修订单音使用旧镜像已具备的课次地址，试用续学仍播放新版", () => {
+test("修订单音在新引用和仅含旧路径的课次中都播放新版", () => {
   const database = openDatabase(":memory:");
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
@@ -343,11 +350,13 @@ test("修订单音使用旧镜像已具备的课次地址，试用续学仍播�
       assert.ok(typeof persisted?.steps_json === "string");
       const steps = JSON.parse(persisted.steps_json);
       const revised = `audio/kana/cosyvoice-u${codepoint}-r${version}.mp3`;
-      assert.equal(steps[0].asset, legacy);
-      assert.equal(steps[0].trialAsset, `audio/kana/cosyvoice-u${codepoint}.mp3`);
+      assert.deepEqual(steps[0].audioRef, { kind: "kana", itemId: `k.${form}` });
+      assert.equal(steps[0].asset, undefined);
+      assert.equal(steps[0].trialAsset, undefined);
       assert.equal(learner.audioFile(user, questionId), revised);
 
-      delete steps[0].trialAsset;
+      delete steps[0].audioRef;
+      steps[0].asset = legacy;
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
       assert.equal(learner.audioFile(user, questionId), revised);
       process.env.CURVE_CONTENT_SCOPE = "published";

@@ -122,6 +122,38 @@ export const ConceptSchema = z.strictObject({
   message: "趣味知识不设理解题",
 });
 
+const HiraganaText = z.string().regex(/^[ぁ-ゖ]+$/u);
+const RomajiWord = z.string().regex(/^[a-z]+$/u);
+
+export const KanaParticleNoteSchema = z.strictObject({
+  kanaId: NonBlankText,
+  grammarId: NonBlankText,
+  particleReading: RomajiWord,
+  role: NonBlankText,
+  word: z.strictObject({ kana: HiraganaText, romaji: RomajiWord, meaning: NonBlankText }),
+  exampleId: NonBlankText,
+  exampleReading: z.string().regex(/^[a-z]+(?: [a-z]+)*$/u),
+  reminder: NonBlankText.optional(),
+});
+
+const KanaConceptLine = z.array(z.union([
+  NonBlankText,
+  z.strictObject({ ja: NonBlankText }),
+  z.strictObject({ key: NonBlankText }),
+])).min(1);
+
+export const KanaConceptLessonSchema = z.strictObject({
+  concept: ConceptSchema,
+  body: z.strictObject({
+    id: NonBlankText,
+    prompt: z.string().regex(/^[ぁ-ゖ]$/u),
+    title: KanaConceptLine,
+    paragraphs: z.array(KanaConceptLine).min(1),
+    retryHint: NonBlankText,
+  }),
+  check: z.strictObject({ id: NonBlankText, pairs: References.min(1) }),
+});
+
 export const VocabularySkeletonSchema = z.strictObject({
   form: NonBlankText,
   readings: z.array(NonBlankText).min(1),
@@ -136,8 +168,9 @@ export const GrammarSkeletonSchema = z.strictObject({
 });
 
 const KanaDiscriminationOption = z.strictObject({
-  kana: z.string().regex(/^[ぁ-ゖ]+$/u),
+  kana: HiraganaText,
   text: NonBlankText,
+  meaning: NonBlankText.optional(),
   vocabularyForm: NonBlankText.optional(),
   audio: NonBlankText.optional(),
 });
@@ -157,6 +190,8 @@ export type Material = z.infer<typeof MaterialSchema>;
 export type StarterLesson = z.infer<typeof StarterLessonSchema>;
 export type Explanation = z.infer<typeof ExplanationSchema>;
 export type Concept = z.infer<typeof ConceptSchema>;
+export type KanaParticleNote = z.infer<typeof KanaParticleNoteSchema>;
+export type KanaConceptLesson = z.infer<typeof KanaConceptLessonSchema>;
 export type VocabularySkeleton = z.infer<typeof VocabularySkeletonSchema>;
 export type GrammarSkeleton = z.infer<typeof GrammarSkeletonSchema>;
 export type KanaDiscrimination = z.infer<typeof KanaDiscriminationSchema>;

@@ -1,3 +1,4 @@
+import type { KanaConceptLesson } from "../domain/content.ts";
 import type { LearningActivity, LearningActivityDay } from "../server/learning-activity.ts";
 import type { N5Progress } from "../server/n5-progress.ts";
 
@@ -23,7 +24,7 @@ export type KanaReadingFocus = {
   reminder?: string;
 };
 
-export type SokuonFocus = {
+export type SokuonFocus = Pick<KanaConceptLesson["body"], "title" | "paragraphs"> & {
   id: string;
   examples: { kana: string; text: string; meaning: string; audio: string }[];
 };
