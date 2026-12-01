@@ -88,6 +88,8 @@
 
 另用 `qwen3-asr-flash` 对三组已知旧错音与人工通过的新版做文字听写。#859 旧版得到「父とは、母と」，新版得到「父と母と」。#862 的新旧文字听写完全相同。文字听写可以核对词语，声学假名可提示发音疑点。
 
+当前收到 56 条人工意见，其中 47 段通过、9 段需复听修订。对后者分别试配 `loongtomoka_v3` 和 `loongyuuna_v2`，在原编号下保留两份候选及本批原录音。#016 与 #837 共用同一段录音。候选结论按各自指纹单独记录，可按「换音色待复听」筛选。
+
 ### SSML 十条试配
 
 百炼华北 2（北京）的日语女声 `loongyuuna_v2` 和男声 `loongyuuma_v2` 支持 SSML。HTTP 请求在 `input` 中开启 `enable_ssml`，再用 `<speak><sub alias="ひとつき">一月</sub></speak>` 指定替换朗读的文本。官方 `<phoneme>` 音标没有列出日语。 [百炼音色列表](https://help.aliyun.com/zh/model-studio/cosyvoice-voice-list) · [HTTP API](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api) · [SSML 标签](https://help.aliyun.com/zh/model-studio/ssml-latex-user-guide)
