@@ -1,0 +1,12 @@
+[
+  { "id": "E01", "lesson": "starter.01", "situation": "确认桌前的饮料。一个人问是不是水，另一个人回答是茶。" },
+  { "id": "E02", "lesson": "starter.02", "situation": "找书。一个人问房间里有没有书，另一个人说明书在桌上。" },
+  { "id": "E03", "lesson": "starter.06", "situation": "两个朋友约见。确认今天来不来，然后改约明天去公园见。" },
+  { "id": "E04", "lesson": "starter.09", "situation": "在路上问车站在哪里。回答先直走，然后右转。" },
+  { "id": "E05", "lesson": "starter.12", "situation": "在商店买铅笔。问一支多少日元，店员答一百日元，顾客买一支。" },
+  { "id": "E06", "lesson": "starter.14", "situation": "两个人商量晚饭，问更喜欢鱼还是肉，对方选择鱼。" },
+  { "id": "E07", "lesson": "starter.18", "situation": "出门前聊天。问今天的天气，对方说会下雨，并提到带伞。" },
+  { "id": "E08", "lesson": "starter.22", "situation": "问生日是哪一天。先猜本月四日，对方纠正为下月二十日。" },
+  { "id": "E09", "lesson": "starter.23", "situation": "问日常作息。问通常什么时候起床，答案为上午七点半。" },
+  { "id": "E10", "lesson": "starter.25", "situation": "比较骑自行车和开车去公司。明确采用自行车并说明它更快。" }
+]
