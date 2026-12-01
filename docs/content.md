@@ -165,6 +165,32 @@ N5 全量内容先离线编写和交叉复核。文稿定稿后配音，试听�
 
 初筛优先减少漏过的错读。模型互相分歧或无法确认时列入人工试听，接受一定数量的误报，普通录音按批次抽听。
 
+#### 回收试听结论
+
+在项目根目录运行下列命令。输入是本批试听清单、浏览器导出的复核 JSON 和多候选时的人工选择表。报告由标准输出返回，可另存到批次目录。
+
+```powershell
+docker compose run --rm -T tools node tools/import-n5-audio-feedback.ts `
+  .local/n5-full-audio/cosy-v2-full/review.json `
+  .local/n5-cosy-v2-review-feedback.json `
+  .local/n5-full-audio/cosy-v2-full/selected-voices.json
+```
+
+脚本逐份核对录音文件的 SHA-256、原编号、共用编号和候选来源。只有记录了通过且文件指纹相符的当前录音进入 `reusable`。旧版意见保留在 `obsolete`，同一录音多个候选同时通过时按人工选择表处理。导入其他批次时，按报告中的素材 ID、原文和假名读音对齐正文版本，并保留录音指纹。
+
+2026-12-02 用最新导出验证了 882 个编号、876 组录音和 978 份音频版本。175 组原录音和 33 组更换音色的候选通过，连同共用编号可回填 212 个素材引用。另有 651 组待确认、17 组需修订和 2 条旧版意见，清单无缺失文件。
+
+#### 首批起步课试导入
+
+第 1 至 3 课的[文本和判分表](content-review.md#已开放起步课)及[试听定稿](content-review.md#2026-12-01-邀请试用音频定稿)已绑定到[样本入库记录](reviews/n5/starter-import-approved.json)。预检核对课次、语料、知识点和讲解的正文版本，核对录音 SHA-256、分词结果及真实解码。6 道题用实际运行的判分器检查假名、罗马字、汉字和错答样例。
+
+```powershell
+docker compose run --rm -T audio-tools npm run content:import-starter
+docker compose run --rm -T audio-tools npm run content:import-starter -- --database .local/starter-content.sqlite
+```
+
+可用 `--review` 读取另一份同结构的起步课审核记录。指定 `--database` 后，整批写入独立 SQLite 内容库，按批次和内容版本留档。重新导入同一版本会返回新增 0 条。首次试导入包含 3 节课、9 条语料、6 道判分、17 个知识点和 17 份关联讲解。讲解中引用的其他例句仍按源目录 ID 解析。现行学习应用继续由发布目录读取课程，后续完整批次进入构建时入库流程。
+
 排除五十音图和假名辨音，现有 N5 音频索引合计 769 条，含 678 条独立词汇和 91 条例句及起步课录音。按 N5 及 N4 当前词表规模、每个词约配一条例句、每个语法点配一到两条例句估算，两级做完约 2,800 至 3,100 条。现有例句计入总数。跨用途复用及最终取舍会改变总量。N3 起的常规材料提供假名注音，原声听力按选材规则另外处理。[N4 当前范围](reviews/n4/README.md) · [内容来源](product.md#8-内容来源)
 
 ### 文件导出与导入

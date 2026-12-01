@@ -1,0 +1,134 @@
+{
+  "format": 1,
+  "batch": "n5-starter-01-03",
+  "sources": [
+    "docs/content-review.md#已开放起步课",
+    "docs/content-review.md#2026-12-01-邀请试用音频定稿",
+    "docs/content-review.md#第二轮复核结果"
+  ],
+  "textReviewers": [
+    "DeepSeek 首轮复核",
+    "Codex 第二轮复核"
+  ],
+  "audioReviewers": [
+    "项目发起人"
+  ],
+  "lessons": [
+    {
+      "id": "starter.01",
+      "version": "0265e657d5dbe82cf7ff7c305b9937c64c285e91b203b01e3a0792ad59ed77d6"
+    },
+    {
+      "id": "starter.02",
+      "version": "c81b37a31cffd647bfc8afa5bb99d8b1935398d891f7d742aeb3013aee53e0d7"
+    },
+    {
+      "id": "starter.03",
+      "version": "32fea44520cf6f7dbea347fb9cb64987cc0f1abe1e287771b23be6c3bc81acc8"
+    }
+  ],
+  "materials": [
+    {
+      "id": "s.starter.01.a",
+      "version": "f46911a10721f3964dbbfce2046fba66b827a36b5dceabc1f86ba9c315787de6",
+      "audioSha256": "6fbd3c24a4c8a03123683850af6e64a6b2840d07ccafa050ec2e6351b06d61ae"
+    },
+    {
+      "id": "s.starter.01.b",
+      "version": "710225135bb61f19cddd82d8287969a54fcc7574cd13058164b42b638c209e17",
+      "audioSha256": "fced23a6b6a80e77027a56abef68ced89901df5aaa7c96fc09b166f9f78eb831"
+    },
+    {
+      "id": "s.starter.01.practice",
+      "version": "b671cf633d7824c62c2590dbfa93bcb9d996f9008022d494598052833318af53",
+      "audioSha256": "785009704b3f54b229b21e0a2682d491eefa22a82f9d3dd7f024ffad32696554"
+    },
+    {
+      "id": "s.starter.02.a",
+      "version": "178dd1d1f4a852637681b138844452ea647a421fa9146ab13c123538940db5bd",
+      "audioSha256": "10cbd71676637a33b779bbaff5fb7e6901966a3ee932ae4d540f92c22721427b"
+    },
+    {
+      "id": "s.n5.w.049",
+      "version": "2306757f2b6f71a725ba5d8c11be3a99b9870f605793a2d95952420a720eaeed",
+      "audioSha256": "6ccc31328e5daa3e989ff83771ac182340e49f5713c2ac2f03686c5187127a72"
+    },
+    {
+      "id": "s.starter.02.practice",
+      "version": "8dc4475bf4125043c57ff409f6df83e25a287e06146134e6c9ad50f22e290751",
+      "audioSha256": "4af9c952460467c79e29e74e133d499d9a02a20e0954a503c408ee4c4f1faf4a"
+    },
+    {
+      "id": "s.starter.03.a",
+      "version": "5873fcc14f456b4ba2df3a92146938787d379ab49ce5a501bb67dc04ab86cc3c",
+      "audioSha256": "2a41e423ed0ae35ec0b089697087ab097ffcfc0678ffeb9c883f838f7726c78d"
+    },
+    {
+      "id": "s.starter.03.b",
+      "version": "b68a37ac15b8763fdef1612f9a3f4563c95438155c6afd10eccbf86df2ed07f2",
+      "audioSha256": "5ecb4289ce9734bced0e6339e81e8da9a2f0b0e33ea5578ef4eebf39e6bb9566"
+    },
+    {
+      "id": "s.starter.03.practice",
+      "version": "f023ce93b92b329a4178dbbd95101a53c9d225aa8c986120ff3cdebed8346aa6",
+      "audioSha256": "a8328bea61c9dccb203f14895f28841ea870fb5eae62786ea2de8f4479527f80"
+    }
+  ],
+  "answers": [
+    {
+      "lesson": "starter.01",
+      "kind": "dictation",
+      "material": "s.starter.01.a",
+      "kana": "それはみずですか。",
+      "romaji": "sore ha mizu desu ka",
+      "writing": "それは水ですか。",
+      "rejects": "それはみずですかね"
+    },
+    {
+      "lesson": "starter.01",
+      "kind": "substitution",
+      "material": "s.starter.01.practice",
+      "kana": "それはおちゃですか。",
+      "romaji": "sore ha ocha desu ka",
+      "writing": "それはお茶ですか。",
+      "rejects": "それはおちゃですかね"
+    },
+    {
+      "lesson": "starter.02",
+      "kind": "dictation",
+      "material": "s.n5.w.049",
+      "kana": "としょかんにほんがあります。",
+      "romaji": "toshokan ni hon ga arimasu",
+      "writing": "図書館に本があります。",
+      "rejects": "としょかんにほんがありますね"
+    },
+    {
+      "lesson": "starter.02",
+      "kind": "substitution",
+      "material": "s.starter.02.practice",
+      "kana": "へやにみずがあります。",
+      "romaji": "heya ni mizu ga arimasu",
+      "writing": "部屋に水があります。",
+      "rejects": "へやにみずがありますね"
+    },
+    {
+      "lesson": "starter.03",
+      "kind": "dictation",
+      "material": "s.starter.03.b",
+      "kana": "あさはみずをのみます。",
+      "romaji": "asa ha mizu wo nomimasu",
+      "writing": "朝は水を飲みます。",
+      "rejects": "あさはみずをのみますね"
+    },
+    {
+      "lesson": "starter.03",
+      "kind": "substitution",
+      "material": "s.starter.03.practice",
+      "kana": "あさはおちゃをのみます。",
+      "romaji": "asa ha ocha wo nomimasu",
+      "writing": "朝はお茶を飲みます。",
+      "rejects": "あさはおちゃをのみますね"
+    }
+  ],
+  "supportVersion": "8fb5463d4fa75b4518b180eda54a490e6eecb22588ccf7b801baff1971066931"
+}
