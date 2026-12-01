@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -81,13 +82,23 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   const vocabularyAudio = JSON.parse(readFileSync(resolve("content", "audio", "n5", "vocabulary.json"), "utf8")) as {
     items: string[]; audio: string;
   }[];
-  const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, `/${audio}`] as const)));
+  const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
+  const audioUrls = new Map<string, string>();
+
+  function audioUrl(audio: string): string {
+    const cached = audioUrls.get(audio);
+    if (cached) return cached;
+    const hash = createHash("sha256").update(readFileSync(resolve("content", audio))).digest("hex");
+    const url = `/${audio}?v=${hash.slice(0, 16)}`;
+    audioUrls.set(audio, url);
+    return url;
+  }
 
   function sentence(id: string): SentenceResult {
     const material = materialById.get(id);
     if (!material?.audio) throw new Error(`起步期课程缺少语音材料 ${id}`);
     const { reading, text, zh, audio } = material;
-    return { reading, text, zh, audio: `/${audio}` };
+    return { reading, text, zh, audio: audioUrl(audio) };
   }
 
   return catalog.starterLessons.map((lesson, index) => {
@@ -96,7 +107,8 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     for (const id of lesson.targets) {
       const item = itemById.get(id);
       if (item?.type === "word") {
-        words.push({ reading: item.reading, meaning: item.sense, audio: audioByWord.get(id) });
+        const audio = audioByWord.get(id);
+        words.push({ reading: item.reading, meaning: item.sense, audio: audio && audioUrl(audio) });
       } else if (item?.type === "grammar") {
         patterns.push({ pattern: item.pattern, meaning: item.meaning });
       }

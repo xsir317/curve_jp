@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
@@ -7,6 +9,11 @@ import { StarterStudy, StarterStudyError, type StarterStudyState } from "../src/
 const catalog = loadContent();
 const user = "starter-user";
 const now = new Date("2026-12-01T01:20:00Z");
+
+function audioUrl(path: string) {
+  const bytes = readFileSync(new URL(`../content${path}`, import.meta.url));
+  return `${path}?v=${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}`;
+}
 
 function current(state: StarterStudyState) {
   assert.ok(state.lesson);
@@ -17,6 +24,7 @@ function current(state: StarterStudyState) {
 test("起步课通过出口测试后开放，先听再读，听写答对后才显示对应汉字", () => {
   const database = new DatabaseSync(":memory:");
   try {
+    const firstLine = audioUrl("/audio/n5/s.starter.01.a.mp3");
     let study = new StarterStudy(database, catalog, () => now);
     assert.deepEqual(study.view(user, false), { eligible: false, total: 3, completed: 0, lesson: null, nextLesson: null });
     assert.throws(() => study.act(user, false, { action: "start" }), StarterStudyError);
@@ -25,7 +33,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     const initial = study.act(user, true, { action: "start" });
     assert.equal(initial.lesson?.id, "starter.01");
     assert.deepEqual(initial.lesson?.step, { kind: "listen", audio: [
-      "/audio/n5/s.starter.01.a.mp3", "/audio/n5/s.starter.01.b.mp3",
+      firstLine, audioUrl("/audio/n5/s.starter.01.b.mp3"),
     ] });
     assert.deepEqual(study.act(user, true, { action: "start" }), initial);
     assert.equal(study.view("someone-else", true).lesson, null);
@@ -34,18 +42,21 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     assert.equal(reading.lesson?.step.kind, "read");
     assert.deepEqual(reading.lesson.step.dialogue.map((line) => line.reading), ["それはみずですか。", "これはおちゃです。"]);
     assert.ok(reading.lesson.step.dialogue.every((line) => !("text" in line)));
-    assert.ok(reading.lesson.step.words.some((word) => word.reading === "みず" && word.audio?.startsWith("/audio/n5/")));
+    const waterAudio = reading.lesson.step.words.find((word) => word.reading === "みず")?.audio;
+    assert.ok(waterAudio);
+    assert.ok(waterAudio.startsWith("/audio/n5/"));
+    assert.equal(waterAudio, audioUrl(waterAudio.split("?")[0]));
     assert.ok(reading.lesson.step.words.every((word) => !("form" in word)));
     assert.ok(reading.lesson.step.patterns.some(({ pattern }) => pattern.includes("です")));
 
     const dictation = study.act(user, true, { action: "advance", ...current(reading) });
-    assert.deepEqual(dictation.lesson?.step, { kind: "dictation", audio: "/audio/n5/s.starter.01.a.mp3", incorrect: false });
+    assert.deepEqual(dictation.lesson?.step, { kind: "dictation", audio: firstLine, incorrect: false });
     assert.throws(() => study.act(user, true, { action: "advance", ...current(dictation) }), StarterStudyError);
     const incorrect = study.act(user, true, {
       action: "answer", ...current(dictation), answer: "それは水ですか", responseMs: 1421,
     });
     assert.equal(incorrect.lesson?.version, dictation.lesson!.version + 1);
-    assert.deepEqual(incorrect.lesson?.step, { kind: "dictation", audio: "/audio/n5/s.starter.01.a.mp3", incorrect: true });
+    assert.deepEqual(incorrect.lesson?.step, { kind: "dictation", audio: firstLine, incorrect: true });
     assert.throws(() => study.act(user, true, {
       action: "answer", ...current(dictation), answer: "a", responseMs: 9999,
     }), StarterStudyError);
@@ -55,7 +66,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     const correct = study.act(user, true, {
       action: "answer", ...current(incorrect), answer: "ＳＯＲＥ ha mizu desu ka？", responseMs: 0,
     });
-    assert.deepEqual(correct.lesson?.step, { kind: "dictation-result", audio: "/audio/n5/s.starter.01.a.mp3",
+    assert.deepEqual(correct.lesson?.step, { kind: "dictation-result", audio: firstLine,
       reading: "それはみずですか。", text: "それは水ですか。", zh: "那是水吗？" });
     const replacement = study.act(user, true, { action: "advance", ...current(correct) });
     assert.deepEqual(replacement.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: false });

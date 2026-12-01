@@ -779,7 +779,7 @@
       "prereq": [],
       "confusable": ["k.そ"]
     },
-    "audio": "audio/kana/cosyvoice-u3093.mp3"
+    "audio": "audio/kana/cosyvoice-u3093-r6.mp3"
   },
   {
     "id": "k.が",
@@ -813,7 +813,7 @@
       "prereq": ["k.き"],
       "confusable": ["k.き"]
     },
-    "audio": "audio/kana/cosyvoice-u304e.mp3"
+    "audio": "audio/kana/cosyvoice-u304e-r2.mp3"
   },
   {
     "id": "k.ぐ",
@@ -898,7 +898,7 @@
       "prereq": ["k.し"],
       "confusable": ["k.し", "k.ぢ"]
     },
-    "audio": "audio/kana/cosyvoice-u3058.mp3"
+    "audio": "audio/kana/cosyvoice-u3058-r3.mp3"
   },
   {
     "id": "k.ず",
@@ -983,7 +983,7 @@
       "prereq": ["k.ち"],
       "confusable": ["k.じ", "k.ち"]
     },
-    "audio": "audio/kana/cosyvoice-u3062.mp3"
+    "audio": "audio/kana/cosyvoice-u3062-r3.mp3"
   },
   {
     "id": "k.づ",
@@ -1973,7 +1973,7 @@
   },
   {
     "id": "k.ン",
-    "audio": "audio/kana/cosyvoice-u3093.mp3",
+    "audio": "audio/kana/cosyvoice-u3093-r6.mp3",
     "type": "kana",
     "form": "ン",
     "reading": "n",
@@ -2007,7 +2007,7 @@
   },
   {
     "id": "k.ギ",
-    "audio": "audio/kana/cosyvoice-u304e.mp3",
+    "audio": "audio/kana/cosyvoice-u304e-r2.mp3",
     "type": "kana",
     "form": "ギ",
     "reading": "gi",
@@ -2092,7 +2092,7 @@
   },
   {
     "id": "k.ジ",
-    "audio": "audio/kana/cosyvoice-u3058.mp3",
+    "audio": "audio/kana/cosyvoice-u3058-r3.mp3",
     "type": "kana",
     "form": "ジ",
     "reading": "ji",
@@ -2177,7 +2177,7 @@
   },
   {
     "id": "k.ヂ",
-    "audio": "audio/kana/cosyvoice-u3062.mp3",
+    "audio": "audio/kana/cosyvoice-u3062-r3.mp3",
     "type": "kana",
     "form": "ヂ",
     "reading": "ji",

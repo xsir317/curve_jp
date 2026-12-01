@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
@@ -49,7 +50,9 @@ test("词汇音频按词形和读音索引，多义词保留各自的知识点�
 });
 
 test("平片假名共用单音，当前与已保存课次的试用地址播放修订版", () => {
-  const revisions = new Map([["え", "-r2"], ["お", "-r2"], ["へ", "-r3"]]);
+  const revisions = new Map([
+    ["え", "-r2"], ["お", "-r2"], ["ぎ", "-r2"], ["じ", "-r3"], ["ぢ", "-r3"], ["へ", "-r3"], ["ん", "-r6"],
+  ]);
   const kana = loadContent().knowledgePoints.filter((item) => item.type === "kana");
   const hiragana = kana.filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
   for (const { form, audio } of hiragana) {
@@ -64,11 +67,36 @@ test("平片假名共用单音，当前与已保存课次的试用地址播放�
   for (const [file, aliases] of [
     ["u3048-r2", ["u3048"]],
     ["u304a-r2", ["u304a"]],
+    ["u304e-r2", ["u304e"]],
+    ["u3058-r3", ["u3058"]],
+    ["u3062-r3", ["u3062"]],
     ["u3078-r3", ["u3078", "u3078-r2"]],
+    ["u3093-r6", ["u3093"]],
   ] as const) {
     const current = readFileSync(new URL(`audio/kana/cosyvoice-${file}.mp3`, contentRoot));
     for (const alias of aliases) {
       assert.deepEqual(readFileSync(new URL(`audio/kana/cosyvoice-${alias}.mp3`, contentRoot)), current);
     }
+  }
+});
+
+test("使用试听确认的单音、共用辨音和起步课录音", () => {
+  const { kanaDiscrimination } = loadContent();
+  assert.equal(
+    kanaDiscrimination.find(({ id }) => id === "kd.voicing.02")?.options.find(({ kana }) => kana === "ぎ")?.audio,
+    "audio/kana/cosyvoice-u304e-r2.mp3",
+  );
+  for (const [file, approved] of [
+    ["audio/kana/cosyvoice-u3093-r6.mp3", "d2cfbeec534f2e152e350d2f484b2e8488615f6aae0c9a7b21e7df4e2b18db51"],
+    ["audio/kana/cosyvoice-u304e-r2.mp3", "ffc102dd2e200d95e22d0cd1c2944573ee0b7eb1f0d20c00f54431aeb2802a92"],
+    ["audio/kana/cosyvoice-u3058-r3.mp3", "30c91b0d60589b09fac06e4431e357630d68ef77922dd9921bad54bb5ada6421"],
+    ["audio/kana/cosyvoice-u3062-r3.mp3", "30c91b0d60589b09fac06e4431e357630d68ef77922dd9921bad54bb5ada6421"],
+    ["audio/kana/cosyvoice-kd.vowel_length.02.2.mp3", "f73822840848b6a2023a5d3d250ba0b7594074f8e6a230ff1e5cf8bf1759a5b4"],
+    ["audio/n5/w-44071d69e10cd261.mp3", "f73822840848b6a2023a5d3d250ba0b7594074f8e6a230ff1e5cf8bf1759a5b4"],
+    ["audio/n5/w-ca8d0efe19a338c6.mp3", "3f825e5efd0b92a7e3a7990927a18df15e4430aeb371065b90c845ab3fc86812"],
+    ["audio/n5/s.n5.w.049.mp3", "6ccc31328e5daa3e989ff83771ac182340e49f5713c2ac2f03686c5187127a72"],
+  ]) {
+    const bytes = readFileSync(new URL(file, contentRoot));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), approved, file);
   }
 });
