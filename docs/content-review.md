@@ -86,6 +86,23 @@
 | `#416` | 咲く | さく | `natsugu` |
 | `#418` | 喫茶店 | きっさてん | `kisanin` |
 
+### 2026-12-01 阿里云日语音色对照
+
+本地对照页位于 `.local/audio-review/model-comparison/index.html`。范围覆盖 29 个已报告问题的编号和 44 个数字词，其中 9 项重合，合计 64 项。三组均使用相同的词表假名及句号，各生成 64 段。每卡可听原试听参考和三组新录音。`#423`、`#445` 还各生成一段同注音的现有 CosyVoice v2 音色，供比较注音和模型各自的影响。
+
+| 实测模型与音色 | 录音数 | 首轮筛查 |
+| --- | ---: | --- |
+| `qwen-audio-3.1-tts-flash` · 凪 `qwen-audio-3.1-tts-flash-nagi_ja` | 64 | 未发现达到 300 毫秒的内部停顿，`#423` 起音清楚。`#046` 几乎静音，`#292` 有首拍偏弱的迹象 |
+| `qwen3-tts-flash` · `Ono Anna` | 64 | `#445` 末尾元音更完整。11 段有至少 300 毫秒的内部停顿，`#048`、`#313` 有明显的额外声段 |
+| `cosyvoice-v3-flash` · `loongtomoka_v3` | 64 | 2 段有至少 300 毫秒的内部停顿，64 段前导静音均至少 270 毫秒。`#046` 是连续的单独鼻音，可作备用 |
+
+全部 192 段新录音和 2 段同注音参考均可解码。停顿按 10 毫秒 RMS 帧筛查，活跃门限为该段最大帧 RMS 的 9%。这些指标用于定位待复听段落，准确度、重音及自然度仍待人工判断。Sambert 官方语言清单无日语音色。[Qwen-Audio 音色](https://help.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list) · [Qwen3 TTS 音色](https://help.aliyun.com/zh/model-studio/qwen-tts-voice-list) · [CosyVoice 音色](https://help.aliyun.com/zh/model-studio/cosyvoice-voice-list) · [Sambert 模型](https://help.aliyun.com/zh/model-studio/sambert-java-sdk)
+
+- `#423 · w-ca8d0efe19a338c6`「図書館（としょかん）」原录音词首听成 `z`。全量试听页选用 Qwen-Audio 的 MP3 候选，保留源文件 AI 标识。
+- `#445 · w-aad97415a9105bd7`「大切（たいせつ）」原录音尾音过短。Qwen3 候选最后一段有效声音约 180 毫秒，原录音约 50 毫秒。对照页保留模型原始 WAV，全量试听页使用转码后的 MP3。
+
+两段候选均保留原编号，待人工复听。
+
 ## 文本与作答复核
 
 | 范围 | 工作量 | 复核重点 |
