@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
+import { readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
+import { readTodayLearningActivity } from "../src/server/learning-activity.ts";
 import { StarterStudy, StarterStudyError, type StarterStudyState } from "../src/server/starter-study.ts";
 
 const catalog = loadContent();
@@ -87,6 +89,29 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
       { kind: "dictation", submitted_at: now.toISOString(), correct: 1, response_ms: 0 },
       { kind: "substitution", submitted_at: now.toISOString(), correct: 0, response_ms: null },
     ]);
+    const events = readLearnerEvents(database, user);
+    assert.deepEqual(events.map((event) => event.kind === "attempt" && [
+      event.attemptId, event.strength, event.correct, event.responseMs,
+    ]), [
+      [`starter.01:${current(dictation).version}`, "weak", false, 1421],
+      [`starter.01:${current(incorrect).version}`, "weak", true, 0],
+      [`starter.01:${current(replacement).version}`, "weak", false, null],
+    ]);
+    for (const [index, event] of events.entries()) {
+      assert.equal(event.kind, "attempt");
+      assert.equal(event.evidence, null);
+      assert.equal(event.occurredAt, now.toISOString());
+      assert.equal(event.lessonId, "starter.01");
+      assert.equal(event.stage, index === 2 ? "substitution" : "dictation");
+      assert.ok(event.stage && event.sentence);
+      const materialId = catalog.starterLessons[0][event.stage];
+      assert.equal(event.sentence.materialId, materialId);
+      assert.match(event.sentence.materialVersion, /^[a-f0-9]{64}$/);
+      assert.deepEqual(event.sentence.itemIds, catalog.materials.find((item) => item.id === materialId)?.items);
+    }
+    assert.deepEqual(readTodayLearningActivity(database, user, now), {
+      date: "2026-12-01", newItems: 0, answers: 3, reviews: 0, intensity: 1,
+    });
   } finally {
     database.close();
   }
@@ -128,6 +153,10 @@ test("起步课听写和替换接受正确汉字及有明确读法的汉字假�
       }
       assert.deepEqual(study.view(user, true), complete);
     }
+    const milestones = readLearnerEvents(database, user)
+      .filter((event): event is LearnerMilestoneEvent => event.kind !== "attempt");
+    assert.deepEqual(milestones.map(({ kind, targetId, occurredAt }) => [kind, targetId, occurredAt]),
+      catalog.starterLessons.map(({ id }) => ["starter_completed", id, now.toISOString()]));
   } finally {
     database.close();
   }

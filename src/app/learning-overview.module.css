@@ -26,8 +26,7 @@
   font-size: 0.875rem;
 }
 
-.dailyMetrics,
-.summaryMetrics {
+.dailyMetrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
@@ -40,14 +39,12 @@
   background: var(--paper);
 }
 
-.dailyMetrics dt,
-.summaryMetrics dt {
+.dailyMetrics dt {
   color: var(--muted);
   font-size: 0.8125rem;
 }
 
-.dailyMetrics dd,
-.summaryMetrics dd {
+.dailyMetrics dd {
   margin: 0.1rem 0 0;
   font-size: 1.3rem;
   font-weight: 650;
@@ -57,32 +54,6 @@
 .dailyMetrics dd span {
   font-size: 0.75rem;
   font-weight: 400;
-}
-
-.composite {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.percentage {
-  color: var(--accent);
-  font-size: clamp(1.55rem, 6vw, 2.1rem);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.summaryMetrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.25rem;
-  padding: 0.55rem 0 0.65rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.summaryMetrics > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
 }
 
 .calendar {

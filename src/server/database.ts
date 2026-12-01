@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { migrateDatabase } from "./migrations.ts";
 
 const accountSchema = `
   CREATE TABLE IF NOT EXISTS account_users (
@@ -37,7 +38,10 @@ export function openDatabase(filename: string): DatabaseSync {
   const database = new DatabaseSync(path);
   try {
     database.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
-    database.exec(`BEGIN IMMEDIATE; ${accountSchema} COMMIT;`);
+    database.exec("BEGIN IMMEDIATE;");
+    database.exec(accountSchema);
+    migrateDatabase(database);
+    database.exec("COMMIT;");
     return database;
   } catch (error) {
     database.close();

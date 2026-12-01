@@ -25,17 +25,19 @@ const sessions = sqliteTable("account_sessions", {
   expiresAt: integer("expires_at").notNull(),
 });
 
-export type AccountProfile = Omit<LearnerProfile, "user"> & { minutes: number };
+export type AccountProfile = Omit<LearnerProfile, "user"> & { minutes: number; showLearningActivity: boolean };
 
 const profiles = sqliteTable("account_profiles", {
   userId: text("user_id").primaryKey().references(() => users.id),
   goals: text("goals", { mode: "json" }).$type<AccountProfile["goals"]>().notNull(),
   minutes: integer("minutes").notNull(),
   domains: text("domains", { mode: "json" }).$type<AccountProfile["domains"]>().notNull(),
+  showLearningActivity: integer("show_learning_activity", { mode: "boolean" }).notNull().default(false),
 });
 
 const profileSchema = LearnerProfileSchema.extend({
   minutes: z.number().int().min(1).max(1440),
+  showLearningActivity: z.boolean().optional(),
 });
 
 const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
@@ -69,6 +71,7 @@ interface ProfileInput {
   goals: readonly string[];
   minutes: number;
   domains: readonly string[];
+  showLearningActivity?: boolean;
 }
 
 type AccountErrorCode = "invalid_input" | "invalid_invite" | "username_taken" | "invalid_credentials";
@@ -181,7 +184,12 @@ export class Accounts {
       userId: sessions.userId,
       expiresAt: sessions.expiresAt,
       username: users.username,
-      profile: { goals: profiles.goals, minutes: profiles.minutes, domains: profiles.domains },
+      profile: {
+        goals: profiles.goals,
+        minutes: profiles.minutes,
+        domains: profiles.domains,
+        showLearningActivity: profiles.showLearningActivity,
+      },
     }).from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
       .leftJoin(profiles, eq(profiles.userId, users.id))
@@ -203,9 +211,9 @@ export class Accounts {
       throw new AccountError("invalid_input", "请检查学习目的、每日学习时间和兴趣领域");
     }
 
-    const { goals, minutes, domains } = parsed.data;
-    this.db.insert(profiles).values({ userId, goals, minutes, domains })
-      .onConflictDoUpdate({ target: profiles.userId, set: { goals, minutes, domains } })
+    const { user, ...settings } = parsed.data;
+    this.db.insert(profiles).values({ userId: user, ...settings })
+      .onConflictDoUpdate({ target: profiles.userId, set: settings })
       .run();
   }
 

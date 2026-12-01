@@ -266,6 +266,7 @@ export function StudyView({ state, onUpdate, onExit }: {
       <main className="study-main">
         {question ? (
           <section className="exercise" key={question.id}>
+            {question.kind === "exit" && position === 1 && <p className="muted">20 题答对 18 题即可通过。</p>}
             {feedback
               ? <FeedbackPanel feedback={feedback.result} raw={feedback.raw} onContinue={() => setFeedback(null)} />
               : <QuestionBody question={question} busy={pending} onAnswer={submitAnswer} />}
@@ -276,7 +277,6 @@ export function StudyView({ state, onUpdate, onExit }: {
             <h2>{exitResult.passed ? "已通过出口测试" : "本次未通过出口测试"}</h2>
             <dl className="metric-grid">
               <div><dt>读对</dt><dd>{exitResult.correct} / {exitResult.total}</dd></div>
-              <div><dt>平均每词</dt><dd>{(exitResult.averageMs / 1000).toFixed(2)} 秒</dd></div>
             </dl>
             <button className="button primary full" type="button" onClick={onExit}>返回今日</button>
           </section>

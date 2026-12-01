@@ -3,8 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { POST as saveProfile } from "../src/app/api/profile/route.ts";
 import { AccountError, Accounts } from "../src/server/accounts.ts";
-import { openDatabase } from "../src/server/database.ts";
+import { getDatabase, openDatabase } from "../src/server/database.ts";
 
 const credentials = { username: "Learner", password: "correct horse battery" };
 const profile = { goals: ["jlpt", "hobby"], minutes: 20, domains: ["料理"] };
@@ -61,6 +62,38 @@ test("会话独立且可注销，到期的令牌不能使用", (t) => {
   assert.equal(accounts.getSession(second.token), null);
 });
 
+test("学习活动默认关闭，旧客户端保存资料不清除已开启的偏好", async (t) => {
+  process.env.CURVE_DB_PATH = ":memory:";
+  const database = getDatabase();
+  t.after(() => database.close());
+  const accounts = new Accounts(database);
+  const registration = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
+  const other = accounts.register({ ...credentials, username: "Other", inviteCode: accounts.createInvite() });
+  const save = (token: string, fields: object) => saveProfile(new Request("http://curve.test/api/profile", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: `curve_session=${token}` },
+    body: JSON.stringify(fields),
+  }));
+
+  const initial = await save(registration.token, profile);
+  assert.equal(initial.status, 200);
+  assert.equal((await initial.json()).account.profile.showLearningActivity, false);
+  assert.equal((await save(other.token, profile)).status, 200);
+
+  assert.equal((await save(registration.token, { ...profile, showLearningActivity: true })).status, 200);
+  const legacy = await save(registration.token, { ...profile, minutes: 30 });
+  assert.equal(legacy.status, 200);
+  assert.deepEqual((await legacy.json()).account.profile, {
+    ...profile, minutes: 30, showLearningActivity: true,
+  });
+  assert.equal(accounts.getSession(other.token)?.profile?.showLearningActivity, false);
+
+  assert.equal((await save(registration.token, { ...profile, showLearningActivity: "false" })).status, 400);
+  assert.equal(accounts.getSession(registration.token)?.profile?.showLearningActivity, true);
+  assert.equal((await save(registration.token, { ...profile, showLearningActivity: false })).status, 200);
+  assert.equal(accounts.getSession(registration.token)?.profile?.showLearningActivity, false);
+});
+
 test("引导资料及会话重开后保留，数据库不存密码或令牌明文", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-account-test-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -85,7 +118,7 @@ test("引导资料及会话重开后保留，数据库不存密码或令牌明�
   const reopened = openDatabase(filename);
   try {
     const accounts = new Accounts(reopened);
-    assert.deepEqual(accounts.getSession(token)?.profile, profile);
+    assert.deepEqual(accounts.getSession(token)?.profile, { ...profile, showLearningActivity: false });
     const rows = ["account_users", "account_invites", "account_sessions"]
       .map((table) => reopened.prepare(`SELECT * FROM ${table}`).all());
     const stored = JSON.stringify(rows);

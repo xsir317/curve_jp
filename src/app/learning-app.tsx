@@ -105,6 +105,7 @@ function ProfileForm({ profile, busy, error, onSubmit }: {
       goals: fields.getAll("goals").map(String),
       minutes: Number(fields.get("minutes")),
       domains: [...new Set(domains)],
+      showLearningActivity: fields.has("showLearningActivity"),
     });
   }
 
@@ -130,6 +131,17 @@ function ProfileForm({ profile, busy, error, onSubmit }: {
         <input name="domains" placeholder="如料理、旅行" defaultValue={profile?.domains.join("、")} disabled={busy} />
         <span className="field-note">可选，多个话题用逗号隔开。</span>
       </label>
+      {profile && (
+        <fieldset className="goals" disabled={busy}>
+          <legend>展示偏好</legend>
+          <div className="goal-choices">
+            <label>
+              <input type="checkbox" name="showLearningActivity" defaultChecked={profile.showLearningActivity} />
+              显示学习日历和今日记录
+            </label>
+          </div>
+        </fieldset>
+      )}
       <button className="button primary full" type="submit" disabled={busy}>
         {busy ? "正在保存…" : profile ? "保存" : "进入今日"}
       </button>
@@ -154,7 +166,7 @@ function Today({ study, minutes, busy, onStart }: {
         <h1>今日</h1>
         <p className="muted">{progress.exitPassed
           ? "已通过平假名出口测试"
-          : `平假名 · 已认识 ${progress.recognition} / ${progress.total}`}</p>
+          : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`}</p>
       </header>
       {showStarter && (
         <section className="panel learning-overview starter-entry" aria-labelledby="starter-entry-heading">
@@ -178,7 +190,7 @@ function Today({ study, minutes, busy, onStart }: {
         {progress.levelReady && !progress.exitPassed && !active && (
           <>
             <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>平假名出口测试</button>
-            <p className="muted">正确读出 20 个词，平均每词不超过 3 秒。</p>
+            <p className="muted">20 题中答对至少 18 题即可通过。</p>
           </>
         )}
       </section>
@@ -186,7 +198,7 @@ function Today({ study, minutes, busy, onStart }: {
   );
 }
 
-function Progress({ result }: { result: LearningOverviewResult }) {
+function Progress({ result, showLearningActivity }: { result: LearningOverviewResult; showLearningActivity: boolean }) {
   const { nextDue } = result.n5;
   const nextReview = nextDue ? new Date(nextDue) : null;
   const nextReviewLabel = nextReview && (nextReview.getTime() <= Date.now()
@@ -198,7 +210,8 @@ function Progress({ result }: { result: LearningOverviewResult }) {
         <h1>进度</h1>
         <p className="muted">下次复习 {nextDue ? <time dateTime={nextDue}>{nextReviewLabel}</time> : "暂无"}</p>
       </header>
-      <LearningProgressOverview activity={result.activity} progress={result.n5} />
+      <LearningProgressOverview activity={result.activity} progress={result.n5} phases={result.phases}
+        showLearningActivity={showLearningActivity} />
     </>
   );
 }
@@ -228,7 +241,9 @@ export function LearningApp({ screen }: { screen: Screen }) {
   const requestInProgress = useRef(false);
   const username = account?.username;
   const hasProfile = Boolean(account?.profile);
-  const showOverview = screen === "today" || screen === "progress";
+  const showLearningActivity = account?.profile?.showLearningActivity === true;
+  const loadOverview = screen === "progress" || (screen === "today" && showLearningActivity);
+  const refreshDashboard = screen === "today" || screen === "progress";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -252,7 +267,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
   }, [username, hasProfile, screen, inLesson, dataVersion]);
 
   useEffect(() => {
-    if (!username || !hasProfile || !showOverview || inLesson) return;
+    if (!username || !hasProfile || !loadOverview || inLesson) return;
     const controller = new AbortController();
     const path = screen === "today" ? "/api/progress?view=today" : "/api/progress";
     void requestApi<TodayActivityResult | LearningOverviewResult>(path, undefined, controller.signal)
@@ -263,10 +278,10 @@ export function LearningApp({ screen }: { screen: Screen }) {
       })
       .catch((cause: Error) => { if (!controller.signal.aborted) setOverviewError(cause.message); });
     return () => controller.abort();
-  }, [username, hasProfile, screen, showOverview, inLesson, dataVersion]);
+  }, [username, hasProfile, screen, loadOverview, inLesson, dataVersion]);
 
   useEffect(() => {
-    if (!username || !hasProfile || !showOverview || inLesson) return;
+    if (!username || !hasProfile || !refreshDashboard || inLesson) return;
     const refresh = () => setDataVersion((version) => version + 1);
     const timer = window.setInterval(refresh, 60_000);
     window.addEventListener("focus", refresh);
@@ -274,7 +289,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [username, hasProfile, showOverview, inLesson]);
+  }, [username, hasProfile, refreshDashboard, inLesson]);
 
   async function run(action: () => Promise<void>) {
     if (requestInProgress.current) return;
@@ -370,7 +385,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
   const dailyActivity = overview && "today" in overview ? overview.today : null;
   const progress = overview && "n5" in overview ? overview : null;
   const dataError = screen === "progress" ? overviewError : studyError;
-  const dashboardError = screen === "settings" ? "" : dataError || overviewError;
+  const dashboardError = screen === "settings" ? "" : dataError || (loadOverview ? overviewError : "");
   return (
     <div className="app-shell">
       <header className="top-bar dashboard-bar">
@@ -385,11 +400,11 @@ export function LearningApp({ screen }: { screen: Screen }) {
           <div className="settings-actions">
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
           </div>
-        </> : screen === "progress" && progress ? <Progress result={progress} />
+        </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
           : screen === "today" && study ? <>
             <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} />
-            {dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
-              : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null}
+            {showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
+              : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : !dataError && <p role="status">正在加载学习数据…</p>}
         {dashboardError && (
           <div className="stack activity-status">

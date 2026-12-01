@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { LearningActivity, LearningActivityDay } from "../server/learning-activity.ts";
 import type { N5Progress } from "../server/n5-progress.ts";
+import type { LearningPhases } from "./study-types.ts";
 import styles from "./learning-overview.module.css";
 
 type Category = N5Progress["groups"][number];
@@ -200,7 +201,7 @@ function ProgressCategory({ group }: { group: Category }) {
     <details className={`panel ${styles.category}`}>
       <summary className={styles.categorySummary}>
         <span className={styles.categoryName}>{group.label}</span>
-        <span className="muted">{fullyUnavailable ? `${group.total} 项待开放评估` : `${group.mastered} / ${group.total} 已掌握`}</span>
+        <span className="muted">{fullyUnavailable ? "待开放评估" : `${group.mastered} / ${group.total} 已掌握`}</span>
       </summary>
       <div className={styles.categoryBody}>
         {!fullyUnavailable && group.dimensions.map(({ label, mastered, total }) => (
@@ -224,23 +225,50 @@ function ProgressCategory({ group }: { group: Category }) {
   );
 }
 
-export function LearningProgressOverview({ activity, progress }: { activity: LearningActivity; progress: N5Progress }) {
+function KanaPhase({ phase }: { phase: LearningPhases["kana"] }) {
+  const { total, recognitionVerified, listeningVerified, exitPassed, levelReady } = phase;
+  const exitStatus = exitPassed ? "已通过" : levelReady ? "可参加" : "待解锁";
+  return (
+    <section className="panel stack" aria-labelledby="kana-progress-heading">
+      <h2 id="kana-progress-heading">假名入门</h2>
+      {([["平假名认读", recognitionVerified], ["平假名听辨", listeningVerified]] as const).map(([label, count]) => (
+        <div key={label}>
+          <div className="meter-label"><span>{label}已验证</span><span>{count} / {total}</span></div>
+          <progress className="meter" max={total || 1} value={count} aria-label={`${label}已验证数量`} />
+        </div>
+      ))}
+      <p className="muted">出口测试 {exitStatus}</p>
+    </section>
+  );
+}
+
+function StarterPhase({ phase }: { phase: LearningPhases["starter"] }) {
+  return (
+    <section className="panel stack" aria-labelledby="starter-progress-heading">
+      <h2 id="starter-progress-heading">起步课</h2>
+      {phase?.eligible ? (
+        <div>
+          <div className="meter-label"><span>已完成课程</span><span>{phase.completed} / {phase.total} 课</span></div>
+          <progress className="meter" max={phase.total || 1} value={phase.completed} aria-label="起步课已完成数量" />
+        </div>
+      ) : (
+        <p className="muted">{phase ? "通过平假名出口测试后解锁。" : "待开放"}</p>
+      )}
+    </section>
+  );
+}
+
+export function LearningProgressOverview({ activity, progress, phases, showLearningActivity }: {
+  activity: LearningActivity;
+  progress: N5Progress;
+  phases: LearningPhases;
+  showLearningActivity: boolean;
+}) {
   return (
     <div className={styles.overview}>
-      <section className={`panel ${styles.composite}`} aria-labelledby="n5-progress-heading">
-        <header className={styles.sectionHeader}>
-          <h2 id="n5-progress-heading">从零到 N5 的课程进度</h2>
-          <strong className={styles.percentage}>{progress.percent}%</strong>
-        </header>
-        <progress className="meter" max={progress.total || 1} value={progress.mastered} aria-label="N5 课程掌握进度" />
-        <dl className={styles.summaryMetrics}>
-          {ITEM_STATES.map((state) => (
-            <div key={state}><dt>{STATUS_LABELS[state]}</dt><dd>{progress[state]}</dd></div>
-          ))}
-        </dl>
-        <p className="muted">按本课程的 {progress.total} 项参考目标估算。各项要求的维度都达到掌握标准后才计入，进度会随复习和遗忘变化。</p>
-      </section>
-      <ActivityCalendar activity={activity} />
+      <KanaPhase phase={phases.kana} />
+      <StarterPhase phase={phases.starter} />
+      {showLearningActivity && <ActivityCalendar activity={activity} />}
       <section className={styles.categories} aria-labelledby="progress-categories-heading">
         <h2 id="progress-categories-heading">按内容查看</h2>
         {progress.groups.map((group) => <ProgressCategory key={group.id} group={group} />)}

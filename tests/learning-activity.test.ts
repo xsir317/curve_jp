@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { catchUpLearnerEvents } from "../src/server/learner-events.ts";
 import { ensureLearningActivitySchema, readLearningActivity, readTodayLearningActivity } from "../src/server/learning-activity.ts";
 
 function legacyStudyDatabase() {
@@ -32,10 +33,12 @@ test("旧数据库可重复升级，早期作答保留，证据时间优先于�
     `).run(practice("learner", "k.あ", "2026-11-30T16:00:00Z"));
     ensureLearningActivitySchema(database);
     ensureLearningActivitySchema(database);
+    catchUpLearnerEvents(database);
     database.prepare(`
       INSERT INTO learning_answers (user_id, session_id, question_id, feedback_json, response_ms, review_due)
       VALUES ('learner', 'lesson', 'after-rollback', '{"correct":true}', 600, 0)
     `).run();
+    catchUpLearnerEvents(database);
 
     const activity = readLearningActivity(database, "learner", new Date("2026-12-01T16:20:00Z"));
     assert.equal(activity.days.length, 365);
@@ -70,6 +73,7 @@ test("续学按北京时间归档，新练去重，同题重试只记作答，�
     log.run("learner", "lesson", "word-without-mastery", null, 0, after);
     log.run("other", "other", "other-user", practice("other", "k.え", after), 1, after);
     log.run("learner", "lesson", "future", practice("learner", "k.お", "2026-12-01T17:00:00Z"), 1, "2026-12-01T17:00:00Z");
+    catchUpLearnerEvents(database);
 
     const when = new Date("2026-12-01T16:20:00Z");
     const { days, today } = readLearningActivity(database, "learner", when);

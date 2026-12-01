@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GET as readActivity } from "../src/app/api/progress/route.ts";
 import { GET, POST } from "../src/app/api/starter/route.ts";
+import type { LearningOverviewResult } from "../src/app/study-types.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import type { StarterStudyState } from "../src/server/starter-study.ts";
@@ -32,6 +33,11 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
     assert.equal(response.status, 200);
     return (await response.json()).today;
   };
+  const phases = async (token: string) => {
+    const response = await readActivity(request(token, undefined, "/api/progress"));
+    assert.equal(response.status, 200);
+    return ((await response.json()) as LearningOverviewResult).phases;
+  };
 
   assert.equal((await GET(request())).status, 401);
   assert.equal((await GET(request(session.token))).status, 409);
@@ -43,6 +49,10 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   assert.equal((await locked.json()).eligible, false);
   assert.equal((await POST(request(session.token, { action: "start" }))).status, 409);
   assert.equal((await activity(session.token)).answers, 0);
+  assert.deepEqual(await phases(session.token), {
+    kana: { total: 71, recognitionVerified: 0, listeningVerified: 0, levelReady: false, exitPassed: false },
+    starter: { eligible: false, completed: 0, total: 3 },
+  });
 
   database.prepare(`
     INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, cursor, step_count, exit_passed)
@@ -78,4 +88,23 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   assert.equal((await activity(other.token)).answers, 0);
   assert.equal((await GET(request(other.token))).status, 200);
   assert.equal((await (await GET(request(other.token))).json()).lesson, null);
+
+  current = await response.json() as StarterStudyState;
+  for (const action of [
+    { action: "answer", answer: "それはみずですか" },
+    { action: "advance" },
+    { action: "answer", answer: "それはおちゃですか" },
+    { action: "advance" },
+  ]) {
+    assert.ok(current.lesson);
+    const next = await POST(request(session.token, {
+      ...action, lessonId: current.lesson.id, version: current.lesson.version,
+    }));
+    assert.equal(next.status, 200);
+    current = await next.json() as StarterStudyState;
+  }
+  const phaseProgress = await phases(session.token);
+  assert.equal(phaseProgress.kana.exitPassed, true);
+  assert.deepEqual(phaseProgress.starter, { eligible: true, completed: 1, total: 3 });
+  assert.deepEqual((await phases(other.token)).starter, { eligible: false, completed: 0, total: 3 });
 });

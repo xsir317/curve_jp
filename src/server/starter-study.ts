@@ -6,9 +6,11 @@ import { loadContent, type ContentCatalog } from "../content/load.ts";
 import type { StarterLesson } from "../domain/content.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, ensureLearnerEventLog, starterAttemptId } from "./learner-events.ts";
 
 type DialogueLine = { reading: string; zh: string; audio: string };
 type SentenceResult = DialogueLine & { text: string };
+type SentencePlan = { result: SentenceResult; materialId: string; materialVersion: string; itemIds: string[] };
 type StarterWord = { reading: string; meaning: string; audio?: string };
 type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
 type StarterPattern = { pattern: string; meaning: string };
@@ -19,8 +21,8 @@ type LessonPlan = LessonInfo & {
   words: StarterWord[];
   chineseUsageNotes: ChineseUsageNote[];
   patterns: StarterPattern[];
-  dictation: SentenceResult;
-  substitution: SentenceResult;
+  dictation: SentencePlan;
+  substitution: SentencePlan;
 };
 
 export type StarterStudyStep =
@@ -96,11 +98,14 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     return url;
   }
 
-  function sentence(id: string): SentenceResult {
+  function sentence(id: string): SentencePlan {
     const material = materialById.get(id);
     if (!material?.audio) throw new Error(`起步期课程缺少语音材料 ${id}`);
-    const { reading, text, zh, audio } = material;
-    return { reading, text, zh, audio: audioUrl(audio) };
+    const { reading, text, zh, audio, items } = material;
+    const result = { reading, text, zh, audio: audioUrl(audio) };
+    const revision = JSON.stringify([result.text, result.reading, result.zh, result.audio, items]);
+    const materialVersion = createHash("sha256").update(revision).digest("hex");
+    return { result, materialId: id, materialVersion, itemIds: items };
   }
 
   return catalog.starterLessons.map((lesson, index) => {
@@ -122,7 +127,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     return {
       id: lesson.id, title: lesson.title, number: index + 1,
       content: lesson,
-      dialogue: lesson.dialogue.map(sentence), words, chineseUsageNotes, patterns,
+      dialogue: lesson.dialogue.map((id) => sentence(id).result), words, chineseUsageNotes, patterns,
       dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
     };
   });
@@ -184,6 +189,7 @@ export class StarterStudy {
       CREATE INDEX IF NOT EXISTS starter_answers_by_date ON starter_study_answers(user_id, submitted_at);
     `);
     ensureResponseTimeColumn(database);
+    ensureLearnerEventLog(database);
   }
 
   #course(user: string) {
@@ -214,13 +220,13 @@ export class StarterStudy {
         `).get(user, plan.id, version - 1);
         const incorrect = previous?.correct === 0;
         return stage === "dictation"
-          ? { kind: stage, audio: plan.dictation.audio, incorrect }
-          : { kind: stage, zh: plan.substitution.zh, incorrect };
+          ? { kind: stage, audio: plan.dictation.result.audio, incorrect }
+          : { kind: stage, zh: plan.substitution.result.zh, incorrect };
       }
       case "dictation-result":
-        return { kind: stage, ...plan.dictation };
+        return { kind: stage, ...plan.dictation.result };
       case "substitution-result":
-        return { kind: stage, ...plan.substitution };
+        return { kind: stage, ...plan.substitution.result };
       case "complete":
         return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes };
     }
@@ -268,11 +274,18 @@ export class StarterStudy {
     if (input.action === "reread" && answering) return stage === "dictation" ? "read" : "review-dialogue";
     if (input.action !== "answer" || !answering) throw new StarterStudyError("请按当前课程步骤继续。");
 
-    const correct = gradeSentence(plan[stage], input.answer);
+    const { result, materialId, materialVersion, itemIds } = plan[stage];
+    const correct = gradeSentence(result, input.answer);
+    const occurredAt = this.#clock().toISOString();
+    const responseMs = input.responseMs ?? null;
     this.#database.prepare(`
       INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct, response_ms)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(user, plan.id, version, stage, this.#clock().toISOString(), Number(correct), input.responseMs ?? null);
+    `).run(user, plan.id, version, stage, occurredAt, Number(correct), responseMs);
+    appendLearnerAttempt(this.#database, {
+      userId: user, source: "starter", attemptId: starterAttemptId(plan.id, version), occurredAt, responseMs, correct,
+      sentence: { strength: "weak", lessonId: plan.id, stage, materialId, materialVersion, itemIds },
+    });
     return correct ? `${stage}-result` as const : stage;
   }
 
@@ -294,6 +307,11 @@ export class StarterStudy {
         this.#database.prepare(`
           UPDATE starter_study_progress SET stage = ?, version = version + 1 WHERE user_id = ? AND lesson_id = ?
         `).run(stage, user, current.plan.id);
+        if (stage === "complete") {
+          appendLearnerMilestone(this.#database, {
+            userId: user, kind: "starter_completed", targetId: current.plan.id, occurredAt: this.#clock().toISOString(),
+          });
+        }
       }
       const state = this.view(user, eligible);
       this.#database.exec("COMMIT");

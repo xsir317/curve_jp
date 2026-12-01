@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { toRomaji } from "wanakana";
 import { loadContent } from "../src/content/load.ts";
+import { catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { LearningCycle } from "../src/server/learning.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
@@ -435,7 +436,7 @@ test("日课结束后，同一天到期的 FSRS 卡片也能复习", () => {
   }
 });
 
-test("出口测试检查 20 词、计时和再次作答", () => {
+test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题通过，用时只记录", () => {
   const database = new DatabaseSync(":memory:");
   try {
     const now = new Date("2026-11-30T01:00:00.000Z");
@@ -450,28 +451,83 @@ test("出口测试检查 20 词、计时和再次作答", () => {
       INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, response_ms)
       VALUES (?, ?, ?, ?, 1000)
     `);
+    const earlier = "2026-09-01T01:00:00.000Z";
     for (const item of catalog.knowledgePoints) {
       if (item.type !== "kana" || !/^[ぁ-ゖ]$/u.test(item.form)) continue;
       for (const dim of ["认读", "听辨"]) {
+        if (item.id === "k.あ" && dim === "听辨") continue;
         addEvidence.run(user, daily.id, `${item.id}-${dim}`, JSON.stringify({
-          user, item: item.id, dim, outcome: "pass", evidence: "strong", modality: "typed", ts: now.toISOString(),
+          user, item: item.id, dim, outcome: "pass", evidence: "strong", modality: "typed", ts: earlier,
         }));
       }
     }
     database.prepare("UPDATE learning_sessions SET cursor = step_count WHERE id = ?").run(daily.id);
+    catchUpLearnerEvents(database);
+    const almostReady = learner.view(user, 5).progress;
+    assert.equal(almostReady.recognitionVerified, almostReady.total);
+    assert.equal(almostReady.listeningVerified, almostReady.total - 1);
+    assert.throws(() => learner.start(user, 5, "exit"), /出口测试/);
+    addEvidence.run(user, daily.id, "k.あ-听辨", JSON.stringify({
+      user, item: "k.あ", dim: "听辨", outcome: "pass", evidence: "strong", modality: "typed", ts: earlier,
+    }));
+    addEvidence.run(user, daily.id, "missed-after-practice", JSON.stringify({
+      user, item: "k.あ", dim: "听辨", outcome: "fail", evidence: "strong", modality: "typed", ts: now.toISOString(),
+    }));
+    catchUpLearnerEvents(database);
+    const before = learner.view(user, 5).progress;
+    assert.ok(before.recognition < before.total);
+    assert.ok(before.listening < before.total);
+    assert.equal(before.recognitionVerified, before.total);
+    assert.equal(before.listeningVerified, before.total);
+    assert.equal(before.levelReady, true);
 
-    for (const responseMs of [3_001, 3_000]) {
+    const responseMs = 10_000;
+    for (const numberCorrect of [17, 18]) {
       let state = learner.start(user, 5, "exit");
       assert.equal(state.lesson?.mode, "exit");
+      const exitId = state.lesson.id;
       for (let index = 0; index < 20; index += 1) {
         const question = state.lesson?.question;
         assert.ok(question?.prompt);
-        state = learner.answer(user, 5, question.id, question.prompt, responseMs).state;
+        state = learner.answer(user, 5, question.id, index < numberCorrect ? question.prompt : "", responseMs).state;
       }
-      assert.deepEqual(state.exitResult, { total: 20, correct: 20, averageMs: responseMs, passed: responseMs === 3_000 });
+      assert.deepEqual(state.exitResult, { total: 20, correct: numberCorrect, averageMs: responseMs, passed: numberCorrect === 18 });
+      const milestones = readLearnerEvents(database, user)
+        .filter((event): event is LearnerMilestoneEvent => event.kind !== "attempt");
+      assert.deepEqual(milestones.map(({ kind, targetId, occurredAt }) => [kind, targetId, occurredAt]),
+        numberCorrect === 18 ? [["exit_passed", exitId, now.toISOString()]] : []);
+      const attemptsInTest = readLearnerEvents(database, user)
+        .filter((event) => event.kind === "attempt").filter(({ sessionId }) => sessionId === exitId);
+      assert.equal(attemptsInTest.length, 20);
+      assert.ok(attemptsInTest.every(({ questionKind }) => questionKind === "exit"));
     }
+    const testAttempts = readLearnerEvents(database, user)
+      .filter((event) => event.kind === "attempt").filter(({ correct }) => correct !== null);
+    assert.equal(testAttempts.length, 40);
+    assert.ok(testAttempts.every(({ responseMs: recorded, strength }) => recorded === responseMs && strength === null));
     assert.equal(learner.view(user, 5).progress.exitPassed, true);
   } finally {
     database.close();
   }
+});
+
+test("历史出口测试按已保存的通过结果显示", (context) => {
+  const database = new DatabaseSync(":memory:");
+  context.after(() => database.close());
+  const now = new Date("2026-12-01T01:00:00Z");
+  const learner = new LearningCycle(database, loadContent(), () => now);
+  database.prepare(`
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, cursor, step_count, exit_passed)
+    VALUES ('old-exit', 'old-learner', '2026-12-01', 'exit', '[]', 20, 20, 0)
+  `).run();
+  const insert = database.prepare(`
+    INSERT INTO learning_answers (user_id, session_id, question_id, feedback_json, response_ms)
+    VALUES ('old-learner', 'old-exit', ?, ?, 4000)
+  `);
+  for (let index = 0; index < 20; index += 1) {
+    insert.run(`question-${index}`, JSON.stringify({ correct: index < 18 }));
+  }
+  const state = learner.view("old-learner", 5);
+  assert.deepEqual(state.exitResult, { total: 20, correct: 18, averageMs: 4_000, passed: false });
+  assert.equal(state.progress.exitPassed, false);
 });

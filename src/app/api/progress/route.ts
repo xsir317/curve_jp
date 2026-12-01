@@ -1,5 +1,8 @@
+import { trialContentEnabled } from "../../../content/release-scope.ts";
 import { json, RequestError, requireSession, route } from "../../../server/http.ts";
 import { getLearningCycle } from "../../../server/learning.ts";
+import { getStarterStudy } from "../../../server/starter-study.ts";
+import type { LearningPhases } from "../../study-types.ts";
 
 export const runtime = "nodejs";
 
@@ -10,5 +13,11 @@ export const GET = route((request: Request) => {
   if (new URL(request.url).searchParams.get("view") === "today") {
     return json({ today: cycle.todayActivity(userId) });
   }
-  return json(cycle.learningOverview(userId));
+  const { kana, ...overview } = cycle.learningOverview(userId);
+  let starter: LearningPhases["starter"] = null;
+  if (trialContentEnabled()) {
+    const { eligible, completed, total } = getStarterStudy().view(userId, kana.exitPassed);
+    starter = { eligible, completed, total };
+  }
+  return json({ ...overview, phases: { kana, starter } satisfies LearningPhases });
 });

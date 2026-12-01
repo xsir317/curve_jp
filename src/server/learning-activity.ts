@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { LearnerEvent } from "../domain/learner.ts";
+import { readLearnerEvents } from "./learner-events.ts";
 
 export type LearningActivityDay = {
   date: string;
@@ -12,13 +12,6 @@ export type LearningActivityDay = {
 export type LearningActivity = {
   today: LearningActivityDay;
   days: LearningActivityDay[];
-};
-
-type AnswerRow = {
-  session_day: string;
-  submitted_at: string | null;
-  evidence_json: string | null;
-  review_due: number;
 };
 
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
@@ -64,26 +57,19 @@ function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCo
   }
 
   const firstPractice = new Map<string, string>();
-  const answers = database.prepare(`
-    SELECT session.day AS session_day, answer.submitted_at, answer.evidence_json, answer.review_due
-    FROM learning_answers AS answer JOIN learning_sessions AS session
-      ON answer.session_id = session.id AND answer.user_id = session.user_id
-    WHERE answer.user_id = ? AND answer.feedback_json IS NOT NULL
-  `).iterate(user) as Iterable<AnswerRow>;
-
-  for (const row of answers) {
-    const evidence = row.evidence_json ? JSON.parse(row.evidence_json) as LearnerEvent : null;
-    const timestamp = row.submitted_at ?? evidence?.ts;
-    const submitted = timestamp ? new Date(timestamp) : null;
+  for (const event of readLearnerEvents(database, user)) {
+    if (event.kind !== "attempt" || event.correct === null) continue;
+    const { evidence, occurredAt } = event;
+    const submitted = occurredAt ? new Date(occurredAt) : null;
     if (submitted && submitted.getTime() > nowMs) continue;
     // Older exercises without mastery evidence only have the original session day.
-    const date = submitted ? studyDay(submitted) : row.session_day;
-    if (date > today) continue;
+    const date = submitted ? studyDay(submitted) : event.day;
+    if (!date || date > today) continue;
 
     const day = daysByDate.get(date);
     if (day) {
       day.answers++;
-      if (row.review_due === 1) day.reviews++;
+      if (event.reviewDue) day.reviews++;
     }
 
     if (!evidence || evidence.user !== user) continue;
@@ -101,19 +87,6 @@ function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCo
   for (const date of firstPractice.values()) {
     const day = daysByDate.get(date);
     if (day) day.newItems++;
-  }
-
-  const hasStarterAnswers = database.prepare(
-    "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'starter_study_answers'",
-  ).get();
-  if (hasStarterAnswers) {
-    const starterAnswers = database.prepare(`
-      SELECT submitted_at FROM starter_study_answers WHERE user_id = ? AND submitted_at <= ?
-    `).iterate(user, now.toISOString()) as Iterable<{ submitted_at: string }>;
-    for (const { submitted_at } of starterAnswers) {
-      const day = daysByDate.get(studyDay(new Date(submitted_at)));
-      if (day) day.answers++;
-    }
   }
 
   const days = [...daysByDate.values()];

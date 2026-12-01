@@ -7,6 +7,7 @@ import type { KanaDiscrimination, KnowledgePoint } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer, isKanaMastered, planKanaDay, replayKanaEvents, type KanaDailyPlan, type KanaMastery } from "./kana-study.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, ensureLearnerEventLog, readLearnerEvidence } from "./learner-events.ts";
 import { ensureLearningActivitySchema, readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
 import { buildN5Progress } from "./n5-progress.ts";
 
@@ -58,6 +59,8 @@ const kanaParticleNotes: ReadonlyMap<string, KanaParticleNote> = new Map([
 
 const sokuonConcept = "c.促音";
 const practicePairSeconds = 24;
+const exitQuestionCount = 20;
+const exitPassCount = 18;
 const sokuonMeanings: ReadonlyMap<string, readonly [string, string]> = new Map([
   ["kd.gemination.01", ["坡道", "作家"]],
   ["kd.gemination.02", ["声音", "丈夫"]],
@@ -118,6 +121,7 @@ export class LearningCycle {
       );
     `);
     ensureLearningActivitySchema(this.#database);
+    ensureLearnerEventLog(this.#database);
   }
 
   #runTransaction<T>(operation: () => T): T {
@@ -142,10 +146,7 @@ export class LearningCycle {
   }
 
   #events(user: string): LearnerEvent[] {
-    const rows = this.#database.prepare(`
-      SELECT evidence_json FROM learning_answers WHERE user_id = ? AND evidence_json IS NOT NULL ORDER BY seq
-    `).all(user) as { evidence_json: string }[];
-    return rows.map(({ evidence_json }) => EventSchema.parse(JSON.parse(evidence_json)));
+    return readLearnerEvidence(this.#database, user);
   }
 
   todayActivity(user: string) {
@@ -154,14 +155,33 @@ export class LearningCycle {
 
   learningOverview(user: string) {
     const now = this.#clock();
-    const n5 = buildN5Progress({ catalog: this.#catalog, events: this.#events(user), user, now });
-    return { activity: readLearningActivity(this.#database, user, now), n5 };
+    const events = this.#events(user);
+    const n5 = buildN5Progress({ catalog: this.#catalog, events, user, now });
+    return { activity: readLearningActivity(this.#database, user, now), n5, kana: this.#kanaPhase(user, now, events) };
   }
 
   hasPassedExit(user: string) {
     return Boolean(this.#database.prepare(
       "SELECT 1 FROM learning_sessions WHERE user_id = ? AND exit_passed = 1 LIMIT 1",
     ).get(user));
+  }
+
+  #kanaPhase(user: string, now: Date, events: LearnerEvent[]) {
+    const recognitions = new Set<string>();
+    const listenings = new Set<string>();
+    const currentTime = now.getTime();
+    for (const event of events) {
+      if (!("outcome" in event) || event.user !== user || event.evidence !== "strong"
+        || event.outcome !== "pass" || Date.parse(event.ts) > currentTime || !this.#byId.has(event.item)) continue;
+      if (event.dim === "认读") recognitions.add(event.item);
+      if (event.dim === "听辨") listenings.add(event.item);
+    }
+    const total = this.#hiragana.length;
+    return {
+      total, recognitionVerified: recognitions.size, listeningVerified: listenings.size,
+      levelReady: total > 0 && recognitions.size === total && listenings.size === total,
+      exitPassed: this.hasPassedExit(user),
+    };
   }
 
   #progress(user: string, now: Date, events: LearnerEvent[]) {
@@ -175,12 +195,10 @@ export class LearningCycle {
     return {
       mastery,
       progress: {
-        recognition, listening, total: this.#hiragana.length,
+        recognition, listening, ...this.#kanaPhase(user, now, events),
         nextDue: mastery.map(({ due }) => due).sort()[0] ?? null,
         reviewed: practiced.total,
         learned: new Set(mastery.map(({ item }) => item)).size,
-        levelReady: this.#hiragana.length > 0 && recognition === this.#hiragana.length && listening === this.#hiragana.length,
-        exitPassed: this.hasPassedExit(user),
       },
     };
   }
@@ -277,15 +295,14 @@ export class LearningCycle {
     return ready ? { plan: shorter, available: earlier, sokuon: ready } : normal;
   }
 
-  #exitResult(sessionId: string) {
+  #exitSummary(sessionId: string) {
     const answers = this.#database.prepare(
       "SELECT feedback_json, response_ms FROM learning_answers WHERE session_id = ? ORDER BY seq",
     ).all(sessionId) as { feedback_json: string; response_ms: number }[];
     const total = answers.length;
     const correct = answers.filter(({ feedback_json }) => JSON.parse(feedback_json).correct).length;
     const duration = answers.reduce((sum, { response_ms }) => sum + response_ms, 0);
-    return { total, correct, averageMs: total ? Math.round(duration / total) : 0,
-      passed: total === 20 && correct === 20 && duration <= 60_000 };
+    return { total, correct, averageMs: total ? Math.round(duration / total) : 0 };
   }
 
   view(user: string, minutes: number) {
@@ -300,10 +317,12 @@ export class LearningCycle {
       SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
     `).get(user, day));
     const latestExit = this.#database.prepare(`
-      SELECT id FROM learning_sessions WHERE user_id = ? AND mode = 'exit' AND cursor >= step_count ORDER BY rowid DESC LIMIT 1
-    `).get(user) as { id: string } | undefined;
+      SELECT id, exit_passed FROM learning_sessions
+      WHERE user_id = ? AND mode = 'exit' AND cursor >= step_count ORDER BY rowid DESC LIMIT 1
+    `).get(user) as { id: string; exit_passed: number } | undefined;
     return {
-      day, dailyCompleted, exitResult: latestExit ? this.#exitResult(latestExit.id) : null,
+      day, dailyCompleted,
+      exitResult: latestExit ? { ...this.#exitSummary(latestExit.id), passed: latestExit.exit_passed === 1 } : null,
       starterEnabled: trialContentEnabled(),
       due: mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
       newItems: dailyCompleted ? 0 : session?.day === day && session.mode === "daily"
@@ -381,11 +400,11 @@ export class LearningCycle {
         if (progress.exitPassed) return this.view(user, minutes);
         const words = this.#words(new Set(this.#hiragana.map(({ form }) => form)));
         steps = [];
-        while (steps.length < 20 && words.length) {
+        while (steps.length < exitQuestionCount && words.length) {
           const [kana] = words.splice(randomInt(words.length), 1);
           steps.push({ id: randomUUID(), kind: "exit", kana });
         }
-        if (steps.length !== 20) throw new StudyError("出口测试的词语暂不足 20 个。");
+        if (steps.length !== exitQuestionCount) throw new StudyError("出口测试的词语暂不足 20 个。");
       } else {
         steps = this.#dailySteps(user, minutes, now, day, reviewOnly);
       }
@@ -406,11 +425,13 @@ export class LearningCycle {
       };
 
       const now = this.#clock();
+      const occurredAt = now.toISOString();
       const session = this.#session(user, studyDay(now));
       const step = session?.steps[session.cursor];
       if (!session || !step || step.id !== questionId) throw new StudyError("这道题已经切换，请返回今日重新继续。");
 
-      const graded = step.kind !== "learn";
+      const { kind } = step;
+      const graded = kind !== "learn";
       const correct = graded && gradeKanaAnswer(step.kana, raw, step.kind === "listen" || step.kind === "read");
       const record = step.item ? this.#byId.get(step.item) : undefined;
       const feedback = graded ? {
@@ -422,24 +443,35 @@ export class LearningCycle {
       const evidence = step.item && (step.kind === "read" || step.kind === "listen") ? EventSchema.parse({
         user, item: step.item, dim: step.kind === "read" ? "认读" : "听辨",
         outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
-        ts: now.toISOString(), response_ms: responseMs,
+        ts: occurredAt, response_ms: responseMs,
       }) : step.kind === "contrast" && step.sokuonPair && correct && trialContentEnabled() ? EventSchema.parse({
-        user, kind: "concept_read", concept: sokuonConcept, ts: now.toISOString(),
+        user, kind: "concept_read", concept: sokuonConcept, ts: occurredAt,
       }) : null;
+      const reviewDue = Boolean(step.due && !step.retry);
       this.#database.prepare(`
         INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, feedback_json, response_ms, review_due, submitted_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `).run(user, session.id, questionId, evidence ? JSON.stringify(evidence) : null,
-        feedback ? JSON.stringify(feedback) : null, responseMs, step.due && !step.retry ? 1 : 0, now.toISOString());
+        feedback ? JSON.stringify(feedback) : null, responseMs, Number(reviewDue), occurredAt);
+      if (graded) {
+        appendLearnerAttempt(this.#database, {
+          userId: user, source: "kana", attemptId: questionId, occurredAt, responseMs, correct, reviewDue, evidence,
+          kana: { sessionId: session.id, questionKind: kind },
+        });
+      }
 
       if (graded && !correct && !step.retry && session.mode === "daily") {
         session.steps.push({ ...step, id: randomUUID(), retry: true });
       }
       const cursor = session.cursor + 1;
-      const passed = Number(session.mode === "exit" && cursor === session.steps.length && this.#exitResult(session.id).passed);
+      const exit = session.mode === "exit" && cursor === session.steps.length ? this.#exitSummary(session.id) : undefined;
+      const passed = exit?.total === exitQuestionCount && exit.correct >= exitPassCount;
       this.#database.prepare(`
         UPDATE learning_sessions SET cursor = ?, steps_json = ?, step_count = ?, exit_passed = ? WHERE id = ?
-      `).run(cursor, JSON.stringify(session.steps), session.steps.length, passed, session.id);
+      `).run(cursor, JSON.stringify(session.steps), session.steps.length, Number(passed), session.id);
+      if (passed) {
+        appendLearnerMilestone(this.#database, { userId: user, kind: "exit_passed", targetId: session.id, occurredAt });
+      }
       return { state: this.view(user, minutes), feedback };
     });
   }

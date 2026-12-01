@@ -5,6 +5,7 @@ export type Profile = {
   goals: string[];
   minutes: number;
   domains: string[];
+  showLearningActivity: boolean;
 };
 
 export type Account = {
@@ -51,6 +52,8 @@ export type StudyState = {
   progress: {
     recognition: number;
     listening: number;
+    recognitionVerified: number;
+    listeningVerified: number;
     total: number;
     nextDue: string | null;
     reviewed: number;
@@ -71,7 +74,11 @@ export type StudyFeedback = {
 export type StudyResult = { state: StudyState; feedback: StudyFeedback | null };
 
 export type TodayActivityResult = { today: LearningActivityDay };
-export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress };
+export type LearningPhases = {
+  kana: Pick<StudyState["progress"], "total" | "recognitionVerified" | "listeningVerified" | "levelReady" | "exitPassed">;
+  starter: { eligible: boolean; completed: number; total: number } | null;
+};
+export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases };
 
 export async function requestApi<Result>(
   path: string,
