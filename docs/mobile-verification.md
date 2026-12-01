@@ -18,13 +18,15 @@ docker compose run --rm --publish "${probeAddress}:4173:4173" tools npm run prob
 - iPhone 在「设置 → 通用 → 键盘 → 键盘 → 添加新键盘」添加「日语－罗马字」。输入时长按键盘的切换键，选择日语－罗马字或英文。[Apple 键盘指南](https://support.apple.com/guide/iphone/add-or-change-keyboards-iph73b71eb/27/ios/27) · [Apple 支持的键盘列表](https://www.apple.com/ios/feature-availability/)
 - Android 使用 Gboard 时，在键盘设置的「语言 → 添加键盘」选择日语和 QWERTY 布局。输入时长按空格键切换日语或英文。[Gboard 添加语言指南](https://support.google.com/gboard/answer/7068494?co=GENIE.Platform%3DAndroid&hl=zh-Hans)
 
+日语罗马字布局可以试 `xa` 或 `la` 输入「ぁ」，`xtu` 或 `ltu` 输入「っ」。使用带小字切换键的 12 键假名布局时，可先输入「あ」或「つ」，再用布局的小字切换键。 [课程输入指南](content.md#小假名输入) · [Gboard 12 键说明](https://www.docomo.ne.jp/binary/pdf/support/manual/SO-01M_J_syousai_11.pdf#page=61)
+
 ## 实测步骤
 
 | 检查 | 预期 |
 | --- | --- |
-| 英文键盘输入 `gakkou` 后按回车 | 假名预览显示「がっこう」，提交计数加一 |
+| 英文键盘分别输入 `gakkou`、`xa`、`xtu` 后按回车 | 假名预览依次显示「がっこう」「ぁ」「っ」，每次提交计数加一 |
 | 用日文罗马字键盘组字并确认「学校」候选 | 确认候选时计数保持原值，之后单独点「提交测试」才加一，结果保留「学校」 |
-| 用日文键盘提交「がっこう」，再试取消候选或切换键盘 | 假名可直接使用，取消候选和切换键盘时计数保持原值 |
+| 用日文罗马字键盘提交「がっこう」，另试 `xa` 和 `xtu`，再试取消候选或切换键盘 | 假名可直接使用，小字正确显示。取消候选和切换键盘时计数保持原值 |
 | 首次打开页面并点「播放 / 重听」 | 事件记录分别显示无手势尝试与点击结果。点击后应能听见声音，重听从头播放 |
 | 点「慢速」和「切换音频」 | 播放速度为 0.75 倍，可听出「おばさん」与「おばあさん」的区别 |
 | 微信退到后台再回来 | 再次点击播放可听见声音，输入不发生意外提交 |

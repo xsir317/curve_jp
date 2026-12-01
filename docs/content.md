@@ -4,6 +4,7 @@
 |---|---|
 | 五十音 | 平假名、片假名各 71 项，含 46 个基本字、20 个浊音和 5 个半浊音。每项记录读音、字源或加符号的说明、行分组和中文提示。平片假名共用 71 份单音。[假名数据](../content/kana.json) |
 | 平假名辨音 | 清浊音、长短音和促音各 5 组。每组可播放任一选项，共用同声线。91 份 MP3 覆盖平假名单字及每组两侧。[题组](../content/kana-discrimination.json) · [音频来源](../content/audio/kana/NOTICE.md) |
+| N5 键盘输入 | 「あ」和促音学习卡穿插小假名的键入示例，普通答题框旁可展开查看。 [小假名输入](#小假名输入) |
 | N5 词汇骨架 | 674 个参考词形及其读音和级别。[词表](../content/n5-vocabulary-skeleton.json) · [来源和许可](../content/n5-vocabulary-NOTICE.md) |
 | N5 语法骨架 | 81 条参考句型，现有 20 个教学用法已关联，61 条参考句型待展开为样例。[句型](../content/n5-grammar-skeleton.json) · [来源和许可](../content/n5-grammar-NOTICE.md) |
 | N5 词汇样例 | 50 个词形、51 个义项，包括「聞く」的“听”和“询问”。[知识点](../content/n5-words.json) · [例句](../content/n5-word-materials.json) · [讲解](../content/n5-word-explanations.json) |
@@ -13,7 +14,9 @@
 
 词汇骨架按词形汇总。进入教学样例时，按义项分配知识点 ID，例如 `w.聞く.1`、`w.聞く.2`。样例中「私」使用日常读法「わたし」，「ご飯」保留常见写法，「パン」的读音字段统一写成平假名，「日本語」是为入门教学补充的。读音和写法参考日本国际交流基金教材。[《いろどり》入门词表](https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf)
 
-词汇骨架可同时记录同形词的读法。升为教学义项时，区分「一月（ひとつき）」的时长和「一月（いちがつ）」的月份，以及「何を」中的「なに」和「何ですか」中的「なん」。「私」先教「わたし」，正式场合的「わたくし」保留作补充。新补入骨架的五种读法「なに、いちがつ、まいつき、まいとし、さくや」待编入听力内容时各自配音。现有 MP3 仍对应索引中的指定读音。 [《いろどり》入门第 12 课日期表](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L12.pdf#page=3) · [小学馆《大辞泉》每月](https://kotobank.jp/word/%E6%AF%8E%E6%9C%88-632931) · [小学馆《大辞泉》每年](https://kotobank.jp/word/%E6%AF%8E%E5%B9%B4-633011)
+词汇骨架可记录同一日语词形的不同读法。升为教学义项时，区分「一月（ひとつき）」的时长和「一月（いちがつ）」的月份，以及「何を」中的「なに」和「何ですか」中的「なん」。「私」先教「わたし」，正式场合的「わたくし」保留作补充。新补入骨架的五种读法「なに、いちがつ、まいつき、まいとし、さくや」待编入听力内容时各自配音。现有 MP3 仍对应索引中的指定读音。 [《いろどり》入门第 12 课日期表](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L12.pdf#page=3) · [小学馆《大辞泉》每月](https://kotobank.jp/word/%E6%AF%8E%E6%9C%88-632931) · [小学馆《大辞泉》每年](https://kotobank.jp/word/%E6%AF%8E%E5%B9%B4-633011)
+
+中日同形对照也收录有明确联系的共享词干。例如「飲む」可以从「饮」想到喝水。「聞く」的听和询问按义项处理。起步课小结显示本课目标词中有辨析提示的近义、异义词。 [词汇样例](../content/n5-words.json) · [《いろどり》初级词表](https://www.irodori.jpf.go.jp/assets/data/wordlist_Y.pdf#page=6) · [《いろどり》初中级第 16 课](https://www.irodori.jpf.go.jp/assets/data/pre-intermediate/pdf/ZZ_L16.pdf#page=28)
 
 假名 `reading` 记录发音用罗马字。`を`、`ぢ`、`づ` 的读音分别记作 `o`、`ji`、`zu`，中文提示另列常用键入方式 `wo`、`di`、`du`。同音字的听辨题需要词语或字形线索。拗音和长音随例词讲解。 [日本文部科学省假名表](https://www.nihongo-ews.mext.go.jp/contents_files/download/?cfid=106&content_id=421) · [北海道博物馆平假名字源表](https://www.hm.pref.hokkaido.lg.jp/wp-content/uploads/2025/01/hiragana-kanji-ichiran.pdf) · [《日本大百科全书》假名条目](https://kotobank.jp/word/%E4%BB%AE%E5%90%8D-45691)
 
@@ -22,6 +25,19 @@
 ## 促音
 
 平假名阶段将促音作为独立知识点 `c.促音`。学习者先分别试听含促音和不含促音的两个词，看假名、拍数及词义，再从同一组词中选出所听到的一个。例如「坂（さ・か）」是坡道，有两拍。「作家（さ・っ・か）」有三拍，小「っ」处用下一拍的 k 口形留一拍。后面是さ行时，延长的是下一拍开头的摩擦声。片假名写作小「ッ」。选五组已复核辨音中的可用词对，直接复用词对各自的录音。 [东京外国语大学《促音》](https://www.coelang.tufs.ac.jp/mt/ja/pmod/practical/02-01-01.php) · [现有词对与音频](../content/kana-discrimination.json)
+
+## 小假名输入
+
+用日语输入法的罗马字布局，切到平假名输入。片假名模式用相同键序可输入小「ァ」「ッ」等。也可以用英文键盘在 Curve 的答题框键入，下方会预览平假名。表中的 `l` 是小写 L。
+
+| 想输入 | 键入 | 示例 |
+| --- | --- | --- |
+| 小元音「ぁ／ぃ／ぅ／ぇ／ぉ」 | 元音前加 `x` 或 `l` | `a` → あ，`xa` 或 `la` → ぁ |
+| 小「っ」 | `xtu` 或 `ltu` | 直接输入一个小「っ」 |
+| 单词里的小「っ」 | 常见情况下双写后面的辅音键 | `sakka` → さっか，`gakkou` → がっこう |
+| 小「ゃ／ゅ／ょ」 | `xya`、`xyu`、`xyo`，或把开头的 `x` 换成 `l` | `xya` → ゃ。正常拼写拗音时，`kya` → きゃ |
+
+学习「あ」时对照 `a` 和 `xa`，学习促音时跟着词对看 `sakka` 的键入方式。普通认读、听写和起步课答题框可以展开输入提示。手机布局的设置见实测文档。 [ATOK 按键表](https://www.atok.com/other/support/howtouse/mac/shortcut_mac.pdf#page=1) · [Google Mozc 转写表](https://github.com/google/mozc/blob/master/src/data/preedit/romanji-hiragana.tsv#L170-L269) · [手机实测](mobile-verification.md#日文输入法)
 
 ## 五十音图
 

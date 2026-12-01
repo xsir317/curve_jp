@@ -10,12 +10,14 @@ import { gradeKanaAnswer } from "./kana-study.ts";
 type DialogueLine = { reading: string; zh: string; audio: string };
 type SentenceResult = DialogueLine & { text: string };
 type StarterWord = { reading: string; meaning: string; audio?: string };
+type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
 type StarterPattern = { pattern: string; meaning: string };
 type LessonInfo = { id: string; title: string; number: number };
 type LessonPlan = LessonInfo & {
   content: StarterLesson;
   dialogue: SentenceResult[];
   words: StarterWord[];
+  chineseUsageNotes: ChineseUsageNote[];
   patterns: StarterPattern[];
   dictation: SentenceResult;
   substitution: SentenceResult;
@@ -31,7 +33,7 @@ export type StarterStudyStep =
   | ({ kind: "dictation-result" } & SentenceResult)
   | { kind: "substitution"; zh: string; incorrect: boolean }
   | ({ kind: "substitution-result" } & SentenceResult)
-  | { kind: "complete" };
+  | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[] };
 
 export type StarterStudyState = {
   eligible: boolean;
@@ -103,12 +105,16 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
 
   return catalog.starterLessons.map((lesson, index) => {
     const words: StarterWord[] = [];
+    const chineseUsageNotes: ChineseUsageNote[] = [];
     const patterns: StarterPattern[] = [];
     for (const id of lesson.targets) {
       const item = itemById.get(id);
       if (item?.type === "word") {
         const audio = audioByWord.get(id);
         words.push({ reading: item.reading, meaning: item.sense, audio: audio && audioUrl(audio) });
+        if (item.zh_trap && (item.zh_relation === "同形近义" || item.zh_relation === "同形异义")) {
+          chineseUsageNotes.push({ id, form: item.form, reading: item.reading, meaning: item.sense, hint: item.zh_trap });
+        }
       } else if (item?.type === "grammar") {
         patterns.push({ pattern: item.pattern, meaning: item.meaning });
       }
@@ -116,7 +122,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     return {
       id: lesson.id, title: lesson.title, number: index + 1,
       content: lesson,
-      dialogue: lesson.dialogue.map(sentence), words, patterns,
+      dialogue: lesson.dialogue.map(sentence), words, chineseUsageNotes, patterns,
       dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
     };
   });
@@ -216,7 +222,7 @@ export class StarterStudy {
       case "substitution-result":
         return { kind: stage, ...plan.substitution };
       case "complete":
-        return { kind: stage };
+        return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes };
     }
   }
 

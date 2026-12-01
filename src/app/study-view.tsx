@@ -114,6 +114,11 @@ function LearnCard({ question, busy, onNext }: {
           {hint && <div><dt>发音提示</dt><dd>{hint}</dd></div>}
         </dl>
       )}
+      {question.prompt === "あ" && (
+        <p className="muted">
+          普通的<span lang="ja">「あ」</span>键入 <kbd>a</kbd>。字形较小的<span lang="ja">「ぁ」</span>键入 <kbd>xa</kbd> 或 <kbd>la</kbd>（开头是小写 L）。
+        </p>
+      )}
       {question.audio && <p className="muted">听一遍，再跟读两遍。</p>}
       <div className="study-actions">
         <button className="button primary" type="button" disabled={busy} onClick={onNext}>{busy ? "请稍等…" : "下一个"}</button>
@@ -136,6 +141,10 @@ function SokuonLearnCard({ focus, busy, onNext }: { focus: SokuonFocus; busy: bo
           读<span lang="ja">「さっか」</span>时，读完<span lang="ja">「さ」</span>，摆好发 k 的口形，
           保持一拍再发<span lang="ja">「か」</span>。小<span lang="ja">「っ」</span>在
           <span lang="ja">「さ」</span>行前时，下一拍开头的摩擦声要拉长。
+        </p>
+        <p>
+          输入<span lang="ja">「さっか」</span>时键入 <kbd>sakka</kbd>，把 <kbd>k</kbd> 打两次。
+          单独输入小<span lang="ja">「っ」</span>时，用 <kbd>xtu</kbd> 或 <kbd>ltu</kbd>。
         </p>
         <p>先分别听两个词。跟着录音数一数，各有几拍？</p>
         <dl className="origin-details">
@@ -197,7 +206,8 @@ function QuestionBody({ question, busy, onAnswer }: {
       {listening
         ? question.audio && <AudioControls src={question.audio} autoPlay />
         : <p className={`study-glyph${question.kind === "read" ? "" : " word"}`} lang="ja">{question.prompt}</p>}
-      <AnswerForm instruction={instructions[question.kind]} busy={busy} onAnswer={onAnswer} />
+      <AnswerForm instruction={instructions[question.kind]} busy={busy} onAnswer={onAnswer}
+        showInputGuide={question.kind !== "exit"} />
     </>
   );
 }

@@ -255,7 +255,8 @@
       "通用"
     ],
     "corpus_freq": {},
-    "zh_relation": "无对应",
+    "zh_relation": "同形近义",
+    "zh_trap": "「お」是礼貌前缀，借「茶」判断是茶。连起来写「お茶」，读「おちゃ」。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -275,7 +276,8 @@
       "通用"
     ],
     "corpus_freq": {},
-    "zh_relation": "无对应",
+    "zh_relation": "同形近义",
+    "zh_trap": "「ご」是礼貌前缀，借「飯／饭」联想。本义项指煮熟的米饭，在别的语境也可指一顿饭。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -658,7 +660,8 @@
       "通用"
     ],
     "corpus_freq": {},
-    "zh_relation": "无对应",
+    "zh_relation": "同形近义",
+    "zh_trap": "「行」让人想到汉语的“出行”。「学校へ行く」是去学校，走路和坐车都能用「行く」。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -679,6 +682,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "「来」提示来这个方向。「家に来る」是来家里，和表示去的「行く」区分。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -699,6 +703,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "「帰／归」提示回返。日语用「家に帰る」说回家，汉语日常直接说“回家”。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -718,7 +723,8 @@
       "通用"
     ],
     "corpus_freq": {},
-    "zh_relation": "无对应",
+    "zh_relation": "同形近义",
+    "zh_trap": "从汉语的“进食”联想到吃。「魚を食べる」是吃鱼，礼貌说法是「食べます」。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -739,6 +745,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "从「飲／饮」想到“饮水”。「水を飲む」在日常中文里说“喝水”。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -758,7 +765,8 @@
       "通用"
     ],
     "corpus_freq": {},
-    "zh_relation": "无对应",
+    "zh_relation": "同形近义",
+    "zh_trap": "「見／见」提示用眼睛看。「これを見る」可以指主动看这个，中文说“看这个”。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -779,6 +787,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "汉语的“闻讯”也有听说的意思，口语“闻一闻”常指用鼻子嗅。「音楽を聞く」是听音乐。",
     "relations": {
       "prereq": [],
       "confusable": [
@@ -800,7 +809,8 @@
       "通用"
     ],
     "corpus_freq": {},
-    "zh_relation": "无对应",
+    "zh_relation": "同形近义",
+    "zh_trap": "「読／读」能提示读书。「本を読む」可以是默读，也可以是朗读。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -821,6 +831,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "用汉语“书写”记住「書く」的写字义。中文单说“书”常指书本，日语的书本常说「本」。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -841,6 +852,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "借「買／买」判断是买东西。「魚を買う」是买鱼，礼貌说法是「買います」。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -861,6 +873,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形近义",
+    "zh_trap": "「会」可以联想到汉语的“会面”。「友達に会う」指见朋友，中文“会”还常用来表示有能力做某事。",
     "relations": {
       "prereq": [],
       "confusable": []
@@ -1030,7 +1043,7 @@
     ],
     "corpus_freq": {},
     "zh_relation": "同形异义",
-    "zh_trap": "「先生に聞く」是向老师询问。现代汉语说“问老师”。",
+    "zh_trap": "「聞／闻」提供认字线索。「先生に聞く」可表示向老师提问，「音楽を聞く」则是听音乐。结合对象和语境判断。",
     "relations": {
       "prereq": [],
       "confusable": [

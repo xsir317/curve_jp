@@ -44,6 +44,18 @@ test("罗马字转成平假名，保留日文输入法送来的假名、汉字�
   assert.equal(transliterateJapaneseInput("konnichiha"), "こんにちは");
 });
 
+test("小假名指导的罗马字示例同时适用于实时预览和提交转写", () => {
+  for (const [keys, kana] of [
+    ["xa", "ぁ"], ["la", "ぁ"], ["xi", "ぃ"], ["li", "ぃ"], ["xu", "ぅ"], ["lu", "ぅ"],
+    ["xe", "ぇ"], ["le", "ぇ"], ["xo", "ぉ"], ["lo", "ぉ"],
+    ["xya", "ゃ"], ["lya", "ゃ"], ["xyu", "ゅ"], ["lyu", "ゅ"], ["xyo", "ょ"], ["lyo", "ょ"],
+    ["xtu", "っ"], ["ltu", "っ"], ["kya", "きゃ"], ["sakka", "さっか"], ["gakkou", "がっこう"],
+  ]) {
+    assert.equal(transliterateJapaneseInput(keys, true), kana, keys);
+    assert.equal(transliterateJapaneseInput(keys), kana, keys);
+  }
+});
+
 test("只对回车启用组字按键判定，兼容 Safari 的 229", () => {
   const enter = { key: "Enter", isComposing: false, keyCode: 13 };
   assert.equal(isImeEnter(enter, true), true);

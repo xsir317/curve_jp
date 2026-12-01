@@ -42,6 +42,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     assert.equal(reading.lesson?.step.kind, "read");
     assert.deepEqual(reading.lesson.step.dialogue.map((line) => line.reading), ["それはみずですか。", "これはおちゃです。"]);
     assert.ok(reading.lesson.step.dialogue.every((line) => !("text" in line)));
+    assert.ok(!("chineseUsageNotes" in reading.lesson.step));
     const waterAudio = reading.lesson.step.words.find((word) => word.reading === "みず")?.audio;
     assert.ok(waterAudio);
     assert.ok(waterAudio.startsWith("/audio/n5/"));
@@ -116,7 +117,16 @@ test("起步课听写和替换接受正确汉字及有明确读法的汉字假�
       const replacement = study.act(user, true, { action: "advance", ...current(dictationResult) });
       const substitutionResult = study.act(user, true, { action: "answer", ...current(replacement), answer: substitution });
       assert.equal(substitutionResult.lesson?.step.kind, "substitution-result");
-      study.act(user, true, { action: "advance", ...current(substitutionResult) });
+      const complete = study.act(user, true, { action: "advance", ...current(substitutionResult) });
+      assert.equal(complete.lesson?.step.kind, "complete");
+      const notes = complete.lesson.step.chineseUsageNotes;
+      assert.ok(notes);
+      if (listen.lesson?.id === "starter.01") {
+        assert.ok(notes.some(({ form, reading, hint }) => form === "お茶" && reading === "おちゃ" && hint.includes("礼貌前缀")));
+      } else if (listen.lesson?.id === "starter.03") {
+        assert.ok(notes.some(({ form, hint }) => form === "飲む" && hint.includes("喝水")));
+      }
+      assert.deepEqual(study.view(user, true), complete);
     }
   } finally {
     database.close();

@@ -561,6 +561,22 @@ h2 {
   font-size: 0.875rem;
 }
 
+.answer-input-guide {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: start;
+}
+
+.answer-input-guide summary {
+  width: fit-content;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.answer-input-guide p {
+  margin-block-start: 0.3rem;
+}
+
 .answer-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

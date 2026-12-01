@@ -228,6 +228,7 @@ export function StarterView() {
 
   const lesson = state?.lesson;
   const kind = lesson?.step.kind;
+  const chineseUsageNotes = lesson?.step.kind === "complete" ? lesson.step.chineseUsageNotes : undefined;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [lesson?.id, kind]);
@@ -276,6 +277,19 @@ export function StarterView() {
           <section className="panel stack" aria-label={lesson ? "起步课小结" : "起步课安排"}>
             <h2>{lesson ? "本课已完成" : "固定对话练习"}</h2>
             <p className="muted">已完成 {state.completed} / {state.total} 课。</p>
+            {chineseUsageNotes && chineseUsageNotes.length > 0 && (
+              <section className="stack" aria-labelledby="starter-chinese-usage">
+                <h3 id="starter-chinese-usage">中日词义辨析</h3>
+                <dl className={styles.examples}>
+                  {chineseUsageNotes.map(({ id, form, reading, meaning, hint }) => (
+                    <div key={id}>
+                      <dt><span lang="ja">{form}（{reading}）</span> · {meaning}</dt>
+                      <dd>{hint}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
             {state.nextLesson ? (
               <SubmittingButton busy={busy} onClick={() => submit({ action: "start" })}>
                 {`开始第 ${state.nextLesson.number} 课 · ${state.nextLesson.title}`}

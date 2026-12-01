@@ -60,3 +60,18 @@ test("N5 参考词形采用教学写法，同形词保留经复核的读法", ()
     assert.deepEqual(vocabulary.get(form), [...readings], form);
   }
 });
+
+test("N5 的共享汉字词干保留同形线索并按义项标注差别", () => {
+  const words = loadContent().knowledgePoints.filter((item) => item.type === "word");
+  const byId = new Map(words.map((word) => [word.id, word]));
+  for (const id of [
+    "w.お茶.1", "w.ご飯.1", "w.行く.1", "w.来る.1", "w.帰る.1", "w.食べる.1",
+    "w.飲む.1", "w.見る.1", "w.聞く.1", "w.読む.1", "w.書く.1", "w.買う.1", "w.会う.1",
+  ]) {
+    assert.equal(byId.get(id)?.zh_relation, "同形近义", id);
+    assert.ok(byId.get(id)?.zh_trap, id);
+  }
+  assert.equal(byId.get("w.聞く.2")?.zh_relation, "同形异义");
+  assert.match(byId.get("w.聞く.2")?.zh_trap ?? "", /先生に聞く/);
+  assert.equal(byId.get("w.学生.1")?.zh_relation, "同形同义");
+});

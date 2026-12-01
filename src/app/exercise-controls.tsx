@@ -79,10 +79,11 @@ export function AudioControls({ src, autoPlay = false, label = "播放", activeA
   );
 }
 
-export function AnswerForm({ instruction, busy, onAnswer }: {
+export function AnswerForm({ instruction, busy, onAnswer, showInputGuide = true }: {
   instruction: string;
   busy: boolean;
   onAnswer: (answer?: string) => void;
+  showInputGuide?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -116,6 +117,18 @@ export function AnswerForm({ instruction, busy, onAnswer }: {
         readOnly={busy}
       />
       <span className="input-preview" ref={preview} lang="ja" aria-hidden="true" />
+      {showInputGuide && (
+        <details className="answer-input-guide">
+          <summary>小假名怎么输入？</summary>
+          <p>
+            用日语输入法的罗马字布局，或直接在答题框键入。单独输入小假名时，先按 <kbd>x</kbd> 或小写 <kbd>l</kbd>。
+            例如 <kbd>xa</kbd> 或 <kbd>la</kbd> 输入<span lang="ja">「ぁ」</span>，<kbd>xya</kbd> 或 <kbd>lya</kbd> 输入<span lang="ja">「ゃ」</span>。
+          </p>
+          <p>
+            小<span lang="ja">「っ」</span>可以用 <kbd>xtu</kbd> 或 <kbd>ltu</kbd> 输入。在常见词里也可以把后面开头的辅音键按两次。
+          </p>
+        </details>
+      )}
       <div className="study-actions">
         <button className="button" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
         <button className="button primary" type="submit" disabled={busy}>{busy ? "正在确认…" : "确认"}</button>
