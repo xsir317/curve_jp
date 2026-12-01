@@ -22,6 +22,11 @@ export type KanaReadingFocus = {
   reminder?: string;
 };
 
+export type SokuonFocus = {
+  id: string;
+  examples: { kana: string; text: string; meaning: string; audio: string }[];
+};
+
 export type Question = {
   id: string;
   kind: "learn" | "read" | "listen" | "contrast" | "word" | "exit";
@@ -32,6 +37,7 @@ export type Question = {
   origin?: string;
   hint?: string;
   readingFocus?: KanaReadingFocus;
+  sokuon?: SokuonFocus;
 };
 
 export type StudyState = {

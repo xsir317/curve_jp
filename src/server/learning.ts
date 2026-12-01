@@ -1,12 +1,12 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { KanaReadingFocus, StudyFeedback } from "../app/study-types.ts";
+import type { KanaReadingFocus, SokuonFocus, StudyFeedback } from "../app/study-types.ts";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
-import { isLegacyKanaAudioFilename, legacyKanaAudioPath, trialContentEnabled, unversionedKanaAudioPath } from "../content/release-scope.ts";
-import type { KnowledgePoint } from "../domain/content.ts";
+import { isLegacyKanaAudioFilename, legacyKanaAudioPath, releasedKanaAudioPath, trialContentEnabled, unversionedKanaAudioPath } from "../content/release-scope.ts";
+import type { KanaDiscrimination, KnowledgePoint } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import { getDatabase } from "./database.ts";
-import { gradeKanaAnswer, isKanaMastered, planKanaDay, replayKanaEvents, type KanaMastery } from "./kana-study.ts";
+import { gradeKanaAnswer, isKanaMastered, planKanaDay, replayKanaEvents, type KanaDailyPlan, type KanaMastery } from "./kana-study.ts";
 import { ensureLearningActivitySchema, readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
 import { buildN5Progress } from "./n5-progress.ts";
 
@@ -21,6 +21,7 @@ type Step = {
   asset?: string;
   trialAsset?: string;
   options?: string[];
+  sokuonPair?: string;
   due?: boolean;
   retry?: boolean;
 };
@@ -54,6 +55,20 @@ const kanaParticleNotes: ReadonlyMap<string, KanaParticleNote> = new Map([
     exampleReading: "tomodachi to gakkou e ikimasu",
   }],
 ]);
+
+const sokuonConcept = "c.促音";
+const practicePairSeconds = 24;
+const sokuonMeanings: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ["kd.gemination.01", ["坡道", "作家"]],
+  ["kd.gemination.02", ["声音", "丈夫"]],
+  ["kd.gemination.03", ["前面", "刚才"]],
+  ["kd.gemination.04", ["穿上（着る的て形）", "邮票"]],
+  ["kd.gemination.05", ["鱿鱼", "一家人"]],
+]);
+
+function canUseContrast({ options }: KanaDiscrimination, available: ReadonlySet<string>) {
+  return options.every(({ kana, audio }) => audio && [...kana].every((char) => char === "っ" || available.has(char)));
+}
 
 function audioUrl(step: Step) {
   return step.asset ? `/api/study/audio/${step.id}` : undefined;
@@ -195,6 +210,18 @@ export class LearningCycle {
     };
   }
 
+  #sokuonFocus(pairId: string | undefined): SokuonFocus | undefined {
+    if (!pairId || !trialContentEnabled()) return undefined;
+    const pair = this.#catalog.kanaDiscrimination.find(({ id }) => id === pairId);
+    const meanings = sokuonMeanings.get(pairId);
+    if (!pair || !meanings) return undefined;
+    return {
+      id: sokuonConcept,
+      examples: pair.options.flatMap(({ kana, text, audio }, index) =>
+        audio ? [{ kana, text, meaning: meanings[index], audio: releasedKanaAudioPath(`/${audio}`) }] : []),
+    };
+  }
+
   #publicQuestion(step: Step) {
     const kana = step.item ? this.#byId.get(step.item) : undefined;
     const prompt = ["learn", "read", "word", "exit"].includes(step.kind) ? step.kana : undefined;
@@ -205,6 +232,7 @@ export class LearningCycle {
       origin: step.kind === "learn" ? kana?.origin : undefined,
       hint: step.kind === "learn" ? kana?.hint : undefined,
       readingFocus: step.kind === "learn" && kana ? this.#readingFocus(kana, step.id) : undefined,
+      sokuon: step.kind === "learn" ? this.#sokuonFocus(step.sokuonPair) : undefined,
     };
   }
 
@@ -212,8 +240,41 @@ export class LearningCycle {
     const input = { date: day, now, budgetMinutes: minutes, kana: this.#hiragana, mastery };
     const full = planKanaDay(input);
     if (minutes < 2 || !full.steps.some(({ kind }) => kind === "learn")) return full;
-    const withPracticeTime = planKanaDay({ ...input, budgetMinutes: minutes - 0.4 });
+    const withPracticeTime = planKanaDay({ ...input, budgetMinutes: minutes - practicePairSeconds / 60 });
     return withPracticeTime.steps.some(({ kind }) => kind === "learn") ? withPracticeTime : full;
+  }
+
+  #availableKana(plan: KanaDailyPlan, mastery: KanaMastery[]) {
+    const available = new Set<string>();
+    for (const { item } of plan.steps) {
+      const kana = this.#byId.get(item);
+      if (kana) available.add(kana.form);
+    }
+    for (const state of mastery) {
+      const kana = this.#byId.get(state.item);
+      if (kana && state.hasPassed) available.add(kana.form);
+    }
+    return available;
+  }
+
+  #dailyPlan(day: string, now: Date, minutes: number, mastery: KanaMastery[], events: LearnerEvent[]) {
+    const plan = this.#plan(day, now, minutes, mastery);
+    const available = this.#availableKana(plan, mastery);
+    const normal = { plan, available, sokuon: undefined };
+    if (!trialContentEnabled() || events.some((event) =>
+      "kind" in event && event.kind === "concept_read" && event.concept === sokuonConcept)) return normal;
+
+    const choosePair = (kana: ReadonlySet<string>) => this.#catalog.kanaDiscrimination.find((pair) =>
+      pair.contrast === "gemination" && sokuonMeanings.has(pair.id) && canUseContrast(pair, kana));
+    const sokuon = choosePair(available);
+    if (!sokuon) return normal;
+    if (minutes * 60 - plan.estimatedSeconds >= practicePairSeconds) return { plan, available, sokuon };
+
+    // Reserve time even in a one-minute lesson when the pair is already familiar.
+    const shorter = planKanaDay({ date: day, now, budgetMinutes: minutes - practicePairSeconds / 60, kana: this.#hiragana, mastery });
+    const earlier = this.#availableKana(shorter, mastery);
+    const ready = choosePair(earlier);
+    return ready ? { plan: shorter, available: earlier, sokuon: ready } : normal;
   }
 
   #exitResult(sessionId: string) {
@@ -231,8 +292,9 @@ export class LearningCycle {
     const now = this.#clock();
     const day = studyDay(now);
     const session = this.#session(user, day);
-    const { mastery, progress } = this.#progress(user, now, this.#events(user));
-    const plan = this.#plan(day, now, minutes, mastery);
+    const events = this.#events(user);
+    const { mastery, progress } = this.#progress(user, now, events);
+    const { plan, sokuon } = this.#dailyPlan(day, now, minutes, mastery, events);
     const current = session?.steps[session.cursor];
     const dailyCompleted = Boolean(this.#database.prepare(`
       SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
@@ -246,7 +308,7 @@ export class LearningCycle {
       due: mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
       newItems: dailyCompleted ? 0 : session?.day === day && session.mode === "daily"
         ? session.steps.filter(({ kind }) => kind === "learn").length
-        : plan.steps.filter(({ kind }) => kind === "learn").length,
+        : plan.steps.filter(({ kind }) => kind === "learn").length + Number(Boolean(sokuon)),
       lesson: session ? {
         id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
         mode: session.mode, question: current ? this.#publicQuestion(current) : null,
@@ -266,9 +328,11 @@ export class LearningCycle {
   }
 
   #dailySteps(user: string, minutes: number, now: Date, day: string, reviewOnly: boolean): Step[] {
-    const mastery = replayKanaEvents(this.#events(user), user, now);
-    const plan = reviewOnly ? planKanaDay({ date: day, now, budgetMinutes: minutes, kana: this.#hiragana, mastery })
-      : this.#plan(day, now, minutes, mastery);
+    const events = this.#events(user);
+    const mastery = replayKanaEvents(events, user, now);
+    const { plan, available, sokuon } = reviewOnly
+      ? { plan: planKanaDay({ date: day, now, budgetMinutes: minutes, kana: this.#hiragana, mastery }), available: new Set<string>(), sokuon: undefined }
+      : this.#dailyPlan(day, now, minutes, mastery, events);
     const entries = reviewOnly ? plan.steps.filter(({ kind }) => kind === "review") : plan.steps;
     const steps: Step[] = entries.map((entry) => {
       const item = this.#byId.get(entry.item);
@@ -279,21 +343,23 @@ export class LearningCycle {
       };
     });
     const practiceSeconds = minutes * 60 - plan.estimatedSeconds;
-    if (reviewOnly || !steps.length || practiceSeconds < 12) return steps;
+    if (reviewOnly || (!sokuon && (!steps.length || practiceSeconds < 12))) return steps;
 
-    const available = new Set(steps.map(({ kana }) => kana));
-    for (const state of mastery) {
-      const item = this.#byId.get(state.item);
-      if (item && state.hasPassed) available.add(item.form);
+    const contrasts = !sokuon && practiceSeconds >= practicePairSeconds
+      ? this.#catalog.kanaDiscrimination.filter((pair) => canUseContrast(pair, available)) : [];
+    const options = sokuon?.options ?? (contrasts.length ? contrasts[randomInt(contrasts.length)].options : undefined);
+    if (sokuon) {
+      steps.push({ id: randomUUID(), kind: "learn", kana: "っ", sokuonPair: sokuon.id });
+    } else {
+      const words = this.#words(available).filter(word => !options?.some(({ kana }) => kana === word));
+      if (words.length) steps.push({ id: randomUUID(), kind: "word", kana: words[randomInt(words.length)] });
     }
-    const contrasts = practiceSeconds >= 24 ? this.#catalog.kanaDiscrimination.filter(({ options }) =>
-      options.every(({ kana, audio }) => audio && [...kana].every((char) => char === "っ" || available.has(char)))) : [];
-    const options = contrasts.length ? contrasts[randomInt(contrasts.length)].options : undefined;
-    const words = this.#words(available).filter(word => !options?.some(({ kana }) => kana === word));
-    if (words.length) steps.push({ id: randomUUID(), kind: "word", kana: words[randomInt(words.length)] });
     if (options) {
       const target = options[randomInt(options.length)];
-      steps.push({ id: randomUUID(), kind: "contrast", kana: target.kana, ...kanaStepAudio(target.audio), options: options.map(({ kana }) => kana) });
+      steps.push({
+        id: randomUUID(), kind: "contrast", kana: target.kana, ...kanaStepAudio(target.audio),
+        options: options.map(({ kana }) => kana), sokuonPair: sokuon?.id,
+      });
     }
     return steps;
   }
@@ -349,13 +415,16 @@ export class LearningCycle {
       const record = step.item ? this.#byId.get(step.item) : undefined;
       const feedback = graded ? {
         correct, answer: step.kind === "read" ? record?.reading ?? step.kana : step.kana,
-        hint: !correct ? record?.hint : undefined, audio: audioUrl(step),
+        hint: !correct ? record?.hint ?? (step.sokuonPair ? "再听一次，有小「っ」的一侧多一拍。" : undefined) : undefined,
+        audio: audioUrl(step),
         readingFocus: !correct && record ? this.#readingFocus(record) : undefined,
       } : null;
       const evidence = step.item && (step.kind === "read" || step.kind === "listen") ? EventSchema.parse({
         user, item: step.item, dim: step.kind === "read" ? "认读" : "听辨",
         outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
         ts: now.toISOString(), response_ms: responseMs,
+      }) : step.kind === "contrast" && step.sokuonPair && correct && trialContentEnabled() ? EventSchema.parse({
+        user, kind: "concept_read", concept: sokuonConcept, ts: now.toISOString(),
       }) : null;
       this.#database.prepare(`
         INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, feedback_json, response_ms, review_due, submitted_at)

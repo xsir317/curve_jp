@@ -86,10 +86,16 @@ function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCo
       if (row.review_due === 1) day.reviews++;
     }
 
-    if (evidence && "dim" in evidence && evidence.user === user && evidence.evidence === "strong" && evidence.outcome !== "hint") {
-      const firstDay = firstPractice.get(evidence.item);
-      if (!firstDay || date < firstDay) firstPractice.set(evidence.item, date);
+    if (!evidence || evidence.user !== user) continue;
+    let learnedItem: string | undefined;
+    if ("dim" in evidence && evidence.evidence === "strong" && evidence.outcome !== "hint") {
+      learnedItem = evidence.item;
+    } else if ("kind" in evidence && evidence.kind === "concept_read") {
+      learnedItem = evidence.concept;
     }
+    if (!learnedItem) continue;
+    const firstDay = firstPractice.get(learnedItem);
+    if (!firstDay || date < firstDay) firstPractice.set(learnedItem, date);
   }
 
   for (const date of firstPractice.values()) {

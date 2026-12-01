@@ -53,7 +53,7 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     assert.deepEqual(dictation.lesson?.step, { kind: "dictation", audio: firstLine, incorrect: false });
     assert.throws(() => study.act(user, true, { action: "advance", ...current(dictation) }), StarterStudyError);
     const incorrect = study.act(user, true, {
-      action: "answer", ...current(dictation), answer: "それは水ですか", responseMs: 1421,
+      action: "answer", ...current(dictation), answer: "それは木ですか", responseMs: 1421,
     });
     assert.equal(incorrect.lesson?.version, dictation.lesson!.version + 1);
     assert.deepEqual(incorrect.lesson?.step, { kind: "dictation", audio: firstLine, incorrect: true });
@@ -86,6 +86,60 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
       { kind: "dictation", submitted_at: now.toISOString(), correct: 1, response_ms: 0 },
       { kind: "substitution", submitted_at: now.toISOString(), correct: 0, response_ms: null },
     ]);
+  } finally {
+    database.close();
+  }
+});
+
+test("起步课听写和替换接受正确汉字及有明确读法的汉字假名混写", () => {
+  const database = new DatabaseSync(":memory:");
+  try {
+    const study = new StarterStudy(database, catalog, () => now);
+    const answers = [
+      { dictation: "それは 水ですか？", substitution: "それはお茶ですか" },
+      { dictation: "としょかんに本があります。", substitution: "部屋にみずがあります" },
+      { dictation: "朝は水を飲みます", substitution: "あさはお茶をのみます。" },
+    ];
+
+    for (const { dictation, substitution } of answers) {
+      const listen = study.act(user, true, { action: "start" });
+      const read = study.act(user, true, { action: "advance", ...current(listen) });
+      let question = study.act(user, true, { action: "advance", ...current(read) });
+      if (listen.lesson?.id === "starter.02") {
+        question = study.act(user, true, { action: "answer", ...current(question), answer: "図書官に本があります" });
+        assert.equal(question.lesson?.step.kind, "dictation");
+        assert.equal(question.lesson.step.incorrect, true);
+      }
+
+      const dictationResult = study.act(user, true, { action: "answer", ...current(question), answer: dictation });
+      assert.equal(dictationResult.lesson?.step.kind, "dictation-result");
+      const replacement = study.act(user, true, { action: "advance", ...current(dictationResult) });
+      const substitutionResult = study.act(user, true, { action: "answer", ...current(replacement), answer: substitution });
+      assert.equal(substitutionResult.lesson?.step.kind, "substitution-result");
+      study.act(user, true, { action: "advance", ...current(substitutionResult) });
+    }
+  } finally {
+    database.close();
+  }
+});
+
+test("汉字与假名对齐有歧义时只认可已知的完整写法和读法", () => {
+  const database = new DatabaseSync(":memory:");
+  try {
+    const text = "鳥も桃を食べます。";
+    const reading = "とりもももをたべます。";
+    const materials = catalog.materials.map((material) => material.id === catalog.starterLessons[0].dictation
+      ? { ...material, text, reading }
+      : material);
+    const study = new StarterStudy(database, { ...catalog, materials }, () => now);
+    const listen = study.act(user, true, { action: "start" });
+    const read = study.act(user, true, { action: "advance", ...current(listen) });
+    const dictation = study.act(user, true, { action: "advance", ...current(read) });
+    const wrong = study.act(user, true, { action: "answer", ...current(dictation), answer: "とりもも桃を食べます" });
+    assert.equal(wrong.lesson?.step.kind, "dictation");
+    assert.equal(wrong.lesson.step.incorrect, true);
+    const correct = study.act(user, true, { action: "answer", ...current(wrong), answer: text });
+    assert.equal(correct.lesson?.step.kind, "dictation-result");
   } finally {
     database.close();
   }

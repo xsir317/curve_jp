@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { requestApi } from "./study-types.ts";
-import type { KanaReadingFocus, Question, StudyFeedback, StudyResult, StudyState } from "./study-types.ts";
+import type { KanaReadingFocus, Question, SokuonFocus, StudyFeedback, StudyResult, StudyState } from "./study-types.ts";
 
 const QUESTION_LABELS: Record<Question["kind"], string> = {
   learn: "新学",
@@ -122,12 +122,53 @@ function LearnCard({ question, busy, onNext }: {
   );
 }
 
+function SokuonLearnCard({ focus, busy, onNext }: { focus: SokuonFocus; busy: boolean; onNext: () => void }) {
+  const activeAudio = useRef<HTMLAudioElement>(null);
+  return (
+    <>
+      <section className="panel stack" aria-labelledby="sokuon-focus-title">
+        <h2 id="sokuon-focus-title">促音 <span lang="ja">っ／ッ</span></h2>
+        <p>
+          小<span lang="ja">「っ」</span>占一拍，片假名写成<span lang="ja">「ッ」</span>。
+          大<span lang="ja">「つ」</span>读作 tsu。
+        </p>
+        <p>
+          读<span lang="ja">「さっか」</span>时，读完<span lang="ja">「さ」</span>，摆好发 k 的口形，
+          保持一拍再发<span lang="ja">「か」</span>。小<span lang="ja">「っ」</span>在
+          <span lang="ja">「さ」</span>行前时，下一拍开头的摩擦声要拉长。
+        </p>
+        <p>先分别听两个词。跟着录音数一数，各有几拍？</p>
+        <dl className="origin-details">
+          {focus.examples.map((example) => {
+            const morae = example.kana.match(/.[ぁぃぅぇぉゃゅょゎ]?/gu) ?? [example.kana];
+            return (
+              <div key={example.kana}>
+                <dt lang="ja">{example.text}</dt>
+                <dd>
+                  <span lang="ja">{morae.join("・")}</span>（{morae.length} 拍，{example.meaning}）
+                  <AudioControls src={example.audio} label={`播放 ${example.kana}`} activeAudio={activeAudio} />
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </section>
+      <div className="study-actions">
+        <button className="button primary" type="button" disabled={busy} onClick={onNext}>{busy ? "请稍等…" : "开始辨音"}</button>
+      </div>
+    </>
+  );
+}
+
 function QuestionBody({ question, busy, onAnswer }: {
   question: Question;
   busy: boolean;
   onAnswer: (answer?: string) => void;
 }) {
   if (question.kind === "learn") {
+    if (question.sokuon) {
+      return <SokuonLearnCard focus={question.sokuon} busy={busy} onNext={() => onAnswer()} />;
+    }
     return <LearnCard question={question} busy={busy} onNext={() => onAnswer()} />;
   }
   if (question.kind === "contrast") {

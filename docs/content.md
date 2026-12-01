@@ -15,9 +15,13 @@
 
 词汇骨架可同时记录同形词的读法。升为教学义项时，区分「一月（ひとつき）」的时长和「一月（いちがつ）」的月份，以及「何を」中的「なに」和「何ですか」中的「なん」。「私」先教「わたし」，正式场合的「わたくし」保留作补充。新补入骨架的五种读法「なに、いちがつ、まいつき、まいとし、さくや」待编入听力内容时各自配音。现有 MP3 仍对应索引中的指定读音。 [《いろどり》入门第 12 课日期表](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L12.pdf#page=3) · [小学馆《大辞泉》每月](https://kotobank.jp/word/%E6%AF%8E%E6%9C%88-632931) · [小学馆《大辞泉》每年](https://kotobank.jp/word/%E6%AF%8E%E5%B9%B4-633011)
 
-假名 `reading` 记录发音用罗马字。`を`、`ぢ`、`づ` 的读音分别记作 `o`、`ji`、`zu`，中文提示另列常用键入方式 `wo`、`di`、`du`。同音字的听辨题需要词语或字形线索。拗音、促音和长音随例词讲解。[日本文部科学省假名表](https://www.nihongo-ews.mext.go.jp/contents_files/download/?cfid=106&content_id=421) · [北海道博物馆平假名字源表](https://www.hm.pref.hokkaido.lg.jp/wp-content/uploads/2025/01/hiragana-kanji-ichiran.pdf) · [《日本大百科全书》假名条目](https://kotobank.jp/word/%E4%BB%AE%E5%90%8D-45691)
+假名 `reading` 记录发音用罗马字。`を`、`ぢ`、`づ` 的读音分别记作 `o`、`ji`、`zu`，中文提示另列常用键入方式 `wo`、`di`、`du`。同音字的听辨题需要词语或字形线索。拗音和长音随例词讲解。 [日本文部科学省假名表](https://www.nihongo-ews.mext.go.jp/contents_files/download/?cfid=106&content_id=421) · [北海道博物馆平假名字源表](https://www.hm.pref.hokkaido.lg.jp/wp-content/uploads/2025/01/hiragana-kanji-ichiran.pdf) · [《日本大百科全书》假名条目](https://kotobank.jp/word/%E4%BB%AE%E5%90%8D-45691)
 
 辨音题的两个 `kana` 值供展示，`text` 供合成引擎选择读法。实际播放哪一侧决定正确选项。若同一词在词表采用不同写法，可用 `vocabularyForm` 指定确认过的词形，试听清单按词形和读音关联两种用途。将词汇排入新学时，同一义项只使用一个知识点，辨音材料和书写别名引用同一义项。代表题组有「か／が」「おばさん／おばあさん」「さか／さっか」。[东京都教育委员会日语教学手册](https://www.spt.metro.tokyo.lg.jp/kyoiku/static/dbook/japanese/pageindices/index63.html) · [国际交流基金特殊拍研究](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/research/031.html)
+
+## 促音
+
+平假名阶段将促音作为独立知识点 `c.促音`。学习者先分别试听含促音和不含促音的两个词，看假名、拍数及词义，再从同一组词中选出所听到的一个。例如「坂（さ・か）」是坡道，有两拍。「作家（さ・っ・か）」有三拍，小「っ」处用下一拍的 k 口形留一拍。后面是さ行时，延长的是下一拍开头的摩擦声。片假名写作小「ッ」。选五组已复核辨音中的可用词对，直接复用词对各自的录音。 [东京外国语大学《促音》](https://www.coelang.tufs.ac.jp/mt/ja/pmod/practical/02-01-01.php) · [现有词对与音频](../content/kana-discrimination.json)
 
 ## 五十音图
 
@@ -48,6 +52,8 @@ Nemo 的生成音频按发布方条款署名 `VOICEVOX Nemo`。发音示范重�
 [课程清单](../content/starter-lessons.json)按学习顺序排列，每课引用固定对话，标记目标词汇和语法，并从对话中选一句做听写。替换练习引用一条独立短句，中文是提示，平假名读音提供参考答案。逐句[语料](../content/starter-materials.json)保存日文、假名、中文和知识点引用，并关联逐句音频。前三课用 8 条本课语料和 1 条已有 N5 例句，均已开放邀请试用。音频已复核，文本和判分在表格中逐条登记。 [课程流程](ui.md#39-起步期先听) · [文本与作答复核](content-review.md#文本与作答复核) · [东京外国语大学初级语法参考](https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c02/)
 
 `content:check` 验证引用、课程顺序和起步期的假名限制。目标知识点须出现在本课对话中，替换练习使用前面或本课对话已出现的词汇和语法。加入这批文字稿后，`content:segment` 共检查 91 条，271 处人工词汇标注均找到候选。课程语法的使用条件与训练时可接受的答案仍需教学复核。
+
+听写和替换题接受与课程答案一致的汉字正写、假名和罗马字键入。日文输入法转换了一部分词时，读法能从该句确定的正确汉字与假名混写也可通过。结果页按原流程显示汉字参考答案。 [作答流程](ui.md#39-起步期先听)
 
 ## N5 批量配音
 

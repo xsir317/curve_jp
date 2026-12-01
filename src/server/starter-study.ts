@@ -122,9 +122,24 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   });
 }
 
-function gradeSentence(expected: string, raw: string) {
+function gradeSentence({ text, reading }: Pick<SentenceResult, "text" | "reading">, raw: string) {
   const compact = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
-  return gradeKanaAnswer(compact(expected), compact(raw), false);
+  const answer = compact(raw);
+  const written = compact(text);
+  const kana = compact(reading);
+  if (answer === written || gradeKanaAnswer(kana, answer, false)) return true;
+
+  const parts = written.split(/(\p{Script=Han}+)/u)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  if (parts.length === 1) return false;
+  const readingPattern = (group: string) => new RegExp(`^${parts.map((part, index) => index % 2 ? group : part).join("")}$`, "u");
+  const readings = kana.match(readingPattern("([ぁ-ゖー]+)"));
+  const shortest = kana.match(readingPattern("([ぁ-ゖー]+?)"));
+  // Only accept partial conversion when the kana anchors give each kanji group one reading.
+  if (!readings || readings.some((part, index) => part !== shortest?.[index])) return false;
+
+  const mixed = parts.map((part, index) => index % 2 ? `(?:${part}|${readings[(index + 1) / 2]})` : part);
+  return new RegExp(`^${mixed.join("")}$`, "u").test(answer);
 }
 
 export class StarterStudyError extends Error {}
@@ -247,7 +262,7 @@ export class StarterStudy {
     if (input.action === "reread" && answering) return stage === "dictation" ? "read" : "review-dialogue";
     if (input.action !== "answer" || !answering) throw new StarterStudyError("请按当前课程步骤继续。");
 
-    const correct = gradeSentence(plan[stage].reading, input.answer);
+    const correct = gradeSentence(plan[stage], input.answer);
     this.#database.prepare(`
       INSERT INTO starter_study_answers (user_id, lesson_id, version, kind, submitted_at, correct, response_ms)
       VALUES (?, ?, ?, ?, ?, ?, ?)

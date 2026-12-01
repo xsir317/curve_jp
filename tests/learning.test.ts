@@ -147,6 +147,71 @@ for (const { name, forms, includeContrast, expectedWord } of [
   });
 }
 
+test("首次练习促音时先单独讲解，再用同一组词听辨，答对后记录完成", (context) => {
+  const database = new DatabaseSync(":memory:");
+  context.after(() => database.close());
+  let now = new Date("2026-12-01T01:00:00Z");
+  const catalog = loadContent();
+  const subset = {
+    ...catalog,
+    knowledgePoints: catalog.knowledgePoints.filter(({ id }) => ["k.か", "k.さ"].includes(id)),
+    vocabularySkeleton: catalog.vocabularySkeleton.filter(({ form }) => ["坂", "作家"].includes(form)),
+    kanaDiscrimination: catalog.kanaDiscrimination.filter(({ id }) => id === "kd.gemination.01"),
+  };
+  const user = "sokuon-learner";
+  let learner = new LearningCycle(database, subset, () => now);
+  assert.equal(learner.view(user, 1).newItems, 1);
+  assert.equal(learner.view(user, 3).newItems, 3);
+  let state = learner.start(user, 3);
+  assert.equal(state.progress.total, 2);
+  for (const [kana, romaji] of [["か", "ka"], ["さ", "sa"]]) {
+    for (const [kind, answer] of [["learn", ""], ["read", romaji], ["listen", kana]]) {
+      const question = state.lesson?.question;
+      assert.ok(question);
+      assert.equal(question.kind, kind);
+      state = learner.answer(user, 3, question.id, answer, 500).state;
+    }
+  }
+
+  const lesson = state.lesson?.question;
+  assert.equal(lesson?.kind, "learn");
+  assert.equal(lesson.prompt, "っ");
+  assert.equal(lesson.audio, undefined);
+  assert.deepEqual(lesson.sokuon, {
+    id: "c.促音",
+    examples: [
+      { kana: "さか", text: "坂", meaning: "坡道", audio: "/audio/kana/cosyvoice-kd.gemination.01.1.mp3" },
+      { kana: "さっか", text: "作家", meaning: "作家", audio: "/audio/kana/cosyvoice-kd.gemination.01.2.mp3" },
+    ],
+  });
+  learner = new LearningCycle(database, subset, () => now);
+  assert.deepEqual(learner.start(user, 3).lesson?.question, lesson);
+  const question = learner.answer(user, 3, lesson.id, "", 500).state.lesson?.question;
+  assert.equal(question?.kind, "contrast");
+  assert.deepEqual(question.options, ["さか", "さっか"]);
+  assert.equal(question.prompt, undefined);
+  assert.equal(question.sokuon, undefined);
+  assert.equal(learner.audioFile("other-user", question.id), null);
+  const sound = learner.audioFile(user, question.id);
+  const target = lesson.sokuon?.examples.find(({ audio }) => audio === `/${sound}`)?.kana;
+  assert.ok(target);
+
+  const wrong = learner.answer(user, 3, question.id, target === "さか" ? "さっか" : "さか", 500);
+  assert.equal(wrong.feedback?.correct, false);
+  const retry = wrong.state.lesson?.question;
+  assert.equal(retry?.kind, "contrast");
+  assert.notEqual(retry.id, question.id);
+  const correct = learner.answer(user, 3, retry.id, target, 500);
+  assert.equal(correct.feedback?.correct, true);
+  assert.equal(correct.state.lesson?.question, null);
+  assert.deepEqual(JSON.parse(String(database.prepare("SELECT evidence_json FROM learning_answers WHERE question_id = ?")
+    .get(retry.id)?.evidence_json)), { kind: "concept_read", concept: "c.促音", user, ts: now.toISOString() });
+  assert.equal(learner.todayActivity(user).newItems, 3);
+
+  now = new Date("2026-12-02T01:00:00Z");
+  assert.equal(learner.view(user, 3).newItems, 0);
+});
+
 test("は和へ的学习卡区分单字读音和助词读音，例句音频只属于该学习卡", () => {
   const catalog = loadContent();
   const clock = () => new Date("2026-12-01T01:00:00.000Z");
