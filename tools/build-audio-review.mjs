@@ -10,7 +10,7 @@ function load(name) {
   return JSON.parse(readFileSync(new URL(name, content), "utf8"));
 }
 
-function register({ group, audio, id, text, reading, context = [] }) {
+function register({ group, audio, id, text, reading, vocabularyForm, context = [] }) {
   if (!/^audio\/(?:kana|n5)\/[a-z0-9][a-z0-9._-]*\.mp3$/.test(audio)
     || !statSync(new URL(audio, content)).isFile()) {
     throw new Error("试听清单无法读取 " + audio);
@@ -22,6 +22,7 @@ function register({ group, audio, id, text, reading, context = [] }) {
     return existing;
   }
   const entry = { number: entries.size + 1, group, id, text, reading, audio, context, aliases: [] };
+  if (vocabularyForm) entry.vocabularyForm = vocabularyForm;
   entries.set(audio, entry);
   return entry;
 }
@@ -44,7 +45,7 @@ for (const item of load("kana-discrimination.json")) {
   item.options.forEach((option, index) => {
     if (option.audio) register({
       group: "contrast", audio: option.audio, id: item.id + ":" + (index + 1),
-      text: option.text, reading: option.kana,
+      text: option.text, reading: option.kana, vocabularyForm: option.vocabularyForm,
       context: ["辨音组 " + item.options.map(({ text }) => text).join("／")],
     });
   });
@@ -68,14 +69,13 @@ for (const name of ["n5-word-materials.json", "n5-grammar-materials.json", "star
   }
 }
 
-const manifest = { groups, entries: [...entries.values()] };
 const revisionIndex = new URL("revisions.json", output);
 if (existsSync(revisionIndex)) {
   const revisions = JSON.parse(readFileSync(revisionIndex, "utf8"));
   if (!revisions || typeof revisions !== "object" || Array.isArray(revisions)) {
     throw new Error("试听修订清单必须按素材 ID 指定文件名");
   }
-  const byId = new Map(manifest.entries.map(entry => [entry.id, entry]));
+  const byId = new Map([...entries.values()].flatMap(entry => [entry.id, ...entry.aliases].map(id => [id, entry])));
   for (const [id, filename] of Object.entries(revisions)) {
     const entry = byId.get(id);
     if (!entry || typeof filename !== "string" || !/^[a-z0-9][a-z0-9._-]*\.mp3$/.test(filename)) {
@@ -85,9 +85,36 @@ if (existsSync(revisionIndex)) {
     if (!statSync(new URL(revision, output), { throwIfNoEntry: false })?.isFile()) {
       throw new Error("试听修订文件不存在 " + id);
     }
+    if (entry.revision && entry.revision !== revision) throw new Error("共用条目有不同试听候选 " + id);
     entry.revision = revision;
   }
 }
+
+// Number the physical entries first so merging the list never invalidates feedback already sent.
+const words = new Map();
+const reviewEntries = [];
+for (const { vocabularyForm, ...entry } of entries.values()) {
+  if (entry.group === "contrast" || entry.group === "vocabulary") {
+    const form = (vocabularyForm ?? entry.text).normalize("NFKC");
+    const reading = entry.reading.normalize("NFKC").replace(/[ァ-ヶ]/gu,
+      char => String.fromCodePoint(char.codePointAt(0) - 0x60));
+    const key = form + "\0" + reading;
+    const shared = words.get(key);
+    if (shared) {
+      const { number, id, group, text, aliases, context, revision } = entry;
+      (shared.sharedWith ??= []).push({ number, id, group, text, aliases });
+      shared.context = [...new Set([...shared.context, ...context])];
+      if (revision) {
+        if (shared.revision && shared.revision !== revision) throw new Error("共用条目有不同试听候选 " + id);
+        shared.revision = revision;
+      }
+      continue;
+    }
+    words.set(key, entry);
+  }
+  reviewEntries.push(entry);
+}
+const manifest = { groups, entries: reviewEntries };
 const payload = JSON.stringify(manifest).replaceAll("<", "\\u003c");
 const page = `<!doctype html>
 <html lang="zh-CN">
@@ -199,15 +226,23 @@ const page = `<!doctype html>
   }
 
   const fragment = document.createDocumentFragment();
+  const displayNumber = number => "#" + String(number).padStart(3, "0");
+  const displayReference = entry => displayNumber(entry.number) + " · " + entry.id;
   const rows = manifest.entries.map(clip => {
-    const number = "#" + String(clip.number).padStart(3, "0");
-    const reference = number + " · " + clip.id;
+    const number = displayNumber(clip.number);
+    const related = clip.sharedWith ?? [];
+    const reference = [clip, ...related].map(displayReference).join(" / ");
     const row = element("article", "clip");
     const title = element("h2", "", clip.text);
     title.lang = "ja";
     const info = element("div", "text");
     const id = element("p", "reference", reference);
     info.append(title, element("p", "reading", clip.reading), id);
+    if (related.length) {
+      const forms = [...new Set(related.map(entry => entry.text).filter(form => form !== clip.text))];
+      const uses = [...new Set([clip, ...related].map(entry => manifest.groups[entry.group]))];
+      info.append(element("p", "", [...forms, "同词共用 · " + uses.join("／")].join(" · ")));
+    }
     if (clip.revision) info.append(element("p", "", "修订待复听"));
     if (clip.context.length) info.append(element("p", "", clip.context.join(" · ")));
     const play = element("button", "play", "播放");
@@ -217,7 +252,9 @@ const page = `<!doctype html>
     copy.setAttribute("aria-label", "复制编号 " + number);
     const item = {
       row, number, play, clip, reference,
-      keywords: [reference, clip.text, clip.reading, clip.audio, ...clip.context, ...clip.aliases].join(" ").normalize("NFKC").toLocaleLowerCase(),
+      numbers: [clip, ...related].map(entry => entry.number),
+      keywords: [reference, clip.text, clip.reading, clip.audio, ...clip.context, ...clip.aliases,
+        ...related.flatMap(entry => [entry.text, ...entry.aliases])].join(" ").normalize("NFKC").toLocaleLowerCase(),
     };
     play.addEventListener("click", () => {
       if (active === item && !audio.paused) {
@@ -247,7 +284,7 @@ const page = `<!doctype html>
   function inGroup(clip, key) {
     if (key === "all") return true;
     if (key === "revisions") return Boolean(clip.revision);
-    return clip.group === key;
+    return clip.group === key || clip.sharedWith?.some(entry => entry.group === key);
   }
 
   function render() {
@@ -255,8 +292,8 @@ const page = `<!doctype html>
     const number = /^#?(\\d+)$/.exec(query)?.[1];
     const terms = query.split(/\\s+/).filter(Boolean);
     let visible = 0;
-    for (const { row, clip, keywords } of rows) {
-      const matches = number !== undefined ? clip.number === Number(number) : terms.every(term => keywords.includes(term));
+    for (const { row, clip, numbers, keywords } of rows) {
+      const matches = number !== undefined ? numbers.includes(Number(number)) : terms.every(term => keywords.includes(term));
       row.hidden = !inGroup(clip, group) || !matches;
       if (!row.hidden) visible++;
     }
@@ -292,6 +329,6 @@ mkdirSync(output, { recursive: true });
 writeFileSync(new URL("manifest.json", output), JSON.stringify(manifest, null, 2) + "\n");
 writeFileSync(new URL("index.html", output), page);
 for (const [group, label] of Object.entries(groups)) {
-  console.log(label, manifest.entries.filter(entry => entry.group === group).length);
+  console.log(label, manifest.entries.filter(entry => entry.group === group || entry.sharedWith?.some(item => item.group === group)).length);
 }
 console.log("试听页 " + new URL("index.html", output).pathname);

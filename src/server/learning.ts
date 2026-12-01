@@ -274,19 +274,20 @@ export class LearningCycle {
         kind: entry.kind === "learn" ? "learn" : entry.dim === "认读" ? "read" : "listen", due: entry.kind === "review",
       };
     });
-    if (reviewOnly || !steps.length || minutes * 60 - plan.estimatedSeconds < 12) return steps;
+    const practiceSeconds = minutes * 60 - plan.estimatedSeconds;
+    if (reviewOnly || !steps.length || practiceSeconds < 12) return steps;
 
     const available = new Set(steps.map(({ kana }) => kana));
     for (const state of mastery) {
       const item = this.#byId.get(state.item);
       if (item && state.hasPassed) available.add(item.form);
     }
-    const words = this.#words(available);
+    const contrasts = practiceSeconds >= 24 ? this.#catalog.kanaDiscrimination.filter(({ options }) =>
+      options.every(({ kana, audio }) => audio && [...kana].every((char) => char === "っ" || available.has(char)))) : [];
+    const options = contrasts.length ? contrasts[randomInt(contrasts.length)].options : undefined;
+    const words = this.#words(available).filter(word => !options?.some(({ kana }) => kana === word));
     if (words.length) steps.push({ id: randomUUID(), kind: "word", kana: words[randomInt(words.length)] });
-    const contrast = this.#catalog.kanaDiscrimination.filter(({ options }) =>
-      options.every(({ kana, audio }) => audio && [...kana].every((char) => char === "っ" || available.has(char))));
-    if (contrast.length && minutes * 60 - plan.estimatedSeconds >= 24) {
-      const { options } = contrast[randomInt(contrast.length)];
+    if (options) {
       const target = options[randomInt(options.length)];
       steps.push({ id: randomUUID(), kind: "contrast", kana: target.kana, ...kanaStepAudio(target.audio), options: options.map(({ kana }) => kana) });
     }

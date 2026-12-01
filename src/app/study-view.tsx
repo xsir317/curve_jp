@@ -11,7 +11,7 @@ const QUESTION_LABELS: Record<Question["kind"], string> = {
   read: "认读",
   listen: "听辨",
   contrast: "辨音",
-  word: "真词练习",
+  word: "假名拼读",
   exit: "平假名出口测试",
 };
 
@@ -145,13 +145,18 @@ function QuestionBody({ question, busy, onAnswer }: {
     );
   }
   const listening = question.kind === "listen";
-  const instruction = listening ? "键入听到的假名" : question.kind === "read" ? "键入这个假名单独读时的读音" : "键入读音";
+  const instructions = {
+    listen: "键入听到的假名",
+    read: "键入这个假名单独读时的读音",
+    word: "键入这些假名连起来的读音",
+    exit: "键入读音",
+  };
   return (
     <>
       {listening
         ? question.audio && <AudioControls src={question.audio} autoPlay />
         : <p className={`study-glyph${question.kind === "read" ? "" : " word"}`} lang="ja">{question.prompt}</p>}
-      <AnswerForm instruction={instruction} busy={busy} onAnswer={onAnswer} />
+      <AnswerForm instruction={instructions[question.kind]} busy={busy} onAnswer={onAnswer} />
     </>
   );
 }

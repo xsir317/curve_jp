@@ -113,6 +113,40 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
   }
 });
 
+for (const { name, forms, includeContrast, expectedWord } of [
+  { name: "与辨音重合时只出辨音", forms: ["そこ"], includeContrast: true },
+  { name: "两个辨音选项都从拼读题池排除", forms: ["そこ", "倉庫", "会う"], includeContrast: true, expectedWord: "あう" },
+  { name: "没有可用的辨音时照常安排拼读", forms: ["そこ"], includeContrast: false, expectedWord: "そこ" },
+]) {
+  test(`平假名日课${name}`, () => {
+    const database = new DatabaseSync(":memory:");
+    try {
+      const catalog = loadContent();
+      const learner = new LearningCycle(database, {
+        ...catalog,
+        knowledgePoints: catalog.knowledgePoints.filter(item => item.type === "kana" && [..."あうこそ"].includes(item.form)),
+        vocabularySkeleton: catalog.vocabularySkeleton.filter(({ form }) => forms.includes(form)),
+        kanaDiscrimination: catalog.kanaDiscrimination.filter(({ id }) => includeContrast && id === "kd.vowel_length.04"),
+      });
+      const user = "practice-learner";
+      const state = learner.start(user, 5);
+      assert.equal(state.newItems, 4);
+      const saved = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user)?.steps_json;
+      assert.ok(typeof saved === "string");
+      const steps = JSON.parse(saved) as { kind: string; kana: string; options?: string[] }[];
+      const practice = steps.filter(({ kind }) => kind === "word" || kind === "contrast");
+      assert.deepEqual(practice.map(({ kind }) => kind), [
+        ...(expectedWord ? ["word"] : []),
+        ...(includeContrast ? ["contrast"] : []),
+      ]);
+      assert.equal(practice.find(({ kind }) => kind === "word")?.kana, expectedWord);
+      assert.deepEqual(practice.find(({ kind }) => kind === "contrast")?.options, includeContrast ? ["そこ", "そうこ"] : undefined);
+    } finally {
+      database.close();
+    }
+  });
+}
+
 test("は和へ的学习卡区分单字读音和助词读音，例句音频只属于该学习卡", () => {
   const catalog = loadContent();
   const clock = () => new Date("2026-12-01T01:00:00.000Z");

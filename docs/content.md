@@ -14,7 +14,7 @@
 
 假名 `reading` 记录发音用罗马字。`を`、`ぢ`、`づ` 的读音分别记作 `o`、`ji`、`zu`，中文提示另列常用键入方式 `wo`、`di`、`du`。同音字的听辨题需要词语或字形线索。拗音、促音和长音随例词讲解。[日本文部科学省假名表](https://www.nihongo-ews.mext.go.jp/contents_files/download/?cfid=106&content_id=421) · [北海道博物馆平假名字源表](https://www.hm.pref.hokkaido.lg.jp/wp-content/uploads/2025/01/hiragana-kanji-ichiran.pdf) · [《日本大百科全书》假名条目](https://kotobank.jp/word/%E4%BB%AE%E5%90%8D-45691)
 
-辨音题的两个 `kana` 值供展示，`text` 供合成引擎选择读法。实际播放哪一侧决定正确选项。代表题组有「か／が」「おばさん／おばあさん」「さか／さっか」。[东京都教育委员会日语教学手册](https://www.spt.metro.tokyo.lg.jp/kyoiku/static/dbook/japanese/pageindices/index63.html) · [国际交流基金特殊拍研究](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/research/031.html)
+辨音题的两个 `kana` 值供展示，`text` 供合成引擎选择读法。实际播放哪一侧决定正确选项。若同一词在词表采用不同写法，可用 `vocabularyForm` 指定确认过的词形，试听清单按词形和读音关联两种用途。将词汇排入新学时，同一义项只使用一个知识点，辨音材料和书写别名引用同一义项。代表题组有「か／が」「おばさん／おばあさん」「さか／さっか」。[东京都教育委员会日语教学手册](https://www.spt.metro.tokyo.lg.jp/kyoiku/static/dbook/japanese/pageindices/index63.html) · [国际交流基金特殊拍研究](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/research/031.html)
 
 ## 五十音图
 

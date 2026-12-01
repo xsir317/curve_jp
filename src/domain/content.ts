@@ -138,6 +138,7 @@ export const GrammarSkeletonSchema = z.strictObject({
 const KanaDiscriminationOption = z.strictObject({
   kana: z.string().regex(/^[ぁ-ゖ]+$/u),
   text: NonBlankText,
+  vocabularyForm: NonBlankText.optional(),
   audio: NonBlankText.optional(),
 });
 
