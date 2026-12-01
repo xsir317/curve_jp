@@ -13,6 +13,8 @@
 
 词汇骨架按词形汇总。进入教学样例时，按义项分配知识点 ID，例如 `w.聞く.1`、`w.聞く.2`。样例中「私」使用日常读法「わたし」，「ご飯」保留常见写法，「パン」的读音字段统一写成平假名，「日本語」是为入门教学补充的。读音和写法参考日本国际交流基金教材。[《いろどり》入门词表](https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf)
 
+词汇骨架可同时记录同形词的读法。升为教学义项时，区分「一月（ひとつき）」的时长和「一月（いちがつ）」的月份，以及「何を」中的「なに」和「何ですか」中的「なん」。「私」先教「わたし」，正式场合的「わたくし」保留作补充。新补入骨架的五种读法「なに、いちがつ、まいつき、まいとし、さくや」待编入听力内容时各自配音。现有 MP3 仍对应索引中的指定读音。 [《いろどり》入门第 12 课日期表](https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L12.pdf#page=3) · [小学馆《大辞泉》每月](https://kotobank.jp/word/%E6%AF%8E%E6%9C%88-632931) · [小学馆《大辞泉》每年](https://kotobank.jp/word/%E6%AF%8E%E5%B9%B4-633011)
+
 假名 `reading` 记录发音用罗马字。`を`、`ぢ`、`づ` 的读音分别记作 `o`、`ji`、`zu`，中文提示另列常用键入方式 `wo`、`di`、`du`。同音字的听辨题需要词语或字形线索。拗音、促音和长音随例词讲解。[日本文部科学省假名表](https://www.nihongo-ews.mext.go.jp/contents_files/download/?cfid=106&content_id=421) · [北海道博物馆平假名字源表](https://www.hm.pref.hokkaido.lg.jp/wp-content/uploads/2025/01/hiragana-kanji-ichiran.pdf) · [《日本大百科全书》假名条目](https://kotobank.jp/word/%E4%BB%AE%E5%90%8D-45691)
 
 辨音题的两个 `kana` 值供展示，`text` 供合成引擎选择读法。实际播放哪一侧决定正确选项。若同一词在词表采用不同写法，可用 `vocabularyForm` 指定确认过的词形，试听清单按词形和读音关联两种用途。将词汇排入新学时，同一义项只使用一个知识点，辨音材料和书写别名引用同一义项。代表题组有「か／が」「おばさん／おばあさん」「さか／さっか」。[东京都教育委员会日语教学手册](https://www.spt.metro.tokyo.lg.jp/kyoiku/static/dbook/japanese/pageindices/index63.html) · [国际交流基金特殊拍研究](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/research/031.html)

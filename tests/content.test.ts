@@ -41,3 +41,22 @@ test("同一份内容禁止重复标识和悬空引用", () => {
     /找不到语料 s\.missing/,
   );
 });
+
+test("N5 参考词形采用教学写法，同形词保留经复核的读法", () => {
+  const catalog = loadContent();
+  const vocabulary = new Map(catalog.vocabularySkeleton.map(({ form, readings }) => [form, readings]));
+  for (const [older, preferred] of [
+    ["煩い", "うるさい"], ["終る", "終わる"], ["御飯", "ご飯"], ["温い", "ぬるい"],
+    ["晩御飯", "晩ご飯"], ["昼御飯", "昼ご飯"], ["曲る", "曲がる"],
+  ]) {
+    assert.ok(vocabulary.has(preferred), preferred);
+    assert.ok(!vocabulary.has(older), older);
+  }
+  for (const [form, readings] of [
+    ["何", ["なに", "なん"]], ["一月", ["ひとつき", "いちがつ"]],
+    ["毎月", ["まいつき", "まいげつ"]], ["毎年", ["まいとし", "まいねん"]],
+    ["昨夜", ["さくや", "ゆうべ"]], ["私", ["わたし", "わたくし"]],
+  ] as const) {
+    assert.deepEqual(vocabulary.get(form), [...readings], form);
+  }
+});

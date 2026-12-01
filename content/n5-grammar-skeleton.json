@@ -17,7 +17,7 @@
   {"id":"mo","pattern":"〜も","levels":["N5"],"sample_ids":["g.も.追加"]},
   {"id":"no","pattern":"〜の（possessive）","levels":["N5"],"sample_ids":["g.の.所属"]},
   {"id":"kara-from","pattern":"〜から（from）","levels":["N5"],"sample_ids":["g.から.起点"]},
-  {"id":"made","pattern":"〜まで（until）","levels":["N5"],"sample_ids":["g.まで.終点"]},
+  {"id":"made","pattern":"〜まで（时间或地点的终点）","levels":["N5"],"sample_ids":["g.まで.終点"]},
   {"id":"ka-question","pattern":"〜か（question）","levels":["N5"],"sample_ids":["g.か.疑問"]},
   {"id":"ne","pattern":"〜ね","levels":["N5"],"sample_ids":[]},
   {"id":"yo","pattern":"〜よ","levels":["N5"],"sample_ids":[]},
@@ -76,7 +76,7 @@
   {"id":"kore-sore-are-dore","pattern":"これ / それ / あれ / どれ","levels":["N5"],"sample_ids":[]},
   {"id":"kono-sono-ano-dono","pattern":"この / その / あの / どの","levels":["N5"],"sample_ids":[]},
   {"id":"koko-soko-asoko-doko","pattern":"ここ / そこ / あそこ / どこ","levels":["N5"],"sample_ids":[]},
-  {"id":"ku-nai-katta-ku-nakatta","pattern":"〜くない / 〜かった / 〜くなかった","levels":["N5"],"sample_ids":[]},
+  {"id":"ku-nai-katta-ku-nakatta","pattern":"い形容词的普通体活用（〜くない／〜かった／〜くなかった）","levels":["N5"],"sample_ids":[]},
   {"id":"na-na-adjective","pattern":"〜な（na-adjective）","levels":["N5"],"sample_ids":[]},
   {"id":"kute-de","pattern":"〜くて / 〜で","levels":["N5"],"sample_ids":[]},
   {"id":"to-iu-named","pattern":"〜という（named）","levels":["N5"],"sample_ids":[]}
