@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 
 const ReviewRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
+  z.strictObject({ action: z.literal("declare"), itemId: z.string().min(1).max(128) }),
   z.strictObject({
     action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200),
     responseMs: z.number().int().min(0).max(86_400_000).optional(),
@@ -23,6 +24,7 @@ export const POST = route(async (request: Request) => {
   const action = ReviewRequest.parse(await requestJson(request));
   if (action.action === "start") return json({ state: review.start(userId, minutes), feedback: null });
   try {
+    if (action.action === "declare") return json(review.declare(userId, minutes, action.itemId));
     return json(review.answer(userId, minutes, action.questionId, action.answer, action.responseMs ?? null));
   } catch (error) {
     if (error instanceof StarterReviewError) throw new RequestError(409, error.message);

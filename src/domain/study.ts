@@ -134,6 +134,14 @@ export type StarterConceptAction = { id: string } & (
 );
 export type SentenceResult = DialogueLine & { text: string };
 export type StarterWord = { reading: string; meaning: string; audio?: string; alternateReadings?: string[] };
+export type StarterWordLookup = {
+  id: string; text: string; readingMastered: boolean;
+  details?: Pick<StarterWord, "reading" | "meaning"> & { declaredUntil?: string };
+};
+export type StarterDialogueLine = DialogueLine & {
+  lookups?: StarterWordLookup[];
+  parts?: (string | { itemId: string })[];
+};
 export type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
 export type StarterPattern = { pattern: string; meaning: string };
 export type LessonInfo = { id: string; title: string; number: number };
@@ -141,7 +149,8 @@ export type LessonInfo = { id: string; title: string; number: number };
 export type StarterStudyStep =
   | { kind: "listen"; audio: string[] }
   | {
-    kind: "read"; dialogue: DialogueLine[]; words: StarterWord[]; patterns: StarterPattern[];
+    kind: "read"; dialogue: StarterDialogueLine[]; words: StarterWord[]; patterns: StarterPattern[];
+    showLookupNotice?: boolean;
     resumeAt: "word" | "dictation" | "substitution";
   }
   | { kind: "word"; prompt: string; incorrect: boolean }
@@ -164,6 +173,7 @@ type LessonVersion = { lessonId: string; version: number };
 export type StarterStudyAction =
   | { action: "start" }
   | ({ action: "advance" | "reread" } & LessonVersion)
+  | ({ action: "lookup"; itemId: string } & LessonVersion)
   | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
 
 export type StarterReviewQuestion =
@@ -179,6 +189,8 @@ export type StarterReviewState = {
 
 export type StarterReviewFeedback = {
   kind?: "grammar";
+  wordId?: string;
+  declaredUntil?: string;
   correct: boolean;
   text: string;
   reading: string;
@@ -188,3 +200,4 @@ export type StarterReviewFeedback = {
 };
 
 export type StarterReviewResult = { state: StarterReviewState; feedback: StarterReviewFeedback | null };
+export type StarterMasteryResult = { state: StarterReviewState; nextDue: string };

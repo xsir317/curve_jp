@@ -16,12 +16,14 @@ const EvidenceEvent = z.strictObject({
   modality: z.enum(["typed", "spoken"]),
   context: NonBlankText.optional(),
   response_ms: z.number().int().nonnegative().optional(),
+  spot_check_for: NonBlankText.optional(),
 });
 
 const MasteryDeclaration = z.strictObject({
   ...EventFields,
   kind: z.literal("declare_mastered"),
   item: NonBlankText,
+  declaration_id: z.uuid().optional(),
 });
 
 const ConceptEvent = z.strictObject({

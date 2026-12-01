@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { GET as progress } from "../src/app/api/progress/route.ts";
 import { GET as audio, HEAD as audioHead } from "../src/app/api/starter-review/audio/[question]/route.ts";
 import { GET, POST } from "../src/app/api/starter-review/route.ts";
-import type { StarterReviewResult, StarterReviewState } from "../src/domain/study.ts";
+import type { StarterMasteryResult, StarterReviewResult, StarterReviewState } from "../src/domain/study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone } from "../src/server/learner-events.ts";
@@ -91,4 +91,15 @@ test("起步课复习按范围、阶段和账户开放，词汇与语法共用�
   const grammarResult: StarterReviewResult = await grammarResponse.json();
   assert.equal(grammarResult.feedback?.correct, true);
   assert.equal(grammarResult.feedback?.kind, "grammar");
+
+  assert.ok(gradedResult.feedback?.wordId);
+  const declaration = { action: "declare", itemId: gradedResult.feedback.wordId };
+  assert.equal((await POST(request(undefined, undefined, declaration))).status, 401);
+  assert.equal((await POST(request(other.token, undefined, declaration))).status, 409);
+  const declared = await POST(request(learner.token, undefined, declaration));
+  assert.equal(declared.status, 200);
+  assert.equal(declared.headers.get("cache-control"), "no-store");
+  const declarationResult = await declared.json() as StarterMasteryResult;
+  assert.ok(Date.parse(declarationResult.nextDue) - Date.parse(occurredAt) >= 59 * 86_400_000);
+  assert.deepEqual(await (await POST(request(learner.token, undefined, declaration))).json(), declarationResult);
 });

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StarterStudyAction, StarterStudyState } from "../domain/study.ts";
+import type { StarterStudyAction, StarterStudyState, StarterWordLookup } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
+import { StarterWordMastery } from "./starter-word-mastery.tsx";
 import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
@@ -36,22 +37,61 @@ function SubmittingButton({ children, busy, onClick }: {
   return <button type="button" className="button primary full" disabled={busy} onClick={onClick}>{busy ? "正在保存…" : children}</button>;
 }
 
-function ReadDialogue({ step }: { step: Extract<Step, { kind: "read" }> }) {
+function LookupText({ word, busy, detailsId, onLookup }: {
+  word: StarterWordLookup; busy: boolean; detailsId: string; onLookup: (id: string) => void;
+}) {
+  function reveal() {
+    if (busy) return;
+    if (word.details) document.getElementById(detailsId)?.focus();
+    else onLookup(word.id);
+  }
+
+  return (
+    <button className={word.readingMastered || word.details ? styles.lookupKnown : styles.lookupTrigger}
+      type="button" lang="zh-CN" aria-label={`查看「${word.text}」的假名和词义`}
+      aria-expanded={Boolean(word.details)} aria-controls={word.details ? detailsId : undefined} aria-disabled={busy} onClick={reveal}>
+      {word.details ? <ruby lang="ja">{word.text}<rt>{word.details.reading}</rt></ruby> : <span lang="ja">{word.text}</span>}
+    </button>
+  );
+}
+
+function ReadDialogue({ step, busy, onLookup }: {
+  step: Extract<Step, { kind: "read" }>; busy: boolean; onLookup: (id: string) => void;
+}) {
   const activeAudio = useRef<HTMLAudioElement>(null);
   return (
     <>
       <section className="panel stack" aria-labelledby="starter-dialogue">
         <h2 id="starter-dialogue">对话</h2>
+        {step.showLookupNotice && <p className="muted">查看学过的词，会让它更早回到复习里。</p>}
         <ol className={styles.dialogue}>
-          {step.dialogue.map(({ reading, zh, audio }, index) => (
-            <li className={styles.dialogueLine} key={index}>
-              <div>
-                <p lang="ja" className={styles.sentence}>{reading}</p>
-                <p className="muted">{zh}</p>
-              </div>
-              <AudioControls src={audio} label={`播放第 ${index + 1} 句`} activeAudio={activeAudio} />
-            </li>
-          ))}
+          {step.dialogue.map(({ reading, zh, audio, parts, lookups = [] }, index) => {
+            const terms = new Map(lookups.map((word) => [word.id, word]));
+            const inlineIds = new Set(parts?.flatMap((part) => typeof part === "string" ? [] : [part.itemId]));
+            const extra = lookups.filter(({ id }) => !inlineIds.has(id));
+            const detailsId = (itemId: string) => `starter-lookup-${index}-${itemId}`;
+            return (
+              <li className={styles.dialogueLine} key={index}>
+                <div>
+                  <p lang="ja" className={styles.sentence}>{(parts ?? [reading]).map((part, partIndex) => typeof part === "string"
+                    ? part
+                    : <LookupText key={partIndex} word={terms.get(part.itemId)!} busy={busy}
+                      detailsId={detailsId(part.itemId)} onLookup={onLookup} />)}</p>
+                  <p className="muted">{zh}</p>
+                  {extra.length > 0 && <div className={styles.lookupActions}>
+                    {extra.map((word) => <LookupText key={word.id} word={word} busy={busy} detailsId={detailsId(word.id)} onLookup={onLookup} />)}
+                  </div>}
+                </div>
+                <AudioControls src={audio} label={`播放第 ${index + 1} 句`} activeAudio={activeAudio} />
+                {lookups.map(({ id, text, details }) => details && (
+                  <div key={id} id={detailsId(id)} className={styles.lookupDetails} tabIndex={-1}>
+                    <p className="muted"><span lang="ja">{text}</span> · {details.meaning}</p>
+                    <StarterWordMastery wordId={id} declaredUntil={details.declaredUntil} />
+                  </div>
+                ))}
+              </li>
+            );
+          })}
         </ol>
       </section>
       {step.words.length > 0 && (
@@ -106,7 +146,7 @@ function StarterExercise({ lesson, busy, submit }: {
     case "read":
       return (
         <>
-          <ReadDialogue step={step} />
+          <ReadDialogue step={step} busy={busy} onLookup={(itemId) => submit({ action: "lookup", lessonId, version, itemId })} />
           <StarterConceptLinks lessonId={lessonId} />
           <SubmittingButton busy={busy} onClick={advance}>
             {readAdvanceLabel[step.resumeAt]}

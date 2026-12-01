@@ -102,6 +102,48 @@ ul.examples {
   line-height: 1.6;
 }
 
+.lookupTrigger,
+.lookupKnown {
+  border: 0;
+  padding: 0 0.1em;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-underline-offset: 0.2em;
+}
+
+.lookupTrigger {
+  text-decoration: underline dashed var(--muted);
+}
+
+.lookupKnown:hover,
+.lookupKnown:focus-visible {
+  text-decoration: underline;
+}
+
+.lookupDetails {
+  flex-basis: 100%;
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 0.65rem;
+}
+
+.lookupActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.masteryDeclaration {
+  max-width: 100%;
+}
+
+.masteryDeclaration summary {
+  padding-block: 0.4rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
 .wordMeaning,
 .examples dd,
 .result dd {

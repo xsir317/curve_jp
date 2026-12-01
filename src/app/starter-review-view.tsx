@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState } from "../domain/study.ts";
+import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
+import { StarterWordMastery } from "./starter-word-mastery.tsx";
 import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
@@ -28,9 +29,9 @@ const reviewTime = new Intl.DateTimeFormat("zh-CN", {
 
 type Action = { action: "start" } | { action: "answer"; questionId: string; answer: string; responseMs: number };
 
-function NextReview({ nextDue }: { nextDue: string | null }) {
+function NextReview({ nextDue, spotCheck = false }: { nextDue: string | null; spotCheck?: boolean }) {
   return nextDue && (
-    <p className="muted">下次复习 <time dateTime={nextDue}>{reviewTime.format(new Date(nextDue))}</time></p>
+    <p className="muted">{spotCheck ? "下次抽查" : "下次复习"} <time dateTime={nextDue}>{reviewTime.format(new Date(nextDue))}</time></p>
   );
 }
 
@@ -75,7 +76,7 @@ function ReviewAnswer({ feedback }: { feedback: StarterReviewFeedback }) {
         <div><dt>读音</dt><dd lang="ja">{[feedback.reading, ...(feedback.alternateReadings ?? [])].join("／")}</dd></div>
         <div><dt>{grammar ? "用法" : "词义"}</dt><dd>{feedback.meaning}</dd></div>
       </dl>
-      <NextReview nextDue={feedback.nextDue} />
+      <NextReview nextDue={feedback.nextDue} spotCheck={Boolean(feedback.declaredUntil)} />
     </>
   );
 }
@@ -144,6 +145,13 @@ export function StarterReviewView() {
     setGraded(null);
   }
 
+  function updateMastery({ nextDue, state: updated }: StarterMasteryResult) {
+    setGraded((previous) => previous?.feedback ? {
+      state: updated, feedback: { ...previous.feedback, nextDue, declaredUntil: nextDue },
+    } : previous);
+    setState(updated);
+  }
+
   return (
     <div className="app-shell">
       <header className={`study-top ${styles.top}`}>
@@ -166,6 +174,8 @@ export function StarterReviewView() {
               {feedback.correct ? "答对了" : "这次没有答对"}
             </h2>
             <ReviewAnswer feedback={feedback} />
+            {feedback.wordId && <StarterWordMastery key={feedback.wordId} wordId={feedback.wordId}
+              declaredUntil={feedback.declaredUntil} onDeclared={updateMastery} />}
             <StarterConceptLinks key={questionId} revisitOnly={!feedback.correct} />
             <button className="button primary full" type="button" onClick={proceed}>
               {graded?.state.session?.question ? "下一题" : "完成本轮"}

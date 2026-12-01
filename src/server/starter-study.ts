@@ -7,18 +7,23 @@ import { resolveContentScope, studyContentForScope } from "../content/release-sc
 import type { StarterLesson } from "../domain/content.ts";
 import { EventSchema } from "../domain/learner.ts";
 import type {
-  ChineseUsageNote, LessonInfo, SentenceResult, StarterPattern, StarterStudyAction, StarterStudyState, StarterStudyStep,
+  ChineseUsageNote, LessonInfo, SentenceResult, StarterDialogueLine, StarterPattern, StarterStudyAction, StarterStudyState, StarterStudyStep,
   StarterWord,
 } from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
-import { appendLearnerAttempt, appendLearnerMilestone, readLearnerMilestoneTargets, starterAttemptId } from "./learner-events.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, appendStarterEvidenceEvent, readLearnerEvidence,
+  readLearnerMilestoneTargets, starterAttemptId } from "./learner-events.ts";
+import { isMastered, replayMastery } from "./mastery.ts";
+import { replayDeclarations } from "./starter-mastery.ts";
 
 type SentencePlan = { result: SentenceResult; materialId: string; materialVersion: string; itemIds: string[] };
 type WordPlan = StarterWord & { id: string; prompt: string; text: string; contentVersion: string };
+type LookupWord = { id: string; text: string; reading: string; meaning: string; taughtIn: string };
+type DialoguePlan = SentenceResult & { lookups: LookupWord[] };
 type LessonPlan = LessonInfo & {
   content: StarterLesson;
-  dialogue: SentenceResult[];
+  dialogue: DialoguePlan[];
   words: StarterWord[];
   wordPractice: WordPlan[];
   chineseUsageNotes: ChineseUsageNote[];
@@ -38,6 +43,29 @@ const nextStage: Partial<Record<StepKind, StepKind>> = {
   listen: "read", read: "dictation", "review-dialogue": "substitution",
   "dictation-result": "substitution", "substitution-result": "complete",
 };
+
+const lookupContext = (lessonId: string) => `starter-lookup:${lessonId}`;
+
+function knownWordParts(line: DialoguePlan, lookups: LookupWord[]): StarterDialogueLine["parts"] {
+  const matches = lookups.flatMap(({ id, text, reading }) => {
+    const writtenPosition = line.text.indexOf(text);
+    if (text === reading || writtenPosition < 0 || writtenPosition !== line.text.lastIndexOf(text) ||
+        !gradeSentence(line, line.text.replace(text, reading))) return [];
+    const position = line.reading.indexOf(reading);
+    return position >= 0 && position === line.reading.lastIndexOf(reading) ? [{ id, position, reading }] : [];
+  }).sort((a, b) => a.position - b.position);
+  if (!matches.length) return undefined;
+  const parts: NonNullable<StarterDialogueLine["parts"]> = [];
+  let end = 0;
+  for (const { id, position, reading } of matches) {
+    if (position < end) continue;
+    if (position > end) parts.push(line.reading.slice(end, position));
+    parts.push({ itemId: id });
+    end = position + reading.length;
+  }
+  if (end < line.reading.length) parts.push(line.reading.slice(end));
+  return parts;
+}
 
 function getLessonInfo({ id, title, number }: LessonInfo): LessonInfo {
   return { id, title, number };
@@ -63,7 +91,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   }[];
   const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
   const audioUrl = createStarterAudioLookup();
-  const taughtWords = new Set<string>();
+  const taughtWords = new Map<string, LookupWord>();
 
   function sentence(id: string): SentencePlan {
     const material = materialById.get(id);
@@ -80,6 +108,13 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     const wordPractice: WordPlan[] = [];
     const chineseUsageNotes: ChineseUsageNote[] = [];
     const patterns: StarterPattern[] = [];
+    const dialogue = lesson.dialogue.map((id) => {
+      const { result, itemIds } = sentence(id);
+      return { ...result, lookups: itemIds.flatMap((itemId) => {
+        const prior = taughtWords.get(itemId);
+        return prior ? [prior] : [];
+      }) };
+    });
     for (const id of lesson.targets) {
       const item = itemById.get(id);
       if (item?.type === "word") {
@@ -92,7 +127,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
           const text = item.form;
           const contentVersion = createHash("sha256").update(JSON.stringify([prompt, text, word.reading, ...(word.alternateReadings ?? [])])).digest("hex");
           wordPractice.push({ ...word, id, prompt, text, contentVersion });
-          taughtWords.add(id);
+          taughtWords.set(id, { id, text, reading: word.reading, meaning: word.meaning, taughtIn: lesson.id });
         }
         if (item.zh_trap && (item.zh_relation === "同形近义" || item.zh_relation === "同形异义")) {
           chineseUsageNotes.push({ id, form: item.form, reading: item.reading, meaning: item.sense, hint: item.zh_trap });
@@ -104,7 +139,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     return {
       id: lesson.id, title: lesson.title, number: index + 1,
       content: lesson,
-      dialogue: lesson.dialogue.map((id) => sentence(id).result), words, wordPractice, chineseUsageNotes, patterns,
+      dialogue, words, wordPractice, chineseUsageNotes, patterns,
       dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
     };
   });
@@ -184,7 +219,7 @@ export class StarterStudy {
           return { kind: "word-result", text, reading, meaning, audio, next: practice.next ? "word" : "dictation",
             ...(alternateReadings?.length ? { alternateReadings } : {}) };
         }
-        return { kind: "read", dialogue: plan.dialogue.map(({ reading, zh, audio }) => ({ reading, zh, audio })),
+        return { kind: "read", ...this.#reading(user, plan),
           words: plan.words, patterns: plan.patterns, resumeAt: stage === "review-dialogue" ? "substitution" : practice ? "word" : "dictation" };
       case "dictation":
       case "substitution": {
@@ -203,6 +238,36 @@ export class StarterStudy {
       case "complete":
         return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes };
     }
+  }
+
+  #reading(user: string, plan: LessonPlan): Pick<Extract<StarterStudyStep, { kind: "read" }>, "dialogue" | "showLookupNotice"> {
+    if (!plan.dialogue.some(({ lookups }) => lookups.length)) {
+      return { dialogue: plan.dialogue.map(({ reading, zh, audio }) => ({ reading, zh, audio })) };
+    }
+    const completed = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
+    const events = readLearnerEvidence(this.#database, user);
+    const hints = events.filter((event) => "outcome" in event && event.outcome === "hint" &&
+      event.context?.startsWith("starter-lookup:"));
+    const revealed = new Set(hints.flatMap((event) => "context" in event && event.context === lookupContext(plan.id) ? [event.item] : []));
+    const now = this.#clock();
+    const available = new Set(plan.dialogue.flatMap(({ lookups }) => lookups.filter(({ taughtIn }) => completed.has(taughtIn)).map(({ id }) => id)));
+    const wordEvents = events.filter((event) => "item" in event && available.has(event.item));
+    const declarations = replayDeclarations(wordEvents, user, now);
+    const mastered = new Set(replayMastery(wordEvents, user, now).filter(({ dim }) => dim === "读音")
+      .filter(isMastered).map(({ item }) => item));
+    const dialogue = plan.dialogue.map((line): StarterDialogueLine => {
+      const { reading, zh, audio } = line;
+      const candidates = line.lookups.filter(({ taughtIn }) => completed.has(taughtIn));
+      if (!candidates.length) return { reading, zh, audio };
+      const lookups = candidates.map(({ id, text, reading, meaning }) => {
+        const declaredUntil = declarations.get(id)?.due;
+        return { id, text, readingMastered: mastered.has(id),
+          ...(revealed.has(id) && { details: { reading, meaning, ...(declaredUntil && { declaredUntil }) } }) };
+      });
+      const parts = knownWordParts(line, candidates);
+      return { reading, zh, audio, lookups, ...(parts && { parts }) };
+    });
+    return { dialogue, showLookupNotice: !hints.length && dialogue.some(({ lookups }) => lookups?.length) };
   }
 
   view(user: string, eligible: boolean): StarterStudyState {
@@ -336,14 +401,28 @@ export class StarterStudy {
         if (!progress || progress.lesson_id !== input.lessonId || progress.version !== input.version) {
           throw new StarterStudyError("课程步骤已更新，请重新载入后继续。");
         }
-        const stage = this.#transition(user, input, current.plan, progress);
-        this.#database.prepare(`
-          UPDATE starter_study_progress SET stage = ?, version = version + 1 WHERE user_id = ? AND lesson_id = ?
-        `).run(stage, user, current.plan.id);
-        if (stage === "complete") {
-          appendLearnerMilestone(this.#database, {
-            userId: user, kind: "starter_completed", targetId: current.plan.id, occurredAt: this.#clock().toISOString(),
-          });
+        if (input.action === "lookup") {
+          const step = this.#step(user, current.plan, progress);
+          const word = step.kind === "read" && step.dialogue.flatMap(({ lookups }) => lookups ?? []).find(({ id }) => id === input.itemId);
+          if (!word) throw new StarterStudyError("这段对话没有可查看的已学词语。");
+          if (!word.details) {
+            const context = lookupContext(current.plan.id);
+            const dim = /\p{Script=Han}/u.test(word.text) ? "读音" : "产出";
+            appendStarterEvidenceEvent(this.#database, `${context}:${word.id}`, {
+              user, item: word.id, dim, outcome: "hint", evidence: "strong", modality: "typed", context,
+              ts: this.#clock().toISOString(),
+            }, current.plan.id);
+          }
+        } else {
+          const stage = this.#transition(user, input, current.plan, progress);
+          this.#database.prepare(`
+            UPDATE starter_study_progress SET stage = ?, version = version + 1 WHERE user_id = ? AND lesson_id = ?
+          `).run(stage, user, current.plan.id);
+          if (stage === "complete") {
+            appendLearnerMilestone(this.#database, {
+              userId: user, kind: "starter_completed", targetId: current.plan.id, occurredAt: this.#clock().toISOString(),
+            });
+          }
         }
       }
       const state = this.view(user, eligible);
