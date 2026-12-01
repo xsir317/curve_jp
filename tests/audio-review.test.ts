@@ -24,8 +24,14 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   const alternate = "audio/n5/w-04.mp3";
   const bread = "audio/n5/w-05.mp3";
   const breadKatakana = "audio/n5/w-06.mp3";
+  const seventhContrast = "audio/kana/seventh.mp3";
+  const seventh = "audio/n5/w-07.mp3";
+  const twentieth = "audio/n5/w-08.mp3";
+  const zero = "audio/n5/w-09.mp3";
+  const unrelated = "audio/n5/w-10.mp3";
   const clip = new URL("../content/audio/kana/cosyvoice-u3042.mp3", import.meta.url);
-  for (const file of [first, second, contrast, grandfather, duplicate, homophone, alternate, bread, breadKatakana]) {
+  for (const file of [first, second, contrast, grandfather, duplicate, homophone, alternate, bread, breadKatakana,
+    seventhContrast, seventh, twentieth, zero, unrelated]) {
     copyFileSync(clip, join(root, "content", file));
   }
   copyFileSync(clip, join(output, "revisions", "gi-r2.mp3"));
@@ -38,6 +44,7 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
       { id: "voicing", options: [{ text: "ぎ", kana: "ぎ", audio: first }] },
       { id: "contrast", options: [{ text: "鳥", kana: "とり", audio: contrast }] },
       { id: "length", options: [{ text: "おじいさん", kana: "おじいさん", vocabularyForm: "お祖父さん", audio: grandfather }] },
+      { id: "date", options: [{ text: "七日", kana: "なのか", audio: seventhContrast }] },
     ],
     "audio/n5/vocabulary.json": [
       { form: "鳥", reading: "とり", audio: duplicate, items: [] },
@@ -46,6 +53,10 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
       { form: "パン", reading: "ぱん", audio: bread, items: [] },
       { form: "パン", reading: "パン", audio: breadKatakana, items: [] },
       { form: "いくら", reading: "いくら", audio: second, items: [] },
+      { form: "七日", reading: "なのか", audio: seventh, items: [] },
+      { form: "２０日", reading: "はつか", audio: twentieth, items: [] },
+      { form: "ゼロ", reading: "ゼロ", audio: zero, items: [] },
+      { form: "万年筆", reading: "まんねんひつ", audio: unrelated, items: [] },
     ],
     "starter-lessons.json": [],
     "starter-materials.json": [],
@@ -61,12 +72,20 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   const original = run();
   assert.equal(original.status, 0, original.stderr);
   const initial = manifest();
-  assert.deepEqual(initial.map(({ number }: { number: number }) => number), [1, 2, 3, 5, 7, 9]);
-  assert.deepEqual(initial[1].sharedWith, [{ number: 4, id: "w-02", group: "vocabulary", text: "鳥", aliases: [] }]);
+  assert.deepEqual(initial.map(({ number }: { number: number }) => number), [1, 2, 3, 4, 6, 8, 10, 12, 13, 14]);
+  assert.deepEqual(initial[1].sharedWith, [{ number: 5, id: "w-02", group: "vocabulary", text: "鳥", aliases: [] }]);
   assert.equal(initial[1].audio, contrast);
   assert.equal(initial[2].sharedWith[0].text, "お祖父さん");
-  assert.equal(initial[3].text, "取り");
-  assert.equal(initial[4].sharedWith[0].number, 8);
+  assert.equal(initial[4].text, "取り");
+  assert.equal(initial[5].sharedWith[0].number, 9);
+  assert.deepEqual(JSON.parse(readFileSync(join(output, "number-plan.json"), "utf8")), [
+    { id: "w-07", form: "七日", reading: "なのか", text: "なのか。", audio: seventh },
+    { id: "w-08", form: "２０日", reading: "はつか", text: "はつか。", audio: twentieth },
+    { id: "w-09", form: "ゼロ", reading: "ゼロ", text: "ゼロ。", audio: zero },
+  ]);
+  assert.deepEqual(initial.filter(({ numberRelated }: { numberRelated?: boolean }) => numberRelated)
+    .map(({ id }: { id: string }) => id), ["date:1", "w-08", "w-09"]);
+  assert.equal("numberRelated" in initial[9], false);
   writeFileSync(join(output, "revisions.json"), JSON.stringify({ "k.ぎ": "gi-r2.mp3", "w-04": "gi-r2.mp3" }));
   const withRevision = run();
   assert.equal(withRevision.status, 0, withRevision.stderr);
@@ -75,7 +94,19 @@ test("试听清单合并同词的不同用途，保留原编号并支持通过�
   assert.deepEqual(manifest(), initial.map((entry: { number: number }) => [1, 3].includes(entry.number)
     ? { ...entry, revision: "revisions/gi-r2.mp3" }
     : entry));
-  assert.match(readFileSync(join(output, "index.html"), "utf8"), /修订待复听/);
+  const page = readFileSync(join(output, "index.html"), "utf8");
+  assert.match(page, /修订待复听/);
+  assert.match(page, /数字相关/);
+  assert.match(page, /跳过数字/);
+
+  const date = content["audio/n5/vocabulary.json"].find(({ audio }) => audio === seventh)!;
+  date.reading = "七日";
+  writeFileSync(join(root, "content", "audio/n5/vocabulary.json"), JSON.stringify(content["audio/n5/vocabulary.json"]));
+  const invalidNumber = run();
+  assert.notEqual(invalidNumber.status, 0);
+  assert.match(invalidNumber.stderr, /w-07/);
+  date.reading = "なのか";
+  writeFileSync(join(root, "content", "audio/n5/vocabulary.json"), JSON.stringify(content["audio/n5/vocabulary.json"]));
 
   writeFileSync(join(output, "revisions.json"), JSON.stringify({ "k.ぎ": "../gi-r2.mp3" }));
   assert.notEqual(run().status, 0);

@@ -5,6 +5,9 @@ const output = new URL("../.local/audio-review/", import.meta.url);
 const groups = { kana: "假名单音", contrast: "辨音", vocabulary: "词汇", example: "例句" };
 const entries = new Map();
 const lessonRefs = new Map();
+const numberPlan = [];
+const numberForm = /^[0-9零〇一二三四五六七八九十百千万億兆]+(?:つ|人|日|月|歳|才|年|時|分|秒|回|円|番|本|枚|冊|個|度|階|台|匹|杯|足|着|日間|時間|月間|年間|週間|昨年|昨日)?$/u;
+const otherNumberWords = new Set(["ゼロ", "いくつ", "もう一度", "半分"]);
 
 function load(name) {
   return JSON.parse(readFileSync(new URL(name, content), "utf8"));
@@ -52,11 +55,20 @@ for (const item of load("kana-discrimination.json")) {
 }
 
 for (const item of load("audio/n5/vocabulary.json")) {
-  register({
-    group: "vocabulary", audio: item.audio, id: item.audio.split("/").at(-1).slice(0, -4),
-    text: item.form, reading: item.reading,
-    context: [...new Set(item.items.flatMap(id => lessonRefs.get(id) ?? []))],
+  const { form, reading, audio, items } = item;
+  const id = audio.split("/").at(-1).slice(0, -4);
+  const clip = register({
+    group: "vocabulary", audio, id, text: form, reading,
+    context: [...new Set(items.flatMap(itemId => lessonRefs.get(itemId) ?? []))],
   });
+  const normalizedForm = form.normalize("NFKC");
+  if (numberForm.test(normalizedForm) || otherNumberWords.has(normalizedForm)) {
+    if (typeof reading !== "string" || !reading || /[^ぁ-ゖァ-ヺー]/u.test(reading)) {
+      throw new Error("数字词汇缺少假名注音 " + id);
+    }
+    numberPlan.push({ id, form, reading, text: reading + "。", audio });
+    clip.numberRelated = true;
+  }
 }
 
 for (const name of ["n5-word-materials.json", "n5-grammar-materials.json", "starter-materials.json"]) {
@@ -101,9 +113,10 @@ for (const { vocabularyForm, ...entry } of entries.values()) {
     const key = form + "\0" + reading;
     const shared = words.get(key);
     if (shared) {
-      const { number, id, group, text, aliases, context, revision } = entry;
+      const { number, id, group, text, aliases, context, revision, numberRelated } = entry;
       (shared.sharedWith ??= []).push({ number, id, group, text, aliases });
       shared.context = [...new Set([...shared.context, ...context])];
+      if (numberRelated) shared.numberRelated = true;
       if (revision) {
         if (shared.revision && shared.revision !== revision) throw new Error("共用条目有不同试听候选 " + id);
         shared.revision = revision;
@@ -284,6 +297,8 @@ const page = `<!doctype html>
   function inGroup(clip, key) {
     if (key === "all") return true;
     if (key === "revisions") return Boolean(clip.revision);
+    if (key === "numbers") return Boolean(clip.numberRelated);
+    if (key === "skip-numbers") return !clip.numberRelated;
     return clip.group === key || clip.sharedWith?.some(entry => entry.group === key);
   }
 
@@ -301,6 +316,10 @@ const page = `<!doctype html>
   }
 
   const filterLabels = { all: "全部", ...manifest.groups };
+  if (manifest.entries.some(clip => clip.numberRelated)) {
+    filterLabels.numbers = "数字相关";
+    filterLabels["skip-numbers"] = "跳过数字";
+  }
   if (revisionCount) filterLabels.revisions = "修订待复听";
   for (const [key, label] of Object.entries(filterLabels)) {
     const count = rows.filter(({ clip }) => inGroup(clip, key)).length;
@@ -327,6 +346,7 @@ const page = `<!doctype html>
 
 mkdirSync(output, { recursive: true });
 writeFileSync(new URL("manifest.json", output), JSON.stringify(manifest, null, 2) + "\n");
+writeFileSync(new URL("number-plan.json", output), JSON.stringify(numberPlan, null, 2) + "\n");
 writeFileSync(new URL("index.html", output), page);
 for (const [group, label] of Object.entries(groups)) {
   console.log(label, manifest.entries.filter(entry => entry.group === group || entry.sharedWith?.some(item => item.group === group)).length);
