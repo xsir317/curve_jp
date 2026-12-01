@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
 import { test } from "node:test";
-import { bindJapaneseInput, isImeEnter, transliterateJapaneseInput } from "../src/web/japanese-input.ts";
+import { transliterateJapaneseInput } from "../src/domain/japanese-input.ts";
+import { bindJapaneseInput, isImeEnter } from "../src/web/japanese-input.ts";
 
 class TestInput extends EventTarget {
   value = "";

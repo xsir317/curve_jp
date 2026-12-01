@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GET as readActivity } from "../src/app/api/progress/route.ts";
 import { GET, POST } from "../src/app/api/starter/route.ts";
-import type { LearningOverviewResult } from "../src/app/study-types.ts";
+import type { LearningOverviewResult, StarterStudyState } from "../src/domain/study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone } from "../src/server/learner-events.ts";
-import type { StarterStudyState } from "../src/server/starter-study.ts";
 
 test("起步期要求完成引导和出口测试，实作题计入本人的学习活动", async () => {
   process.env.CURVE_DB_PATH = ":memory:";
+  process.env.CURVE_CONTENT_SCOPE = "trial";
   const database = getDatabase();
   const accounts = new Accounts(database);
   const session = accounts.register({

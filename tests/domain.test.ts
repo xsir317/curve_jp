@@ -207,12 +207,13 @@ test("完全掌握声明针对知识点，概念事件使用各自的引用", ()
   assert.equal(ConceptStateSchema.safeParse({ ...conceptState, status: "mastered" }).success, false);
 });
 
-test("掌握状态有用户、知识点、维度和 FSRS 数值，due 为日历日期", () => {
-  const mastery = { user: "u1", item: word.id, dim: "听辨", stability: 3.2, difficulty: 6.1, due: "2026-12-04" };
+test("掌握状态有用户、知识点、维度和 FSRS 数值，due 是有时区的具体时刻", () => {
+  const mastery = { user: "u1", item: word.id, dim: "听辨", stability: 3.2, difficulty: 6.1, due: "2026-12-04T09:10:00.000Z" };
   assert.deepEqual(MasterySchema.parse(mastery), mastery);
   assert.equal(MasterySchema.safeParse({ ...mastery, dim: "已读" }).success, false);
   assert.equal(MasterySchema.safeParse({ ...mastery, stability: -1 }).success, false);
   assert.equal(MasterySchema.safeParse({ ...mastery, due: "2026-02-30" }).success, false);
+  assert.equal(MasterySchema.safeParse({ ...mastery, due: "2026-12-04" }).success, false);
 });
 
 test("学习者资料可以同时选择多个既定目的并保存兴趣", () => {

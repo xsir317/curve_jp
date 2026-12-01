@@ -120,8 +120,7 @@ export class Accounts {
     const userId = randomUUID();
     const passwordSalt = randomBytes(16).toString("hex");
     const passwordHash = scryptSync(password, passwordSalt, passwordKeyLength).toString("hex");
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
+    return this.inTransaction(() => {
       const invite = this.db.prepare(`
         SELECT 1 FROM account_invites WHERE code_hash = ? AND redeemed_by IS NULL
       `).get(codeHash);
@@ -137,13 +136,8 @@ export class Accounts {
         .run(userId, codeHash);
       if (!redemption.changes) throw new AccountError("invalid_invite", "邀请码无效或已被使用");
 
-      const session = this.issueSession(userId);
-      this.db.exec("COMMIT");
-      return session;
-    } catch (error) {
-      this.db.exec("ROLLBACK");
-      throw error;
-    }
+      return this.issueSession(userId);
+    });
   }
 
   login({ username, password }: Credentials): IssuedSession {
@@ -160,7 +154,11 @@ export class Accounts {
       throw new AccountError("invalid_credentials", "用户名或密码不正确");
     }
 
-    return this.issueSession(user.id);
+    return this.inTransaction(() => {
+      const now = this.clock().getTime();
+      this.db.prepare("DELETE FROM account_sessions WHERE user_id = ? AND expires_at <= ?").run(user.id, now);
+      return this.issueSession(user.id, now);
+    });
   }
 
   getSession(token?: string | null): AccountSession | null {
@@ -208,9 +206,21 @@ export class Accounts {
     `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, activity);
   }
 
-  private issueSession(userId: string): IssuedSession {
+  private inTransaction<T>(operation: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = operation();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  private issueSession(userId: string, now = this.clock().getTime()): IssuedSession {
     const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(this.clock().getTime() + sessionLifetimeMs);
+    const expiresAt = new Date(now + sessionLifetimeMs);
     const session = this.db.prepare("INSERT INTO account_sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
       .run(userId, hashOpaqueSecret(token), expiresAt.getTime());
     if (!session.changes) throw new Error("无法写入登录会话。");

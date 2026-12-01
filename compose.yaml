@@ -2,6 +2,8 @@ services:
   tools:
     image: node:24-bookworm-slim
     working_dir: /workspace
+    environment:
+      CURVE_CONTENT_SCOPE: trial
     volumes:
       - .:/workspace
       - node_modules:/workspace/node_modules
@@ -14,6 +16,7 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       CURVE_DB_PATH: /app-data/curve.sqlite
+      CURVE_CONTENT_SCOPE: trial
       NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - .:/workspace

@@ -2,7 +2,7 @@ import { trialContentEnabled } from "../../../content/release-scope.ts";
 import { json, RequestError, requireSession, route } from "../../../server/http.ts";
 import { getLearningCycle } from "../../../server/learning.ts";
 import { getStarterStudy } from "../../../server/starter-study.ts";
-import type { LearningPhases } from "../../study-types.ts";
+import type { LearningPhases } from "../../../domain/study.ts";
 
 export const runtime = "nodejs";
 

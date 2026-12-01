@@ -3,20 +3,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
+import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
 import type { StarterLesson } from "../domain/content.ts";
 import { EventSchema } from "../domain/learner.ts";
+import type {
+  ChineseUsageNote, LessonInfo, SentenceResult, StarterPattern, StarterStudyAction, StarterStudyState, StarterStudyStep,
+  StarterWord,
+} from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, readLearnerMilestoneTargets, starterAttemptId } from "./learner-events.ts";
 
-type DialogueLine = { reading: string; zh: string; audio: string };
-type SentenceResult = DialogueLine & { text: string };
 type SentencePlan = { result: SentenceResult; materialId: string; materialVersion: string; itemIds: string[] };
-type StarterWord = { reading: string; meaning: string; audio?: string };
 type WordPlan = StarterWord & { id: string; prompt: string; text: string; contentVersion: string };
-type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
-type StarterPattern = { pattern: string; meaning: string };
-type LessonInfo = { id: string; title: string; number: number };
 type LessonPlan = LessonInfo & {
   content: StarterLesson;
   dialogue: SentenceResult[];
@@ -27,34 +26,6 @@ type LessonPlan = LessonInfo & {
   dictation: SentencePlan;
   substitution: SentencePlan;
 };
-
-export type StarterStudyStep =
-  | { kind: "listen"; audio: string[] }
-  | {
-    kind: "read"; dialogue: DialogueLine[]; words: StarterWord[]; patterns: StarterPattern[];
-    resumeAt: "word" | "dictation" | "substitution";
-  }
-  | { kind: "word"; prompt: string; incorrect: boolean }
-  | ({ kind: "word-result"; text: string; next: "word" | "dictation" } & StarterWord)
-  | { kind: "dictation"; audio: string; incorrect: boolean }
-  | ({ kind: "dictation-result" } & SentenceResult)
-  | { kind: "substitution"; zh: string; incorrect: boolean }
-  | ({ kind: "substitution-result" } & SentenceResult)
-  | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[] };
-
-export type StarterStudyState = {
-  eligible: boolean;
-  total: number;
-  completed: number;
-  lesson: (LessonInfo & { version: number; step: StarterStudyStep }) | null;
-  nextLesson: LessonInfo | null;
-};
-
-type LessonVersion = { lessonId: string; version: number };
-export type StarterStudyAction =
-  | { action: "start" }
-  | ({ action: "advance" | "reread" } & LessonVersion)
-  | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
 
 type StepKind = Exclude<StarterStudyStep["kind"], "word" | "word-result"> | "review-dialogue";
 type WordPhase = "read" | "word" | "word-result";
@@ -383,5 +354,5 @@ export class StarterStudy {
 let starter: StarterStudy | undefined;
 
 export function getStarterStudy() {
-  return starter ??= new StarterStudy(getDatabase(), loadContent());
+  return starter ??= new StarterStudy(getDatabase(), studyContentForScope(loadContent(), resolveContentScope()));
 }

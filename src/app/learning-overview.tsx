@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { LearningActivity, LearningActivityDay } from "../server/learning-activity.ts";
-import type { N5Progress } from "../server/n5-progress.ts";
-import type { LearningPhases } from "./study-types.ts";
+import type { LearningActivity, LearningActivityDay, LearningPhases, N5Progress } from "../domain/study.ts";
 import styles from "./learning-overview.module.css";
 
 type Category = N5Progress["groups"][number];

@@ -19,7 +19,14 @@ test("手机兼容页通过同源地址提供页面、输入脚本和音频", as
   assert.match(await page.text(), /<html lang="zh-CN">/);
   const script = await fetch(`${origin}/japanese-input.js`);
   assert.equal(script.status, 200);
-  assert.match(await script.text(), /bindJapaneseInput/);
+  const inputScript = await script.text();
+  assert.match(inputScript, /bindJapaneseInput/);
+  assert.match(inputScript, /from "\.\.\/domain\/japanese-input\.js"/);
+  const translator = await fetch(new URL("../domain/japanese-input.js", script.url));
+  assert.equal(translator.status, 200);
+  const translatorScript = await translator.text();
+  assert.match(translatorScript, /export function transliterateJapaneseInput/);
+  assert.match(translatorScript, /from "\/vendor\/wanakana\.js"/);
   const dependency = await fetch(`${origin}/vendor/wanakana.js`);
   assert.match(dependency.headers.get("content-type") ?? "", /javascript/);
   await dependency.arrayBuffer();

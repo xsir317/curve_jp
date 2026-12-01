@@ -20,8 +20,8 @@ async function inScope<T>(scope: string | undefined, body: () => T | Promise<T>)
   }
 }
 
-test("开发和显式试用使用当前地址，发布范围及错误配置只公开兼容地址", async () => {
-  for (const [scope, enabled] of [[undefined, true], ["trial", true], ["published", false], ["", false], ["unexpected", false]] as const) {
+test("只有显式试用使用当前地址，缺省和错误配置只公开兼容地址", async () => {
+  for (const [scope, enabled] of [[undefined, false], ["trial", true], ["published", false], ["", false], ["unexpected", false]] as const) {
     await inScope(scope, () => {
       assert.equal(trialContentEnabled(), enabled);
       for (const [current, legacy] of [
@@ -72,7 +72,7 @@ test("五十音图的 71 个单音和 15 组辨音在两种范围都有对应文
 });
 
 test("公开播放地址遵守发布范围，限制的录音用 HEAD 请求也不可读", async () => {
-  for (const scope of ["published", "trial", "invalid"] as const) {
+  for (const scope of [undefined, "published", "trial", "invalid"] as const) {
     await inScope(scope, async () => {
       for (const [category, file, visibleDuringRelease] of [
         ["kana", "u3078.mp3", true],

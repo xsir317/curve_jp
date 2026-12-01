@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { GET, HEAD } from "../src/app/audio/[category]/[file]/route.ts";
 
+process.env.CURVE_CONTENT_SCOPE = "trial";
+
 function context(category: string, file: string) {
   return { params: Promise.resolve({ category, file }) };
 }

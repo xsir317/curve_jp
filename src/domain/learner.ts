@@ -38,7 +38,7 @@ export const MasterySchema = z.strictObject({
   dim: MasteryDimensionSchema,
   stability: z.number().nonnegative(),
   difficulty: z.number().nonnegative(),
-  due: z.iso.date(),
+  due: z.iso.datetime({ offset: true }),
 });
 
 export const ConceptStateSchema = z.strictObject({

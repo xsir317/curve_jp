@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import type { KanaReadingFocus, Question, SokuonFocus, StudyFeedback, StudyResult, StudyState } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
-import { requestApi } from "./study-types.ts";
-import type { KanaReadingFocus, Question, SokuonFocus, StudyFeedback, StudyResult, StudyState } from "./study-types.ts";
+import { requestApi } from "./study-api.ts";
 
 const QUESTION_LABELS: Record<Question["kind"], string> = {
   learn: "新学",

@@ -1,7 +1,7 @@
 import { toHiragana } from "wanakana";
 import { MASTERY_DIMENSIONS_BY_TYPE, type KnowledgePoint } from "../domain/content.ts";
+import { transliterateJapaneseInput } from "../domain/japanese-input.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
-import { transliterateJapaneseInput } from "../web/japanese-input.ts";
 import { isMastered, replayMastery, type MasteryCard } from "./mastery.ts";
 import { planStudyDay, type StudyDailyPlan } from "./study-planner.ts";
 

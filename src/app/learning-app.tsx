@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import type { Account, LearningOverviewResult, Profile, StudyResult, StudyState, TodayActivityResult } from "../domain/study.ts";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { StarterView } from "./starter-view.tsx";
+import { requestApi } from "./study-api.ts";
 import { StudyView } from "./study-view.tsx";
-import { requestApi } from "./study-types.ts";
-import type { Account, LearningOverviewResult, Profile, StudyResult, StudyState, TodayActivityResult } from "./study-types.ts";
 
 const GOALS = [
   ["jlpt", "考级"],

@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { StudyFeedback } from "../app/study-types.ts";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
-import { trialContentEnabled } from "../content/release-scope.ts";
+import { resolveContentScope, studyContentForScope, type ContentScope } from "../content/release-scope.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
+import type { StudyFeedback } from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
+import { KanaAudio } from "./kana-audio.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
 import { isKanaMastered, replayKanaEvents } from "./kana-study.ts";
 import {
@@ -32,11 +33,15 @@ export class LearningCycle {
   readonly #clock: () => Date;
   readonly #kanaLesson: KanaLesson;
 
-  constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
+  constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date(),
+    scope: ContentScope = resolveContentScope()) {
     this.#database = database;
-    this.#catalog = catalog;
+    this.#catalog = studyContentForScope(catalog, scope);
     this.#clock = clock;
-    this.#kanaLesson = new KanaLesson(catalog);
+    const conceptMarks = new Set(catalog.kanaConcepts.map(({ body }) => body.prompt));
+    const audio = new KanaAudio(catalog);
+    const trial = scope === "trial";
+    this.#kanaLesson = new KanaLesson(this.#catalog, conceptMarks, (step) => audio.file(step, trial));
   }
 
   #runTransaction<T>(operation: () => T): T {
@@ -137,7 +142,7 @@ export class LearningCycle {
         ...readKanaExitSummary(this.#database, user, latestExit.id),
         passed: readLearnerMilestoneTargets(this.#database, user, "exit_passed").has(latestExit.id),
       } : null,
-      starterEnabled: trialContentEnabled(),
+      starterEnabled: this.#catalog.starterLessons.length > 0,
       due: mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
       newItems: dailyCompleted ? 0 : session?.day === day && session.mode === "daily"
         ? session.steps.filter(({ kind }) => kind === "learn").length

@@ -1,4 +1,4 @@
-import { toKana } from "wanakana";
+import { transliterateJapaneseInput } from "../domain/japanese-input.ts";
 
 type EnterEvent = Pick<KeyboardEvent, "key" | "isComposing" | "keyCode">;
 
@@ -11,12 +11,6 @@ type JapaneseInputOptions = {
 
 export function isImeEnter(event: EnterEvent, composing: boolean): boolean {
   return event.key === "Enter" && (composing || event.isComposing || event.keyCode === 229);
-}
-
-export function transliterateJapaneseInput(value: string, preview = false): string {
-  return value.replace(/[a-z][a-z'-]*/gi, (romaji: string, offset: number) => {
-    return toKana(romaji.toLowerCase(), { IMEMode: preview && offset + romaji.length === value.length });
-  });
 }
 
 export function bindJapaneseInput({ form, input, preview, onSubmit }: JapaneseInputOptions): () => void {

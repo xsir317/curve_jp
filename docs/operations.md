@@ -137,6 +137,8 @@ Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) �
 | 共享入口切换快照 | `/opt/curve/rollbacks/20261130T215909-db5f973` |
 | 自动备份 | `curve-backup.timer` 每天北京时间 04:10，宿主机私有备份在 `/opt/curve/backups/` |
 
+Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注册按来源限流。新版本在缺失或无效时返回 503，并在应用日志记录 `curve.auth.client_source_unavailable` 警告类别。健康检查、会话读取和注销无需这个请求头。 [Caddy 站点配置](../deploy/curve.caddy)
+
 新增 Curve 站点前验证了完整 Caddy 配置。重载前等待既有 HTTPS 和上游连接释放。切换前后 PB Pacer、Suica 首页均为 `200`，其余探测响应、Caddy 主进程、既有站点配置和既有容器标识与基线一致。
 
 公网验收通过 HTTP 到 HTTPS 的 `308` 跳转、TLS 证书校验和静态资源加载。专用验收账号覆盖单次邀请码、HTTPS 会话 Cookie、学习引导、认读判分、MP3 分段播放、恢复听辨断点和注销。PB Pacer 与 Suica 首页也通过了公网复查。

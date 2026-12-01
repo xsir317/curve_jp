@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
+import type { StarterStudyState } from "../src/domain/study.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone, readLearnerEvents, type LearnerAttemptEvent, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { readTodayLearningActivity } from "../src/server/learning-activity.ts";
-import { StarterStudy, StarterStudyError, type StarterStudyState } from "../src/server/starter-study.ts";
+import { StarterStudy, StarterStudyError } from "../src/server/starter-study.ts";
 
 const catalog = loadContent();
 const user = "starter-user";

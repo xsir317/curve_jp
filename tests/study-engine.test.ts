@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MasteryDimension } from "../src/domain/content.ts";
-import type { LearnerEvent } from "../src/domain/learner.ts";
+import { MasterySchema, type LearnerEvent } from "../src/domain/learner.ts";
 import { isMastered, replayMastery } from "../src/server/mastery.ts";
 import { planStudyDay, type StudyTarget } from "../src/server/study-planner.ts";
 
@@ -48,6 +48,7 @@ test("到期可以仍掌握，持续遗忘或新的答错及求助会影响当�
   const afterDue = new Date("2026-12-31T09:30:00Z");
   const [card] = replayMastery([event], "u1", afterDue);
   assert.ok(Date.parse(card.due) <= afterDue.getTime());
+  assert.equal(MasterySchema.shape.due.parse(card.due), card.due);
   assert.ok(card.retrievability < 0.9);
   assert.equal(isMastered(card), true);
   assert.equal(isMastered({ ...card, retrievability: 0.8 }), true);

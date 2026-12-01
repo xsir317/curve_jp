@@ -1,18 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { LearningActivity, LearningActivityDay } from "../domain/study.ts";
 import { readLearnerEvents } from "./learner-events.ts";
-
-export type LearningActivityDay = {
-  date: string;
-  newItems: number;
-  answers: number;
-  reviews: number;
-  intensity: 0 | 1 | 2 | 3 | 4;
-};
-
-export type LearningActivity = {
-  today: LearningActivityDay;
-  days: LearningActivityDay[];
-};
 
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",

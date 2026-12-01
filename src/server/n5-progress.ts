@@ -1,25 +1,8 @@
 import type { ContentCatalog } from "../content/load.ts";
 import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/content.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
+import type { N5Progress, N5ProgressGroup, ProgressCounts, ProgressItem } from "../domain/study.ts";
 import { isKanaMastered, replayKanaEvents } from "./kana-study.ts";
-
-export type ProgressItemState = "mastered" | "learning" | "unlearned" | "unavailable";
-
-type ProgressItem = { id: string; label: string; detail?: string; state: ProgressItemState };
-type ProgressCounts = Record<ProgressItemState, number> & { total: number };
-
-type N5ProgressGroup = ProgressCounts & {
-  id: "hiragana" | "katakana" | "words" | "grammar";
-  label: string;
-  dimensions: { label: MasteryDimension; mastered: number; total: number }[];
-  items: ProgressItem[];
-};
-
-export type N5Progress = ProgressCounts & {
-  percent: number;
-  nextDue: string | null;
-  groups: N5ProgressGroup[];
-};
 
 function countProgress(items: readonly ProgressItem[]): ProgressCounts {
   const counts = { total: items.length, mastered: 0, learning: 0, unlearned: 0, unavailable: 0 };

@@ -8,6 +8,7 @@ import { appendLearnerMilestone } from "../src/server/learner-events.ts";
 
 test("起步期报错限定为本人当前步骤，保存服务端内容标识并去重", async () => {
   process.env.CURVE_DB_PATH = ":memory:";
+  process.env.CURVE_CONTENT_SCOPE = "trial";
   const database = getDatabase();
   const accounts = new Accounts(database);
   const session = accounts.register({

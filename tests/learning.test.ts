@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toRomaji } from "wanakana";
 import { loadContent } from "../src/content/load.ts";
+import { legacyKanaAudioPath } from "../src/content/release-scope.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { LearningCycle } from "../src/server/learning.ts";
@@ -63,7 +64,7 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
     const hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
       .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
     const known = new Map(hiragana.map(({ form, reading }) => [form, reading]));
-    const kanaByAudio = new Map(hiragana.flatMap(({ form, audio }) => audio ? [[audio, form] as const] : []));
+    const kanaByAudio = new Map(hiragana.flatMap(({ form, audio }) => audio ? [[legacyKanaAudioPath(audio), form] as const] : []));
     let current: Question | null = initial.lesson?.question ?? null;
     let firstAnswer: string | undefined;
     let firstCorrect: string | undefined;
@@ -78,7 +79,7 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
         assert.equal(learner.audioFile("other-user", step.id), null);
         const asset = learner.audioFile(user, step.id);
         assert.ok(asset);
-        const answer = kanaByAudio.get(asset);
+        const answer = kanaByAudio.get(legacyKanaAudioPath(asset));
         assert.ok(answer);
         value = answer;
       } else if (step.kind === "word") {
@@ -165,7 +166,7 @@ test("首次练习促音时先单独讲解，再用同一组词听辨，答对�
     kanaDiscrimination: catalog.kanaDiscrimination.filter(({ id }) => id === "kd.gemination.01"),
   };
   const user = "sokuon-learner";
-  let learner = new LearningCycle(database, subset, () => now);
+  let learner = new LearningCycle(database, subset, () => now, "trial");
   assert.equal(learner.view(user, 1).newItems, 1);
   assert.equal(learner.view(user, 3).newItems, 3);
   let state = learner.start(user, 3);
@@ -188,7 +189,7 @@ test("首次练习促音时先单独讲解，再用同一组词听辨，答对�
     { kana: "さか", text: "坂", meaning: "坡道", audio: "/audio/kana/cosyvoice-kd.gemination.01.1.mp3" },
     { kana: "さっか", text: "作家", meaning: "作家", audio: "/audio/kana/cosyvoice-kd.gemination.01.2.mp3" },
   ]);
-  learner = new LearningCycle(database, subset, () => now);
+  learner = new LearningCycle(database, subset, () => now, "trial");
   assert.deepEqual(learner.start(user, 3).lesson?.question, lesson);
   const question = learner.answer(user, 3, lesson.id, "", 500).state.lesson?.question;
   assert.equal(question?.kind, "contrast");
@@ -233,7 +234,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
         materials: catalog.materials.map((material) => material.id === exampleId ? { ...material, audio } : material),
       };
       const user = `particle-${kana}`;
-      const learner = new LearningCycle(database, singleKanaCatalog, clock);
+      const learner = new LearningCycle(database, singleKanaCatalog, clock, "trial");
       const learn = learner.start(user, 1).lesson?.question;
       assert.equal(learn?.kind, "learn");
       assert.equal(learn.readingFocus?.isolatedReading, isolated);
@@ -253,7 +254,7 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
       delete savedSteps[0].trialAsset;
       delete savedSteps[0].audioRef;
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(savedSteps), user);
-      const resumed = new LearningCycle(database, singleKanaCatalog, clock);
+      const resumed = new LearningCycle(database, singleKanaCatalog, clock, "trial");
       assert.deepEqual(resumed.view(user, 1).lesson?.question, learn);
       const trialAsset = kana === "へ" ? "audio/kana/cosyvoice-u3078-r3.mp3" : "audio/kana/cosyvoice-u306f.mp3";
       assert.equal(resumed.audioFile(user, learn.id), trialAsset);
@@ -288,16 +289,17 @@ test("は和へ的学习卡区分单字读音和助词读音，例句音频只�
   }
 });
 
-test("平假名课只保存音频引用，发布范围可以切回已发布内容", () => {
+test("平假名课只保存音频引用，应用启动时独立选择试用或已发布内容", () => {
   const database = openDatabase(":memory:");
   const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
     process.env.CURVE_CONTENT_SCOPE = "trial";
     const catalog = loadContent();
-    const learner = new LearningCycle(database, {
+    const subset = {
       ...catalog,
       knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id === "k.は"),
-    });
+    };
+    const learner = new LearningCycle(database, subset);
     const user = "release-audio-compatibility";
     const initial = learner.start(user, 1);
     assert.ok(initial.lesson?.question);
@@ -313,17 +315,19 @@ test("平假名课只保存音频引用，发布范围可以切回已发布内�
     assert.equal(initial.starterEnabled, true);
 
     process.env.CURVE_CONTENT_SCOPE = "published";
-    const released = learner.view(user, 1);
+    const publishedLearner = new LearningCycle(database, subset);
+    const released = publishedLearner.view(user, 1);
     assert.equal(released.starterEnabled, false);
     assert.equal(released.lesson?.question?.readingFocus, undefined);
-    assert.equal(learner.audioFile(user, question.id), "audio/kana/u306f.mp3");
-    assert.equal(learner.audioFile(user, question.id, "particle"), null);
+    assert.equal(publishedLearner.audioFile(user, question.id), "audio/kana/u306f.mp3");
+    assert.equal(publishedLearner.audioFile(user, question.id, "particle"), null);
+    assert.equal(learner.audioFile(user, question.id), "audio/kana/cosyvoice-u306f.mp3");
 
     const steps = JSON.parse(persisted.steps_json);
     delete steps[0].audioRef;
     steps[0].asset = "audio/kana/unpublished-clip.mp3";
     database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
-    assert.equal(learner.audioFile(user, question.id), null);
+    assert.equal(publishedLearner.audioFile(user, question.id), null);
   } finally {
     if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
     else process.env.CURVE_CONTENT_SCOPE = previousScope;
@@ -333,16 +337,16 @@ test("平假名课只保存音频引用，发布范围可以切回已发布内�
 
 test("修订单音在新引用和仅含旧路径的课次中都播放新版", () => {
   const database = openDatabase(":memory:");
-  const previousScope = process.env.CURVE_CONTENT_SCOPE;
   try {
     const catalog = loadContent();
     for (const [form, codepoint, version] of [["え", "3048", 2], ["お", "304a", 2], ["へ", "3078", 3]]) {
       const user = `legacy-${form}`;
-      const learner = new LearningCycle(database, {
+      const subset = {
         ...catalog, knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id === `k.${form}`),
-      });
+      };
+      const learner = new LearningCycle(database, subset, undefined, "trial");
+      const publishedLearner = new LearningCycle(database, subset, undefined, "published");
       const legacy = `audio/kana/u${codepoint}.mp3`;
-      process.env.CURVE_CONTENT_SCOPE = "trial";
       const initial = learner.start(user, 1);
       assert.ok(initial.lesson?.question);
       const questionId = initial.lesson.question.id;
@@ -359,26 +363,39 @@ test("修订单音在新引用和仅含旧路径的课次中都播放新版", ()
       steps[0].asset = legacy;
       database.prepare("UPDATE learning_sessions SET steps_json = ? WHERE user_id = ?").run(JSON.stringify(steps), user);
       assert.equal(learner.audioFile(user, questionId), revised);
-      process.env.CURVE_CONTENT_SCOPE = "published";
-      assert.equal(learner.audioFile(user, questionId), legacy);
+      assert.equal(publishedLearner.audioFile(user, questionId), legacy);
     }
   } finally {
-    if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
-    else process.env.CURVE_CONTENT_SCOPE = previousScope;
     database.close();
   }
+});
+
+test("已发布范围保留普通促音辨音，扩展讲解由试用范围单独提供", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const catalog = loadContent();
+  const user = "published-gemination";
+  const learner = new LearningCycle(database, {
+    ...catalog,
+    knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id === "k.さ" || id === "k.か"),
+    kanaDiscrimination: catalog.kanaDiscrimination.filter(({ id }) => id === "kd.gemination.01"),
+  }, undefined, "published");
+
+  assert.equal(learner.start(user, 3).starterEnabled, false);
+  const row = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user);
+  assert.ok(typeof row?.steps_json === "string");
+  const steps = JSON.parse(row.steps_json);
+  assert.equal(steps.some((step: { sokuonPair?: string }) => step.sokuonPair), false);
+  assert.deepEqual(steps.find((step: { kind: string }) => step.kind === "contrast")?.options, ["さか", "さっか"]);
 });
 
 test("首发课次在试用续学中统一播放当前的单音和辨音录音", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  const previousScope = process.env.CURVE_CONTENT_SCOPE;
-  context.after(() => {
-    if (previousScope === undefined) delete process.env.CURVE_CONTENT_SCOPE;
-    else process.env.CURVE_CONTENT_SCOPE = previousScope;
-  });
   const catalog = loadContent();
-  const learner = new LearningCycle(database, catalog, () => new Date("2026-12-01T01:00:00Z"));
+  const clock = () => new Date("2026-12-01T01:00:00Z");
+  const learner = new LearningCycle(database, catalog, clock, "trial");
+  const publishedLearner = new LearningCycle(database, catalog, clock, "published");
   const user = "legacy-audio-learner";
   const cases = [
     { id: "old-learn", kind: "learn", kana: "あ", item: "k.あ", file: "u3042.mp3", current: "cosyvoice-u3042.mp3", answer: "" },
@@ -399,9 +416,7 @@ test("首发课次在试用续学中统一播放当前的单音和辨音录音",
   `).run("old-day", user, "2026-11-30", JSON.stringify(steps), steps.length);
   assert.equal(learner.audioFile(user, cases[1].id), null);
   for (const { id, kind, file, current, answer } of cases) {
-    process.env.CURVE_CONTENT_SCOPE = "published";
-    assert.equal(learner.audioFile(user, id), `audio/kana/${file}`, id);
-    process.env.CURVE_CONTENT_SCOPE = "trial";
+    assert.equal(publishedLearner.audioFile(user, id), `audio/kana/${file}`, id);
     assert.equal(learner.view(user, 1).lesson?.question?.id, id);
     assert.equal(learner.audioFile("other-user", id), null);
     assert.equal(learner.audioFile(user, id), `audio/kana/${current}`, id);

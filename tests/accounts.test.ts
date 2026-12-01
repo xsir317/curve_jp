@@ -83,6 +83,41 @@ test("会话独立且可注销，到期的令牌不能使用", (t) => {
   assert.equal(accounts.getSession(second.token), null);
 });
 
+test("登录成功只清理本人过期会话，失败时保留所有会话", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  let now = new Date("2026-11-30T00:00:00.000Z");
+  const accounts = new Accounts(database, () => now);
+  const expired = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
+  const other = accounts.register({ ...credentials, username: "Other", inviteCode: accounts.createInvite() });
+  now = new Date("2026-12-01T00:00:00.000Z");
+  const active = accounts.login(credentials);
+  now = expired.expiresAt;
+
+  const sessions = database.prepare("SELECT user_id, expires_at FROM account_sessions ORDER BY expires_at, user_id");
+  const before = sessions.all();
+  assert.throws(() => accounts.login({ ...credentials, password: "incorrect password" }), isError("invalid_credentials"));
+  assert.deepEqual(sessions.all(), before);
+  database.exec(`
+    CREATE TRIGGER ignore_login_session_insert BEFORE INSERT ON account_sessions
+    BEGIN
+      SELECT RAISE(IGNORE);
+    END;
+  `);
+  assert.throws(() => accounts.login(credentials));
+  assert.deepEqual(sessions.all(), before);
+  database.exec("DROP TRIGGER ignore_login_session_insert");
+
+  const latest = accounts.login(credentials);
+  assert.deepEqual(sessions.all().map((row) => ({ ...row })), [
+    { user_id: other.userId, expires_at: other.expiresAt.getTime() },
+    { user_id: active.userId, expires_at: active.expiresAt.getTime() },
+    { user_id: latest.userId, expires_at: latest.expiresAt.getTime() },
+  ]);
+  assert.equal(accounts.getSession(active.token)?.userId, active.userId);
+  assert.equal(accounts.getSession(latest.token)?.userId, latest.userId);
+});
+
 test("学习活动默认关闭，旧客户端保存资料不清除已开启的偏好", async (t) => {
   process.env.CURVE_DB_PATH = ":memory:";
   const database = getDatabase();

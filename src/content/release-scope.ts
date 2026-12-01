@@ -1,3 +1,5 @@
+import type { ContentCatalog } from "./load.ts";
+
 // The first release exposed these filenames. They now serve the approved audio
 // and remain the public allowlist when the trial catalog is disabled.
 const legacySingleAudioFiles = new Set(Array.from(
@@ -5,9 +7,19 @@ const legacySingleAudioFiles = new Set(Array.from(
   (kana) => `u${kana.codePointAt(0)!.toString(16)}.mp3`,
 ));
 
+export type ContentScope = "published" | "trial";
+
+export function resolveContentScope(value = process.env.CURVE_CONTENT_SCOPE): ContentScope {
+  return value === "trial" ? "trial" : "published";
+}
+
 export function trialContentEnabled(): boolean {
-  const scope = process.env.CURVE_CONTENT_SCOPE;
-  return scope === undefined || scope === "trial";
+  return resolveContentScope() === "trial";
+}
+
+export function studyContentForScope(catalog: ContentCatalog, scope: ContentScope): ContentCatalog {
+  if (scope === "trial") return catalog;
+  return { ...catalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [] };
 }
 
 export function isLegacyKanaAudioFilename(file: string): boolean {
@@ -22,6 +34,6 @@ export function legacyKanaAudioPath(path: string): string {
   return unversionedKanaAudioPath(path).replace(/^(\/?audio\/kana\/)cosyvoice-/u, "$1");
 }
 
-export function releasedKanaAudioPath(path: string): string {
-  return trialContentEnabled() ? path : legacyKanaAudioPath(path);
+export function releasedKanaAudioPath(path: string, scope = resolveContentScope()): string {
+  return scope === "trial" ? path : legacyKanaAudioPath(path);
 }

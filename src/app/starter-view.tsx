@@ -3,9 +3,9 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StarterStudyAction, StarterStudyState } from "../server/starter-study.ts";
+import type { StarterStudyAction, StarterStudyState } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
-import { requestApi } from "./study-types.ts";
+import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
 type Lesson = NonNullable<StarterStudyState["lesson"]>;

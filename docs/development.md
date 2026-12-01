@@ -44,6 +44,10 @@ docker compose exec web npm run invite:create
 
 SQLite 保存在 `curve_data` 卷，`CURVE_DB_PATH` 在应用容器内默认为 `/app-data/curve.sqlite`。账号、引导资料、作答事件和学习断点随卷保留。页面编译使用独立的 `next_build` 卷。项目使用 Node.js 24 的原生 SQLite 驱动。数据库打开时自动执行[编号迁移](../src/server/db-migrations)。部署到 HTTPS 时设置 `CURVE_SECURE_COOKIES=1`。
 
+本地 Compose 的 `web` 和 `tools` 显式启用 `CURVE_CONTENT_SCOPE=trial`。直接启动时，缺省及无效配置均使用 `published`。直接启动的应用可通过 `CURVE_CONTENT_SCOPE=trial` 开启起步课和假名扩展内容。
+
+学习接口的数据类型和日文转写位于 `src/domain/`，供服务端判分及各网页共用。浏览器侧输入绑定位于 `src/web/`。
+
 ```powershell
 docker compose logs --tail 60 web
 docker compose stop web
