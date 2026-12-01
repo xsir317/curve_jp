@@ -1,0 +1,2345 @@
+[
+  {
+    "id": "starter.04",
+    "title": "确认姓名与身份",
+    "targets": [
+      {
+        "form": "はじめまして",
+        "reading": "はじめまして"
+      },
+      {
+        "form": "私",
+        "reading": "わたし"
+      },
+      {
+        "form": "学生",
+        "reading": "がくせい"
+      },
+      {
+        "form": "先生",
+        "reading": "せんせい"
+      },
+      {
+        "form": "名前",
+        "reading": "なまえ"
+      },
+      {
+        "form": "何",
+        "reading": "なん"
+      },
+      {
+        "form": "どうぞよろしく",
+        "reading": "どうぞよろしく"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "desu",
+      "ka-question"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.04.a",
+        "speaker": "A",
+        "text": "はじめまして。私は学生です。",
+        "reading": "はじめまして。わたしはがくせいです。",
+        "zh": "初次见面，我是学生。"
+      },
+      {
+        "id": "s.n5.m2.04.b",
+        "speaker": "B",
+        "text": "私は先生です。お名前は何ですか。",
+        "reading": "わたしはせんせいです。おなまえはなんですか。",
+        "zh": "我是老师。您叫什么名字？"
+      },
+      {
+        "id": "s.n5.m2.04.c",
+        "speaker": "A",
+        "text": "名前はたなかです。どうぞよろしく。",
+        "reading": "なまえはたなかです。どうぞよろしく。",
+        "zh": "我叫田中，请多关照。"
+      }
+    ],
+    "dictation": "s.n5.m2.04.b",
+    "practice": {
+      "id": "s.n5.m2.04.practice",
+      "prompt": "保持原句的礼貌结尾，把「我是学生」换成「我是老师」。",
+      "text": "私は先生です。",
+      "reading": "わたしはせんせいです。",
+      "zh": "我是老师。",
+      "accepted": [
+        "私は先生です。",
+        "わたしはせんせいです。"
+      ]
+    },
+    "track": "starter",
+    "notes": [
+      "「何ですか」的「何」读「なん」。同一个词在「何を」中读「なに」，第 13 课回看。"
+    ]
+  },
+  {
+    "id": "starter.05",
+    "title": "现在在哪里",
+    "targets": [
+      {
+        "form": "今",
+        "reading": "いま"
+      },
+      {
+        "form": "どこ",
+        "reading": "どこ"
+      },
+      {
+        "form": "外",
+        "reading": "そと"
+      },
+      {
+        "form": "いる",
+        "reading": "いる"
+      },
+      {
+        "form": "家",
+        "reading": "いえ"
+      },
+      {
+        "form": "帰る",
+        "reading": "かえる"
+      }
+    ],
+    "grammar": [
+      "ni-location",
+      "ni-destination",
+      "ga-aru-ga-iru",
+      "koko-soko-asoko-doko"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.05.a",
+        "speaker": "A",
+        "text": "今、どこにいますか。",
+        "reading": "いま、どこにいますか。",
+        "zh": "你现在在哪里？"
+      },
+      {
+        "id": "s.n5.m2.05.b",
+        "speaker": "B",
+        "text": "今は外にいます。",
+        "reading": "いまはそとにいます。",
+        "zh": "现在在外面。"
+      },
+      {
+        "id": "s.n5.m2.05.c",
+        "speaker": "A",
+        "text": "私は家に帰ります。",
+        "reading": "わたしはいえにかえります。",
+        "zh": "我现在要回家了。"
+      }
+    ],
+    "dictation": "s.n5.m2.05.b",
+    "practice": {
+      "id": "s.n5.m2.05.practice",
+      "prompt": "保持礼貌体，把「我现在在外面」换成「我现在在家」。",
+      "text": "今は家にいます。",
+      "reading": "いまはいえにいます。",
+      "zh": "我现在在家。",
+      "accepted": [
+        "今は家にいます。",
+        "いまはいえにいます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.06",
+    "title": "和朋友约见",
+    "targets": [
+      {
+        "form": "友達",
+        "reading": "ともだち"
+      },
+      {
+        "form": "今日",
+        "reading": "きょう"
+      },
+      {
+        "form": "来る",
+        "reading": "くる"
+      },
+      {
+        "form": "いいえ",
+        "reading": "いいえ"
+      },
+      {
+        "form": "明日",
+        "reading": "あした"
+      },
+      {
+        "form": "会う",
+        "reading": "あう"
+      },
+      {
+        "form": "では",
+        "reading": "では"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "masu",
+      "ka-question"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.06.a",
+        "speaker": "A",
+        "text": "友達は今日来ますか。",
+        "reading": "ともだちはきょうきますか。",
+        "zh": "朋友今天来吗？"
+      },
+      {
+        "id": "s.n5.m2.06.b",
+        "speaker": "B",
+        "text": "いいえ、明日来ます。",
+        "reading": "いいえ、あしたきます。",
+        "zh": "不，明天来。"
+      },
+      {
+        "id": "s.n5.m2.06.c",
+        "speaker": "A",
+        "text": "では、明日会います。",
+        "reading": "では、あしたあいます。",
+        "zh": "那我明天见他。"
+      }
+    ],
+    "dictation": "s.n5.m2.06.b",
+    "practice": {
+      "id": "s.n5.m2.06.practice",
+      "prompt": "把「明天来」里的日期换成「今天」。",
+      "text": "今日来ます。",
+      "reading": "きょうきます。",
+      "zh": "今天来。",
+      "accepted": [
+        "今日来ます。",
+        "きょうきます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.07",
+    "title": "学校里每天做什么",
+    "targets": [
+      {
+        "form": "昨日",
+        "reading": "きのう"
+      },
+      {
+        "form": "学校",
+        "reading": "がっこう"
+      },
+      {
+        "form": "行く",
+        "reading": "いく"
+      },
+      {
+        "form": "はい",
+        "reading": "はい"
+      },
+      {
+        "form": "勉強",
+        "reading": "べんきょう"
+      },
+      {
+        "form": "毎日",
+        "reading": "まいにち"
+      }
+    ],
+    "grammar": [
+      "ni-destination",
+      "de-place",
+      "mashita",
+      "masu"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.07.a",
+        "speaker": "A",
+        "text": "昨日、学校に行きましたか。",
+        "reading": "きのう、がっこうにいきましたか。",
+        "zh": "昨天去学校了吗？"
+      },
+      {
+        "id": "s.n5.m2.07.b",
+        "speaker": "B",
+        "text": "はい。学校で勉強しました。",
+        "reading": "はい。がっこうでべんきょうしました。",
+        "zh": "去了，我在学校学习了。"
+      },
+      {
+        "id": "s.n5.m2.07.c",
+        "speaker": "A",
+        "text": "私は毎日、学校に行きます。",
+        "reading": "わたしはまいにち、がっこうにいきます。",
+        "zh": "我每天去学校。"
+      }
+    ],
+    "dictation": "s.n5.m2.07.b",
+    "practice": {
+      "id": "s.n5.m2.07.practice",
+      "prompt": "保留对话中的目的地助词「に」，用「行く」的礼貌过去形说「昨天去学校了」。",
+      "text": "昨日、学校に行きました。",
+      "reading": "きのう、がっこうにいきました。",
+      "zh": "昨天去学校了。",
+      "accepted": [
+        "昨日、学校に行きました。",
+        "きのう、がっこうにいきました。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.08",
+    "title": "坐车和下车",
+    "targets": [
+      {
+        "form": "ここ",
+        "reading": "ここ"
+      },
+      {
+        "form": "電車",
+        "reading": "でんしゃ"
+      },
+      {
+        "form": "乗る",
+        "reading": "のる"
+      },
+      {
+        "form": "次",
+        "reading": "つぎ"
+      },
+      {
+        "form": "駅",
+        "reading": "えき"
+      },
+      {
+        "form": "降りる",
+        "reading": "おりる"
+      }
+    ],
+    "grammar": [
+      "ni-destination",
+      "de-place",
+      "no"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.08.a",
+        "speaker": "A",
+        "text": "ここで電車に乗りますか。",
+        "reading": "ここででんしゃにのりますか。",
+        "zh": "在这里坐电车吗？"
+      },
+      {
+        "id": "s.n5.m2.08.b",
+        "speaker": "B",
+        "text": "はい。次の駅で降ります。",
+        "reading": "はい。つぎのえきでおります。",
+        "zh": "对，在下一站下车。"
+      }
+    ],
+    "dictation": "s.n5.m2.08.b",
+    "practice": {
+      "id": "s.n5.m2.08.practice",
+      "prompt": "把「下一站下车」改成「在这里下车」。",
+      "text": "ここで降ります。",
+      "reading": "ここでおります。",
+      "zh": "在这里下车。",
+      "accepted": [
+        "ここで降ります。",
+        "ここでおります。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.09",
+    "title": "往哪边拐",
+    "targets": [
+      {
+        "form": "この",
+        "reading": "この"
+      },
+      {
+        "form": "道",
+        "reading": "みち"
+      },
+      {
+        "form": "まっすぐ",
+        "reading": "まっすぐ"
+      },
+      {
+        "form": "そこ",
+        "reading": "そこ"
+      },
+      {
+        "form": "右",
+        "reading": "みぎ"
+      },
+      {
+        "form": "曲がる",
+        "reading": "まがる"
+      },
+      {
+        "form": "左",
+        "reading": "ひだり"
+      }
+    ],
+    "grammar": [
+      "kono-sono-ano-dono",
+      "o",
+      "ni-destination",
+      "de-wa-arimasen-ja-nai",
+      "ne"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.09.a",
+        "speaker": "A",
+        "text": "この道をまっすぐ行きますか。",
+        "reading": "このみちをまっすぐいきますか。",
+        "zh": "沿这条路直走吗？"
+      },
+      {
+        "id": "s.n5.m2.09.b",
+        "speaker": "B",
+        "text": "はい。そこを右に曲がります。",
+        "reading": "はい。そこをみぎにまがります。",
+        "zh": "对，在那里右转。"
+      },
+      {
+        "id": "s.n5.m2.09.c",
+        "speaker": "A",
+        "text": "左ではありませんね。",
+        "reading": "ひだりではありませんね。",
+        "zh": "不是左边，对吧？"
+      }
+    ],
+    "dictation": "s.n5.m2.09.b",
+    "practice": {
+      "id": "s.n5.m2.09.practice",
+      "prompt": "按刚听过的句式，把「在那里右转」改成「在那里左转」。",
+      "text": "そこを左に曲がります。",
+      "reading": "そこをひだりにまがります。",
+      "zh": "在那里左转。",
+      "accepted": [
+        "そこを左に曲がります。",
+        "そこをひだりにまがります。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.10",
+    "title": "商店离这里远不远",
+    "targets": [
+      {
+        "form": "店",
+        "reading": "みせ"
+      },
+      {
+        "form": "近い",
+        "reading": "ちかい"
+      },
+      {
+        "form": "遠い",
+        "reading": "とおい"
+      },
+      {
+        "form": "歩く",
+        "reading": "あるく"
+      },
+      {
+        "form": "時間",
+        "reading": "じかん"
+      },
+      {
+        "form": "かかる",
+        "reading": "かかる"
+      }
+    ],
+    "grammar": [
+      "kara-from",
+      "ka-question",
+      "de-means"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.10.a",
+        "speaker": "A",
+        "text": "店はここから近いですか。",
+        "reading": "みせはここからちかいですか。",
+        "zh": "商店离这里近吗？"
+      },
+      {
+        "id": "s.n5.m2.10.b",
+        "speaker": "B",
+        "text": "いいえ、遠いです。歩きますか。",
+        "reading": "いいえ、とおいです。あるきますか。",
+        "zh": "不，挺远的。走过去吗？"
+      },
+      {
+        "id": "s.n5.m2.10.c",
+        "speaker": "A",
+        "text": "時間がかかります。電車で行きます。",
+        "reading": "じかんがかかります。でんしゃでいきます。",
+        "zh": "要花时间。我坐电车去。"
+      }
+    ],
+    "dictation": "s.n5.m2.10.b",
+    "practice": {
+      "id": "s.n5.m2.10.practice",
+      "prompt": "把「近」换成「远」，问「商店离这里远吗？」。",
+      "text": "店はここから遠いですか。",
+      "reading": "みせはここからとおいですか。",
+      "zh": "商店离这里远吗？",
+      "accepted": [
+        "店はここから遠いですか。",
+        "みせはここからとおいですか。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.11",
+    "title": "跟店员买鸡蛋",
+    "targets": [
+      {
+        "form": "卵",
+        "reading": "たまご"
+      },
+      {
+        "form": "買う",
+        "reading": "かう"
+      },
+      {
+        "form": "いくつ",
+        "reading": "いくつ"
+      },
+      {
+        "form": "二つ",
+        "reading": "ふたつ"
+      },
+      {
+        "form": "ください",
+        "reading": "ください"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "o",
+      "o-kudasai",
+      "tai"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.11.a",
+        "speaker": "A",
+        "text": "卵を買いたいです。",
+        "reading": "たまごをかいたいです。",
+        "zh": "我想买鸡蛋。"
+      },
+      {
+        "id": "s.n5.m2.11.b",
+        "speaker": "B",
+        "text": "卵はいくつですか？",
+        "reading": "たまごはいくつですか？",
+        "zh": "鸡蛋要几个？",
+        "ref": "s.n5.qd.003"
+      },
+      {
+        "id": "s.n5.m2.11.c",
+        "speaker": "A",
+        "text": "二つください。",
+        "reading": "ふたつください。",
+        "zh": "请给我两个。",
+        "ref": "s.n5.qd.004"
+      }
+    ],
+    "dictation": "s.n5.m2.11.b",
+    "practice": {
+      "id": "s.n5.m2.11.practice",
+      "prompt": "用本课数量词回答「鸡蛋要几个」。",
+      "text": "二つください。",
+      "reading": "ふたつください。",
+      "zh": "请给我两个。",
+      "accepted": [
+        "二つください。",
+        "ふたつください。",
+        "卵を二つください。",
+        "たまごをふたつください。"
+      ]
+    },
+    "track": "starter",
+    "notes": [
+      "在已经明确要买鸡蛋时，店员用「卵はいくつですか」问鸡蛋的数量。"
+    ]
+  },
+  {
+    "id": "starter.12",
+    "title": "问一支文具多少钱",
+    "targets": [
+      {
+        "form": "鉛筆",
+        "reading": "えんぴつ"
+      },
+      {
+        "form": "一つ",
+        "reading": "ひとつ"
+      },
+      {
+        "form": "いくら",
+        "reading": "いくら"
+      },
+      {
+        "form": "百",
+        "reading": "ひゃく"
+      },
+      {
+        "form": "円",
+        "reading": "えん",
+        "supplement": true
+      },
+      {
+        "form": "紙",
+        "reading": "かみ"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "ka-question",
+      "o-kudasai",
+      "mo"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.12.a",
+        "speaker": "A",
+        "text": "鉛筆は一ついくらですか。",
+        "reading": "えんぴつはひとついくらですか。",
+        "zh": "铅笔一个多少钱？"
+      },
+      {
+        "id": "s.n5.m2.12.b",
+        "speaker": "B",
+        "text": "百円です。",
+        "reading": "ひゃくえんです。",
+        "zh": "一百日元。"
+      },
+      {
+        "id": "s.n5.m2.12.c",
+        "speaker": "A",
+        "text": "紙もください。",
+        "reading": "かみもください。",
+        "zh": "也请给我纸。"
+      }
+    ],
+    "dictation": "s.n5.m2.12.b",
+    "practice": {
+      "id": "s.n5.m2.12.practice",
+      "prompt": "用本课的问价句式问「纸多少钱」。",
+      "text": "紙はいくらですか。",
+      "reading": "かみはいくらですか。",
+      "zh": "纸多少钱？",
+      "accepted": [
+        "紙はいくらですか。",
+        "かみはいくらですか。"
+      ]
+    },
+    "track": "starter",
+    "notes": [
+      "场景中买家已指给店员看自己要的纸。「紙」作为单独名词读「かみ」。"
+    ]
+  },
+  {
+    "id": "starter.13",
+    "title": "计划三餐",
+    "targets": [
+      {
+        "form": "朝ごはん",
+        "reading": "あさごはん"
+      },
+      {
+        "form": "食べる",
+        "reading": "たべる"
+      },
+      {
+        "form": "昼ご飯",
+        "reading": "ひるごはん"
+      },
+      {
+        "form": "晩ご飯",
+        "reading": "ばんごはん"
+      },
+      {
+        "form": "作る",
+        "reading": "つくる"
+      },
+      {
+        "form": "何",
+        "reading": "なに",
+        "contrastOnly": true
+      }
+    ],
+    "grammar": [
+      "ni-time",
+      "wa",
+      "o",
+      "mo"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.13.a",
+        "speaker": "A",
+        "text": "朝ごはんに卵を食べますか。",
+        "reading": "あさごはんにたまごをたべますか。",
+        "zh": "早餐吃鸡蛋吗？"
+      },
+      {
+        "id": "s.n5.m2.13.b",
+        "speaker": "B",
+        "text": "はい。昼ご飯にも卵を食べます。",
+        "reading": "はい。ひるごはんにもたまごをたべます。",
+        "zh": "吃，午饭也吃鸡蛋。"
+      },
+      {
+        "id": "s.n5.m2.13.c",
+        "speaker": "A",
+        "text": "晩ご飯は何を作りますか。",
+        "reading": "ばんごはんはなにをつくりますか。",
+        "zh": "晚饭做什么？"
+      }
+    ],
+    "dictation": "s.n5.m2.13.b",
+    "practice": {
+      "id": "s.n5.m2.13.practice",
+      "prompt": "把「早餐吃鸡蛋吗」的时间换成「午饭」。",
+      "text": "昼ご飯に卵を食べますか。",
+      "reading": "ひるごはんにたまごをたべますか。",
+      "zh": "午饭吃鸡蛋吗？",
+      "accepted": [
+        "昼ご飯に卵を食べますか。",
+        "ひるごはんにたまごをたべますか。"
+      ]
+    },
+    "track": "starter",
+    "notes": [
+      "「何を」的「何」读「なに」。与第 4 课的「何ですか（なんですか）」对照。"
+    ]
+  },
+  {
+    "id": "starter.14",
+    "title": "选晚饭食材",
+    "targets": [
+      {
+        "form": "魚",
+        "reading": "さかな"
+      },
+      {
+        "form": "肉",
+        "reading": "にく"
+      },
+      {
+        "form": "どちら",
+        "reading": "どちら"
+      },
+      {
+        "form": "好き",
+        "reading": "すき"
+      },
+      {
+        "form": "嫌い",
+        "reading": "きらい"
+      },
+      {
+        "form": "野菜",
+        "reading": "やさい"
+      },
+      {
+        "form": "料理",
+        "reading": "りょうり"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "ga-suki-ga-kirai",
+      "to-to-dochira-ga",
+      "to-and",
+      "de-means"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.14.a",
+        "speaker": "A",
+        "text": "魚と肉とどちらが好きですか。",
+        "reading": "さかなとにくとどちらがすきですか。",
+        "zh": "鱼和肉，你更喜欢哪个？"
+      },
+      {
+        "id": "s.n5.m2.14.b",
+        "speaker": "B",
+        "text": "魚が好きです。肉は嫌いです。",
+        "reading": "さかながすきです。にくはきらいです。",
+        "zh": "我喜欢鱼，不喜欢肉。"
+      },
+      {
+        "id": "s.n5.m2.14.c",
+        "speaker": "A",
+        "text": "魚と野菜で料理を作ります。",
+        "reading": "さかなとやさいでりょうりをつくります。",
+        "zh": "那我用鱼和蔬菜做菜。"
+      }
+    ],
+    "dictation": "s.n5.m2.14.b",
+    "practice": {
+      "id": "s.n5.m2.14.practice",
+      "prompt": "根据本课词汇，用「が好きです」说「我喜欢蔬菜」。",
+      "text": "野菜が好きです。",
+      "reading": "やさいがすきです。",
+      "zh": "我喜欢蔬菜。",
+      "accepted": [
+        "野菜が好きです。",
+        "やさいがすきです。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.15",
+    "title": "书包和书放哪儿",
+    "targets": [
+      {
+        "form": "机",
+        "reading": "つくえ"
+      },
+      {
+        "form": "上",
+        "reading": "うえ"
+      },
+      {
+        "form": "かばん",
+        "reading": "かばん"
+      },
+      {
+        "form": "置く",
+        "reading": "おく"
+      },
+      {
+        "form": "下",
+        "reading": "した"
+      },
+      {
+        "form": "中",
+        "reading": "なか"
+      }
+    ],
+    "grammar": [
+      "no",
+      "ni-location",
+      "ni-destination",
+      "wa"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.15.a",
+        "speaker": "A",
+        "text": "机の上にかばんを置きますか。",
+        "reading": "つくえのうえにかばんをおきますか。",
+        "zh": "书包放桌上吗？"
+      },
+      {
+        "id": "s.n5.m2.15.b",
+        "speaker": "B",
+        "text": "いいえ、机の下に置きます。",
+        "reading": "いいえ、つくえのしたにおきます。",
+        "zh": "不，放在桌子下面。"
+      },
+      {
+        "id": "s.n5.m2.15.c",
+        "speaker": "A",
+        "text": "本はかばんの中です。",
+        "reading": "ほんはかばんのなかです。",
+        "zh": "书在包里。"
+      }
+    ],
+    "dictation": "s.n5.m2.15.b",
+    "practice": {
+      "id": "s.n5.m2.15.practice",
+      "prompt": "用刚听过的动词说「把书放在桌上」。",
+      "text": "机の上に本を置きます。",
+      "reading": "つくえのうえにほんをおきます。",
+      "zh": "把书放在桌上。",
+      "accepted": [
+        "机の上に本を置きます。",
+        "つくえのうえにほんをおきます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.16",
+    "title": "先看报还是看杂志",
+    "targets": [
+      {
+        "form": "雑誌",
+        "reading": "ざっし"
+      },
+      {
+        "form": "読む",
+        "reading": "よむ"
+      },
+      {
+        "form": "新聞",
+        "reading": "しんぶん"
+      },
+      {
+        "form": "後",
+        "reading": "あと"
+      },
+      {
+        "form": "先",
+        "reading": "さき"
+      },
+      {
+        "form": "写真",
+        "reading": "しゃしん"
+      },
+      {
+        "form": "見る",
+        "reading": "みる"
+      }
+    ],
+    "grammar": [
+      "kono-sono-ano-dono",
+      "ato-de",
+      "ta",
+      "o"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.16.a",
+        "speaker": "A",
+        "text": "この雑誌を読みますか。",
+        "reading": "このざっしをよみますか。",
+        "zh": "你读这本杂志吗？"
+      },
+      {
+        "id": "s.n5.m2.16.b",
+        "speaker": "B",
+        "text": "新聞を読んだ後で、雑誌を読みます。",
+        "reading": "しんぶんをよんだあとで、ざっしをよみます。",
+        "zh": "读完报纸后再看杂志。"
+      },
+      {
+        "id": "s.n5.m2.16.c",
+        "speaker": "A",
+        "text": "では、先に写真を見ます。",
+        "reading": "では、さきにしゃしんをみます。",
+        "zh": "那我先看照片。"
+      }
+    ],
+    "dictation": "s.n5.m2.16.b",
+    "practice": {
+      "id": "s.n5.m2.16.practice",
+      "prompt": "把「先看照片」换成用原对话里的动词说「先读报纸」。",
+      "text": "先に新聞を読みます。",
+      "reading": "さきにしんぶんをよみます。",
+      "zh": "先读报纸。",
+      "accepted": [
+        "先に新聞を読みます。",
+        "さきにしんぶんをよみます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.17",
+    "title": "课堂上听不懂一个词",
+    "targets": [
+      {
+        "form": "話す",
+        "reading": "はなす"
+      },
+      {
+        "form": "聞く",
+        "reading": "きく",
+        "wordId": "w.聞く.1"
+      },
+      {
+        "form": "分かる",
+        "reading": "わかる"
+      },
+      {
+        "form": "言葉",
+        "reading": "ことば"
+      },
+      {
+        "form": "意味",
+        "reading": "いみ"
+      },
+      {
+        "form": "教える",
+        "reading": "おしえる"
+      }
+    ],
+    "grammar": [
+      "te-iru",
+      "ga-but",
+      "nai",
+      "ga-aru-ga-iru",
+      "ni-time"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.17.a",
+        "speaker": "A",
+        "text": "今、先生が話しています。",
+        "reading": "いま、せんせいがはなしています。",
+        "zh": "老师正在讲话。"
+      },
+      {
+        "id": "s.n5.m2.17.b",
+        "speaker": "B",
+        "text": "聞いていますが、分からない言葉があります。",
+        "reading": "きいていますが、わからないことばがあります。",
+        "zh": "我在听，有些词没听懂。"
+      },
+      {
+        "id": "s.n5.m2.17.c",
+        "speaker": "A",
+        "text": "後で言葉の意味を教えます。",
+        "reading": "あとでことばのいみをおしえます。",
+        "zh": "一会儿告诉你这些词的意思。"
+      }
+    ],
+    "dictation": "s.n5.m2.17.b",
+    "practice": {
+      "id": "s.n5.m2.17.practice",
+      "prompt": "用「ています」回答「老师现在在做什么」。",
+      "text": "先生は今、話しています。",
+      "reading": "せんせいはいま、はなしています。",
+      "zh": "老师现在正在讲话。",
+      "accepted": [
+        "先生は今、話しています。",
+        "せんせいはいま、はなしています。",
+        "今、先生が話しています。",
+        "いま、せんせいがはなしています。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.18",
+    "title": "看天气准备带伞",
+    "targets": [
+      {
+        "form": "天気",
+        "reading": "てんき"
+      },
+      {
+        "form": "どう",
+        "reading": "どう"
+      },
+      {
+        "form": "雨",
+        "reading": "あめ"
+      },
+      {
+        "form": "降る",
+        "reading": "ふる"
+      },
+      {
+        "form": "雪",
+        "reading": "ゆき"
+      },
+      {
+        "form": "傘",
+        "reading": "かさ"
+      },
+      {
+        "form": "持つ",
+        "reading": "もつ"
+      }
+    ],
+    "grammar": [
+      "no",
+      "wa",
+      "ga-subject",
+      "te"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.18.a",
+        "speaker": "A",
+        "text": "今日の天気はどうですか。雨が降りますか。",
+        "reading": "きょうのてんきはどうですか。あめがふりますか。",
+        "zh": "今天天气怎么样？会下雨吗？"
+      },
+      {
+        "id": "s.n5.m2.18.b",
+        "speaker": "B",
+        "text": "いいえ、雪が降ります。",
+        "reading": "いいえ、ゆきがふります。",
+        "zh": "不，会下雪。"
+      },
+      {
+        "id": "s.n5.m2.18.c",
+        "speaker": "A",
+        "text": "では、傘を持って行きます。",
+        "reading": "では、かさをもっていきます。",
+        "zh": "那我带伞去。"
+      }
+    ],
+    "dictation": "s.n5.m2.18.b",
+    "practice": {
+      "id": "s.n5.m2.18.practice",
+      "prompt": "沿用问雨的句式，问「会下雪吗」。",
+      "text": "雪が降りますか。",
+      "reading": "ゆきがふりますか。",
+      "zh": "会下雪吗？",
+      "accepted": [
+        "雪が降りますか。",
+        "ゆきがふりますか。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.19",
+    "title": "四季的冷暖",
+    "targets": [
+      {
+        "form": "夏",
+        "reading": "なつ"
+      },
+      {
+        "form": "暑い",
+        "reading": "あつい"
+      },
+      {
+        "form": "冬",
+        "reading": "ふゆ"
+      },
+      {
+        "form": "寒い",
+        "reading": "さむい"
+      },
+      {
+        "form": "春",
+        "reading": "はる"
+      },
+      {
+        "form": "暖かい",
+        "reading": "あたたかい"
+      },
+      {
+        "form": "秋",
+        "reading": "あき"
+      },
+      {
+        "form": "涼しい",
+        "reading": "すずしい"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "desu",
+      "ka-question"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.19.a",
+        "speaker": "A",
+        "text": "夏は暑いです。冬は寒いですか。",
+        "reading": "なつはあついです。ふゆはさむいですか。",
+        "zh": "夏天很热。冬天冷吗？"
+      },
+      {
+        "id": "s.n5.m2.19.b",
+        "speaker": "B",
+        "text": "はい。春は暖かいです。",
+        "reading": "はい。はるはあたたかいです。",
+        "zh": "对。春天暖和。"
+      },
+      {
+        "id": "s.n5.m2.19.c",
+        "speaker": "A",
+        "text": "秋は涼しいです。",
+        "reading": "あきはすずしいです。",
+        "zh": "秋天凉快。"
+      }
+    ],
+    "dictation": "s.n5.m2.19.b",
+    "practice": {
+      "id": "s.n5.m2.19.practice",
+      "prompt": "用同样的礼貌句式说「冬天冷」。",
+      "text": "冬は寒いです。",
+      "reading": "ふゆはさむいです。",
+      "zh": "冬天冷。",
+      "accepted": [
+        "冬は寒いです。",
+        "ふゆはさむいです。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.20",
+    "title": "向对方问家里的人",
+    "targets": [
+      {
+        "form": "お父さん",
+        "reading": "おとうさん"
+      },
+      {
+        "form": "お母さん",
+        "reading": "おかあさん"
+      },
+      {
+        "form": "父",
+        "reading": "ちち",
+        "supplement": true
+      },
+      {
+        "form": "母",
+        "reading": "はは",
+        "supplement": true
+      },
+      {
+        "form": "姉",
+        "reading": "あね"
+      },
+      {
+        "form": "家族",
+        "reading": "かぞく"
+      },
+      {
+        "form": "みんな",
+        "reading": "みんな"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "to-and",
+      "ga-aru-ga-iru",
+      "mo"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.20.a",
+        "speaker": "A",
+        "text": "お父さんとお母さんは家にいますか。",
+        "reading": "おとうさんとおかあさんはいえにいますか。",
+        "zh": "你爸爸妈妈在家吗？"
+      },
+      {
+        "id": "s.n5.m2.20.b",
+        "speaker": "B",
+        "text": "はい。父と母と姉は家にいます。",
+        "reading": "はい。ちちとははとあねはいえにいます。",
+        "zh": "在，我爸妈和姐姐都在家。"
+      },
+      {
+        "id": "s.n5.m2.20.c",
+        "speaker": "A",
+        "text": "家族はみんな家にいますか。",
+        "reading": "かぞくはみんないえにいますか。",
+        "zh": "全家人都在家吗？"
+      }
+    ],
+    "dictation": "s.n5.m2.20.b",
+    "practice": {
+      "id": "s.n5.m2.20.practice",
+      "prompt": "用对外介绍自己家人的「姉」回答「我姐姐也在家」。",
+      "text": "姉も家にいます。",
+      "reading": "あねもいえにいます。",
+      "zh": "我姐姐也在家。",
+      "accepted": [
+        "姉も家にいます。",
+        "あねもいえにいます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.21",
+    "title": "商量去公园散步",
+    "targets": [
+      {
+        "form": "公園",
+        "reading": "こうえん"
+      },
+      {
+        "form": "犬",
+        "reading": "いぬ"
+      },
+      {
+        "form": "散歩",
+        "reading": "さんぽ"
+      },
+      {
+        "form": "猫",
+        "reading": "ねこ"
+      },
+      {
+        "form": "一緒",
+        "reading": "いっしょ"
+      },
+      {
+        "form": "遊ぶ",
+        "reading": "あそぶ"
+      }
+    ],
+    "grammar": [
+      "de-place",
+      "to-with",
+      "mashou"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.21.a",
+        "speaker": "A",
+        "text": "公園で犬と散歩しますか。",
+        "reading": "こうえんでいぬとさんぽしますか。",
+        "zh": "你要去公园遛狗吗？"
+      },
+      {
+        "id": "s.n5.m2.21.b",
+        "speaker": "B",
+        "text": "はい。猫は家にいます。",
+        "reading": "はい。ねこはいえにいます。",
+        "zh": "对，猫留在家里。"
+      },
+      {
+        "id": "s.n5.m2.21.c",
+        "speaker": "A",
+        "text": "では、一緒に公園で遊びましょう。",
+        "reading": "では、いっしょにこうえんであそびましょう。",
+        "zh": "那就一起去公园玩吧。"
+      }
+    ],
+    "dictation": "s.n5.m2.21.b",
+    "practice": {
+      "id": "s.n5.m2.21.practice",
+      "prompt": "用「ましょう」提议在公园散步。",
+      "text": "公園で散歩しましょう。",
+      "reading": "こうえんでさんぽしましょう。",
+      "zh": "在公园散步吧。",
+      "accepted": [
+        "公園で散歩しましょう。",
+        "こうえんでさんぽしましょう。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.22",
+    "title": "问这个月和下个月的生日",
+    "targets": [
+      {
+        "form": "誕生日",
+        "reading": "たんじょうび"
+      },
+      {
+        "form": "いつ",
+        "reading": "いつ"
+      },
+      {
+        "form": "今月",
+        "reading": "こんげつ"
+      },
+      {
+        "form": "四日",
+        "reading": "よっか"
+      },
+      {
+        "form": "来月",
+        "reading": "らいげつ"
+      },
+      {
+        "form": "二十日",
+        "reading": "はつか"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "no",
+      "desu",
+      "ka-question"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.22.a",
+        "speaker": "A",
+        "text": "誕生日はいつですか。",
+        "reading": "たんじょうびはいつですか。",
+        "zh": "你的生日是什么时候？",
+        "spoken": "たんじょうびわいつですか。"
+      },
+      {
+        "id": "s.n5.m2.22.b",
+        "speaker": "B",
+        "text": "今月の四日です。",
+        "reading": "こんげつのよっかです。",
+        "zh": "这个月四号。"
+      },
+      {
+        "id": "s.n5.m2.22.c",
+        "speaker": "A",
+        "text": "私の誕生日は来月の二十日です。",
+        "reading": "わたしのたんじょうびはらいげつのはつかです。",
+        "zh": "我的生日是下个月二十号。",
+        "spoken": "わたしのたんじょうびわらいげつのはつかです。"
+      }
+    ],
+    "dictation": "s.n5.m2.22.b",
+    "practice": {
+      "id": "s.n5.m2.22.practice",
+      "prompt": "用刚听过的句式回答「下个月四号」。",
+      "text": "来月の四日です。",
+      "reading": "らいげつのよっかです。",
+      "zh": "下个月四号。",
+      "accepted": [
+        "来月の四日です。",
+        "らいげつのよっかです。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.23",
+    "title": "上午几点起床",
+    "targets": [
+      {
+        "form": "午前",
+        "reading": "ごぜん"
+      },
+      {
+        "form": "何時",
+        "reading": "なんじ",
+        "supplement": true
+      },
+      {
+        "form": "七時",
+        "reading": "しちじ",
+        "supplement": true
+      },
+      {
+        "form": "半",
+        "reading": "はん"
+      },
+      {
+        "form": "起きる",
+        "reading": "おきる"
+      },
+      {
+        "form": "午後",
+        "reading": "ごご"
+      },
+      {
+        "form": "九時",
+        "reading": "くじ",
+        "supplement": true
+      },
+      {
+        "form": "寝る",
+        "reading": "ねる"
+      },
+      {
+        "form": "四時",
+        "reading": "よじ",
+        "supplement": true
+      }
+    ],
+    "grammar": [
+      "ni-time",
+      "desu",
+      "ka-question",
+      "mashita"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.23.a",
+        "speaker": "A",
+        "text": "午前何時に起きますか。",
+        "reading": "ごぜんなんじにおきますか。",
+        "zh": "你上午几点起床？"
+      },
+      {
+        "id": "s.n5.m2.23.b",
+        "speaker": "B",
+        "text": "午前七時半に起きます。昨日は四時に起きました。",
+        "reading": "ごぜんしちじはんにおきます。きのうはよじにおきました。",
+        "zh": "上午七点半起床。昨天四点起的。",
+        "spoken": "ごぜんしちじはんにおきます。きのうわよじにおきました。"
+      },
+      {
+        "id": "s.n5.m2.23.c",
+        "speaker": "B",
+        "text": "午後九時に寝ます。",
+        "reading": "ごごくじにねます。",
+        "zh": "晚上九点睡觉。"
+      }
+    ],
+    "dictation": "s.n5.m2.23.b",
+    "practice": {
+      "id": "s.n5.m2.23.practice",
+      "prompt": "用本课动词的礼貌体说「上午七点起床」，这次没有半点。",
+      "text": "午前七時に起きます。",
+      "reading": "ごぜんしちじにおきます。",
+      "zh": "上午七点起床。",
+      "accepted": [
+        "午前七時に起きます。",
+        "ごぜんしちじにおきます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.24",
+    "title": "数来访的学生",
+    "targets": [
+      {
+        "form": "何人",
+        "reading": "なんにん",
+        "supplement": true
+      },
+      {
+        "form": "二人",
+        "reading": "ふたり"
+      },
+      {
+        "form": "一人",
+        "reading": "ひとり"
+      },
+      {
+        "form": "三人",
+        "reading": "さんにん",
+        "supplement": true
+      }
+    ],
+    "grammar": [
+      "wa",
+      "de-means",
+      "desu",
+      "ne"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.24.a",
+        "speaker": "A",
+        "text": "学生は何人来ますか。",
+        "reading": "がくせいはなんにんきますか。",
+        "zh": "有几个学生来？",
+        "spoken": "がくせいわなんにんきますか。"
+      },
+      {
+        "id": "s.n5.m2.24.b",
+        "speaker": "B",
+        "text": "二人です。明日は一人です。",
+        "reading": "ふたりです。あしたはひとりです。",
+        "zh": "今天两人，明天一人。",
+        "spoken": "ふたりです。あしたわひとりです。"
+      },
+      {
+        "id": "s.n5.m2.24.c",
+        "speaker": "A",
+        "text": "今日と明日で三人ですね。",
+        "reading": "きょうとあしたでさんにんですね。",
+        "zh": "今天和明天加起来是三个人，对吧？"
+      }
+    ],
+    "dictation": "s.n5.m2.24.b",
+    "practice": {
+      "id": "s.n5.m2.24.practice",
+      "prompt": "用「一人」和「来る」的礼貌体说「明天来一人」。",
+      "text": "明日は一人来ます。",
+      "reading": "あしたはひとりきます。",
+      "zh": "明天来一人。",
+      "accepted": [
+        "明日は一人来ます。",
+        "あしたはひとりきます。",
+        "明日、一人来ます。",
+        "あした、ひとりきます。"
+      ],
+      "spoken": "あしたわひとりきます。"
+    },
+    "track": "starter",
+    "notes": [
+      "「一人／二人」读「ひとり／ふたり」。「三人」按「さん＋にん」读。"
+    ]
+  },
+  {
+    "id": "starter.25",
+    "title": "骑车还是开车上班",
+    "targets": [
+      {
+        "form": "会社",
+        "reading": "かいしゃ"
+      },
+      {
+        "form": "自転車",
+        "reading": "じてんしゃ"
+      },
+      {
+        "form": "車",
+        "reading": "くるま"
+      },
+      {
+        "form": "使う",
+        "reading": "つかう"
+      },
+      {
+        "form": "速い",
+        "reading": "はやい"
+      },
+      {
+        "form": "便利",
+        "reading": "べんり"
+      }
+    ],
+    "grammar": [
+      "ni-destination",
+      "e",
+      "de-means",
+      "no-hou-ga-yori",
+      "kute-de",
+      "made"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.25.a",
+        "speaker": "A",
+        "text": "会社へは自転車で行きますか。",
+        "reading": "かいしゃへはじてんしゃでいきますか。",
+        "zh": "你骑自行车去公司吗？"
+      },
+      {
+        "id": "s.n5.m2.25.b",
+        "speaker": "B",
+        "text": "今日は車を使います。",
+        "reading": "きょうはくるまをつかいます。",
+        "zh": "今天用汽车。"
+      },
+      {
+        "id": "s.n5.m2.25.c",
+        "speaker": "A",
+        "text": "会社までは車の方が速くて便利ですね。",
+        "reading": "かいしゃまではくるまのほうがはやくてべんりですね。",
+        "zh": "去公司的话，开车更快也更方便啊。"
+      }
+    ],
+    "dictation": "s.n5.m2.25.b",
+    "practice": {
+      "id": "s.n5.m2.25.practice",
+      "prompt": "用本课的交通工具及助词「で」说「骑自行车去公司」。",
+      "text": "自転車で会社に行きます。",
+      "reading": "じてんしゃでかいしゃにいきます。",
+      "zh": "骑自行车去公司。",
+      "accepted": [
+        "自転車で会社に行きます。",
+        "じてんしゃでかいしゃにいきます。",
+        "会社へ自転車で行きます。",
+        "かいしゃへじてんしゃでいきます。",
+        "会社に自転車で行きます。",
+        "かいしゃにじてんしゃでいきます。",
+        "自転車で会社へ行きます。",
+        "じてんしゃでかいしゃへいきます。"
+      ]
+    },
+    "track": "starter"
+  },
+  {
+    "id": "starter.26",
+    "title": "记下电话号码",
+    "targets": [
+      {
+        "form": "電話",
+        "reading": "でんわ"
+      },
+      {
+        "form": "番号",
+        "reading": "ばんごう"
+      },
+      {
+        "form": "聞く",
+        "reading": "きく",
+        "wordId": "w.聞く.2"
+      },
+      {
+        "form": "書く",
+        "reading": "かく"
+      },
+      {
+        "form": "お願いします",
+        "reading": "おねがいします"
+      }
+    ],
+    "grammar": [
+      "ga-subject",
+      "masen",
+      "ni-indirect-object",
+      "te-kudasai",
+      "te"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.26.a",
+        "speaker": "A",
+        "text": "電話番号が分かりますか。",
+        "reading": "でんわばんごうがわかりますか。",
+        "zh": "你知道电话号码吗？"
+      },
+      {
+        "id": "s.n5.m2.26.b",
+        "speaker": "B",
+        "text": "分かりません。先生に聞きます。",
+        "reading": "わかりません。せんせいにききます。",
+        "zh": "不知道，我去问老师。"
+      },
+      {
+        "id": "s.n5.m2.26.c",
+        "speaker": "A",
+        "text": "お願いします。番号を紙に書いてください。",
+        "reading": "おねがいします。ばんごうをかみにかいてください。",
+        "zh": "拜托了。请把号码写在纸上。"
+      }
+    ],
+    "dictation": "s.n5.m2.26.b",
+    "practice": {
+      "id": "s.n5.m2.26.practice",
+      "prompt": "用「聞く」而非「質問する」，礼貌地说「请问老师」。",
+      "text": "先生に聞いてください。",
+      "reading": "せんせいにきいてください。",
+      "zh": "请问老师。",
+      "accepted": [
+        "先生に聞いてください。",
+        "せんせいにきいてください。"
+      ]
+    },
+    "track": "starter-extension",
+    "notes": [
+      "「聞く」的て形是「聞いて（きいて）」。第 17 课听过「聞いています」，这里练「聞いてください」。"
+    ]
+  },
+  {
+    "id": "starter.27",
+    "title": "房间太暗，开窗还是开灯",
+    "targets": [
+      {
+        "form": "暗い",
+        "reading": "くらい"
+      },
+      {
+        "form": "電気",
+        "reading": "でんき"
+      },
+      {
+        "form": "つける",
+        "reading": "つける"
+      },
+      {
+        "form": "窓",
+        "reading": "まど"
+      },
+      {
+        "form": "開ける",
+        "reading": "あける"
+      },
+      {
+        "form": "明るい",
+        "reading": "あかるい"
+      },
+      {
+        "form": "閉める",
+        "reading": "しめる"
+      }
+    ],
+    "grammar": [
+      "mashou",
+      "mashou-ka",
+      "ku-naru-ni-naru",
+      "te-kudasai"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.27.a",
+        "speaker": "A",
+        "text": "部屋が暗いです。電気をつけましょうか。",
+        "reading": "へやがくらいです。でんきをつけましょうか。",
+        "zh": "房间有点暗。要开灯吗？"
+      },
+      {
+        "id": "s.n5.m2.27.b",
+        "speaker": "B",
+        "text": "窓を開けましょう。明るくなります。",
+        "reading": "まどをあけましょう。あかるくなります。",
+        "zh": "开窗吧，会亮一些。"
+      },
+      {
+        "id": "s.n5.m2.27.c",
+        "speaker": "A",
+        "text": "では、後で窓を閉めてください。",
+        "reading": "では、あとでまどをしめてください。",
+        "zh": "那请一会儿把窗关上。"
+      }
+    ],
+    "dictation": "s.n5.m2.27.b",
+    "practice": {
+      "id": "s.n5.m2.27.practice",
+      "prompt": "把请人关窗的指示改为「请开窗」。",
+      "text": "窓を開けてください。",
+      "reading": "まどをあけてください。",
+      "zh": "请开窗。",
+      "accepted": [
+        "窓を開けてください。",
+        "まどをあけてください。"
+      ]
+    },
+    "track": "starter-extension"
+  },
+  {
+    "id": "starter.28",
+    "title": "选择出门的衣服",
+    "targets": [
+      {
+        "form": "どの",
+        "reading": "どの"
+      },
+      {
+        "form": "服",
+        "reading": "ふく"
+      },
+      {
+        "form": "着る",
+        "reading": "きる"
+      },
+      {
+        "form": "白い",
+        "reading": "しろい"
+      },
+      {
+        "form": "黒い",
+        "reading": "くろい"
+      },
+      {
+        "form": "上着",
+        "reading": "うわぎ"
+      },
+      {
+        "form": "脱ぐ",
+        "reading": "ぬぐ"
+      }
+    ],
+    "grammar": [
+      "kono-sono-ano-dono",
+      "o",
+      "te-kudasai"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.28.a",
+        "speaker": "A",
+        "text": "どの服を着ますか。",
+        "reading": "どのふくをきますか。",
+        "zh": "你穿哪件衣服？"
+      },
+      {
+        "id": "s.n5.m2.28.b",
+        "speaker": "B",
+        "text": "この白い服を着ます。",
+        "reading": "このしろいふくをきます。",
+        "zh": "穿这件白色衣服。"
+      },
+      {
+        "id": "s.n5.m2.28.c",
+        "speaker": "A",
+        "text": "では、黒い上着は脱いでください。",
+        "reading": "では、くろいうわぎはぬいでください。",
+        "zh": "那请把黑色外套脱掉。"
+      }
+    ],
+    "dictation": "s.n5.m2.28.b",
+    "practice": {
+      "id": "s.n5.m2.28.practice",
+      "prompt": "对象仍是这件白色衣服，礼貌地请求「请穿这件白色衣服」。",
+      "text": "この白い服を着てください。",
+      "reading": "このしろいふくをきてください。",
+      "zh": "请穿这件白色衣服。",
+      "accepted": [
+        "この白い服を着てください。",
+        "このしろいふくをきてください。"
+      ]
+    },
+    "track": "starter-extension"
+  },
+  {
+    "id": "starter.29",
+    "title": "起床后和睡前的习惯",
+    "targets": [
+      {
+        "form": "する",
+        "reading": "する"
+      },
+      {
+        "form": "手",
+        "reading": "て"
+      },
+      {
+        "form": "洗う",
+        "reading": "あらう"
+      },
+      {
+        "form": "歯",
+        "reading": "は"
+      },
+      {
+        "form": "磨く",
+        "reading": "みがく"
+      },
+      {
+        "form": "夜",
+        "reading": "よる"
+      },
+      {
+        "form": "お風呂",
+        "reading": "おふろ"
+      },
+      {
+        "form": "入る",
+        "reading": "はいる"
+      }
+    ],
+    "grammar": [
+      "te",
+      "wa",
+      "o",
+      "ni-destination"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.29.a",
+        "speaker": "A",
+        "text": "朝、何をしますか。",
+        "reading": "あさ、なにをしますか。",
+        "zh": "早上你做什么？"
+      },
+      {
+        "id": "s.n5.m2.29.b",
+        "speaker": "B",
+        "text": "手を洗って、歯を磨きます。",
+        "reading": "てをあらって、はをみがきます。",
+        "zh": "洗手，然后刷牙。"
+      },
+      {
+        "id": "s.n5.m2.29.c",
+        "speaker": "B",
+        "text": "夜はお風呂に入ります。",
+        "reading": "よるはおふろにはいります。",
+        "zh": "晚上洗澡。"
+      }
+    ],
+    "dictation": "s.n5.m2.29.b",
+    "practice": {
+      "id": "s.n5.m2.29.practice",
+      "prompt": "用本课的说法说「早上刷牙」。",
+      "text": "朝、歯を磨きます。",
+      "reading": "あさ、はをみがきます。",
+      "zh": "早上刷牙。",
+      "accepted": [
+        "朝、歯を磨きます。",
+        "あさ、はをみがきます。"
+      ]
+    },
+    "track": "starter-extension",
+    "notes": [
+      "这课先用「洗う→洗って」连接先后的动作。「磨く」和「入る」在对话里沿用ます形。"
+    ]
+  },
+  {
+    "id": "starter.30",
+    "title": "去看医生",
+    "targets": [
+      {
+        "form": "頭",
+        "reading": "あたま"
+      },
+      {
+        "form": "痛い",
+        "reading": "いたい"
+      },
+      {
+        "form": "病院",
+        "reading": "びょういん"
+      },
+      {
+        "form": "医者",
+        "reading": "いしゃ"
+      },
+      {
+        "form": "薬",
+        "reading": "くすり"
+      },
+      {
+        "form": "もらう",
+        "reading": "もらう",
+        "supplement": true
+      }
+    ],
+    "grammar": [
+      "ne",
+      "e",
+      "ni-indirect-object",
+      "mashou",
+      "te-kudasai"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.30.a",
+        "speaker": "A",
+        "text": "頭が痛いです。",
+        "reading": "あたまがいたいです。",
+        "zh": "我头疼。"
+      },
+      {
+        "id": "s.n5.m2.30.b",
+        "speaker": "B",
+        "text": "まず病院へ行きましょう。",
+        "reading": "まずびょういんへいきましょう。",
+        "zh": "先去医院吧。"
+      },
+      {
+        "id": "s.n5.m2.30.c",
+        "speaker": "B",
+        "text": "医者に薬をもらいましょう。",
+        "reading": "いしゃにくすりをもらいましょう。",
+        "zh": "找医生开点药吧。"
+      }
+    ],
+    "dictation": "s.n5.m2.30.b",
+    "practice": {
+      "id": "s.n5.m2.30.practice",
+      "prompt": "用「飲む」的て形礼貌地说「请吃药」。",
+      "text": "薬を飲んでください。",
+      "reading": "くすりをのんでください。",
+      "zh": "请吃药。",
+      "accepted": [
+        "薬を飲んでください。",
+        "くすりをのんでください。"
+      ]
+    },
+    "track": "starter-extension",
+    "notes": [
+      "「飲む」已在第 3 课呈现。这里用第 26 课学过的请求句，把它变成「飲んでください」。"
+    ]
+  },
+  {
+    "id": "starter.31",
+    "title": "过去和接下来的旅行",
+    "targets": [
+      {
+        "form": "先週",
+        "reading": "せんしゅう"
+      },
+      {
+        "form": "山",
+        "reading": "やま"
+      },
+      {
+        "form": "今週",
+        "reading": "こんしゅう"
+      },
+      {
+        "form": "来週",
+        "reading": "らいしゅう"
+      },
+      {
+        "form": "海",
+        "reading": "うみ"
+      },
+      {
+        "form": "旅行",
+        "reading": "りょこう"
+      },
+      {
+        "form": "楽しい",
+        "reading": "たのしい"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "e",
+      "mashita",
+      "ni-iku",
+      "ne"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.31.a",
+        "speaker": "A",
+        "text": "先週は山へ行きました。",
+        "reading": "せんしゅうはやまへいきました。",
+        "zh": "我上周去了山里。"
+      },
+      {
+        "id": "s.n5.m2.31.b",
+        "speaker": "B",
+        "text": "今週は学校です。来週は海へ旅行に行きます。",
+        "reading": "こんしゅうはがっこうです。らいしゅうはうみへりょこうにいきます。",
+        "zh": "这周要上学，下周去海边旅行。"
+      },
+      {
+        "id": "s.n5.m2.31.c",
+        "speaker": "A",
+        "text": "海への旅行は楽しいですね。",
+        "reading": "うみへのりょこうはたのしいですね。",
+        "zh": "去海边旅行很有意思啊。"
+      }
+    ],
+    "dictation": "s.n5.m2.31.b",
+    "practice": {
+      "id": "s.n5.m2.31.practice",
+      "prompt": "用「行く」的礼貌非过去形，把「上周去了山里」改成「下周去山里」。",
+      "text": "来週は山へ行きます。",
+      "reading": "らいしゅうはやまへいきます。",
+      "zh": "下周去山里。",
+      "accepted": [
+        "来週は山へ行きます。",
+        "らいしゅうはやまへいきます。",
+        "来週は山に行きます。",
+        "らいしゅうはやまにいきます。"
+      ]
+    },
+    "track": "starter-extension"
+  },
+  {
+    "id": "starter.32",
+    "title": "一天假和一个月的假",
+    "targets": [
+      {
+        "form": "休み",
+        "reading": "やすみ"
+      },
+      {
+        "form": "短い",
+        "reading": "みじかい"
+      },
+      {
+        "form": "一日",
+        "reading": "いちにち"
+      },
+      {
+        "form": "休む",
+        "reading": "やすむ"
+      },
+      {
+        "form": "一月",
+        "reading": "ひとつき"
+      },
+      {
+        "form": "長い",
+        "reading": "ながい"
+      },
+      {
+        "form": "毎月",
+        "reading": "まいつき"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "dake",
+      "no",
+      "ga-aru-ga-iru"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.32.a",
+        "speaker": "A",
+        "text": "次の休みは短いです。一日だけ休みます。",
+        "reading": "つぎのやすみはみじかいです。いちにちだけやすみます。",
+        "zh": "下一次假很短，只休一天。",
+        "spoken": "つぎのやすみわみじかいです。いちにちだけやすみます。"
+      },
+      {
+        "id": "s.n5.m2.32.b",
+        "speaker": "B",
+        "text": "私は一月休みます。長い休みです。",
+        "reading": "わたしはひとつきやすみます。ながいやすみです。",
+        "zh": "我要休一个月，假挺长。",
+        "spoken": "わたしわひとつきやすみます。ながいやすみです。"
+      },
+      {
+        "id": "s.n5.m2.32.c",
+        "speaker": "A",
+        "text": "毎月、休みはありますか。",
+        "reading": "まいつき、やすみはありますか。",
+        "zh": "你每个月都有休息时间吗？",
+        "spoken": "まいつき、やすみわありますか。"
+      }
+    ],
+    "dictation": "s.n5.m2.32.b",
+    "practice": {
+      "id": "s.n5.m2.32.practice",
+      "prompt": "沿用同样的句式，说「我只休一个月」。",
+      "text": "一月だけ休みます。",
+      "reading": "ひとつきだけやすみます。",
+      "zh": "我只休一个月。",
+      "accepted": [
+        "一月だけ休みます。",
+        "ひとつきだけやすみます。",
+        "ひと月だけ休みます。"
+      ]
+    },
+    "track": "starter-extension",
+    "notes": [
+      "表示一个月时「一月」也写成「ひと月」，都读「ひとつき」。这里通过休假时长确定读法。"
+    ]
+  },
+  {
+    "id": "starter.33",
+    "title": "比较两个包和行李",
+    "targets": [
+      {
+        "form": "新しい",
+        "reading": "あたらしい"
+      },
+      {
+        "form": "大きい",
+        "reading": "おおきい"
+      },
+      {
+        "form": "荷物",
+        "reading": "にもつ"
+      },
+      {
+        "form": "重い",
+        "reading": "おもい"
+      },
+      {
+        "form": "古い",
+        "reading": "ふるい"
+      },
+      {
+        "form": "小さい",
+        "reading": "ちいさい"
+      },
+      {
+        "form": "軽い",
+        "reading": "かるい"
+      }
+    ],
+    "grammar": [
+      "wa",
+      "ga-subject",
+      "kute-de"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.33.a",
+        "speaker": "A",
+        "text": "新しいかばんは大きいです。",
+        "reading": "あたらしいかばんはおおきいです。",
+        "zh": "新包很大。"
+      },
+      {
+        "id": "s.n5.m2.33.b",
+        "speaker": "B",
+        "text": "でも、荷物が重いです。",
+        "reading": "でも、にもつがおもいです。",
+        "zh": "不过，行李很重。"
+      },
+      {
+        "id": "s.n5.m2.33.c",
+        "speaker": "A",
+        "text": "古いかばんは小さくて軽いです。",
+        "reading": "ふるいかばんはちいさくてかるいです。",
+        "zh": "旧包又小又轻。"
+      }
+    ],
+    "dictation": "s.n5.m2.33.b",
+    "practice": {
+      "id": "s.n5.m2.33.practice",
+      "prompt": "沿用「くて」连接形容词，用本课的话说「新包又大又轻」。",
+      "text": "新しいかばんは大きくて軽いです。",
+      "reading": "あたらしいかばんはおおきくてかるいです。",
+      "zh": "新包又大又轻。",
+      "accepted": [
+        "新しいかばんは大きくて軽いです。",
+        "あたらしいかばんはおおきくてかるいです。"
+      ]
+    },
+    "track": "starter-extension"
+  },
+  {
+    "id": "starter.34",
+    "title": "约在四月一日去图书馆",
+    "targets": [
+      {
+        "form": "四月",
+        "reading": "しがつ",
+        "supplement": true
+      },
+      {
+        "form": "一日",
+        "reading": "ついたち",
+        "supplement": true
+      }
+    ],
+    "grammar": [
+      "ni-time",
+      "ni-destination",
+      "ka-question"
+    ],
+    "dialogue": [
+      {
+        "id": "s.n5.m2.34.a",
+        "speaker": "A",
+        "text": "今日、図書館に行きますか？",
+        "reading": "きょう、としょかんにいきますか？",
+        "zh": "你今天去图书馆吗？",
+        "ref": "s.n5.qd.011"
+      },
+      {
+        "id": "s.n5.m2.34.b",
+        "speaker": "B",
+        "text": "いいえ、四月一日に行きます。",
+        "reading": "いいえ、しがつついたちにいきます。",
+        "zh": "不，我四月一日去。",
+        "ref": "s.n5.qd.012"
+      },
+      {
+        "id": "s.n5.m2.34.c",
+        "speaker": "A",
+        "text": "何時に会いますか？",
+        "reading": "なんじにあいますか？",
+        "zh": "几点见面？",
+        "ref": "s.n5.qd.013"
+      }
+    ],
+    "dictation": "s.n5.m2.34.b",
+    "practice": {
+      "id": "s.n5.m2.34.practice",
+      "prompt": "用「四時半」回答见面时间。",
+      "text": "四時半に会います。",
+      "reading": "よじはんにあいます。",
+      "zh": "四点半见面。",
+      "accepted": [
+        "四時半に会います。",
+        "よじはんにあいます。"
+      ],
+      "ref": "s.n5.qd.014"
+    },
+    "track": "starter-extension",
+    "notes": [
+      "「四月一日」的读音可分作「しがつ｜ついたち」，前后的「つ」都是大假名。第 23 课已听过四时（よじ）和半（はん），此处用在约见时间「四時半（よじはん）」。"
+    ]
+  }
+]

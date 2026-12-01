@@ -1,0 +1,189 @@
+[
+  {
+    "id": "c.助詞の読み",
+    "title": "「は」「へ」「を」在句子里的读音",
+    "kind": "pattern",
+    "body": "单独认字时「は」读 ha，「へ」读 he。标话题的「は」读 wa，标方向的「へ」读 e，书写仍用原来的假名。「部屋」的读音是「へや」，词里的「へ」仍读 he。标宾语的「を」在现代标准日语里一般读 o。听写时要按用法选字形。",
+    "covers": ["k.は", "k.へ", "k.を", "g.は.主題", "g.へ.方向", "g.を.対象"],
+    "trigger": {"type": "first_encounter", "stage": "hiragana-and-starter"},
+    "examples": [{"ref": "s.n5.g.001"}, {"ref": "s.n5.g.015"}, {"id": "s.n5.c.particle-01", "text": "部屋へ帰ります。", "reading": "へやへかえります。", "spoken": "へやえかえります。", "zh": "回房间。"}],
+    "checks": [{"prompt": "把「部屋へ帰ります」写成全假名是「へやへかえります」。「へや」开头和方向助词「へ」依次读什么？用斜线隔开。", "accepted": ["he/e", "へ/え"]}],
+    "sources": ["https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html"]
+  },
+  {
+    "id": "c.促音",
+    "title": "小「っ」占一拍",
+    "kind": "pattern",
+    "body": "小「っ」不读成大「つ」。在「作家」里先做好 k 的口形，留出一拍才放开。后面是さ行等摩擦音时，摩擦部分持续更久。把「さか」和「さっか」连着听。这个概念沿用平假名日课的正式卡片。",
+    "covers": ["k.つ", "kd.gemination.01"],
+    "trigger": {"type": "existing", "stage": "hiragana"},
+    "examples": [{"ref": "kd.gemination.01"}],
+    "checks": [{"prompt": "表示作家的「さっか」一共有几拍？", "accepted": ["三拍", "3", "3拍"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/pmod/practical/02-01-01.php"]
+  },
+  {
+    "id": "c.拍",
+    "title": "拗音合占一拍，长音、促音和拨音各有自己的拍",
+    "kind": "system",
+    "body": "可以用手指把词按拍子分开。「で・ん・しゃ」有三拍，拗音的「しゃ」合占一拍。「が・っ・こ・う」有四拍，其中小「っ」占一拍，拉长的「こう」占两拍。用慢速回听检查拍数。",
+    "covers": ["k.ん", "w.学校.1", "w.電車.1", "w.本.1", "w.今日.1"],
+    "trigger": {"type": "after_examples", "min": 2, "stage": "starter"},
+    "examples": [{"ref": "kd.vowel_length.01"}, {"ref": "kd.gemination.01"}],
+    "checks": [{"prompt": "「学校（がっこう）」和「電車（でんしゃ）」依次是几拍？用斜线隔开。", "accepted": ["4/3", "四/三", "四拍/三拍"]}],
+    "sources": ["https://www.jpf.go.jp/j/project/japanese/teach/tsushin/research/031.html"]
+  },
+  {
+    "id": "c.じとぢ",
+    "title": "「じ」和「ぢ」为什么常同音",
+    "kind": "trivia",
+    "body": "现代标准日语里，「じ」和「ぢ」通常同音。有些复合词仍保留构词线索。「鼻血（はなぢ）」的「血（ち）」在这词里变浊，所以词尾写「ぢ」。答认读时看同音，答指定词的听写时看该词惯用写法。",
+    "covers": ["k.じ", "k.ぢ"],
+    "trigger": {"type": "lookup", "stage": "hiragana"},
+    "examples": [],
+    "checks": [],
+    "sources": ["https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html"]
+  },
+  {
+    "id": "c.小仮名入力",
+    "title": "如何键入小假名",
+    "kind": "pattern",
+    "body": "在日语输入法的罗马字布局中，可用 xa、la 输入小「ぁ」，用 xtu、ltu 输入小「っ」。写单词时也可用正常的拼法，例如 sakka 会输入「さっか」，kya 会输入「きゃ」。片假名模式用同样的键位。沿用现有答题框输入指引。",
+    "covers": ["k.あ", "k.つ", "k.や", "c.促音"],
+    "trigger": {"type": "existing", "stage": "hiragana"},
+    "examples": [],
+    "checks": [{"prompt": "用罗马字键盘直接输入一个小「っ」，写出任一允许的键序。", "accepted": ["xtu", "ltu", "xtsu", "ltsu"]}],
+    "sources": ["https://www.atok.com/other/support/howtouse/mac/shortcut_mac.pdf#page=1", "https://github.com/google/mozc/blob/master/src/data/preedit/romanji-hiragana.tsv"]
+  },
+  {
+    "id": "c.主題と主語",
+    "title": "先说明谈什么，再看谁做事或什么存在",
+    "kind": "system",
+    "body": "「は」指定当前要谈的话题。「が」可标所说事件中的主语；介绍某地有什么时，也常用「が」标出出现的人或物。前文介绍了一名学生，再介绍另一名同样身份的人，可以用「も」。",
+    "covers": ["g.は.主題", "g.が.主語", "g.も.追加", "g.に.存在場所"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"ref": "s.starter.01.a"}, {"ref": "s.starter.02.a"}, {"id": "s.n5.c.topic-01", "text": "お茶は部屋にあります。", "reading": "おちゃはへやにあります。", "spoken": "おちゃわへやにあります。", "zh": "说到刚才的茶，它在房间里。"}],
+    "checks": [{"prompt": "刚才已经说到茶。问那份茶在哪里，填「お茶（　）どこにありますか」中的话题助词。", "accepted": ["は"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/modules/ja/gmod/contents/explanation/053.html"]
+  },
+  {
+    "id": "c.場所と移動",
+    "title": "地点助词跟着关系选",
+    "kind": "pattern",
+    "body": "「に」可以标存在处或移动的目的地。「で」可以标活动所在处。「へ」标移动的方向。「学校に行きます」和「学校へ行きます」都可以表达去学校。「から」和「まで」标起点、终点。",
+    "covers": ["g.に.存在場所", "g.に.目的地", "g.で.場所", "g.へ.方向", "g.から.起点", "g.まで.終点"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"ref": "s.n5.g.008"}, {"ref": "s.n5.g.011"}, {"ref": "s.n5.g.014"}, {"ref": "s.n5.g.024"}],
+    "checks": [{"prompt": "表示在家做读书这项活动。「家（　）本を読みます」应填什么助词？", "accepted": ["で"]}, {"prompt": "说「去学校」，给「学校（　）行きます」填一个目的地或方向助词。", "accepted": ["に", "へ"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/modules/ja/gmod/contents/explanation/053.html"]
+  },
+  {
+    "id": "c.丁寧な文末",
+    "title": "名词句和动词句怎样礼貌地收尾",
+    "kind": "system",
+    "body": "用名词介绍身份时可接「です」，说过去的身份可用「でした」。动词用「ます」「ません」「ました」「ませんでした」表达礼貌的肯定、否定及过去。在礼貌问句中，可在「です」「ます」后接「か」。动词「ます」形式可以描述习惯，也可跟时间词描述未来。",
+    "covers": ["g.です.名詞", "g.です.過去", "g.ます.1", "g.か.疑問", "grammar:masen", "grammar:mashita", "grammar:masen-deshita"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"ref": "s.starter.01.a"}, {"ref": "s.starter.03.a"}, {"id": "s.n5.c.polite-01", "text": "昨日は休みでした。", "reading": "きのうはやすみでした。", "spoken": "きのうわやすみでした。", "zh": "昨天是休息日。"}],
+    "checks": [{"prompt": "礼貌地问明天去不去学校。填写「明日、学校に行き（　）か」。", "accepted": ["ます"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/001.html", "https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c02/lesson13/step1/explanation/023.html"]
+  },
+  {
+    "id": "c.こそあど",
+    "title": "指眼前的东西，要看靠近谁",
+    "kind": "system",
+    "body": "双方分开站时，「これ」指靠近说话人的东西，「それ」指靠近听话人的东西，「あれ」指离两人都较远的东西。用「どれ」问是哪一个。后面直接接名词时，可选「この」「その」「あの」「どの」。问或指地点时用「どこ」「ここ」「そこ」「あそこ」。",
+    "covers": ["w.これ.1", "w.それ.1", "grammar:kore-sore-are-dore", "grammar:kono-sono-ano-dono", "grammar:koko-soko-asoko-doko"],
+    "trigger": {"type": "after_examples", "min": 2, "stage": "starter"},
+    "examples": [{"ref": "s.starter.01.a"}, {"ref": "s.starter.01.b"}, {"id": "s.n5.c.demo-01", "text": "この本は私の本です。", "reading": "このほんはわたしのほんです。", "spoken": "このほんわわたしのほんです。", "zh": "这本书是我的。"}],
+    "checks": [{"prompt": "对方手里拿着书，你指着他手里的书问「那是老师的书吗」。句首用「これ」还是「それ」？", "accepted": ["それ"]}, {"prompt": "问「哪本书」，补全「（　）本」。", "accepted": ["どの"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c01/lesson04/"]
+  },
+  {
+    "id": "c.時間のに",
+    "title": "什么时候用时间助词「に」",
+    "kind": "pattern",
+    "body": "钟点、日期等可用「に」把动作放到指定时间。「今日」「明日」「昨日」和「毎日」在本组句型中通常直接使用。后一类词仍可以接话题助词「は」，例如「今日は」。星期接「に」很常见，也有可以省略的语境。",
+    "covers": ["g.に.時間", "w.今日.1", "w.明日.1", "w.昨日.1", "w.毎日.1", "w.日曜日.1"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"ref": "s.n5.g.007"}, {"ref": "s.n5.g.009"}, {"ref": "s.n5.qd.017"}, {"id": "s.n5.c.time-01", "text": "明日、家に帰ります。", "reading": "あした、いえにかえります。", "zh": "明天回家。"}],
+    "checks": [{"prompt": "「七時（　）起きます」中的空格可填哪个时间助词？", "accepted": ["に"]}, {"prompt": "「明日、学校に行きます」里的「明日」后面通常要再加时间助词「に」吗？", "accepted": ["不用", "不需要", "不加", "不要"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/029.html"]
+  },
+  {
+    "id": "c.助数詞",
+    "title": "按物品选量词，再把数字和量词合起来读",
+    "kind": "pattern",
+    "body": "鸡蛋可以用「一つ（ひとつ）」「二つ（ふたつ）」计数，人用「一人（ひとり）」「二人（ふたり）」「三人（さんにん）」。数瓶装水时用「本」，「一本」读「いっぽん」，「三本」读「さんぼん」，「六本」读「ろっぽん」。同一个「本」表示书时读「ほん」，数书时可用「冊」。纸张可用「枚」。",
+    "covers": ["word:一人/ひとり", "word:二人/ふたり", "word:一つ/ひとつ", "word:二つ/ふたつ", "w.本.1"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"ref": "s.n5.qd.001"}, {"ref": "s.n5.qd.004"}, {"ref": "s.n5.qd.007"}, {"ref": "s.n5.qd.008"}, {"ref": "s.n5.qd.009"}, {"ref": "s.n5.qd.010"}],
+    "checks": [{"prompt": "「二人」与「三本」分别读什么？用斜线隔开。", "accepted": ["ふたり/さんぼん"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/017.html", "https://marugoto.jpf.go.jp/assets/docs/download/starter_a/MarugotoStarterWordbook_EG.pdf#page=81"]
+  },
+  {
+    "id": "c.日付と日数",
+    "title": "用语义区分「一日」的两种读法",
+    "kind": "pattern",
+    "body": "月份的第一天读「ついたち」，把一天当时长读「いちにち」。四月、四日、四时分别读「しがつ」「よっか」「よじ」，各自按月份、日期和钟点记。二十日读「はつか」。钟点例句中「七時」的目标读音是「しちじ」，与本课参考教材一致。",
+    "covers": ["word:一日/いちにち", "word:一日/ついたち", "word:四日/よっか", "word:二十日/はつか"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"ref": "s.n5.qd.012"}, {"ref": "s.n5.qd.015"}, {"ref": "s.n5.qd.016"}, {"ref": "s.n5.qd.017"}, {"ref": "s.n5.qd.018"}],
+    "checks": [{"prompt": "日历上的一日和读书读了一日，这两个「一日」依次怎么读？用斜线隔开。", "accepted": ["ついたち/いちにち"]}],
+    "sources": ["https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L12.pdf#page=3", "https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L09.pdf#page=3"]
+  },
+  {
+    "id": "c.動詞の種類",
+    "title": "学动词时一起认辞书形和活用组",
+    "kind": "system",
+    "body": "本阶段把动词分为五段、一段和不规则三类。五段词尾随活用换行，例如「読む→読みます→読まない」。一段通常去掉末尾的「る」，再接后缀，例如「食べる→食べます→食べない」。「する」「来る」各自练习。带「る」的几类写法都存在，形似时结合单词记，例如「帰る」是五段。",
+    "covers": ["word:読む/よむ", "word:食べる/たべる", "word:帰る/かえる", "word:する/する", "word:来る/くる", "grammar:nai"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "n5-core"},
+    "examples": [{"id": "s.n5.c.verb-01", "text": "毎日、本を読みます。", "reading": "まいにち、ほんをよみます。", "spoken": "まいにち、ほんおよみます。", "zh": "每天读书。"}, {"id": "s.n5.c.verb-02", "text": "今日は魚を食べない。", "reading": "きょうはさかなをたべない。", "spoken": "きょうわさかなおたべない。", "zh": "今天不吃鱼。"}],
+    "checks": [{"prompt": "把「帰る（かえる）」变成普通否定形。", "accepted": ["帰らない", "かえらない"]}, {"prompt": "把「来る（くる）」变成礼貌的「ます」形。", "accepted": ["来ます", "きます"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/modules/ja/gmod/contents_m/explanation/039.html"]
+  },
+  {
+    "id": "c.テ形",
+    "title": "先认て形，再选接续的用法",
+    "kind": "pattern",
+    "body": "一段去掉「る」接「て」。五段按末尾分组，「う・つ・る」通常接「って」，「む・ぶ・ぬ」接「んで」，「く」接「いて」，「ぐ」接「いで」，「す」接「して」。「行く」用「行って」。「する→して」、「来る→来て（きて）」。得到这个形式后，可跟「ください」提出请求，也可跟「いる」表达进行或状态。",
+    "covers": ["grammar:te", "grammar:te-kudasai", "grammar:te-iru", "word:行く/いく", "word:読む/よむ"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "n5-core"},
+    "examples": [{"id": "s.n5.c.te-01", "text": "名前を書いてください。", "reading": "なまえをかいてください。", "spoken": "なまえおかいてください。", "zh": "请写名字。"}, {"id": "s.n5.c.te-02", "text": "兄は今、本を読んでいます。", "reading": "あにはいま、ほんをよんでいます。", "spoken": "あにわいま、ほんおよんでいます。", "zh": "哥哥现在正在看书。"}],
+    "checks": [{"prompt": "「行く」的て形怎么写？", "accepted": ["行って", "いって"]}, {"prompt": "「読む」的て形是什么？", "accepted": ["読んで", "よんで"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/043.html"]
+  },
+  {
+    "id": "c.形容詞の使い分け",
+    "title": "い形容词和な形容词接名词、变否定",
+    "kind": "system",
+    "body": "用「赤い」「高い」修饰名词时直接相连。用「静か」「きれい」修饰名词时加「な」，所以是「きれいな部屋」，尽管「きれい」末尾有「い」。い形容词通常将「い」变成「くない」，「いい」的否定是「よくない」。な形容词可用「静かじゃない」表达普通否定。",
+    "covers": ["word:赤い/あかい", "word:高い/たかい", "word:きれい/きれい", "word:静か/しずか", "word:いい/いい"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
+    "examples": [{"id": "s.n5.c.adj-01", "text": "これは赤い傘です。", "reading": "これはあかいかさです。", "spoken": "これわあかいかさです。", "zh": "这是一把红伞。"}, {"id": "s.n5.c.adj-02", "text": "ここは静かな部屋です。", "reading": "ここはしずかなへやです。", "spoken": "ここわしずかなへやです。", "zh": "这里是一间安静的房间。"}],
+    "checks": [{"prompt": "填写「整洁的房间」里空着的一字。「きれい（　）部屋」", "accepted": ["な"]}, {"prompt": "「いい」的普通否定形怎么写？", "accepted": ["よくない", "良くない"]}],
+    "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/035.html", "https://www.coelang.tufs.ac.jp/ja/zt/gmod/contents/explanation/040.html"]
+  },
+  {
+    "id": "c.音読みと訓読み",
+    "title": "同一个汉字，先在词里学读法",
+    "kind": "system",
+    "body": "同一个字可以在不同词中有不同读法。「水」单独作词读「みず」，「水曜日」开头读「すい」，可在实例里分别认识训读和音读。熟字训要把几个字一起记，例如「今日」读「きょう」。能判断词里的读音，再把已有读音用来提示新词。",
+    "covers": ["kr.水.みず", "kr.水.すい", "kr.今日.きょう"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "n5-core"},
+    "examples": [{"ref": "s.starter.01.a"}, {"id": "s.n5.c.kanji-01", "text": "水曜日に図書館に行きます。", "reading": "すいようびにとしょかんにいきます。", "zh": "周三去图书馆。"}, {"ref": "s.n5.qd.011"}],
+    "checks": [{"prompt": "「水（名词）」和「水曜日」开头的「水」各怎么读？用斜线隔开。", "accepted": ["みず/すい"]}],
+    "sources": ["https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/", "https://www.irodori.jpf.go.jp/resources.html"]
+  },
+  {
+    "id": "c.カタカナの長音と小文字",
+    "title": "片假名词里的长音、小「ッ」和小元音",
+    "kind": "pattern",
+    "body": "先把片假名和熟悉的平假名一一对照。外来词里的「ー」把前面的元音延长一拍，例如「コート」。小「ッ」占一拍，例如「カップ」。小「ィ」可和前一个字合写为一个音节，例如「パーティー」的「ティ」。按所教词形练习，答案显示常用片假名。",
+    "covers": ["word:コート/コート", "word:カップ/カップ", "word:パーティー/パーティー", "word:タクシー/タクシー"],
+    "trigger": {"type": "after_examples", "min": 3, "stage": "katakana"},
+    "examples": [{"id": "s.n5.c.katakana-01", "text": "コートを着ます。", "reading": "こーとをきます。", "spoken": "こーとおきます。", "zh": "穿上外套。"}, {"id": "s.n5.c.katakana-02", "text": "カップに水を入れます。", "reading": "かっぷにみずをいれます。", "spoken": "かっぷにみずおいれます。", "zh": "往杯子里倒水。"}, {"id": "s.n5.c.katakana-03", "text": "パーティーに行きます。", "reading": "ぱーてぃーにいきます。", "zh": "去参加派对。"}],
+    "checks": [{"prompt": "「コート」里的「ー」表示什么？", "accepted": ["把前面的元音延长一拍", "长音", "延长前面的元音"]}, {"prompt": "「パーティー」中，小「ィ」和它前面的片假名组成了什么？", "accepted": ["ティ"]}],
+    "sources": ["https://www.irodori.jpf.go.jp/assets/data/Kana_all.pdf"]
+  }
+]

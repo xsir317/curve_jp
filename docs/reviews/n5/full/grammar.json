@@ -1,0 +1,2118 @@
+[
+  {
+    "id": "g.は.主題",
+    "referenceIds": [
+      "wa"
+    ],
+    "pattern": "[话题] + は + [关于话题的陈述]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.001",
+        "s.n5.g.002"
+      ],
+      "explanationId": "exp.g.は.主題"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "沿用已知话题「明日」。礼貌询问对方的安排，填话题助词。明日（　）何をしますか。",
+      "answers": [
+        "は"
+      ]
+    }
+  },
+  {
+    "id": "g.が.主語",
+    "referenceIds": [
+      "ga-subject"
+    ],
+    "pattern": "[主语] + が + [谓语]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.003",
+        "s.n5.g.004"
+      ],
+      "explanationId": "exp.g.が.主語"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "有人问「誰が来ますか」。要指出来的人，填主语助词。先生（　）来ます。",
+      "answers": [
+        "が"
+      ]
+    }
+  },
+  {
+    "id": "g.を.対象",
+    "referenceIds": [
+      "o"
+    ],
+    "pattern": "[动作的直接对象] + を + [他动词]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.005",
+        "s.n5.g.006"
+      ],
+      "explanationId": "exp.g.を.対象"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填表示喝的对象的助词。昼にお茶（　）飲みます。",
+      "answers": [
+        "を"
+      ]
+    }
+  },
+  {
+    "id": "g.に.時間",
+    "referenceIds": [
+      "ni-time"
+    ],
+    "pattern": "[时间点] + に + [谓语]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.007",
+        "s.n5.g.008"
+      ],
+      "explanationId": "exp.g.に.時間"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填标记具体时间点的助词。六時（　）家を出ます。",
+      "answers": [
+        "に"
+      ]
+    }
+  },
+  {
+    "id": "g.に.目的地",
+    "referenceIds": [
+      "ni-destination"
+    ],
+    "pattern": "[到达地点] + に + [移动动词]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.009",
+        "s.n5.g.010"
+      ],
+      "explanationId": "exp.g.に.目的地"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用标记到达地点的「に」，填一字。学校（　）着きました。",
+      "answers": [
+        "に"
+      ]
+    }
+  },
+  {
+    "id": "g.に.存在場所",
+    "referenceIds": [
+      "ni-location"
+    ],
+    "pattern": "[存在地点] + に + [人或物] + が + いる／ある",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.011",
+        "s.n5.g.012"
+      ],
+      "explanationId": "exp.g.に.存在場所"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填标记存在地点的助词。駅の前（　）店があります。",
+      "answers": [
+        "に"
+      ]
+    }
+  },
+  {
+    "id": "g.に.相手",
+    "referenceIds": [
+      "ni-indirect-object"
+    ],
+    "pattern": "[动作所指向的人] + に + [动词]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.033",
+        "s.n5.g.034"
+      ],
+      "explanationId": "exp.g.に.相手"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填标记交付对象的助词。友達（　）本を渡します。",
+      "answers": [
+        "に"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ni-frequency",
+    "referenceIds": [
+      "ni-frequency"
+    ],
+    "pattern": "期间に＋次数",
+    "track": "produce",
+    "formation": "期间＋に＋次数／数量＋动词",
+    "usage": "给出每个时间单位内的发生次数。",
+    "contrasts": [
+      "「日曜日に」是具体时点；「一週間に二回」是以一周为单位计算频率。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ni-frequency",
+      "text": "一週間に二回、家で日本語を勉強します。",
+      "reading": "いっしゅうかんににかい、いえでにほんごをべんきょうします。",
+      "zh": "我每周在家学两次日语。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "要说每月看三次电影，填连接时间单位和次数的助词。一か月（　）三回、映画を見ます。",
+      "answers": [
+        "に"
+      ]
+    }
+  },
+  {
+    "id": "g.へ.方向",
+    "referenceIds": [
+      "e"
+    ],
+    "pattern": "[朝向的地点] + へ + [移动动词]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.015",
+        "s.n5.g.016"
+      ],
+      "explanationId": "exp.g.へ.方向"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "只用表示方向、读作「え」的助词填空。東（　）行きます。",
+      "answers": [
+        "へ"
+      ]
+    }
+  },
+  {
+    "id": "g.で.場所",
+    "referenceIds": [
+      "de-place"
+    ],
+    "pattern": "[活动场所] + で + [动作]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.013",
+        "s.n5.g.014"
+      ],
+      "explanationId": "exp.g.で.場所"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填标记吃饭这个动作发生地点的助词。家（　）ご飯を食べます。",
+      "answers": [
+        "で"
+      ]
+    }
+  },
+  {
+    "id": "g.で.手段",
+    "referenceIds": [
+      "de-means"
+    ],
+    "pattern": "[手段或工具] + で + [动作]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.037"
+      ],
+      "explanationId": "exp.g.で.手段"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填标记交通方式的助词。電車（　）町に行きます。",
+      "answers": [
+        "で"
+      ]
+    }
+  },
+  {
+    "id": "g.と.並列",
+    "referenceIds": [
+      "to-and"
+    ],
+    "pattern": "[名词] + と + [名词]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.035"
+      ],
+      "explanationId": "exp.g.と.並列"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "饮品只有茶和水两种。填把这两项并列、完整列出的助词。お茶（　）水があります。",
+      "answers": [
+        "と"
+      ]
+    }
+  },
+  {
+    "id": "g.と.共同",
+    "referenceIds": [
+      "to-with"
+    ],
+    "pattern": "[同行或共同做事的人] + と + [动作]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.017",
+        "s.n5.g.018"
+      ],
+      "explanationId": "exp.g.と.共同"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用表示「和朋友一起」的助词填空。友達（　）一緒に帰ります。",
+      "answers": [
+        "と"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ya",
+    "referenceIds": [
+      "ya"
+    ],
+    "pattern": "名词や名词",
+    "track": "produce",
+    "formation": "名词＋や＋名词（＋など）",
+    "usage": "从还有其他项目的清单中举出几个有代表性的例子。",
+    "contrasts": [
+      "「と」在简单清单中列全指定项目；「や」给出部分例子。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ya",
+      "text": "店には本や雑誌などがあります。",
+      "reading": "みせにはほんやざっしなどがあります。",
+      "spoken": "みせにわほんやざっしなどがあります。",
+      "zh": "店里有书、杂志等。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "便当里有多种菜，只举「鱼、鸡蛋」为例。魚（　）卵などが入っています。",
+      "answers": [
+        "や"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ka-or",
+    "referenceIds": [
+      "ka-or"
+    ],
+    "pattern": "名词か名词",
+    "track": "produce",
+    "formation": "名词＋か＋名词",
+    "usage": "在两个名词所表示的选项之间表达「或者」。",
+    "contrasts": [
+      "句尾「か」把句子变成问句；名词之间的「か」连接选项。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ka-or",
+      "text": "昼はパンかご飯を食べます。",
+      "reading": "ひるはぱんかごはんをたべます。",
+      "spoken": "ひるわぱんかごはんおたべます。",
+      "zh": "午饭吃面包或者米饭。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "只打算买茶或水中的一种。お茶（　）水を買います。填表示「或」的助词。",
+      "answers": [
+        "か"
+      ]
+    }
+  },
+  {
+    "id": "g.も.追加",
+    "referenceIds": [
+      "mo"
+    ],
+    "pattern": "[另一个也适用的成分] + も + [谓语]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.021",
+        "s.n5.g.022"
+      ],
+      "explanationId": "exp.g.も.追加"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "前句说姐姐也是学生。要接着说「哥哥也是学生」，填助词。兄（　）学生です。",
+      "answers": [
+        "も"
+      ]
+    }
+  },
+  {
+    "id": "g.の.所属",
+    "referenceIds": [
+      "no"
+    ],
+    "pattern": "[所有者或所属方] + の + [名词]",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.019",
+        "s.n5.g.020"
+      ],
+      "explanationId": "exp.g.の.所属"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "要说这本书是我的，填表示所属的助词。これは私（　）本です。",
+      "answers": [
+        "の"
+      ]
+    }
+  },
+  {
+    "id": "g.から.起点",
+    "referenceIds": [
+      "kara-from"
+    ],
+    "pattern": "[出发地点] + から + [移动动词]",
+    "track": "produce",
+    "usage": "「から」跟在地点后可以标出出发地。「学校から家に帰ります」里，人从学校出发，回到家。「から」还可接时点，说明从几点或何时开始。例「会議は九時からです（かいぎはくじからです）」，会议从九点开始。地点与时间也可以用「から〜まで」交代起点和终点。",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.023",
+        "s.n5.g.024"
+      ],
+      "explanationId": "exp.g.から.起点"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "从邮局回家。填标记出发地点的助词。郵便局（　）家に帰ります。",
+      "answers": [
+        "から"
+      ]
+    }
+  },
+  {
+    "id": "g.まで.終点",
+    "referenceIds": [
+      "made"
+    ],
+    "pattern": "[所到地点] + まで + [移动动词]",
+    "track": "produce",
+    "usage": "「まで」把一个地点标成移动所及的终点。「駅まで行きます」说明这段路要到车站。需要交代出发地点时，可用「から」同时说清。「まで」还可接时间，说明动作或状态持续到何时。例「学校で四時まで勉強します（がっこうでよじまでべんきょうします）」，在学校学习到四点。要求在某一截止时间之前做完时用「までに」。",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.025",
+        "s.n5.g.026"
+      ],
+      "explanationId": "exp.g.まで.終点"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "要说每天走到学校。填标记行走终点的表达。毎日、学校（　）歩きます。",
+      "answers": [
+        "まで"
+      ]
+    }
+  },
+  {
+    "id": "g.か.疑問",
+    "referenceIds": [
+      "ka-question"
+    ],
+    "pattern": "[礼貌句末] + か",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.031",
+        "s.n5.g.032"
+      ],
+      "explanationId": "exp.g.か.疑問"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "补上礼貌疑问句的终助词。これは先生の本です（　）。",
+      "answers": [
+        "か"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ne",
+    "referenceIds": [
+      "ne"
+    ],
+    "pattern": "句尾ね",
+    "track": "produce",
+    "formation": "陈述＋ね",
+    "usage": "邀请听话人确认、赞同，或分享双方眼前的感受。具体语气随上下文和语调变化。",
+    "contrasts": [
+      "「よ」常用于主动把信息告诉对方，「ね」常把对方拉入共同确认。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ne",
+      "text": "この道は静かですね。",
+      "reading": "このみちはしずかですね。",
+      "spoken": "このみちわしずかですね。",
+      "zh": "这条路很安静呢。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "两人一起走在安静的路上，你想请同伴认同这份感受。静かです（　）。",
+      "answers": [
+        "ね"
+      ],
+      "options": [
+        "ね",
+        "よ",
+        "か"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.yo",
+    "referenceIds": [
+      "yo"
+    ],
+    "pattern": "句尾よ",
+    "track": "produce",
+    "formation": "陈述＋よ",
+    "usage": "把听话人可能还不知道的信息告诉对方，也可用于提醒。",
+    "contrasts": [
+      "运用「よ」要顾及语气，单靠汉译中的「啊」不能确定该用哪个终助词。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.yo",
+      "text": "出口は右ですよ。",
+      "reading": "でぐちはみぎですよ。",
+      "spoken": "でぐちわみぎですよ。",
+      "zh": "出口在右边哦。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "有人问出口在哪，你主动指出右边给他。采用本节表示告知的终助词。右です（　）。",
+      "answers": [
+        "よ"
+      ],
+      "options": [
+        "ね",
+        "よ",
+        "か"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.yori",
+    "referenceIds": [
+      "yori",
+      "no-hou-ga-yori"
+    ],
+    "pattern": "比较基准より／判断对象の方が",
+    "track": "produce",
+    "formation": "AよりBの方が＋形容表达，或 Bの方がAより＋形容表达",
+    "usage": "「より」后的前项是比较基准。「の方が」提起更符合后面判断的一方。可简化为「AよりBが…」。",
+    "contrasts": [
+      "同一项两种次序可互换。先找「より」前的基准，再看形容词说的是哪一方。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.yori",
+      "text": "昨日より今日の方が暖かいです。",
+      "reading": "きのうよりきょうのほうがあたたかいです。",
+      "zh": "今天比昨天暖和。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "以电车为基准，说巴士更便宜。電車（　）バスの方が安いです。",
+      "answers": [
+        "より"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.to-to-dochira-ga",
+    "referenceIds": [
+      "to-to-dochira-ga"
+    ],
+    "pattern": "AとBと、どちらが",
+    "track": "produce",
+    "formation": "A＋と＋B＋と＋どちらが＋形容表达",
+    "usage": "在两者之间询问哪一个更符合后面的描述。口语可用「どっち」。",
+    "contrasts": [
+      "三项或更多项目可用「どれ」等相应疑问词，用「一番」询问最突出的一项。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.to-to-dochira-ga",
+      "text": "朝と夜と、どちらが静かですか。",
+      "reading": "あさとよると、どちらがしずかですか。",
+      "zh": "早上和晚上，哪一个更安静？"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "只在红色和蓝色两种中问更喜欢哪一个。赤と青と、（　）が好きですか。补本节的礼貌问法。",
+      "answers": [
+        "どちら"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.no-naka-de-ga-ichiban",
+    "referenceIds": [
+      "no-naka-de-ga-ichiban"
+    ],
+    "pattern": "范围の中で、对象が一番",
+    "track": "produce",
+    "formation": "范围＋の中で＋对象＋が＋一番＋形容表达",
+    "usage": "先限制比较范围，再指出其中程度最高的一项。",
+    "contrasts": [
+      "「より」说一个比较对象，「の中で」指定整个比较范围。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.no-naka-de-ga-ichiban",
+      "text": "飲み物の中で、お茶が一番好きです。",
+      "reading": "のみもののなかで、おちゃがいちばんすきです。",
+      "zh": "饮料里面我最喜欢茶。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "要说「这些里面这个最轻」。この中で、これが（　）軽いです。",
+      "answers": [
+        "一番",
+        "いちばん"
+      ]
+    }
+  },
+  {
+    "id": "g.です.名詞",
+    "referenceIds": [
+      "desu"
+    ],
+    "pattern": "[名词] + です",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.029",
+        "s.n5.g.030"
+      ],
+      "explanationId": "exp.g.です.名詞"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "保留「学生」，填名词谓语的现在肯定礼貌词尾。弟は学生（　）。",
+      "answers": [
+        "です"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.da",
+    "referenceIds": [
+      "da"
+    ],
+    "pattern": "名词・な形容词＋だ",
+    "track": "produce",
+    "formation": "名词或な形容词词干＋だ",
+    "usage": "普通体里，名词或な形容词可用「だ」构成现在肯定谓语。会话有省略「だ」的情况。",
+    "contrasts": [
+      "い形容词已经可以作普通体谓语，所以说「寒い」，不把「だ」接到「寒い」后。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.da",
+      "text": "明日は休みだ。",
+      "reading": "あしたはやすみだ。",
+      "spoken": "あしたわやすみだ。",
+      "zh": "明天休息。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "保留肯定陈述和普通体，将「今日は雨です」的词尾改为本节所学。只写「雨」后的词尾。",
+      "answers": [
+        "だ"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.de-wa-arimasen-ja-nai",
+    "referenceIds": [
+      "de-wa-arimasen-ja-nai"
+    ],
+    "pattern": "ではありません／じゃない",
+    "track": "produce",
+    "formation": "名词或な形容词词干＋ではありません／じゃない",
+    "usage": "「ではありません」是礼貌的否定。「じゃない」是常见的口语普通体，「じゃ」来自「では」。",
+    "contrasts": [
+      "「じゃありません」「じゃないです」也可用于礼貌会话。切换文体时留意本题指定的词尾。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.de-wa-arimasen-ja-nai",
+      "text": "これは私のかさではありません。",
+      "reading": "これはわたしのかさではありません。",
+      "spoken": "これわわたしのかさでわありません。",
+      "zh": "这不是我的伞。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "把「兄は先生です」变为礼貌的否定，只写「先生」后的词尾。",
+      "answers": [
+        "ではありません",
+        "じゃありません",
+        "じゃないです",
+        "ではないです"
+      ]
+    }
+  },
+  {
+    "id": "g.です.過去",
+    "referenceIds": [
+      "deshita"
+    ],
+    "pattern": "[名词] + でした",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.w.027"
+      ],
+      "explanationId": "exp.g.です.過去"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "保留「雨」，填名词谓语的过去肯定礼貌词尾。昨日は雨（　）。",
+      "answers": [
+        "でした"
+      ]
+    }
+  },
+  {
+    "id": "g.ます.1",
+    "referenceIds": [
+      "masu"
+    ],
+    "pattern": "[动词连用形] + ます",
+    "track": "produce",
+    "reuse": {
+      "exampleIds": [
+        "s.n5.g.027",
+        "s.n5.g.028"
+      ],
+      "explanationId": "exp.g.ます.1"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「食べる」补成现在肯定的礼貌体。朝、ご飯を（　）。",
+      "answers": [
+        "食べます",
+        "たべます"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.masen",
+    "referenceIds": [
+      "masen"
+    ],
+    "pattern": "动词ます词干＋ません",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ません",
+    "usage": "表达礼貌的非过去否定，可用于习惯或未来安排。",
+    "contrasts": [
+      "完成时间在过去时，礼貌否定用「ませんでした」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.masen",
+      "text": "朝は牛乳を飲みません。",
+      "reading": "あさはぎゅうにゅうをのみません。",
+      "spoken": "あさわぎゅうにゅうおのみません。",
+      "zh": "我早上不喝牛奶。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「帰る」填礼貌的非过去否定。今日は早く（　）。",
+      "answers": [
+        "帰りません",
+        "かえりません"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.mashita",
+    "referenceIds": [
+      "mashita"
+    ],
+    "pattern": "动词ます词干＋ました",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ました",
+    "usage": "用礼貌体说过去发生的或已经完成的动作。",
+    "contrasts": [
+      "名词作谓语的过去礼貌形式用「でした」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.mashita",
+      "text": "昨日、新しいかばんを買いました。",
+      "reading": "きのう、あたらしいかばんをかいました。",
+      "spoken": "きのう、あたらしいかばんおかいました。",
+      "zh": "昨天买了一个新包。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「書く」填过去的肯定礼貌体。昨日、友達に手紙を（　）。",
+      "answers": [
+        "書きました",
+        "かきました"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.masen-deshita",
+    "referenceIds": [
+      "masen-deshita"
+    ],
+    "pattern": "动词ます词干＋ませんでした",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ませんでした",
+    "usage": "用礼貌体说过去没有做的事。",
+    "contrasts": [
+      "「ません」说非过去的否定，「なかった」为普通体。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.masen-deshita",
+      "text": "昨日は雨で外に出ませんでした。",
+      "reading": "きのうはあめでそとにでませんでした。",
+      "spoken": "きのうわあめでそとにでませんでした。",
+      "zh": "昨天下雨，我没出门。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「見る」填过去的否定礼貌体。昨日、映画を（　）。",
+      "answers": [
+        "見ませんでした",
+        "みませんでした"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.nai",
+    "referenceIds": [
+      "nai"
+    ],
+    "pattern": "动词ない形",
+    "track": "produce",
+    "formation": "五段词尾改为あ段再接「ない」，う结尾用「わ」。一段去「る」加「ない」。する→しない，来る→こない",
+    "usage": "说普通体的非过去否定，也用于构成「ないでください」等句型。",
+    "contrasts": [
+      "「ありません」对应的普通体是「ない」。读音要对照「来る→こない」「来ます→きます」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.nai",
+      "text": "休みの日は早く起きない。",
+      "reading": "やすみのひははやくおきない。",
+      "spoken": "やすみのひわはやくおきない。",
+      "zh": "休息日我不早起。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "把「買う」变为普通体的非过去否定。",
+      "answers": [
+        "買わない",
+        "かわない"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ta",
+    "referenceIds": [
+      "ta"
+    ],
+    "pattern": "动词た形",
+    "track": "produce",
+    "formation": "与て形使用相同音变，把て换「た」、で换「だ」。例如読む→読んだ、行く→行った",
+    "usage": "表示普通体的过去或完成。也用于接「ことがある」「後で」等。",
+    "contrasts": [
+      "带音便的「〜だ」仍是动词过去式，例如「読んだ」。名词后的「だ」表示普通体的非过去判断。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ta",
+      "text": "今朝、駅で先生に会った。",
+      "reading": "けさ、えきでせんせいにあった。",
+      "zh": "今天早上在车站遇见了老师。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "把「飲む」变成普通体的过去肯定。",
+      "answers": [
+        "飲んだ",
+        "のんだ"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.mashou",
+    "referenceIds": [
+      "mashou"
+    ],
+    "pattern": "动词ます词干＋ましょう",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ましょう",
+    "usage": "礼貌地提议一个行动。和别人一起做时常表示「我们……吧」。",
+    "contrasts": [
+      "「ましょうか」可以询问对方的意见，也可以主动提议自己帮忙。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.mashou",
+      "text": "少し休みましょう。",
+      "reading": "すこしやすみましょう。",
+      "zh": "我们休息一下吧。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「始める」填表示「我们开始吧」的礼貌提议。では、（　）。",
+      "answers": [
+        "始めましょう",
+        "はじめましょう"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.mashou-ka",
+    "referenceIds": [
+      "mashou-ka"
+    ],
+    "pattern": "动词ます词干＋ましょうか",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ましょうか",
+    "usage": "主动表示是否可以提供帮助，或询问要不要一起按某个方案做。",
+    "contrasts": [
+      "主语看语境。你主动替对方拿包时，行动者通常是说话者。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.mashou-ka",
+      "text": "その荷物を持ちましょうか。",
+      "reading": "そのにもつをもちましょうか。",
+      "spoken": "そのにもつおもちましょうか。",
+      "zh": "我帮您拿那件行李吧？"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "对方两手拿满东西，你问是否要由你开门。ドアを開け（　）。补「ましょう」句型的疑问结尾。",
+      "answers": [
+        "ましょうか"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.masen-ka",
+    "referenceIds": [
+      "masen-ka"
+    ],
+    "pattern": "动词ます词干＋ませんか",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ませんか",
+    "usage": "礼貌邀请对方做某事。合适的邀请语境里，语义通常为「要不要……」。",
+    "contrasts": [
+      "同样的形式也可以作普通否定疑问句，判断依据是上下文。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.masen-ka",
+      "text": "仕事の後で、一緒に散歩しませんか。",
+      "reading": "しごとのあとで、いっしょにさんぽしませんか。",
+      "zh": "下班后要不要一起散步？"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用本节的否定疑问邀请方式，邀同伴一起喝茶。お茶を飲み（　）。",
+      "answers": [
+        "ませんか"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.tai",
+    "referenceIds": [
+      "tai"
+    ],
+    "pattern": "动词ます词干＋たい",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋たい（＋です）",
+    "usage": "直接表达说话人的行动愿望，问对方时可说「〜たいですか」。",
+    "contrasts": [
+      "练习先处理自己的愿望。陈述第三人称愿望时通常要注明信息来源，或改用后续级别的表达。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.tai",
+      "text": "海の近くで写真を撮りたいです。",
+      "reading": "うみのちかくでしゃしんをとりたいです。",
+      "spoken": "うみのちかくでしゃしんおとりたいです。",
+      "zh": "我想在海边拍照片。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「読む」填「我想读这本书」的礼貌表达。这道题只写谓语。",
+      "answers": [
+        "読みたいです",
+        "よみたいです"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ga-hoshii",
+    "referenceIds": [
+      "ga-hoshii"
+    ],
+    "pattern": "名词がほしい",
+    "track": "produce",
+    "formation": "想要的事物＋が＋ほしい（＋です）",
+    "usage": "表达自己想得到某样东西，也可询问对方想要什么。",
+    "contrasts": [
+      "想做某个动作时用「〜たい」。在店里实际向店员要某物时可说「〜をください」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ga-hoshii",
+      "text": "もう少し大きい机がほしいです。",
+      "reading": "もうすこしおおきいつくえがほしいです。",
+      "zh": "我想要一张再大一点的桌子。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "根据「想要一部新手机」填一字。新しい携帯（　）ほしいです。",
+      "answers": [
+        "が"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.o-kudasai",
+    "referenceIds": [
+      "o-kudasai"
+    ],
+    "pattern": "名词をください",
+    "track": "produce",
+    "formation": "要取得的东西＋を＋ください",
+    "usage": "在购物、用餐等情境里礼貌地请对方交给自己某物。可带数量。",
+    "contrasts": [
+      "要请对方做某个动作时，动词用て形接「ください」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.o-kudasai",
+      "text": "この切符を二枚ください。",
+      "reading": "このきっぷをにまいください。",
+      "spoken": "このきっぷおにまいください。",
+      "zh": "请给我两张这种票。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "在店里要一条这种毛巾，填标出物品的助词。这条后面已有量词。「このタオル（　）一枚ください。」",
+      "answers": [
+        "を"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.te-kudasai",
+    "referenceIds": [
+      "te-kudasai"
+    ],
+    "pattern": "动词て形＋ください",
+    "track": "produce",
+    "formation": "动词て形＋ください",
+    "usage": "请对方做某个动作，也可用于清楚告知指示。",
+    "contrasts": [
+      "与不熟悉的人交流时，可先加「すみません」缓和语气。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.te-kudasai",
+      "text": "ここに電話番号を書いてください。",
+      "reading": "ここにでんわばんごうをかいてください。",
+      "spoken": "ここにでんわばんごうおかいてください。",
+      "zh": "请在这里写上电话号码。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「座る」补成「请坐这里」。ここに（　）。",
+      "answers": [
+        "座ってください",
+        "すわってください"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.naide-kudasai",
+    "referenceIds": [
+      "naide-kudasai"
+    ],
+    "pattern": "动词ない形＋でください",
+    "track": "produce",
+    "formation": "动词ない形＋で＋ください",
+    "usage": "请对方不要做某件事。",
+    "contrasts": [
+      "禁止规则常用「〜てはいけません」；「〜ないでください」直接向听话人发出请求。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.naide-kudasai",
+      "text": "ここで写真を撮らないでください。",
+      "reading": "ここでしゃしんをとらないでください。",
+      "spoken": "ここでしゃしんおとらないでください。",
+      "zh": "请不要在这里拍照。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「入る」补成「请别从这里进去」。ここから（　）。",
+      "answers": [
+        "入らないでください",
+        "はいらないでください"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.te-mo-ii",
+    "referenceIds": [
+      "te-mo-ii"
+    ],
+    "pattern": "动词て形＋もいい",
+    "track": "produce",
+    "formation": "动词て形＋も＋いい（＋です）",
+    "usage": "表示允许某个行为。加「か」可以询问许可。",
+    "contrasts": [
+      "「〜なくてもいい」说不做也可以，表达无须做。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.te-mo-ii",
+      "text": "このいすを使ってもいいですか。",
+      "reading": "このいすをつかってもいいですか。",
+      "spoken": "このいすおつかってもいいですか。",
+      "zh": "我可以用这把椅子吗？"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「開ける」询问是否允许开窗。窓を（　）。",
+      "answers": [
+        "開けてもいいですか",
+        "あけてもいいですか"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.te-wa-ikenai",
+    "referenceIds": [
+      "te-wa-ikenai"
+    ],
+    "pattern": "动词て形＋はいけない",
+    "track": "produce",
+    "formation": "动词て形＋は＋いけない／いけません",
+    "usage": "表示规则禁止做某事。助词写「は」，读「わ」。",
+    "contrasts": [
+      "表示不做不行时，先把动词变成否定形式再接相应用法。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.te-wa-ikenai",
+      "text": "図書館では走ってはいけません。",
+      "reading": "としょかんでははしってはいけません。",
+      "spoken": "としょかんでわはしってわいけません。",
+      "zh": "在图书馆里不能跑。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「吸う」表达规定这里不准吸烟。ここでたばこを（　）。允许普通体或礼貌体。",
+      "answers": [
+        "吸ってはいけない",
+        "すってはいけない",
+        "吸ってはいけません",
+        "すってはいけません"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.nakereba-naranai-nakute-wa-ikenai",
+    "referenceIds": [
+      "nakereba-naranai-nakute-wa-ikenai"
+    ],
+    "pattern": "なければならない／なくてはいけない",
+    "track": "recognize",
+    "formation": "动词ない形去「い」后接「ければならない」或「くてはいけない」",
+    "usage": "表示有义务完成某事，或受条件所限必须做。示例先练其中一种，另一种同义形式作辨识。",
+    "contrasts": [
+      "「なくてもいい」表达没有这项义务。两处否定不宜按汉字逐项直译。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.nakereba-naranai-nakute-wa-ikenai",
+      "text": "明日の朝、早く起きなければなりません。",
+      "reading": "あしたのあさ、はやくおきなければなりません。",
+      "zh": "明天早晨得早起。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "选择表达「必须带伞」的句子。",
+      "answers": [
+        "傘を持っていかなければなりません。"
+      ],
+      "options": [
+        "傘を持っていってもいいです。",
+        "傘を持っていかなければなりません。",
+        "傘を持っていかなくてもいいです。"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.nakute-mo-ii",
+    "referenceIds": [
+      "nakute-mo-ii"
+    ],
+    "pattern": "动词ない形词干＋くてもいい",
+    "track": "produce",
+    "formation": "动词ない形去「い」后接「くてもいい」",
+    "usage": "说明不做也可以，解除做某件事的必要性。",
+    "contrasts": [
+      "「〜ないでください」是请求不要做，「〜なくてもいい」允许不做。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.nakute-mo-ii",
+      "text": "今日はお金を持ってこなくてもいいです。",
+      "reading": "きょうはおかねをもってこなくてもいいです。",
+      "spoken": "きょうわおかねおもってこなくてもいいです。",
+      "zh": "今天不用带钱来。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「書く」补成「这里不用写名字」。ここに名前を（　）。",
+      "answers": [
+        "書かなくてもいいです",
+        "かかなくてもいいです"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.te-iru",
+    "referenceIds": [
+      "te-iru"
+    ],
+    "pattern": "动词て形＋いる",
+    "track": "produce",
+    "formation": "动词て形＋いる／います",
+    "usage": "可表示动作正在进行，也可表示变化完成后留下的状态，例如「座っています」。本批先练容易辨认的进行用法。",
+    "contrasts": [
+      "「店が開いています」表示店处于开门状态，用同一个形式表示结果状态。遇到这类动词要结合场景理解。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.te-iru",
+      "text": "妹は部屋で手紙を書いています。",
+      "reading": "いもうとはへやでてがみをかいています。",
+      "spoken": "いもうとわへやでてがみおかいています。",
+      "zh": "妹妹正在房间里写信。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「読む」表达哥哥此刻正在读信。兄は手紙を（　）。",
+      "answers": [
+        "読んでいます",
+        "よんでいます"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.te",
+    "referenceIds": [
+      "te"
+    ],
+    "pattern": "动词て形＋后续动作",
+    "track": "produce",
+    "formation": "动词て形＋动词。五段常见音变为う・つ・る→って，む・ぶ・ぬ→んで，く→いて，ぐ→いで，す→して。行く→行って。一段去る加て，する→して，来る→きて",
+    "usage": "这里练用て形串联动作。整句的礼貌与时态主要落在最后的述语上。",
+    "contrasts": [
+      "特别强调「做完前项才做后项」可用「〜てから」。て形也能用于其他连接关系，需看语境。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.te",
+      "text": "朝、窓を開けて、部屋を掃除しました。",
+      "reading": "あさ、まどをあけて、へやをそうじしました。",
+      "spoken": "あさ、まどおあけて、へやおそうじしました。",
+      "zh": "早上开了窗，然后打扫了房间。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「飲む」的て形接上下文。水を（　）、少し休みました。",
+      "answers": [
+        "飲んで",
+        "のんで"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.te-kara",
+    "referenceIds": [
+      "te-kara"
+    ],
+    "pattern": "动词て形＋から",
+    "track": "produce",
+    "formation": "第一项动作的动词て形＋から＋第二项动作",
+    "usage": "明确前项完成之后才进行后项。",
+    "contrasts": [
+      "「駅から」的「から」标记起点，「雨ですから」的「から」解释原因。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.te-kara",
+      "text": "宿題をしてから、テレビを見ます。",
+      "reading": "しゅくだいをしてから、てれびをみます。",
+      "spoken": "しゅくだいおしてから、てれびおみます。",
+      "zh": "做完作业后再看电视。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「洗う」补成「洗过手再做饭」。手を（　）、ご飯を作ります。",
+      "answers": [
+        "洗ってから",
+        "あらってから"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.tari-tari-suru",
+    "referenceIds": [
+      "tari-tari-suru"
+    ],
+    "pattern": "〜たり〜たりする",
+    "track": "produce",
+    "formation": "动词た形＋り，动词た形＋り＋する／します",
+    "usage": "举出若干代表性的动作，不要求列全，也不规定叙述先后。整句时态看句尾「する」的形式。",
+    "contrasts": [
+      "连续发生且强调顺序时，可选「て」或「てから」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.tari-tari-suru",
+      "text": "旅行では海を見たり、写真を撮ったりしました。",
+      "reading": "りょこうではうみをみたり、しゃしんをとったりしました。",
+      "spoken": "りょこうでわうみおみたり、しゃしんおとったりしました。",
+      "zh": "旅行时看了海，拍了照，还做了别的事。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「読む」完成其中一项代表活动。休みの日は本を（　）、散歩したりします。",
+      "answers": [
+        "読んだり",
+        "よんだり"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ta-koto-ga-aru",
+    "referenceIds": [
+      "ta-koto-ga-aru"
+    ],
+    "pattern": "动词た形＋ことがある",
+    "track": "produce",
+    "formation": "动词た形＋ことがある／あります",
+    "usage": "说过去曾经历过某事。常不交代具体是哪一次。问句可用来了解对方的经历。",
+    "contrasts": [
+      "只说明昨天做了一件事时用一般过去时即可。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ta-koto-ga-aru",
+      "text": "一人で山に登ったことがあります。",
+      "reading": "ひとりでやまにのぼったことがあります。",
+      "zh": "我曾经一个人爬过山。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「乗る」补成「我坐过船」。船に（　）。",
+      "answers": [
+        "乗ったことがあります",
+        "のったことがあります"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.mae-ni",
+    "referenceIds": [
+      "mae-ni"
+    ],
+    "pattern": "〜前に",
+    "track": "produce",
+    "formation": "动词辞书形＋前に，名词＋の＋前に",
+    "usage": "在指定的动作或时间点之前做某事。动词接「前に」保持辞书形，整句讲过去也如此。",
+    "contrasts": [
+      "「集合の前に」里有「の」。「集まる前に」里动词直接接「前に」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.mae-ni",
+      "text": "昨日は寝る前に音楽を聞きました。",
+      "reading": "きのうはねるまえにおんがくをききました。",
+      "spoken": "きのうわねるまえにおんがくおききました。",
+      "zh": "昨晚睡觉前听了音乐。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「出る」补成「昨天出门前看了地图」。昨日は家を（　）、地図を見ました。",
+      "answers": [
+        "出る前に",
+        "でるまえに"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ato-de",
+    "referenceIds": [
+      "ato-de"
+    ],
+    "pattern": "〜後で",
+    "track": "produce",
+    "formation": "动词た形＋後で，名词＋の＋後で",
+    "usage": "表示在指定行动完成或时段结束之后再进行另一项行动。",
+    "contrasts": [
+      "「前に」前接动词辞书形，「後で」前接动词た形。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ato-de",
+      "text": "昼ご飯を食べた後で、手紙を書きます。",
+      "reading": "ひるごはんをたべたあとで、てがみをかきます。",
+      "spoken": "ひるごはんおたべたあとで、てがみおかきます。",
+      "zh": "吃过午饭后，我再写信。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「終わる」补成「上完课后我回家」。授業が（　）、家に帰ります。",
+      "answers": [
+        "終わった後で",
+        "おわったあとで"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.nagara",
+    "referenceIds": [
+      "nagara"
+    ],
+    "pattern": "动词ます词干＋ながら",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋ながら＋主要动作",
+    "usage": "表示同一个人同时做两件事。后面一般是叙述的主要动作。",
+    "contrasts": [
+      "需要两个不同行动者时，通常改成两个分句或用其他表达。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.nagara",
+      "text": "音楽を聞きながら、夕ご飯を作ります。",
+      "reading": "おんがくをききながら、ゆうごはんをつくります。",
+      "spoken": "おんがくおききながら、ゆうごはんおつくります。",
+      "zh": "我一边听音乐，一边做晚饭。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「歩く」表达「边走路边和朋友聊天」。道を（　）、友達と話しました。",
+      "answers": [
+        "歩きながら",
+        "あるきながら"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ni-iku",
+    "referenceIds": [
+      "ni-iku"
+    ],
+    "pattern": "动词ます词干＋に行く",
+    "track": "produce",
+    "formation": "与「ます」相同的动词词干＋に＋行く／来る／帰る。地点可另用「へ」或「に」",
+    "usage": "说明移动是为了做什么。",
+    "contrasts": [
+      "在「図書館へ本を借りに行く」中，「図書館へ」说方向，「借りに」说目的。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ni-iku",
+      "text": "図書館へ本を借りに行きます。",
+      "reading": "としょかんへほんをかりにいきます。",
+      "spoken": "としょかんえほんおかりにいきます。",
+      "zh": "我要去图书馆借书。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「買う」补成「去店里买面包」。店へパンを（　）行きます。",
+      "answers": [
+        "買いに",
+        "かいに"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ga-suki-ga-kirai",
+    "referenceIds": [
+      "ga-suki-ga-kirai"
+    ],
+    "pattern": "名词が好き／嫌い",
+    "track": "produce",
+    "formation": "喜欢或不喜欢的对象＋が＋好き／嫌い（＋です）",
+    "usage": "表达对事物的喜恶，可先用「私は」声明说的是谁的喜好。",
+    "contrasts": [
+      "「嫌い」是直接的「讨厌」。如果说的是比较委婉的「不太喜欢」，可以用「好きではありません」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ga-suki-ga-kirai",
+      "text": "兄は犬が好きです。",
+      "reading": "あにはいぬがすきです。",
+      "spoken": "あにわいぬがすきです。",
+      "zh": "哥哥喜欢狗。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "「我喜欢秋天」，填标记喜欢对象的助词。私は秋（　）好きです。",
+      "answers": [
+        "が"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ga-jouzu-ga-heta",
+    "referenceIds": [
+      "ga-jouzu-ga-heta"
+    ],
+    "pattern": "名词が上手／下手",
+    "track": "produce",
+    "formation": "技能或活动＋が＋上手／下手（＋です）",
+    "usage": "评价某人具备的技能，常用于说他人的本领。问技能或客观介绍时也按语境使用。",
+    "contrasts": [
+      "「好き」是喜欢，「上手」是擅长；喜欢某件事并不表示做得好。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ga-jouzu-ga-heta",
+      "text": "友達は料理が上手です。",
+      "reading": "ともだちはりょうりがじょうずです。",
+      "spoken": "ともだちわりょうりがじょうずです。",
+      "zh": "朋友很会做饭。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "已知姐姐很擅长游泳。姉は水泳が（　）です。",
+      "answers": [
+        "上手",
+        "じょうず"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ga-aru-ga-iru",
+    "referenceIds": [
+      "ga-aru-ga-iru"
+    ],
+    "pattern": "对象がある／いる",
+    "track": "produce",
+    "formation": "事物或活动＋が＋ある，人物或动物＋が＋いる",
+    "usage": "指出某个东西、活动、人物或动物存在。「ある」也可表示有某个活动或安排。",
+    "contrasts": [
+      "「に」可以另标存在地点。植物通常也用「ある」，所以先用物品、人与动物建立对照。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ga-aru-ga-iru",
+      "text": "公園に小さな池があります。",
+      "reading": "こうえんにちいさないけがあります。",
+      "zh": "公园里有个小池塘。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用表示存在的动词补出礼貌肯定。公園に猫が（　）。",
+      "answers": [
+        "います"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.kara-reason",
+    "referenceIds": [
+      "kara-reason"
+    ],
+    "pattern": "理由から、结果",
+    "track": "produce",
+    "formation": "理由分句＋から＋结果分句",
+    "usage": "先说理由，再说由此发生的事、决定或行动。理由分句可以是礼貌体。",
+    "contrasts": [
+      "名词后的「から」可以标起点，如「駅から」。原因的「から」接理由表达，例如「休みだから」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.kara-reason",
+      "text": "外は寒いですから、窓を閉めます。",
+      "reading": "そとはさむいですから、まどをしめます。",
+      "spoken": "そとわさむいですから、まどおしめます。",
+      "zh": "因为外面冷，所以我关窗。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填本节说明原因的连接形式，表示「因为今天休息，所以待在家」。今日は休みです（　）、家にいます。",
+      "answers": [
+        "から"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ga-but",
+    "referenceIds": [
+      "ga-but"
+    ],
+    "pattern": "陈述が、后续陈述",
+    "track": "produce",
+    "formation": "分句＋が＋分句",
+    "usage": "在两个有反差的事实之间表示「但是」。「が」也能缓和接下来的请求，不总是明显的反转。",
+    "contrasts": [
+      "主语助词「が」接名词。「安いですが」中的「が」连接分句。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ga-but",
+      "text": "このかばんは小さいですが、物がたくさん入ります。",
+      "reading": "このかばんはちいさいですが、ものがたくさんはいります。",
+      "spoken": "このかばんわちいさいですが、ものがたくさんはいります。",
+      "zh": "这个包虽然小，但能装很多东西。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用本节学过的转折连接助词填空。雨です（　）、出かけます。",
+      "answers": [
+        "が"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.deshou",
+    "referenceIds": [
+      "deshou"
+    ],
+    "pattern": "判断＋でしょう",
+    "track": "recognize",
+    "formation": "动词或い形容词普通形＋でしょう。名词或な形容词直接接「でしょう」",
+    "usage": "用这里的陈述语调表达估计或预测。天气预报常见。",
+    "contrasts": [
+      "首轮先辨识预测。同样形式在带特定语调的问话中也可能寻求确认。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.deshou",
+      "text": "明日の朝は風が強いでしょう。",
+      "reading": "あしたのあさはかぜがつよいでしょう。",
+      "spoken": "あしたのあさわかぜがつよいでしょう。",
+      "zh": "明天早晨风可能会很大。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "天气预报说「明日は曇りでしょう」。选择最贴近的含义。",
+      "answers": [
+        "明天预计是阴天。"
+      ],
+      "options": [
+        "明天预计是阴天。",
+        "明天一定是阴天。",
+        "昨天是阴天。"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ku-naru-ni-naru",
+    "referenceIds": [
+      "ku-naru-ni-naru"
+    ],
+    "pattern": "〜くなる／〜になる",
+    "track": "produce",
+    "formation": "い形容词末尾「い」改「く」＋なる。な形容词词干或名词＋に＋なる",
+    "usage": "说明状态、性质或身份发生变化，不突出谁造成了变化。",
+    "contrasts": [
+      "「静かになりました」表示变安静了。「静かにしました」突出有人使之安静。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ku-naru-ni-naru",
+      "text": "夜十時ごろ、駅の前は静かになります。",
+      "reading": "よるじゅうじごろ、えきのまえはしずかになります。",
+      "spoken": "よるじゅうじごろ、えきのまえわしずかになります。",
+      "zh": "晚上十点左右，车站前面会安静下来。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「暖かい」补成礼貌表达「春天会变暖」。春には（　）。",
+      "answers": [
+        "暖かくなります",
+        "あたたかくなります"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ni-suru",
+    "referenceIds": [
+      "ni-suru"
+    ],
+    "pattern": "选择名词＋にする",
+    "track": "produce",
+    "formation": "选定的项目＋に＋する／します",
+    "usage": "在多个选项中作决定，例如点餐、选择见面日期。",
+    "contrasts": [
+      "「金曜日にします」表示我方决定选周五。「金曜日になります」可表示安排结果是周五。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ni-suru",
+      "text": "私は温かいお茶にします。",
+      "reading": "わたしはあたたかいおちゃにします。",
+      "spoken": "わたしわあたたかいおちゃにします。",
+      "zh": "我就选热茶。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "朋友请你从周四和周五选一个。用本节的礼貌形式说「我选周五」。只填「金曜日（　）」的后半部分。",
+      "answers": [
+        "にします"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.mada-te-inai",
+    "referenceIds": [
+      "mada-te-inai"
+    ],
+    "pattern": "まだ＋ていない",
+    "track": "produce",
+    "formation": "まだ＋动词て形＋いない／いません",
+    "usage": "表示预期会发生的动作目前尚未完成。问答中常与「もう」形成对照。",
+    "contrasts": [
+      "「まだ読んでいます」表示还在读；「まだ読んでいません」表示还没有读。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.mada-te-inai",
+      "text": "その手紙はまだ読んでいません。",
+      "reading": "そのてがみはまだよんでいません。",
+      "spoken": "そのてがみわまだよんでいません。",
+      "zh": "那封信我还没读。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "答「もう昼ご飯を食べましたか」。用「食べる」补出「いいえ、まだ（　）」。要求礼貌体。",
+      "answers": [
+        "食べていません",
+        "たべていません"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.mou-ta",
+    "referenceIds": [
+      "mou-ta"
+    ],
+    "pattern": "もう＋动词过去式",
+    "track": "produce",
+    "formation": "もう＋动词た形／ました",
+    "usage": "到说话时已经做过或完成了某件事。",
+    "contrasts": [
+      "「まだ〜ていません」表示截至当前还没完成。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.mou-ta",
+      "text": "もう切符を買いました。",
+      "reading": "もうきっぷをかいました。",
+      "spoken": "もうきっぷおかいました。",
+      "zh": "我已经买票了。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "填「已经」的副词。准备出门时有人问有没有准备好。はい、（　）準備しました。",
+      "answers": [
+        "もう"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.amari-nai",
+    "referenceIds": [
+      "amari-nai"
+    ],
+    "pattern": "あまり＋否定",
+    "track": "produce",
+    "formation": "あまり＋否定谓语",
+    "usage": "程度或频率没有达到较高水平，可译为「不太」或「不常」。",
+    "contrasts": [
+      "「全然〜ない」在这组例子里否定程度更强。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.amari-nai",
+      "text": "冬はあまり外で遊びません。",
+      "reading": "ふゆはあまりそとであそびません。",
+      "spoken": "ふゆわあまりそとであそびません。",
+      "zh": "冬天我不太常到外面玩。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "要表达「不太远」，选最合适的副词。駅は（　）遠くありません。",
+      "answers": [
+        "あまり"
+      ],
+      "options": [
+        "とても",
+        "あまり",
+        "まだ"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.zenzen-nai",
+    "referenceIds": [
+      "zenzen-nai"
+    ],
+    "pattern": "全然＋否定",
+    "track": "produce",
+    "formation": "全然＋否定谓语",
+    "usage": "在本课表达「一点也不」「完全不」。用于会话里更强的否定。",
+    "contrasts": [
+      "口语中也可能听到「全然大丈夫」等肯定式。本题只练「全然＋否定」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.zenzen-nai",
+      "text": "この問題は全然わかりません。",
+      "reading": "このもんだいはぜんぜんわかりません。",
+      "spoken": "このもんだいわぜんぜんわかりません。",
+      "zh": "这道题我一点也不懂。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用本节所学副词表达「一点也不累」。私は（　）疲れていません。",
+      "answers": [
+        "全然",
+        "ぜんぜん"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.dake",
+    "referenceIds": [
+      "dake"
+    ],
+    "pattern": "名词・数量＋だけ",
+    "track": "produce",
+    "formation": "名词或数量＋だけ，必要时再接助词",
+    "usage": "把范围限制在指定事物或数量内，表示「只」。",
+    "contrasts": [
+      "主格等助词按句型保留，例如「一つだけが残っています」。宾语可以用「水だけを」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.dake",
+      "text": "朝は果物だけ食べます。",
+      "reading": "あさはくだものだけたべます。",
+      "spoken": "あさわくだものだけたべます。",
+      "zh": "早上我只吃水果。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "要说「只借一本书」，填表示限定的词。図書館で本を一冊（　）借ります。",
+      "answers": [
+        "だけ"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.kurai-gurai",
+    "referenceIds": [
+      "kurai-gurai"
+    ],
+    "pattern": "数量・时长＋くらい／ぐらい",
+    "track": "produce",
+    "formation": "数量或时长＋くらい／ぐらい",
+    "usage": "给出约数，例如约三人、约十分钟。两种写法在这里都可以。",
+    "contrasts": [
+      "「ごろ」常用于某个时间点附近。时长「三十分」说「三十分くらい」，不用「三十分ごろ」表达约三十分钟的时长。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.kurai-gurai",
+      "text": "駅まで十五分ぐらいかかります。",
+      "reading": "えきまでじゅうごふんぐらいかかります。",
+      "zh": "到车站大概要十五分钟。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "表示持续约三十分钟，接受本节的两种说法。三十分（　）歩きました。",
+      "answers": [
+        "くらい",
+        "ぐらい"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.goro",
+    "referenceIds": [
+      "goro"
+    ],
+    "pattern": "时间点＋ごろ",
+    "track": "produce",
+    "formation": "时间点＋ごろ，可按结构接「に」",
+    "usage": "表示在某个时点前后。可以说「八時ごろ」或「八時ごろに」。",
+    "contrasts": [
+      "表达用时约十分钟时，用「十分くらい」。时点也可说「八時くらい」，这里专练「ごろ」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.goro",
+      "text": "明日は八時ごろ駅に着きます。",
+      "reading": "あしたははちじごろえきにつきます。",
+      "spoken": "あしたわはちじごろえきにつきます。",
+      "zh": "明天八点左右到车站。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "请选择本节表示「六点左右」的说法。",
+      "answers": [
+        "六時ごろ"
+      ],
+      "options": [
+        "六時ごろ",
+        "六時間",
+        "六時半"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.nani-mo-nai-dare-mo-nai",
+    "referenceIds": [
+      "nani-mo-nai-dare-mo-nai"
+    ],
+    "pattern": "何も／誰も＋否定",
+    "track": "produce",
+    "formation": "何も＋否定谓语，誰も＋否定谓语",
+    "usage": "分别表达「什么都不」或「谁也不」。要连同后面的否定一起理解。",
+    "contrasts": [
+      "肯定句里的「誰もが」可以表示「人人都」，不属于此处的否定用法。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.nani-mo-nai-dare-mo-nai",
+      "text": "朝から何も食べていません。",
+      "reading": "あさからなにもたべていません。",
+      "zh": "从早上起什么也没吃。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "补成「教室里一个人也没有」。教室には（　）いません。",
+      "answers": [
+        "誰も",
+        "だれも"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.nani-ka-dare-ka-doko-ka",
+    "referenceIds": [
+      "nani-ka-dare-ka-doko-ka"
+    ],
+    "pattern": "何か／誰か／どこか",
+    "track": "produce",
+    "formation": "疑问词「何／誰／どこ」＋か",
+    "usage": "把疑问指向的不确定对象表达为「某物／某人／某处」。例如「どこかへ行く」是去某个地方。",
+    "contrasts": [
+      "「何も〜ない」是否定所有东西，「何か」表示有尚未确定的东西。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.nani-ka-dare-ka-doko-ka",
+      "text": "外に誰かいます。",
+      "reading": "そとにだれかいます。",
+      "zh": "外面有人。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "说休息日想去某个地方，地点还没决定。休みの日に（　）へ行きたいです。",
+      "answers": [
+        "どこか"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.kore-sore-are-dore",
+    "referenceIds": [
+      "kore-sore-are-dore"
+    ],
+    "pattern": "これ／それ／あれ／どれ",
+    "track": "produce",
+    "formation": "指示词独立代指物品，可接助词，如「これを」",
+    "usage": "对分站两处、面前有物品的说话双方，「これ」指靠近说话人的物品，「それ」指靠近对方的物品，「あれ」指离双方都远的物品。「どれ」询问是哪一件。",
+    "contrasts": [
+      "需要在后面直接加名词时用「この／その／あの／どの」。会话里也可用「それ」指前面提到的事。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.kore-sore-are-dore",
+      "text": "それを少し見せてください。",
+      "reading": "それをすこしみせてください。",
+      "spoken": "それおすこしみせてください。",
+      "zh": "请把你那边的那个给我看一下。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "你想指对方手中的物品，单独用一个指示词填空。（　）は何ですか。",
+      "answers": [
+        "それ"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.kono-sono-ano-dono",
+    "referenceIds": [
+      "kono-sono-ano-dono"
+    ],
+    "pattern": "この／その／あの／どの＋名词",
+    "track": "produce",
+    "formation": "指示词＋名词",
+    "usage": "用指示词限定后面的名词。「この本」指说话人这边的书，「その本」指对方那边的书。",
+    "contrasts": [
+      "「どの本」后有名词。「どれ」可独立问是哪件。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.kono-sono-ano-dono",
+      "text": "あの高い建物は何ですか。",
+      "reading": "あのたかいたてものはなんですか。",
+      "spoken": "あのたかいたてものわなんですか。",
+      "zh": "远处那座高楼是什么？"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "桌上有几本书，询问对方拿的是哪本。（　）本を持っていますか。",
+      "answers": [
+        "どの"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.koko-soko-asoko-doko",
+    "referenceIds": [
+      "koko-soko-asoko-doko"
+    ],
+    "pattern": "ここ／そこ／あそこ／どこ",
+    "track": "produce",
+    "formation": "地点指示词可独立作地点成分，按句型接「に」「で」等",
+    "usage": "「ここ」是说话人这边，「そこ」是听话人那边或刚提到的地方，「あそこ」是离双方都较远的那里，「どこ」询问地点。",
+    "contrasts": [
+      "这组指地点。「これ／それ／あれ／どれ」主要指物品。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.koko-soko-asoko-doko",
+      "text": "ここで少し待ちましょう。",
+      "reading": "ここですこしまちましょう。",
+      "zh": "我们在这里等一下吧。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "你向同伴指出远离你们两个人的地方，那里是车站。（　）が駅です。",
+      "answers": [
+        "あそこ"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.ku-nai-katta-ku-nakatta",
+    "referenceIds": [
+      "ku-nai-katta-ku-nakatta"
+    ],
+    "pattern": "い形容词的普通体活用",
+    "track": "produce",
+    "formation": "末尾「い」分别换为「くない」「かった」「くなかった」。例外「いい」用「よくない」「よかった」「よくなかった」",
+    "usage": "同一个形容词的现在否定、过去肯定、过去否定都直接变化词尾。",
+    "contrasts": [
+      "い形容词的这些变化由词本身完成。「静か」这类な形容词词干保持不变，用「静かじゃない」「静かだった」等。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.ku-nai-katta-ku-nakatta",
+      "text": "昨日の夜はあまり寒くなかった。",
+      "reading": "きのうのよるはあまりさむくなかった。",
+      "spoken": "きのうのよるわあまりさむくなかった。",
+      "zh": "昨晚不太冷。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「長い」补成「会议并不长」。会议已结束，要求普通体的过去否定。会議は（　）。",
+      "answers": [
+        "長くなかった",
+        "ながくなかった"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.na-na-adjective",
+    "referenceIds": [
+      "na-na-adjective"
+    ],
+    "pattern": "な形容词＋な＋名词",
+    "track": "produce",
+    "formation": "な形容词词干＋な＋名词",
+    "usage": "在直接修饰名词时加「な」，例如「便利な店」。作礼貌谓语时用「便利です」。",
+    "contrasts": [
+      "词形以「い」结尾也不一定属于い形容词。「きれい」是な形容词，说「きれいな花」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.na-na-adjective",
+      "text": "駅の近くに静かな店があります。",
+      "reading": "えきのちかくにしずかなみせがあります。",
+      "zh": "车站附近有一家安静的店。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "用「きれい」修饰「部屋」，只写放在「部屋」前面的形式。",
+      "answers": [
+        "きれいな",
+        "綺麗な"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.kute-de",
+    "referenceIds": [
+      "kute-de"
+    ],
+    "pattern": "い形容词くて／な形容词で",
+    "track": "produce",
+    "formation": "い形容词末尾「い」改为「くて」，な形容词词干或名词后用「で」，再接后项",
+    "usage": "连接同一事物的两个性质、身份或描述。根据语境也可能带有理由的意味。",
+    "contrasts": [
+      "い形容词用例如「近くて」，な形容词用例如「便利で」。注意「いい」变为「よくて」。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.kute-de",
+      "text": "新しい部屋は広くて、明るいです。",
+      "reading": "あたらしいへやはひろくて、あかるいです。",
+      "spoken": "あたらしいへやわひろくて、あかるいです。",
+      "zh": "新房间既宽敞又明亮。"
+    },
+    "exercise": {
+      "kind": "fill",
+      "prompt": "把「静か」变成能接下一性质的形式。図書館は（　）、明るいです。",
+      "answers": [
+        "静かで",
+        "しずかで"
+      ]
+    }
+  },
+  {
+    "id": "g.n5.to-iu-named",
+    "referenceIds": [
+      "to-iu-named"
+    ],
+    "pattern": "名称という名词",
+    "track": "recognize",
+    "formation": "名字＋と＋いう＋被命名事物的类别名词",
+    "usage": "介绍不熟悉的名字，说某地、某人或某物叫作什么。",
+    "contrasts": [
+      "「と言います」也可表示某人说的话。这里的「という」主要用于给后面的名词说明名称。"
+    ],
+    "example": {
+      "id": "s.n5.g.full.to-iu-named",
+      "text": "青葉という店でお茶を買いました。",
+      "reading": "あおばというみせでおちゃをかいました。",
+      "spoken": "あおばというみせでおちゃおかいました。",
+      "zh": "我在一家叫青叶的店里买了茶。"
+    },
+    "exercise": {
+      "kind": "choice",
+      "prompt": "选择「青葉という店」在这里的意思。",
+      "answers": [
+        "一家叫青叶的店"
+      ],
+      "options": [
+        "一家叫青叶的店",
+        "在青叶说话",
+        "来自青叶的消息"
+      ]
+    }
+  }
+]
