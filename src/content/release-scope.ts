@@ -1,5 +1,5 @@
-// The first online release included these 71 hiragana recordings and 20
-// separate recordings for length and gemination pairs.
+// The first release exposed these filenames. They now serve the approved audio
+// and remain the public allowlist when the trial catalog is disabled.
 const legacySingleAudioFiles = new Set(Array.from(
   "あいうえおかがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもやゆよらりるれろわをん",
   (kana) => `u${kana.codePointAt(0)!.toString(16)}.mp3`,

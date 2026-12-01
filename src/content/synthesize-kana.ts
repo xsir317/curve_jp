@@ -4,10 +4,11 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { loadContent } from "./load.ts";
+import { legacyKanaAudioPath } from "./release-scope.ts";
 
 const dictionary = "/var/lib/mecab/dic/open-jtalk/naist-jdic";
 const voice = "/usr/share/hts-voice/nitech-jp-atr503-m001/nitech_jp_atr503_m001.htsvoice";
-const contentRoot = new URL("../../content/", import.meta.url);
+const referenceOutput = new URL("../../.local/open-jtalk-kana/", import.meta.url);
 const catalog = loadContent();
 const hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
   .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
@@ -37,7 +38,7 @@ const stage = mkdtempSync(join(tmpdir(), "curve-kana-audio-"));
 const generated = new Map<string, string[]>();
 
 function synthesize(text: string, kana: string, selectedAudio: string | undefined) {
-  const audio = selectedAudio?.replace(/^audio\/kana\/cosyvoice-/, "audio/kana/");
+  const audio = selectedAudio && legacyKanaAudioPath(selectedAudio);
   assert.ok(audio && /^audio\/kana\/[a-z0-9._-]+\.mp3$/.test(audio), `缺少音频文件名 ${kana}`);
   const expected = expectedPhones(kana);
   const prior = generated.get(audio);
@@ -74,11 +75,12 @@ try {
     }
   }
 
-  mkdirSync(new URL("audio/kana/", contentRoot), { recursive: true });
+  mkdirSync(referenceOutput, { recursive: true });
   for (const audio of generated.keys()) {
-    copyFileSync(join(stage, basename(audio)), new URL(audio, contentRoot));
+    const file = basename(audio);
+    copyFileSync(join(stage, file), new URL(file, referenceOutput));
   }
-  console.log(`已生成 ${generated.size} 份音频，音素与假名一致`);
+  console.log(`已在 ${referenceOutput.pathname} 生成 ${generated.size} 份对照音频，音素与假名一致`);
 } finally {
   rmSync(stage, { force: true, recursive: true });
 }

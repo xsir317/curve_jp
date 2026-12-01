@@ -9,8 +9,6 @@
 - `cosyvoice-u3078-r3.mp3`（へ／ヘ）从词汇录音[「部屋」](../n5/w-23523bbf8d9c4bfb.mp3)截取「へや」的首拍。此前两版单音分别收到类似 `ke` 和「はい」的试听反馈。方向助词「へ」通过原有[例句](../n5/s.n5.w.005.mp3)示范 `e`。
 - `cosyvoice-u3093-r6.mp3`（ん／ン）取词汇录音[「パン」](../n5/w-6a195ff6cdc9b37c.mp3)尾拍，保音高放慢后保留自然衰减。
 
-五十音图使用版本化地址。邀请试用的假名课程按当前素材表播放单音和辨音录音，首发时已经开始的课次也使用同一套素材。保存的课次地址供旧镜像回退使用。剪辑选择与试听结论见[音频复核记录](../../../docs/content-review.md)。
+五十音图和邀请试用的假名课程按当前素材表播放单音和辨音录音。首发的 71 个单音和 20 个独立辨音文件，以及后来保留的兼容地址，均使用对应试听定稿的相同字节。首发时已经开始的课次也播放同一套录音。剪辑选择与试听结论见[音频复核记录](../../../docs/content-review.md)。
 
-其余 MP3 用于已保存的课次，由 Open JTalk 1.11 使用 HTS 声库 NIT ATR503 M001 1.05 合成，随后编码为单声道 MP3。输入来自相同的假名和辨音数据。
-
-HTS 声库由 HTS Working Group 发布，署名 Nagoya Institute of Technology, Department of Computer Science 和 Tokyo Institute of Technology, Interdisciplinary Graduate School of Science and Engineering。随本目录音频保留声库署名与许可链接。[上游声库及许可声明](https://sourceforge.net/projects/open-jtalk/files/HTS%20voice/hts_voice_nitech_jp_atr503_m001-1.05/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+首发版本曾使用 Open JTalk 1.11 和 HTS 声库 NIT ATR503 M001 1.05。后续重建的对照录音保存在本地忽略目录。HTS 声库由 HTS Working Group 发布，署名 Nagoya Institute of Technology, Department of Computer Science 和 Tokyo Institute of Technology, Interdisciplinary Graduate School of Science and Engineering。[上游声库及许可声明](https://sourceforge.net/projects/open-jtalk/files/HTS%20voice/hts_voice_nitech_jp_atr503_m001-1.05/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)

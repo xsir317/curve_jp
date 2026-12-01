@@ -20,7 +20,7 @@ async function inScope<T>(scope: string | undefined, body: () => T | Promise<T>)
   }
 }
 
-test("开发和显式试用使用当前音频，发布范围及错误配置只用旧音频", async () => {
+test("开发和显式试用使用当前地址，发布范围及错误配置只公开兼容地址", async () => {
   for (const [scope, enabled] of [[undefined, true], ["trial", true], ["published", false], ["", false], ["unexpected", false]] as const) {
     await inScope(scope, () => {
       assert.equal(trialContentEnabled(), enabled);

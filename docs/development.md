@@ -63,9 +63,9 @@ docker compose run --rm --publish 127.0.0.1:4173:4173 tools npm run probe:mobile
 
 在开发机打开 `http://127.0.0.1:4173/`。手机连接、输入法设置和测试步骤见[手机输入与音频实测](mobile-verification.md)。
 
-## 重建 Open JTalk 假名音频
+## 生成 Open JTalk 对照音频
 
-可以使用 [Open JTalk 声库](../content/audio/kana/NOTICE.md) 重建旧课次仍引用的原始音频。先按前文安装依赖，再运行：
+可以使用 [Open JTalk 声库](../content/audio/kana/NOTICE.md) 生成首发音色的对照录音。安装依赖后运行以下命令。
 
 ```powershell
 docker compose build audio-tools
@@ -73,7 +73,7 @@ docker compose run --rm audio-tools npm run content:audio
 docker compose run --rm tools npm test
 ```
 
-镜像从 Debian 的签名软件仓库安装 Open JTalk、词典、声库和 LAME。重建会校对引擎音素，写入 `content/audio/kana/` 中原有的 Open JTalk 路径。N5 批量合成的现用音频和试听说明见[内容文档](content.md#n5-批量配音)。普通测试直接读取仓库中的 MP3。
+镜像从 Debian 的签名软件仓库安装 Open JTalk、词典、声库和 LAME。脚本校对引擎音素，音频写入本地忽略目录 `.local/open-jtalk-kana/`。课程和普通测试从 `content/audio/` 读取试听定稿。现用音频的合成流程见[内容文档](content.md#n5-批量配音)。
 
 ## 环境约定
 

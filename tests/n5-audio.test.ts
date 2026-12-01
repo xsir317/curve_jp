@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
+import { legacyKanaAudioPath } from "../src/content/release-scope.ts";
 
 const contentRoot = new URL("../content/", import.meta.url);
 
@@ -11,6 +12,42 @@ function checkMp3(audio: string) {
   assert.ok(file.length > 1_000, audio);
   assert.ok(file.subarray(0, 3).toString() === "ID3" || (file[0] === 0xff && (file[1] & 0xe0) === 0xe0), audio);
 }
+
+function audioDigest(audio: string) {
+  return createHash("sha256").update(readFileSync(new URL(audio, contentRoot))).digest("hex");
+}
+
+test("全部 91 个首发单音与辨音地址播放同一份试听定稿", () => {
+  const { knowledgePoints, kanaDiscrimination } = loadContent();
+  const recordings = new Set([
+    ...knowledgePoints.filter((item) => item.type === "kana").map(({ audio }) => audio),
+    ...kanaDiscrimination.flatMap(({ options }) => options.map(({ audio }) => audio)),
+  ]);
+  assert.equal(recordings.size, 91);
+  for (const audio of recordings) {
+    assert.ok(audio);
+    const legacy = legacyKanaAudioPath(audio);
+    assert.notEqual(legacy, audio);
+    assert.equal(audioDigest(legacy), audioDigest(audio), legacy);
+  }
+});
+
+test("共用试听卡的词汇兼容地址使用定稿录音", () => {
+  for (const [approved, alias] of [
+    ["kana/cosyvoice-kd.vowel_length.01.1.mp3", "w-671ed0a230db7c92"],
+    ["kana/cosyvoice-kd.vowel_length.01.2.mp3", "w-9a9ea8e8d12d0d64"],
+    ["kana/cosyvoice-kd.vowel_length.02.2.mp3", "w-44071d69e10cd261"],
+    ["kana/cosyvoice-kd.vowel_length.03.1.mp3", "w-79db1765ce267dbf"],
+    ["kana/cosyvoice-kd.vowel_length.04.1.mp3", "w-50a2492e692d1ba3"],
+    ["kana/cosyvoice-kd.vowel_length.05.1.mp3", "w-683f3e7fb08574be"],
+    ["kana/cosyvoice-kd.gemination.03.1.mp3", "w-317542d02c5ef8f1"],
+    ["kana/cosyvoice-kd.gemination.04.2.mp3", "w-36897e1da4acc4a1"],
+    ["n5/w-6a195ff6cdc9b37c.mp3", "w-3ad79496437df6db"],
+  ] as const) {
+    const digest = audioDigest(`audio/${approved}`);
+    assert.equal(audioDigest(`audio/n5/${alias}.mp3`), digest, alias);
+  }
+});
 
 test("N5 例句和起步期材料引用自带的 MP3", () => {
   const { materials } = loadContent();
