@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
 import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
@@ -165,6 +166,7 @@ export function StarterReviewView() {
               {feedback.correct ? "答对了" : "这次没有答对"}
             </h2>
             <ReviewAnswer feedback={feedback} />
+            <StarterConceptLinks key={questionId} revisitOnly={!feedback.correct} />
             <button className="button primary full" type="button" onClick={proceed}>
               {graded?.state.session?.question ? "下一题" : "完成本轮"}
             </button>
@@ -186,6 +188,7 @@ export function StarterReviewView() {
                 {busy ? "正在准备…" : session ? `继续复习（${state.due} 项）` : "开始复习"}
               </button>
             ) : <NextReview nextDue={state.nextDue} />}
+            <Link className="button full" href={starterConceptsHref}>起步概念手册</Link>
             <Link className="button full" href="/">返回今日</Link>
           </section>
         )}

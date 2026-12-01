@@ -188,7 +188,7 @@ TypeScript 定义和校验位于 [src/domain/learner.ts](../src/domain/learner.t
 }
 ```
 
-未使用语料的题可以省略 `context`。`declare_mastered` 记录整项掌握声明，`concept_read` 和 `concept_reshown` 记录概念已读与重新呈现，通过 `kind` 区分。概念状态单独记录 `unread` 或 `read`。
+未使用语料的题可以省略 `context`。`declare_mastered` 记录整项掌握声明，`concept_read` 和 `concept_reshown` 记录概念已读与重新呈现，通过 `kind` 区分。起步概念的理解题断点、已读与回看写入同一事件日志，读取时投影为 `unread` 或 `read`。这些事件只用于概念，复习排程和学习热度继续按知识点作答计算。
 
 平假名和起步课的每次作答保存服务端提交时刻 `submitted_at`，以及浏览器从本次题目显示到提交的毫秒数 `response_ms`。读题、重听和输入都计在本次用时内。答错、选择「不知道」及重做各自计时，重做或重新打开题目时重新起算。答案反馈和对话回看属于其他学习环节，总作答用时只覆盖日课的一部分。平假名的强证据事件也保留这项用时。
 

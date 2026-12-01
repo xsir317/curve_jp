@@ -132,6 +132,23 @@ export const ConceptSchema = z.strictObject({
   message: "趣味知识不设理解题",
 });
 
+const StarterConceptCheckSchema = z.strictObject({
+  id: NonBlankText,
+  prompt: NonBlankText,
+  options: z.array(NonBlankText).min(2),
+  answer: z.number().int().nonnegative(),
+}).refine(({ options, answer }) => answer < options.length && new Set(options.map((option) => option.trim())).size === options.length, {
+  path: ["options"],
+  message: "概念理解题需要唯一选项和有效答案",
+});
+
+export const StarterConceptLessonSchema = z.strictObject({
+  concept: ConceptSchema,
+  body: z.strictObject({ id: NonBlankText, text: NonBlankText, examples: References.min(1) }),
+  checks: z.array(StarterConceptCheckSchema).max(2),
+  lessons: References.min(1),
+});
+
 const HiraganaText = z.string().regex(/^[ぁ-ゖ]+$/u);
 const RomajiWord = z.string().regex(/^[a-z]+$/u);
 
@@ -200,6 +217,7 @@ export type Material = z.infer<typeof MaterialSchema>;
 export type StarterLesson = z.infer<typeof StarterLessonSchema>;
 export type Explanation = z.infer<typeof ExplanationSchema>;
 export type Concept = z.infer<typeof ConceptSchema>;
+export type StarterConceptLesson = z.infer<typeof StarterConceptLessonSchema>;
 export type KanaParticleNote = z.infer<typeof KanaParticleNoteSchema>;
 export type KanaConceptLesson = z.infer<typeof KanaConceptLessonSchema>;
 export type VocabularySkeleton = z.infer<typeof VocabularySkeletonSchema>;

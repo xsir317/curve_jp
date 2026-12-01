@@ -112,6 +112,22 @@ export type LearningPhases = {
 export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases };
 
 export type DialogueLine = { reading: string; zh: string; audio: string };
+export type StarterConceptCard = {
+  id: string;
+  title: string;
+  body: string;
+  examples: DialogueLine[];
+  check: { id: string; prompt: string; options: string[] } | null;
+  state: "unread" | "read";
+  suggested: "learn" | "revisit" | null;
+  lessonIds: string[];
+};
+export type StarterConceptState = { concepts: StarterConceptCard[] };
+export type StarterConceptResult = { state: StarterConceptState; correct?: boolean };
+export type StarterConceptAction = { id: string } & (
+  | { action: "complete" | "revisit" }
+  | { action: "answer"; checkId: string; option: number }
+);
 export type SentenceResult = DialogueLine & { text: string };
 export type StarterWord = { reading: string; meaning: string; audio?: string; alternateReadings?: string[] };
 export type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };

@@ -9,6 +9,7 @@ import {
   KanaParticleNoteSchema,
   KnowledgePointSchema,
   MaterialSchema,
+  StarterConceptLessonSchema,
   StarterLessonSchema,
   VocabularySkeletonSchema,
   type Explanation,
@@ -18,6 +19,7 @@ import {
   type KanaParticleNote,
   type KnowledgePoint,
   type Material,
+  type StarterConceptLesson,
   type StarterLesson,
   type VocabularySkeleton,
 } from "../domain/content.ts";
@@ -26,6 +28,7 @@ export interface ContentCatalog {
   knowledgePoints: KnowledgePoint[];
   materials: Material[];
   starterLessons: StarterLesson[];
+  starterConcepts: StarterConceptLesson[];
   explanations: Explanation[];
   vocabularySkeleton: VocabularySkeleton[];
   grammarSkeleton: GrammarSkeleton[];
@@ -126,8 +129,40 @@ function checkStarterLessons(lessons: StarterLesson[], materials: ReadonlyMap<st
   }
 }
 
+function checkStarterConcepts(catalog: ContentCatalog, materials: ReadonlyMap<string, Material>) {
+  const { starterConcepts, starterLessons, knowledgePoints } = catalog;
+  const lessonIndex = new Map(starterLessons.map(({ id }, index) => [id, index]));
+  const words = new Set(knowledgePoints.filter(({ type }) => type === "word").map(({ id }) => id));
+
+  for (const { concept, body, checks, lessons } of starterConcepts) {
+    const { id, body_id, applies_to, trigger } = concept;
+    if (body_id !== body.id) throw new Error(`${id} 找不到起步概念讲解 ${body_id}`);
+    if ((concept.kind === "trivia" ? checks.length > 0 : checks.length === 0) ||
+        concept.check.length !== checks.length || concept.check.some((check, index) => check !== checks[index].id)) {
+      throw new Error(`${id} 的概念理解题与引用不一致`);
+    }
+    indexUnique(lessons, (lesson) => lesson, `${id} 开放课次`);
+    indexUnique(body.examples, (example) => example, `${id} 例句`);
+    indexUnique(applies_to, (item) => item, `${id} 适用知识点`);
+    requireReferences(lessons, lessonIndex, "起步课", `${id}.lessons`);
+    requireReferences(body.examples, materials, "语料", `${id}.examples`);
+    const firstLesson = Math.min(...lessons.map((lesson) => lessonIndex.get(lesson)!));
+    const taught = starterLessons.slice(0, firstLesson + 1);
+    const examples = new Set(taught.flatMap(({ dialogue, substitution }, index) =>
+      index === firstLesson ? dialogue : [...dialogue, substitution]));
+    const targets = new Set(taught.flatMap(({ targets }) => targets));
+    if (body.examples.some((example) => !examples.has(example))) throw new Error(`${id} 的例句尚未学习`);
+    if (applies_to.some((item) => !targets.has(item))) throw new Error(`${id} 的适用知识点尚未学习`);
+    if (trigger.mode === "after_examples") {
+      const grammarReviewed = new Set(taught.flatMap(({ grammarReview = [] }) => grammarReview.map(({ item }) => item)));
+      const reachable = applies_to.filter((item) => words.has(item) || grammarReviewed.has(item));
+      if (trigger.min_mastered > reachable.length) throw new Error(`${id} 的触发门槛不可达到`);
+    }
+  }
+}
+
 export function checkContentReferences(catalog: ContentCatalog): void {
-  const { knowledgePoints, materials, starterLessons, explanations, vocabularySkeleton, grammarSkeleton,
+  const { knowledgePoints, materials, starterLessons, starterConcepts, explanations, vocabularySkeleton, grammarSkeleton,
     kanaDiscrimination, kanaParticleNotes, kanaConcepts } = catalog;
   const knowledgeIndex = indexUnique(knowledgePoints, ({ id }) => id, "知识点");
   const materialIndex = indexUnique(materials, ({ id }) => id, "语料");
@@ -165,9 +200,10 @@ export function checkContentReferences(catalog: ContentCatalog): void {
     }
   }
 
-  indexUnique(kanaConcepts, ({ concept }) => concept.id, "假名概念");
-  indexUnique(kanaConcepts, ({ body }) => body.id, "假名概念讲解");
-  indexUnique(kanaConcepts, ({ check }) => check.id, "假名概念理解题");
+  indexUnique([...kanaConcepts, ...starterConcepts], ({ concept }) => concept.id, "概念");
+  indexUnique([...kanaConcepts, ...starterConcepts], ({ body }) => body.id, "概念讲解");
+  indexUnique([...kanaConcepts.map(({ check }) => check), ...starterConcepts.flatMap(({ checks }) => checks)],
+    ({ id }) => id, "概念理解题");
   const conceptPairs = new Set<string>();
   for (const { concept, body, check } of kanaConcepts) {
     if (concept.body_id !== body.id) throw new Error(`${concept.id} 找不到假名概念讲解 ${concept.body_id}`);
@@ -212,6 +248,7 @@ export function checkContentReferences(catalog: ContentCatalog): void {
     requireReferences(material.items, knowledgeIndex, "知识点", `${material.id}.items`);
   }
   checkStarterLessons(starterLessons, materialIndex, knowledgePoints);
+  checkStarterConcepts(catalog, materialIndex);
 
   for (const explanation of explanations) {
     requireReferences(explanation.examples, materialIndex, "语料", `${explanation.id}.examples`);
@@ -232,6 +269,7 @@ export function loadContent(): ContentCatalog {
       ...readContentList("starter-materials.json", MaterialSchema),
     ],
     starterLessons: readContentList("starter-lessons.json", StarterLessonSchema),
+    starterConcepts: readContentList("starter-concepts.json", StarterConceptLessonSchema),
     explanations: [
       ...readContentList("n5-word-explanations.json", ExplanationSchema),
       ...readContentList("n5-grammar-explanations.json", ExplanationSchema),

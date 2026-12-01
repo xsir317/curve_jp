@@ -43,6 +43,18 @@ function getLessonInfo({ id, title, number }: LessonInfo): LessonInfo {
   return { id, title, number };
 }
 
+export function createStarterAudioLookup() {
+  const urls = new Map<string, string>();
+  return (audio: string) => {
+    const cached = urls.get(audio);
+    if (cached) return cached;
+    const hash = createHash("sha256").update(readFileSync(resolve("content", audio))).digest("hex");
+    const url = `/${audio}?v=${hash.slice(0, 16)}`;
+    urls.set(audio, url);
+    return url;
+  };
+}
+
 function makePlans(catalog: ContentCatalog): LessonPlan[] {
   const materialById = new Map(catalog.materials.map((material) => [material.id, material]));
   const itemById = new Map(catalog.knowledgePoints.map((item) => [item.id, item]));
@@ -50,17 +62,8 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
     items: string[]; audio: string;
   }[];
   const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
-  const audioUrls = new Map<string, string>();
+  const audioUrl = createStarterAudioLookup();
   const taughtWords = new Set<string>();
-
-  function audioUrl(audio: string): string {
-    const cached = audioUrls.get(audio);
-    if (cached) return cached;
-    const hash = createHash("sha256").update(readFileSync(resolve("content", audio))).digest("hex");
-    const url = `/${audio}?v=${hash.slice(0, 16)}`;
-    audioUrls.set(audio, url);
-    return url;
-  }
 
   function sentence(id: string): SentencePlan {
     const material = materialById.get(id);

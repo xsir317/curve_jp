@@ -125,6 +125,15 @@ ul.examples {
   font-weight: 600;
 }
 
+.conceptPanel {
+  scroll-margin-top: 1rem;
+}
+
+.conceptExplanation {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .contentIssue {
   min-width: 0;
   border-top: 1px solid var(--line);

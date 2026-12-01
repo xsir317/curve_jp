@@ -1,0 +1,46 @@
+[
+  {
+    "concept": {
+      "id": "c.助詞の読み",
+      "type": "concept",
+      "kind": "pattern",
+      "title": "「は」作话题助词时怎么读",
+      "body_id": "e.c.助詞の読み",
+      "levels": ["N5"],
+      "trigger": {"mode": "at_first"},
+      "applies_to": ["g.は.主題"],
+      "check": ["q.c.助詞の読み.1"]
+    },
+    "body": {
+      "id": "e.c.助詞の読み",
+      "text": "「それは水ですか」和「これはお茶です」都用「は」标出正在谈的东西。这个用法里，助词写「は」，读 wa。单独认读假名「は」时，仍读 ha。",
+      "examples": ["s.starter.01.a", "s.starter.01.b"]
+    },
+    "checks": [
+      {"id": "q.c.助詞の読み.1", "prompt": "「それは水ですか」里的助词「は」读什么？", "options": ["wa", "ha"], "answer": 0}
+    ],
+    "lessons": ["starter.01"]
+  },
+  {
+    "concept": {
+      "id": "c.こそあど",
+      "type": "concept",
+      "kind": "system",
+      "title": "指眼前的东西，要看靠近谁",
+      "body_id": "e.c.こそあど",
+      "levels": ["N5"],
+      "trigger": {"mode": "after_examples", "min_mastered": 2},
+      "applies_to": ["w.これ.1", "w.それ.1"],
+      "check": ["q.c.こそあど.1"]
+    },
+    "body": {
+      "id": "e.c.こそあど",
+      "text": "两个人面对面、各自靠近不同的物品时，说话的人用「これ」指手边的东西，用「それ」指对方手边的东西。换人说话时，也要按当前说话的人来看。",
+      "examples": ["s.starter.01.b", "s.starter.01.a"]
+    },
+    "checks": [
+      {"id": "q.c.こそあど.1", "prompt": "你站在对面，水在对方手里。你问「那是水吗」，句首用哪个词？", "options": ["これ", "それ"], "answer": 1}
+    ],
+    "lessons": ["starter.01"]
+  }
+]

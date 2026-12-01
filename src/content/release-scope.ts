@@ -19,7 +19,7 @@ export function trialContentEnabled(): boolean {
 
 export function studyContentForScope(catalog: ContentCatalog, scope: ContentScope): ContentCatalog {
   if (scope === "trial") return catalog;
-  return { ...catalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [] };
+  return { ...catalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [], starterConcepts: [] };
 }
 
 export function isLegacyKanaAudioFilename(file: string): boolean {

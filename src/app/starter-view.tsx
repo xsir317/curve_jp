@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterStudyAction, StarterStudyState } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
 import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
@@ -106,6 +107,7 @@ function StarterExercise({ lesson, busy, submit }: {
       return (
         <>
           <ReadDialogue step={step} />
+          <StarterConceptLinks lessonId={lessonId} />
           <SubmittingButton busy={busy} onClick={advance}>
             {readAdvanceLabel[step.resumeAt]}
           </SubmittingButton>
@@ -130,6 +132,7 @@ function StarterExercise({ lesson, busy, submit }: {
             <div><dt>词义</dt><dd>{step.meaning}</dd></div>
           </dl>
           {step.audio && <AudioControls src={step.audio} label="播放单词" />}
+          <StarterConceptLinks key={version} lessonId={lessonId} />
           <SubmittingButton busy={busy} onClick={advance}>{step.next === "word" ? "下一个单词" : "开始听写"}</SubmittingButton>
         </section>
       );
@@ -322,6 +325,7 @@ export function StarterView() {
                 </dl>
               </section>
             )}
+            {lesson && <StarterConceptLinks lessonId={lesson.id} />}
             {state.nextLesson ? (
               <SubmittingButton busy={busy} onClick={() => submit({ action: "start" })}>
                 {`开始第 ${state.nextLesson.number} 课 · ${state.nextLesson.title}`}
@@ -333,6 +337,7 @@ export function StarterView() {
               </>
             )}
             {state.completed > 0 && <Link className="button full" href="/starter/review">复习词汇与语法</Link>}
+            {state.completed > 0 && <Link className="button full" href={starterConceptsHref}>起步概念手册</Link>}
           </section>
         )}
       </main>

@@ -108,6 +108,16 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
     contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null);
 }
 
+export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,
+  event?: Extract<LearnerEvent, { kind: "concept_read" | "concept_reshown" }>) {
+  // Concept checkpoints and reading events share the learner log. They are not graded practice attempts.
+  database.prepare(`
+    INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, evidence_json)
+    VALUES (?, 'attempt', 'starter', ?, ?, ?)
+    ${keepFirstWrite}
+  `).run(user, key, occurredAt, event ? JSON.stringify(EventSchema.parse(event)) : null);
+}
+
 export function rememberKanaAudioDelivery(database: DatabaseSync, userId: string, questionId: string, version: string) {
   database.prepare(`
     INSERT INTO kana_audio_deliveries (user_id, question_id, version) VALUES (?, ?, ?)
