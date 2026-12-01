@@ -1,10 +1,12 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { toHiragana } from "wanakana";
 import type { ContentCatalog } from "../content/load.ts";
 import { MASTERY_DIMENSIONS_BY_TYPE, type KanaConceptLesson, type KanaDiscrimination, type KanaParticleNote } from "../domain/content.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import type { KanaReadingFocus, SokuonFocus, StudyFeedback } from "../domain/study.ts";
 import type { KanaAudioRef } from "./kana-audio.ts";
-import { gradeKanaAnswer, isKanaMastered, planKanaDay, type KanaDailyPlan, type KanaItem, type KanaMastery } from "./kana-study.ts";
+import { katakanaPracticeWords } from "./katakana-content.ts";
+import { gradeKanaAnswer, isKanaMastered, planKanaDay, type KanaDailyPlan, type KanaItem, type KanaMastery, type KanaScript } from "./kana-study.ts";
 
 export type KanaStep = {
   id: string;
@@ -19,6 +21,7 @@ export type KanaStep = {
   sokuonPair?: string;
   due?: boolean;
   retry?: boolean;
+  meaning?: string;
 };
 
 const practicePairSeconds = 24;
@@ -34,7 +37,9 @@ export function didPassKanaExit(exit: { total: number; correct: number } | undef
 }
 
 export class KanaLesson {
-  readonly hiragana: readonly KanaItem[];
+  readonly items: readonly KanaItem[];
+  readonly #allKana: readonly KanaItem[];
+  readonly #script: KanaScript;
   readonly #catalog: ContentCatalog;
   readonly #byId: Map<string, KanaItem>;
   readonly #particleNotes: ReadonlyMap<string, KanaParticleNote>;
@@ -43,11 +48,14 @@ export class KanaLesson {
   readonly #conceptMarks: ReadonlySet<string>;
   readonly #resolveAudio: (step: KanaStep) => string | null;
 
-  constructor(catalog: ContentCatalog, conceptMarks: ReadonlySet<string>, resolveAudio: (step: KanaStep) => string | null) {
+  constructor(catalog: ContentCatalog, conceptMarks: ReadonlySet<string>, resolveAudio: (step: KanaStep) => string | null,
+    script: KanaScript = "hiragana") {
     this.#catalog = catalog;
-    this.hiragana = catalog.knowledgePoints.filter((item) => item.type === "kana")
-      .filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
-    this.#byId = new Map(this.hiragana.map((item) => [item.id, item]));
+    this.#script = script;
+    this.#allKana = catalog.knowledgePoints.filter((item) => item.type === "kana");
+    const scriptForm = script === "hiragana" ? /^[ぁ-ゖ]$/u : /^[ァ-ヶ]$/u;
+    this.items = this.#allKana.filter(({ form }) => scriptForm.test(form));
+    this.#byId = new Map(this.items.map((item) => [item.id, item]));
     this.#particleNotes = new Map(catalog.kanaParticleNotes.flatMap((note) => {
       const form = this.#byId.get(note.kanaId)?.form;
       return form ? [[form, note] as const] : [];
@@ -59,13 +67,13 @@ export class KanaLesson {
     this.#resolveAudio = resolveAudio;
   }
 
-  hasKana(id: string) {
-    return this.#byId.has(id);
-  }
-
   #plan(day: string, now: Date, minutes: number, mastery: KanaMastery[]) {
-    const input = { date: day, now, budgetMinutes: minutes, kana: this.hiragana, mastery };
+    const input = { date: day, now, budgetMinutes: minutes, kana: this.#allKana, mastery, script: this.#script };
     const full = planKanaDay(input);
+    if (this.#script === "katakana") {
+      const withWord = this.#eligibleLoanwords(mastery).length > 0;
+      return withWord && minutes >= 2 ? planKanaDay({ ...input, budgetMinutes: minutes - 12 / 60 }) : full;
+    }
     if (minutes < 2 || !full.steps.some(({ kind }) => kind === "learn")) return full;
     const withPracticeTime = planKanaDay({ ...input, budgetMinutes: minutes - practicePairSeconds / 60 });
     return withPracticeTime.steps.some(({ kind }) => kind === "learn") ? withPracticeTime : full;
@@ -88,7 +96,7 @@ export class KanaLesson {
     const plan = this.#plan(day, now, minutes, mastery);
     const available = this.#availableKana(plan, mastery);
     const normal = { plan, available, sokuon: undefined };
-    if (this.#catalog.kanaConcepts.length === 0) return normal;
+    if (this.#script === "katakana" || this.#catalog.kanaConcepts.length === 0) return normal;
 
     const read = new Set(events.flatMap((event) =>
       "kind" in event && event.kind === "concept_read" ? [event.concept] : []));
@@ -98,7 +106,7 @@ export class KanaLesson {
         if (read.has(concept.id)) continue;
         const { trigger, applies_to } = concept;
         const ready = trigger.mode === "at_first"
-          ? this.hiragana.some(({ id, form }) => applies_to.includes(id) && kana.has(form))
+          ? this.items.some(({ id, form }) => applies_to.includes(id) && kana.has(form))
           : applies_to.filter((id) => MASTERY_DIMENSIONS_BY_TYPE.kana.every((dim) =>
             mastered.has(`${id}:${dim}`))).length >= trigger.min_mastered;
         if (!ready) continue;
@@ -114,7 +122,7 @@ export class KanaLesson {
     if (minutes * 60 - plan.estimatedSeconds >= practicePairSeconds) return { plan, available, sokuon };
 
     // Reserve time even in a one-minute lesson when the pair is already familiar.
-    const shorter = planKanaDay({ date: day, now, budgetMinutes: minutes - practicePairSeconds / 60, kana: this.hiragana, mastery });
+    const shorter = planKanaDay({ date: day, now, budgetMinutes: minutes - practicePairSeconds / 60, kana: this.#allKana, mastery });
     const earlier = this.#availableKana(shorter, mastery);
     const ready = choosePair(earlier);
     return ready ? { plan: shorter, available: earlier, sokuon: ready } : normal;
@@ -130,10 +138,16 @@ export class KanaLesson {
     return [...words];
   }
 
+  #eligibleLoanwords(mastery: KanaMastery[]) {
+    const verified = new Set(mastery.filter(({ hasPassed }) => hasPassed).map(({ item, dim }) => `${item}:${dim}`));
+    return katakanaPracticeWords.filter(({ prerequisites }) => prerequisites.every((id) =>
+      MASTERY_DIMENSIONS_BY_TYPE.kana.every((dim) => verified.has(`${id}:${dim}`))));
+  }
+
   dailySteps(day: string, now: Date, minutes: number, mastery: KanaMastery[],
     events: LearnerEvent[], reviewOnly: boolean): KanaStep[] {
     const { plan, available, sokuon } = reviewOnly
-      ? { plan: planKanaDay({ date: day, now, budgetMinutes: minutes, kana: this.hiragana, mastery }), available: new Set<string>(), sokuon: undefined }
+      ? { plan: planKanaDay({ date: day, now, budgetMinutes: minutes, kana: this.#allKana, mastery, script: this.#script, reviewOnly: true }), available: new Set<string>(), sokuon: undefined }
       : this.dailyPlan(day, now, minutes, mastery, events);
     const entries = reviewOnly ? plan.steps.filter(({ kind }) => kind === "review") : plan.steps;
     const steps = entries.map<KanaStep>((entry) => {
@@ -146,6 +160,14 @@ export class KanaLesson {
       };
     });
     const practiceSeconds = minutes * 60 - plan.estimatedSeconds;
+    if (this.#script === "katakana") {
+      const words = !reviewOnly && practiceSeconds >= 12 ? this.#eligibleLoanwords(mastery) : [];
+      if (words.length) {
+        const { form, meaning } = words[randomInt(words.length)];
+        steps.push({ id: randomUUID(), kind: "word", kana: form, meaning });
+      }
+      return steps;
+    }
     if (reviewOnly || (!sokuon && (!steps.length || practiceSeconds < 12))) return steps;
 
     const contrasts = !sokuon && practiceSeconds >= practicePairSeconds
@@ -170,7 +192,8 @@ export class KanaLesson {
   }
 
   exitSteps(): KanaStep[] | null {
-    const words = this.#words(new Set(this.hiragana.map(({ form }) => form)));
+    const words = this.#script === "katakana" ? katakanaPracticeWords.map(({ form }) => form)
+      : this.#words(new Set(this.items.map(({ form }) => form)));
     const steps: KanaStep[] = [];
     while (steps.length < exitQuestionCount && words.length) {
       const [kana] = words.splice(randomInt(words.length), 1);
@@ -218,7 +241,7 @@ export class KanaLesson {
   }
 
   #audioUrl(step: KanaStep) {
-    return this.audioFile(step) ? `/api/study/audio/${step.id}` : undefined;
+    return this.audioFile(step) ? `/api/study/audio/${step.id}${this.#script === "katakana" ? "?script=katakana" : ""}` : undefined;
   }
 
   publicQuestion(step: KanaStep) {
@@ -230,6 +253,8 @@ export class KanaLesson {
       reading: step.kind === "learn" ? kana?.reading : undefined,
       origin: step.kind === "learn" ? kana?.origin : undefined,
       hint: step.kind === "learn" ? kana?.hint : undefined,
+      pairedKana: step.kind === "learn" && kana && this.#script === "katakana" ? toHiragana(kana.form) : undefined,
+      meaning: step.meaning,
       readingFocus: step.kind === "learn" && kana ? this.#readingFocus(kana, step.id) : undefined,
       sokuon: step.kind === "learn" ? this.#sokuonFocus(step.sokuonPair) : undefined,
     };

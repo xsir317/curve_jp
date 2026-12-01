@@ -7,9 +7,10 @@ import type { StudyFeedback } from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
 import { KanaAudio } from "./kana-audio.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
-import { isKanaMastered, replayKanaEvents } from "./kana-study.ts";
+import { isKanaMastered, replayKanaEvents, type KanaScript } from "./kana-study.ts";
+import { katakanaEligible } from "./katakana-content.ts";
 import {
-  appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readLearnerEvidence, readLearnerMilestoneTargets,
+  appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets,
   rememberKanaAudioDelivery, takeKanaAudioVersions,
 } from "./learner-events.ts";
 import { readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
@@ -32,16 +33,19 @@ export class LearningCycle {
   readonly #catalog: ContentCatalog;
   readonly #clock: () => Date;
   readonly #kanaLesson: KanaLesson;
+  readonly #script: KanaScript;
+  readonly #trial: boolean;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date(),
-    scope: ContentScope = resolveContentScope()) {
+    scope: ContentScope = resolveContentScope(), script: KanaScript = "hiragana") {
     this.#database = database;
     this.#catalog = studyContentForScope(catalog, scope);
     this.#clock = clock;
     const conceptMarks = new Set(catalog.kanaConcepts.map(({ body }) => body.prompt));
     const audio = new KanaAudio(catalog);
-    const trial = scope === "trial";
-    this.#kanaLesson = new KanaLesson(this.#catalog, conceptMarks, (step) => audio.file(step, trial));
+    this.#trial = scope === "trial";
+    this.#script = script;
+    this.#kanaLesson = new KanaLesson(this.#catalog, conceptMarks, (step) => audio.file(step, this.#trial), script);
   }
 
   #runTransaction<T>(operation: () => T): T {
@@ -59,9 +63,9 @@ export class LearningCycle {
   #session(user: string, day: string): Session | null {
     const row = this.#database.prepare(`
       SELECT id, day, mode, steps_json, cursor FROM learning_sessions
-      WHERE user_id = ? AND (cursor < step_count OR day = ?)
+      WHERE user_id = ? AND kana_script = ? AND (cursor < step_count OR day = ?)
       ORDER BY (cursor < step_count) DESC, rowid DESC LIMIT 1
-    `).get(user, day) as SessionRow | undefined;
+    `).get(user, this.#script, day) as SessionRow | undefined;
     return row ? { id: row.id, day: row.day, mode: row.mode, steps: JSON.parse(row.steps_json), cursor: row.cursor } : null;
   }
 
@@ -77,47 +81,63 @@ export class LearningCycle {
     const now = this.#clock();
     const events = this.#events(user);
     const kana = this.#kanaPhase(user, now, events);
-    const n5 = buildN5Progress({ catalog: this.#catalog, events, user, now, scheduleHiragana: !kana.kanaGraduated });
-    return { activity: readLearningActivity(this.#database, user, now), n5, kana };
+    const kataEligible = this.#katakanaEligible(user);
+    const katakana = kataEligible ? this.#phase(user, now, events,
+      this.#catalog.knowledgePoints.filter((item) => item.type === "kana").filter(({ form }) => /^[ァ-ヶ]$/u.test(form)),
+      "katakana") : null;
+    const n5 = buildN5Progress({ catalog: this.#catalog, events, user, now, scheduleHiragana: !kana.kanaGraduated,
+      katakanaAvailable: kataEligible, scheduleKatakana: kataEligible && !katakana?.kanaGraduated });
+    return { activity: readLearningActivity(this.#database, user, now), n5, kana, katakana };
   }
 
   hasPassedExit(user: string) {
-    return readLearnerMilestoneTargets(this.#database, user, "exit_passed").size > 0;
+    return readKanaExitTargets(this.#database, user, this.#script).size > 0;
   }
 
-  #kanaGraduated(user: string, exitPassed = this.hasPassedExit(user)) {
+  #hiraganaGraduated(user: string, exitPassed = readKanaExitTargets(this.#database, user, "hiragana").size > 0) {
     if (!exitPassed) return false;
     const started = this.#database.prepare("SELECT 1 FROM starter_study_progress WHERE user_id = ? LIMIT 1").get(user);
     return Boolean(started) || readLearnerMilestoneTargets(this.#database, user, "starter_completed").size > 0;
   }
 
+  #katakanaEligible(user: string) {
+    return this.#trial && katakanaEligible(this.#catalog, readLearnerMilestoneTargets(this.#database, user, "starter_completed"))
+      && this.#hiraganaGraduated(user);
+  }
+
   #kanaPhase(user: string, now: Date, events: LearnerEvent[]) {
+    return this.#phase(user, now, events, this.#kanaLesson.items, this.#script);
+  }
+
+  #phase(user: string, now: Date, events: LearnerEvent[], items: readonly { id: string }[], script: KanaScript) {
     const recognitions = new Set<string>();
     const listenings = new Set<string>();
     const currentTime = now.getTime();
+    const ids = new Set(items.map(({ id }) => id));
     for (const event of events) {
       if (!("outcome" in event) || event.user !== user || event.evidence !== "strong"
-        || event.outcome !== "pass" || Date.parse(event.ts) > currentTime || !this.#kanaLesson.hasKana(event.item)) continue;
+        || event.outcome !== "pass" || Date.parse(event.ts) > currentTime || !ids.has(event.item)) continue;
       if (event.dim === "认读") recognitions.add(event.item);
       if (event.dim === "听辨") listenings.add(event.item);
     }
-    const total = this.#kanaLesson.hiragana.length;
-    const exitPassed = this.hasPassedExit(user);
+    const total = items.length;
+    const exitPassed = readKanaExitTargets(this.#database, user, script).size > 0;
     return {
       total, recognitionVerified: recognitions.size, listeningVerified: listenings.size,
       levelReady: total > 0 && recognitions.size === total && listenings.size === total,
-      exitPassed, kanaGraduated: this.#kanaGraduated(user, exitPassed),
+      exitPassed, kanaGraduated: script === "katakana" ? exitPassed : this.#hiraganaGraduated(user, exitPassed),
     };
   }
 
   #progress(user: string, now: Date, events: LearnerEvent[]) {
-    const mastery = replayKanaEvents(events, user, now, this.#kanaLesson.hiragana);
+    const mastery = replayKanaEvents(events, user, now, this.#kanaLesson.items);
     const count = (dim: "认读" | "听辨") => mastery.filter((state) => state.dim === dim && isKanaMastered(state)).length;
     const recognition = count("认读");
     const listening = count("听辨");
     const practiced = this.#database.prepare(`
-      SELECT count(*) AS total FROM learning_answers WHERE user_id = ? AND review_due = 1
-    `).get(user) as { total: number };
+      SELECT count(*) AS total FROM learning_answers AS answer JOIN learning_sessions AS session ON session.id = answer.session_id
+      WHERE answer.user_id = ? AND session.kana_script = ? AND answer.review_due = 1
+    `).get(user, this.#script) as { total: number };
     const kana = this.#kanaPhase(user, now, events);
     return {
       mastery,
@@ -135,13 +155,17 @@ export class LearningCycle {
     const day = studyDay(now);
     const events = this.#events(user);
     const { mastery, progress } = this.#progress(user, now, events);
-    const session = progress.kanaGraduated ? null : this.#session(user, day);
+    const kataEligible = this.#katakanaEligible(user);
+    const eligible = this.#script === "hiragana" || kataEligible;
+    const enabled = this.#script === "hiragana" || this.#trial;
+    const active = eligible && !progress.kanaGraduated;
+    const session = active ? this.#session(user, day) : null;
     const current = session?.steps[session.cursor];
     const dailyCompleted = Boolean(this.#database.prepare(`
-      SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
-    `).get(user, day));
+      SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
+    `).get(user, this.#script, day));
     let newItems = 0;
-    if (!progress.kanaGraduated && !dailyCompleted) {
+    if (active && !dailyCompleted) {
       if (session?.day === day && session.mode === "daily") {
         newItems = session.steps.filter(({ kind }) => kind === "learn").length;
       } else {
@@ -151,65 +175,70 @@ export class LearningCycle {
     }
     const latestExit = this.#database.prepare(`
       SELECT id FROM learning_sessions
-      WHERE user_id = ? AND mode = 'exit' AND cursor >= step_count ORDER BY rowid DESC LIMIT 1
-    `).get(user) as { id: string } | undefined;
+      WHERE user_id = ? AND kana_script = ? AND mode = 'exit' AND cursor >= step_count ORDER BY rowid DESC LIMIT 1
+    `).get(user, this.#script) as { id: string } | undefined;
     return {
-      day, dailyCompleted,
-      exitResult: latestExit ? {
+      day, dailyCompleted, enabled, eligible, katakanaEligible: kataEligible,
+      exitResult: eligible && latestExit ? {
         ...readKanaExitSummary(this.#database, user, latestExit.id),
-        passed: readLearnerMilestoneTargets(this.#database, user, "exit_passed").has(latestExit.id),
+        passed: readKanaExitTargets(this.#database, user, this.#script).has(latestExit.id),
       } : null,
       starterEnabled: this.#catalog.starterLessons.length > 0,
-      due: progress.kanaGraduated ? 0 : mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length,
+      due: active ? mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length : 0,
       newItems,
       lesson: session ? {
         id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
         mode: session.mode, question: current ? this.#kanaLesson.publicQuestion(current) : null,
       } : null,
-      progress,
+      progress: eligible ? progress : { ...progress, nextDue: null },
     };
   }
 
   start(user: string, minutes: number, mode: Mode = "daily") {
     return this.#runTransaction(() => {
-      if (this.#kanaGraduated(user)) return this.view(user, minutes);
+      const unavailable = this.#script === "katakana"
+        ? !this.#katakanaEligible(user) || this.hasPassedExit(user) : this.#hiraganaGraduated(user);
+      if (unavailable) return this.view(user, minutes);
       const now = this.#clock();
       const day = studyDay(now);
       const current = this.#session(user, day);
       if (current && current.cursor < current.steps.length) return this.view(user, minutes);
       const reviewOnly = Boolean(mode === "daily" && this.#database.prepare(
-        "SELECT 1 FROM learning_sessions WHERE user_id = ? AND day = ? AND mode = 'daily'",
-      ).get(user, day));
+        "SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily'",
+      ).get(user, this.#script, day));
 
       let steps: KanaStep[];
       if (mode === "exit") {
         const { progress } = this.#progress(user, now, this.#events(user));
         if (progress.exitPassed) return this.view(user, minutes);
-        if (!progress.levelReady) throw new StudyError("两种平假名练习都完成后可开始出口测试。");
+        if (!progress.levelReady) throw new StudyError(`两种${this.#script === "katakana" ? "片假名" : "平假名"}练习都完成后可开始出口测试。`);
         const exitSteps = this.#kanaLesson.exitSteps();
         if (!exitSteps) throw new StudyError("出口测试的词语暂不足 20 个。");
         steps = exitSteps;
       } else {
         const events = this.#events(user);
-        const mastery = replayKanaEvents(events, user, now, this.#kanaLesson.hiragana);
+        const mastery = replayKanaEvents(events, user, now, this.#kanaLesson.items);
         steps = this.#kanaLesson.dailySteps(day, now, minutes, mastery, events, reviewOnly);
       }
       if (steps.length) this.#database.prepare(`
-        INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count) VALUES (?, ?, ?, ?, ?, ?)
-      `).run(randomUUID(), user, day, mode, JSON.stringify(steps), steps.length);
+        INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(randomUUID(), user, day, mode, JSON.stringify(steps), steps.length, this.#script);
       return this.view(user, minutes);
     });
   }
 
   answer(user: string, minutes: number, questionId: string, raw: string, responseMs: number) {
     return this.#runTransaction(() => {
+      if (this.#script === "katakana" && !this.#katakanaEligible(user)) throw new StudyError("片假名练习尚未开放。");
       const previous = this.#database.prepare(
-        "SELECT feedback_json FROM learning_answers WHERE user_id = ? AND question_id = ?",
-      ).get(user, questionId) as { feedback_json: string | null } | undefined;
+        `SELECT answer.feedback_json FROM learning_answers AS answer JOIN learning_sessions AS session ON session.id = answer.session_id
+         WHERE answer.user_id = ? AND answer.question_id = ? AND session.kana_script = ?`,
+      ).get(user, questionId, this.#script) as { feedback_json: string | null } | undefined;
       if (previous) return {
         state: this.view(user, minutes), feedback: previous.feedback_json ? JSON.parse(previous.feedback_json) as StudyFeedback : null,
       };
-      if (this.#kanaGraduated(user)) throw new StudyError("假名入门已完成，请从今日继续学习。");
+      const graduated = this.#script === "katakana" ? this.hasPassedExit(user) : this.#hiraganaGraduated(user);
+      if (graduated) throw new StudyError("假名入门已完成，请从今日继续学习。");
 
       const now = this.#clock();
       const occurredAt = now.toISOString();
@@ -226,7 +255,8 @@ export class LearningCycle {
       `).run(user, session.id, questionId, evidence ? JSON.stringify(evidence) : null,
         feedback ? JSON.stringify(feedback) : null, responseMs, Number(reviewDue), occurredAt);
       if (kind !== "learn") {
-        const prompt = JSON.stringify([kind, step.item ?? null, step.kana, step.options ?? [], step.sokuonPair ?? null]);
+        const context = [kind, step.item ?? null, step.kana, step.options ?? [], step.sokuonPair ?? null];
+        const prompt = JSON.stringify(this.#script === "hiragana" ? context : [...context, this.#script, step.meaning ?? null]);
         appendLearnerAttempt(this.#database, {
           userId: user, source: "kana", attemptId: questionId, occurredAt, responseMs, correct, reviewDue, evidence,
           kana: { sessionId: session.id, questionKind: kind },
@@ -253,6 +283,7 @@ export class LearningCycle {
   }
 
   audioFile(user: string, questionId: string, example?: "particle") {
+    if (this.#script === "katakana" && !this.#katakanaEligible(user)) return null;
     const session = this.#session(user, studyDay(this.#clock()));
     const index = session?.steps.findIndex(({ id }) => id === questionId) ?? -1;
     if (!session || index < 0 || index > session.cursor) return null;
@@ -270,7 +301,9 @@ export class LearningCycle {
 }
 
 let learning: LearningCycle | undefined;
+let katakana: LearningCycle | undefined;
 
-export function getLearningCycle() {
-  return learning ??= new LearningCycle(getDatabase(), loadContent());
+export function getLearningCycle(script: KanaScript = "hiragana") {
+  if (script === "hiragana") return learning ??= new LearningCycle(getDatabase(), loadContent());
+  return katakana ??= new LearningCycle(getDatabase(), loadContent(), undefined, resolveContentScope(), "katakana");
 }

@@ -10,9 +10,12 @@ type AudioContext = { params: Promise<{ question: string }> };
 const sendAudio = route(async (request: Request, { params }: AudioContext) => {
   const { userId } = requireSession(request);
   const { question } = await params;
-  const example = new URL(request.url).searchParams.get("example");
+  const paramsFromUrl = new URL(request.url).searchParams;
+  const example = paramsFromUrl.get("example");
+  const script = paramsFromUrl.get("script");
   if (example !== null && example !== "particle") throw new RequestError(404, "音频未找到。");
-  const cycle = getLearningCycle();
+  if (script !== null && (script !== "katakana" || example !== null)) throw new RequestError(404, "音频未找到。");
+  const cycle = getLearningCycle(script ?? "hiragana");
   const asset = cycle.audioFile(userId, question, example ?? undefined);
   const path = example === "particle" ? /^audio\/n5\/[a-z0-9._-]+\.mp3$/ : /^audio\/kana\/[a-z0-9._-]+\.mp3$/;
   if (!asset || !path.test(asset)) {

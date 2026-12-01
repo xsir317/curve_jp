@@ -36,6 +36,8 @@ export type Question = {
   options?: string[];
   origin?: string;
   hint?: string;
+  pairedKana?: string;
+  meaning?: string;
   readingFocus?: KanaReadingFocus;
   sokuon?: SokuonFocus;
 };
@@ -43,6 +45,7 @@ export type Question = {
 export type StudyState = {
   day: string;
   starterEnabled: boolean;
+  katakanaEligible: boolean;
   due: number;
   newItems: number;
   dailyCompleted: boolean;
@@ -108,6 +111,7 @@ export type LearningPhases = {
   kana: Pick<StudyState["progress"],
     "total" | "recognitionVerified" | "listeningVerified" | "levelReady" | "exitPassed" | "kanaGraduated">;
   starter: { eligible: boolean; completed: number; total: number } | null;
+  katakana?: LearningPhases["kana"] | null;
 };
 export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases };
 

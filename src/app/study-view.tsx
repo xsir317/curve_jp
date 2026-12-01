@@ -14,6 +14,10 @@ const QUESTION_LABELS: Record<Question["kind"], string> = {
   word: "假名拼读",
   exit: "平假名出口测试",
 };
+const KATAKANA_LABELS: Partial<typeof QUESTION_LABELS> = {
+  word: "外来词拼读",
+  exit: "片假名入门验证",
+};
 
 function AnswerDifference({ value, comparedWith }: { value: string; comparedWith: string }) {
   const letters = Array.from(value);
@@ -104,14 +108,19 @@ function LearnCard({ question, busy, onNext }: {
   const hint = question.readingFocus ? undefined : question.hint;
   return (
     <>
-      <p className="study-glyph" lang="ja">{question.prompt}</p>
+      {question.pairedKana ? (
+        <dl className="kana-pair">
+          <div><dt>片假名</dt><dd className="study-glyph" lang="ja">{question.prompt}</dd></div>
+          <div><dt>平假名</dt><dd className="study-glyph" lang="ja">{question.pairedKana}</dd></div>
+        </dl>
+      ) : <p className="study-glyph" lang="ja">{question.prompt}</p>}
       {question.reading && <p className="kana-reading">{question.reading}</p>}
       {question.audio && <AudioControls src={question.audio} activeAudio={activeAudio} />}
       {question.readingFocus && <ReadingFocusPanel focus={question.readingFocus} activeAudio={activeAudio} />}
       {(question.origin || hint) && (
         <dl className="panel origin-details">
           {question.origin && <div><dt>字源</dt><dd>{question.origin}</dd></div>}
-          {hint && <div><dt>发音提示</dt><dd>{hint}</dd></div>}
+          {hint && <div><dt>{question.pairedKana ? "认读提示" : "发音提示"}</dt><dd>{hint}</dd></div>}
         </dl>
       )}
       {question.prompt === "あ" && (
@@ -164,8 +173,9 @@ function SokuonLearnCard({ focus, busy, onNext }: { focus: SokuonFocus; busy: bo
   );
 }
 
-function QuestionBody({ question, busy, onAnswer }: {
+function QuestionBody({ question, katakana, busy, onAnswer }: {
   question: Question;
+  katakana: boolean;
   busy: boolean;
   onAnswer: (answer?: string) => void;
 }) {
@@ -190,10 +200,11 @@ function QuestionBody({ question, busy, onAnswer }: {
     );
   }
   const listening = question.kind === "listen";
+  const loanword = katakana && question.kind === "word" ? question.prompt ?? "" : "";
   const instructions = {
-    listen: "键入听到的假名",
+    listen: katakana ? "建议键入听到的片假名，也可键入罗马字" : "键入听到的假名",
     read: "键入这个假名单独读时的读音",
-    word: "键入这些假名连起来的读音",
+    word: katakana ? "键入这个外来词的读音" : "键入这些假名连起来的读音",
     exit: "键入读音",
   };
   return (
@@ -201,26 +212,35 @@ function QuestionBody({ question, busy, onAnswer }: {
       {listening
         ? question.audio && <AudioControls src={question.audio} autoPlay />
         : <p className={`study-glyph${question.kind === "read" ? "" : " word"}`} lang="ja">{question.prompt}</p>}
+      {question.kind === "word" && question.meaning && <p className="muted">{question.meaning}</p>}
+      {loanword.includes("ー") && <p className="muted"><span lang="ja">「ー」</span>把前一拍的元音延长一拍。</p>}
+      {loanword.includes("ッ") && <p className="muted">小<span lang="ja">「ッ」</span>占一拍。用罗马字输入时，通常把后面的辅音键按两次。</p>}
+      {/[ァィゥェォャュョヮ]/u.test(loanword) && <p className="muted">小假名和前面的字合起来读，合起来占一拍。</p>}
       <AnswerForm instruction={instructions[question.kind]} busy={busy} onAnswer={onAnswer}
-        showInputGuide={question.kind !== "exit"} />
+        script={katakana ? "katakana" : undefined} showInputGuide={question.kind !== "exit"} />
     </>
   );
 }
 
-export function StudyView({ state, onUpdate, onExit }: {
+export function StudyView({ state, katakana = false, onUpdate, onExit }: {
   state: StudyState;
+  katakana?: boolean;
   onUpdate: (state: StudyState) => void;
   onExit: () => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ question: Question; position: number; result: StudyFeedback; raw?: string } | null>(null);
+  const [mode] = useState(() => state.lesson?.mode);
   const submitting = useRef(false);
   const lesson = state.lesson;
   const question = feedback?.question ?? lesson?.question ?? null;
   const responseDuration = useAnswerDuration(question?.id);
   const position = feedback?.position ?? lesson?.position ?? 1;
-  const exitResult = lesson?.mode === "exit" ? state.exitResult : null;
+  const exitResult = mode === "exit" ? state.exitResult : null;
+  const exitLabel = katakana ? "入门验证结果" : "出口测试结果";
+  const title = question ? (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
+    : exitResult ? exitLabel : "学习小结";
 
   useEffect(() => {
     if (!feedback?.result.correct) return;
@@ -233,7 +253,7 @@ export function StudyView({ state, onUpdate, onExit }: {
     submitting.current = true;
     setPending(true);
     setError("");
-    void requestApi<StudyResult>("/api/study", {
+    void requestApi<StudyResult>(katakana ? "/api/katakana" : "/api/study", {
       action: "answer",
       questionId: question.id,
       answer,
@@ -249,14 +269,14 @@ export function StudyView({ state, onUpdate, onExit }: {
       submitting.current = false;
       setPending(false);
     });
-  }, [feedback, onUpdate, position, question, responseDuration]);
+  }, [feedback, katakana, onUpdate, position, question, responseDuration]);
 
   return (
     <div className="app-shell">
       <header className="study-top">
         <button className="button minimal" type="button" disabled={pending} onClick={onExit}>退出</button>
-        <h1>{question ? QUESTION_LABELS[question.kind] : exitResult ? "出口测试结果" : "学习小结"}</h1>
-        {question?.kind === "exit" && lesson && <span className="muted">{position} / {lesson.total}</span>}
+        <h1>{title}</h1>
+        {question?.kind === "exit" && <span className="muted">{position} / {lesson?.total ?? exitResult?.total}</span>}
       </header>
       <main className="study-main">
         {question ? (
@@ -264,22 +284,22 @@ export function StudyView({ state, onUpdate, onExit }: {
             {question.kind === "exit" && position === 1 && <p className="muted">20 题答对 18 题即可通过。</p>}
             {feedback
               ? <FeedbackPanel feedback={feedback.result} raw={feedback.raw} onContinue={() => setFeedback(null)} />
-              : <QuestionBody question={question} busy={pending} onAnswer={submitAnswer} />}
+              : <QuestionBody question={question} katakana={katakana} busy={pending} onAnswer={submitAnswer} />}
             {error && <p className="error-message" role="alert">{error}</p>}
           </section>
         ) : exitResult ? (
           <section className="panel stack">
-            <h2>{exitResult.passed ? "已通过出口测试" : "本次未通过出口测试"}</h2>
+            <h2>{exitResult.passed ? "已通过" : "本次未通过"}{katakana ? "片假名入门验证" : "出口测试"}</h2>
             <dl className="metric-grid">
               <div><dt>读对</dt><dd>{exitResult.correct} / {exitResult.total}</dd></div>
             </dl>
-            <button className="button primary full" type="button" onClick={onExit}>返回今日</button>
+            <button className="button primary full" type="button" onClick={onExit}>{katakana ? "返回片假名" : "返回今日"}</button>
           </section>
         ) : (
           <section className="panel stack">
             <h2>这一节已完成</h2>
             <p className="muted">作答已保存。可以在进度页查看认读和听辨的掌握量。</p>
-            <button className="button primary full" type="button" onClick={onExit}>返回今日</button>
+            <button className="button primary full" type="button" onClick={onExit}>{katakana ? "返回片假名" : "返回今日"}</button>
           </section>
         )}
       </main>

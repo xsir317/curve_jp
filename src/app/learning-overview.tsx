@@ -223,19 +223,22 @@ function ProgressCategory({ group }: { group: Category }) {
   );
 }
 
-function KanaPhase({ phase }: { phase: LearningPhases["kana"] }) {
+function KanaPhase({ phase, katakana = false }: { phase: LearningPhases["kana"]; katakana?: boolean }) {
   const { total, recognitionVerified, listeningVerified, exitPassed, levelReady, kanaGraduated } = phase;
   const exitStatus = exitPassed ? "已通过" : levelReady ? "可参加" : "待解锁";
+  const headingId = katakana ? "katakana-progress-heading" : "kana-progress-heading";
+  const heading = katakana ? "片假名入门" : "假名入门";
+  const script = katakana ? "片假名" : "平假名";
   return (
-    <section className="panel stack" aria-labelledby="kana-progress-heading">
-      <h2 id="kana-progress-heading">{kanaGraduated ? "假名入门已完成" : "假名入门"}</h2>
-      {([["平假名认读", recognitionVerified], ["平假名听辨", listeningVerified]] as const).map(([label, count]) => (
+    <section className="panel stack" aria-labelledby={headingId}>
+      <h2 id={headingId}>{heading}{kanaGraduated && "已完成"}</h2>
+      {([[`${script}认读`, recognitionVerified], [`${script}听辨`, listeningVerified]] as const).map(([label, count]) => (
         <div key={label}>
           <div className="meter-label"><span>{label}已验证</span><span>{count} / {total}</span></div>
           <progress className="meter" max={total || 1} value={count} aria-label={`${label}已验证数量`} />
         </div>
       ))}
-      <p className="muted">出口测试 {exitStatus}</p>
+      <p className="muted">{katakana ? "入门验证" : "出口测试"} {exitStatus}</p>
     </section>
   );
 }
@@ -262,11 +265,13 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
   phases: LearningPhases;
   showLearningActivity: boolean;
 }) {
-  const groups = phases.kana.kanaGraduated ? progress.groups.filter(({ id }) => id !== "hiragana") : progress.groups;
+  const groups = progress.groups.filter(({ id }) =>
+    !(id === "hiragana" && phases.kana.kanaGraduated) && !(id === "katakana" && phases.katakana?.kanaGraduated));
   return (
     <div className={styles.overview}>
       <KanaPhase phase={phases.kana} />
       <StarterPhase phase={phases.starter} />
+      {phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
       {showLearningActivity && <ActivityCalendar activity={activity} />}
       <section className={styles.categories} aria-labelledby="progress-categories-heading">
         <h2 id="progress-categories-heading">按内容查看</h2>

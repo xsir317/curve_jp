@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { Account, LearningOverviewResult, Profile, StudyResult, StudyState, TodayActivityResult } from "../domain/study.ts";
+import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult } from "../domain/study.ts";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { StarterReviewView } from "./starter-review-view.tsx";
 import { StarterView } from "./starter-view.tsx";
@@ -19,7 +19,14 @@ const GOALS = [
   ["hobby", "爱好"],
 ] as const;
 
-type Screen = "today" | "progress" | "settings" | "starter" | "starter-review";
+type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana";
+type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean };
+type KanaPlanProps = {
+  study: DashboardStudyState;
+  minutes: number;
+  busy: boolean;
+  onStart: (exit: boolean) => void;
+};
 type AccountResult = { account: Account | null };
 type AccessDetails = { action: "register" | "login"; username: string; password: string; inviteCode?: string };
 const learningLinks = [
@@ -151,15 +158,42 @@ function ProfileForm({ profile, busy, error, onSubmit }: {
   );
 }
 
-function Today({ study, minutes, busy, onStart }: {
-  study: StudyState; minutes: number; busy: boolean; onStart: (exit: boolean) => void;
-}) {
+function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanProps & { katakana?: boolean }) {
   const { due, newItems, lesson, progress, dailyCompleted } = study;
-  const showStarter = study.starterEnabled && progress.exitPassed;
   const active = lesson?.question != null;
   const canBegin = active || due > 0 || (!dailyCompleted && newItems > 0);
-  const startLabel = active ? (lesson.mode === "exit" ? "继续出口测试" : "继续学习")
+  const exitLabel = katakana ? "片假名入门验证" : "平假名出口测试";
+  const startLabel = active ? (lesson.mode === "exit" ? (katakana ? "继续入门验证" : "继续出口测试") : "继续学习")
     : due > 0 && (dailyCompleted || newItems === 0) ? "开始复习" : "开始学习";
+  const heading = katakana || !progress.exitPassed ? "今天这一节" : "平假名复习";
+  const primary = katakana || !study.starterEnabled || !progress.exitPassed;
+  return (
+    <section className="panel learning-overview" aria-labelledby="today-heading">
+      <div className="overview-heading">
+        <h2 id="today-heading">{heading}</h2>
+        <Link className="daily-plan-link" href="/settings">每日安排 {minutes} 分钟</Link>
+      </div>
+      <dl className="metric-grid">
+        <div><dt>待复习</dt><dd>{due} 项</dd></div>
+        <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
+      </dl>
+      {canBegin
+        ? <button className={primary ? "button full primary" : "button full"} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
+        : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
+      {progress.levelReady && !progress.exitPassed && !active && (
+        <>
+          <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>{exitLabel}</button>
+          <p className="muted">20 题中答对至少 18 题即可通过。</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Today(props: KanaPlanProps) {
+  const { study } = props;
+  const { progress } = study;
+  const showStarter = study.starterEnabled && progress.exitPassed;
   const phaseSummary = progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
     ? "已通过平假名出口测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
 
@@ -169,34 +203,45 @@ function Today({ study, minutes, busy, onStart }: {
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
+      {study.katakanaEligible && (
+        <section className="panel learning-overview learning-entry" aria-labelledby="katakana-entry-heading">
+          <h2 id="katakana-entry-heading">片假名</h2>
+          <p className="muted">对照认识的平假名学习字形，再拼读外来词。</p>
+          <Link className="button primary full" href="/katakana">进入片假名单元</Link>
+        </section>
+      )}
       {showStarter && (
-        <section className="panel learning-overview starter-entry" aria-labelledby="starter-entry-heading">
+        <section className="panel learning-overview learning-entry" aria-labelledby="starter-entry-heading">
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
-          <Link className="button primary full" href="/starter">进入起步期</Link>
+          <Link className={study.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
           {progress.kanaGraduated && <Link className="button full" href="/starter/review">起步课复习</Link>}
         </section>
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
-      {!progress.kanaGraduated && (
-        <section className="panel learning-overview" aria-labelledby="today-heading">
-          <div className="overview-heading">
-            <h2 id="today-heading">{progress.exitPassed ? "平假名复习" : "今天这一节"}</h2>
-            <Link className="daily-plan-link" href="/settings">每日安排 {minutes} 分钟</Link>
-          </div>
-          <dl className="metric-grid">
-            <div><dt>待复习</dt><dd>{due} 项</dd></div>
-            <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
-          </dl>
-          {canBegin
-            ? <button className={`button full${showStarter ? "" : " primary"}`} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
-            : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
-          {progress.levelReady && !progress.exitPassed && !active && (
-            <>
-              <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>平假名出口测试</button>
-              <p className="muted">20 题中答对至少 18 题即可通过。</p>
-            </>
-          )}
+      {!progress.kanaGraduated && <KanaPlan {...props} />}
+    </>
+  );
+}
+
+function Katakana(props: KanaPlanProps) {
+  const { enabled, eligible, progress } = props.study;
+  const available = Boolean(enabled && eligible);
+  const graduated = available && progress.kanaGraduated;
+  const status = graduated ? "片假名入门验证已通过。"
+    : enabled ? "完成起步期课程后可开始学习。" : "片假名单元暂未开放。";
+  return (
+    <>
+      <header className="dashboard-title">
+        <h1>片假名</h1>
+        {available && !graduated && <p className="muted">认读已验证 {progress.recognitionVerified} / {progress.total}，听辨已验证 {progress.listeningVerified} / {progress.total}</p>}
+      </header>
+      {available && !graduated ? <KanaPlan {...props} katakana /> : (
+        <section className="panel stack">
+          <p>{status}</p>
+          {graduated
+            ? <Link className="button full" href="/kana">查看五十音图</Link>
+            : <Link className="button full" href="/">返回今日</Link>}
         </section>
       )}
     </>
@@ -236,7 +281,7 @@ function LearningNav({ screen, placement }: { screen: Screen; placement: "deskto
 export function LearningApp({ screen }: { screen: Screen }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
-  const [study, setStudy] = useState<StudyState | null>(null);
+  const [study, setStudy] = useState<DashboardStudyState | null>(null);
   const [overview, setOverview] = useState<TodayActivityResult | LearningOverviewResult | null>(null);
   const [inLesson, setInLesson] = useState(false);
   const [error, setError] = useState("");
@@ -250,7 +295,8 @@ export function LearningApp({ screen }: { screen: Screen }) {
   const hasProfile = Boolean(account?.profile);
   const showLearningActivity = account?.profile?.showLearningActivity === true;
   const loadOverview = screen === "progress" || (screen === "today" && showLearningActivity);
-  const refreshDashboard = screen === "today" || screen === "progress";
+  const studyEndpoint = screen === "today" ? "/api/study" : screen === "katakana" ? "/api/katakana" : null;
+  const refreshDashboard = Boolean(studyEndpoint) || screen === "progress";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -261,9 +307,9 @@ export function LearningApp({ screen }: { screen: Screen }) {
   }, [sessionVersion]);
 
   useEffect(() => {
-    if (!username || !hasProfile || screen !== "today" || inLesson) return;
+    if (!username || !hasProfile || !studyEndpoint || inLesson) return;
     const controller = new AbortController();
-    void requestApi<StudyState>("/api/study", undefined, controller.signal)
+    void requestApi<DashboardStudyState>(studyEndpoint, undefined, controller.signal)
       .then((state) => {
         if (controller.signal.aborted) return;
         setStudy(state);
@@ -271,7 +317,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
       })
       .catch((cause: Error) => { if (!controller.signal.aborted) setStudyError(cause.message); });
     return () => controller.abort();
-  }, [username, hasProfile, screen, inLesson, dataVersion]);
+  }, [username, hasProfile, studyEndpoint, inLesson, dataVersion]);
 
   useEffect(() => {
     if (!username || !hasProfile || !loadOverview || inLesson) return;
@@ -347,8 +393,11 @@ export function LearningApp({ screen }: { screen: Screen }) {
   }
 
   function start(exit: boolean) {
+    if (!studyEndpoint) return;
     void run(async () => {
-      const { state } = await requestApi<StudyResult>("/api/study", { action: "start", ...(exit ? { mode: "exit" } : {}) });
+      const { state } = await requestApi<{ state: DashboardStudyState }>(
+        studyEndpoint, { action: "start", ...(exit ? { mode: "exit" } : {}) },
+      );
       setStudy(state);
       setStudyError("");
       if (state.lesson?.question && !state.progress.kanaGraduated) showLesson(true);
@@ -389,7 +438,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
     return <StarterReviewView />;
   }
   if (inLesson && study) {
-    return <StudyView state={study} onUpdate={setStudy} onExit={() => showLesson(false)} />;
+    return <StudyView state={study} katakana={screen === "katakana"} onUpdate={setStudy} onExit={() => showLesson(false)} />;
   }
 
   const dailyActivity = overview && "today" in overview ? overview.today : null;
@@ -415,7 +464,9 @@ export function LearningApp({ screen }: { screen: Screen }) {
             <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} />
             {showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
-          </> : !dataError && <p role="status">正在加载学习数据…</p>}
+          </> : screen === "katakana" && study
+            ? <Katakana study={study} minutes={account.profile.minutes} busy={busy} onStart={start} />
+            : !dataError && <p role="status">正在加载学习数据…</p>}
         {dashboardError && (
           <div className="stack activity-status">
             <ErrorText message={dashboardError} />

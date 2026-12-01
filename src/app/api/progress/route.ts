@@ -14,7 +14,7 @@ export const GET = route((request: Request) => {
   if (new URL(request.url).searchParams.get("view") === "today") {
     return json({ today: cycle.todayActivity(userId) });
   }
-  const { kana, ...overview } = cycle.learningOverview(userId);
+  const { kana, katakana, ...overview } = cycle.learningOverview(userId);
   let starter: LearningPhases["starter"] = null;
   if (trialContentEnabled()) {
     const { eligible, completed, total } = getStarterStudy().view(userId, kana.exitPassed);
@@ -24,5 +24,5 @@ export const GET = route((request: Request) => {
       if (nextDue && (!overview.n5.nextDue || nextDue < overview.n5.nextDue)) overview.n5.nextDue = nextDue;
     }
   }
-  return json({ ...overview, phases: { kana, starter } satisfies LearningPhases });
+  return json({ ...overview, phases: { kana, starter, ...(katakana ? { katakana } : {}) } satisfies LearningPhases });
 });

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
+import type { KanaScript } from "./kana-study.ts";
 
 type AttemptSource = "kana" | "starter";
 type Milestone = "exit_passed" | "starter_completed";
@@ -149,6 +150,16 @@ export function readLearnerMilestoneTargets(database: DatabaseSync, userId: stri
   const rows = database.prepare(`
     SELECT target_id FROM learner_event_log WHERE user_id = ? AND kind = ? AND source = ?
   `).all(userId, kind, milestoneSource(kind)) as { target_id: string }[];
+  return new Set(rows.map(({ target_id }) => target_id));
+}
+
+export function readKanaExitTargets(database: DatabaseSync, userId: string, script: KanaScript) {
+  const rows = database.prepare(`
+    SELECT log.target_id FROM learner_event_log AS log
+    LEFT JOIN learning_sessions AS session ON session.id = log.target_id AND session.user_id = log.user_id
+    WHERE log.user_id = ? AND log.kind = 'exit_passed' AND log.source = 'kana'
+      AND coalesce(session.kana_script, 'hiragana') = ?
+  `).all(userId, script) as { target_id: string }[];
   return new Set(rows.map(({ target_id }) => target_id));
 }
 

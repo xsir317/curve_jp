@@ -11,6 +11,7 @@ export type KanaItem = Extract<KnowledgePoint, { type: "kana" }>;
 export type KanaDimension = (typeof dimensions)[number];
 export type KanaMastery = MasteryCard<KanaDimension>;
 export type KanaDailyPlan = StudyDailyPlan<KanaDimension>;
+export type KanaScript = "hiragana" | "katakana";
 
 export function replayKanaEvents(events: readonly LearnerEvent[], user: string, now: Date, kana: readonly KanaItem[]): KanaMastery[] {
   const ids = new Set(kana.map(({ id }) => id));
@@ -29,22 +30,27 @@ function isVoiced(form: string): boolean {
   return /[\u3099\u309a]/u.test(form.normalize("NFD"));
 }
 
-export function planKanaDay({ date, now, budgetMinutes, kana, mastery }: {
+export function planKanaDay({ date, now, budgetMinutes, kana, mastery, script = "hiragana", reviewOnly }: {
   date: string;
   now: Date;
   budgetMinutes: number;
   kana: readonly KanaItem[];
   mastery: readonly KanaMastery[];
+  script?: KanaScript;
+  reviewOnly?: boolean;
 }): KanaDailyPlan {
-  const hiragana = kana.filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
+  const hiragana = /^[ぁ-ゖ]$/u;
+  const scriptItems = kana.filter(({ form }) => (script === "hiragana" ? hiragana : /^[ァ-ヶ]$/u).test(form));
+  const graduatedPrerequisites = new Set(script === "katakana" ? kana.filter(({ form }) => hiragana.test(form)).map(({ id }) => id) : []);
   const passed = new Set(mastery.filter(({ hasPassed }) => hasPassed).map(({ item, dim }) => `${item}:${dim}`));
-  const finishedClearKana = hiragana.every(({ id, form }) => isVoiced(form)
+  const finishedClearKana = scriptItems.every(({ id, form }) => isVoiced(form)
     || dimensions.every((dim) => passed.has(`${id}:${dim}`)));
-  const voiced = new Set(hiragana.filter(({ form }) => isVoiced(form)).map(({ id }) => id));
+  const voiced = new Set(scriptItems.filter(({ form }) => isVoiced(form)).map(({ id }) => id));
   return planStudyDay({
-    date, now, budgetMinutes, mastery,
-    targets: hiragana.map(({ id, relations }) => ({
-      id, dimensions, prerequisites: relations.prereq, introductionSeconds, answerSeconds,
+    date, now, budgetMinutes, mastery, reviewOnly,
+    targets: scriptItems.map(({ id, relations }) => ({
+      id, dimensions, prerequisites: relations.prereq.filter((prerequisite) => !graduatedPrerequisites.has(prerequisite)),
+      introductionSeconds, answerSeconds,
     })),
     prerequisiteTargets: kana.map(({ id }) => ({ id, dimensions })),
     isNewEligible: ({ id }) => finishedClearKana || !voiced.has(id),

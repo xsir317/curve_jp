@@ -1,3 +1,4 @@
+import { toKatakana } from "wanakana";
 import { transliterateJapaneseInput } from "../domain/japanese-input.ts";
 
 type EnterEvent = Pick<KeyboardEvent, "key" | "isComposing" | "keyCode">;
@@ -6,6 +7,7 @@ type JapaneseInputOptions = {
   form: HTMLFormElement;
   input: HTMLInputElement;
   preview: Pick<HTMLElement, "textContent">;
+  script?: "katakana";
   onSubmit: (answer: { raw: string; kana: string }) => void;
 };
 
@@ -13,13 +15,18 @@ export function isImeEnter(event: EnterEvent, composing: boolean): boolean {
   return event.key === "Enter" && (composing || event.isComposing || event.keyCode === 229);
 }
 
-export function bindJapaneseInput({ form, input, preview, onSubmit }: JapaneseInputOptions): () => void {
+export function bindJapaneseInput({ form, input, preview, script, onSubmit }: JapaneseInputOptions): () => void {
   let composing = false;
   let submissionGuard: ReturnType<typeof setTimeout> | undefined;
 
+  function kana(value: string, editing = false) {
+    const transliterated = transliterateJapaneseInput(value, editing);
+    return script === "katakana" ? toKatakana(transliterated, { passRomaji: true }) : transliterated;
+  }
+
   function renderPreview(event?: Event) {
     const composingInput = event && "isComposing" in event && event.isComposing;
-    preview.textContent = composing || composingInput ? "" : transliterateJapaneseInput(input.value, true);
+    preview.textContent = composing || composingInput ? "" : kana(input.value, true);
   }
 
   function blockSubmitForInteraction() {
@@ -54,7 +61,7 @@ export function bindJapaneseInput({ form, input, preview, onSubmit }: JapaneseIn
     const raw = input.value;
     if (composing || submissionGuard !== undefined || !raw.trim()) return;
 
-    onSubmit({ raw, kana: transliterateJapaneseInput(raw.trim()) });
+    onSubmit({ raw, kana: kana(raw.trim()) });
     renderPreview();
   }
 

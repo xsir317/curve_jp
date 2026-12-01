@@ -8,7 +8,7 @@ class TestInput extends EventTarget {
   value = "";
 }
 
-function setupInput() {
+function setupInput(script?: "katakana") {
   const form = new EventTarget();
   const input = new TestInput();
   const preview = { textContent: "" };
@@ -17,6 +17,7 @@ function setupInput() {
     form: form as HTMLFormElement,
     input: input as unknown as HTMLInputElement,
     preview,
+    script,
     onSubmit: (answer) => submissions.push(answer),
   });
   return { form, input, preview, submissions, dispose };
@@ -90,6 +91,29 @@ test("回车和按钮共用原生表单提交，预览不修改原始输入", ()
   input.value = "ai";
   assert.equal(submit(form), true);
   assert.equal(submissions.length, 2);
+});
+
+test("片假名答题将罗马字预览为片假名并保留原始输入", () => {
+  const { form, input, preview, submissions, dispose } = setupInput("katakana");
+  input.value = "pan";
+  input.dispatchEvent(new Event("input"));
+  assert.equal(preview.textContent, "パn");
+  assert.equal(input.value, "pan");
+  submit(form);
+  assert.deepEqual(submissions, [{ raw: "pan", kana: "パン" }]);
+
+  input.value = "su-pa-";
+  input.dispatchEvent(new Event("input"));
+  assert.equal(preview.textContent, "スーパー");
+  submit(form);
+  assert.deepEqual(submissions.at(-1), { raw: "su-pa-", kana: "スーパー" });
+
+  input.value = "スーパー";
+  input.dispatchEvent(new Event("input"));
+  assert.equal(preview.textContent, "スーパー");
+  submit(form);
+  assert.deepEqual(submissions.at(-1), { raw: "スーパー", kana: "スーパー" });
+  dispose();
 });
 
 test("组字确认期间拒绝表单提交，结束后另一次回车可以提交", async () => {
