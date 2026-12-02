@@ -1,4 +1,5 @@
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import kuromoji, { type IpadicFeatures, type Tokenizer } from "kuromoji";
 import { toHiragana } from "wanakana";
 import type { ContentCatalog } from "./load.ts";
@@ -16,8 +17,22 @@ type Segment = {
 };
 
 const kanaOnly = /^[ぁ-ゖァ-ヺー]+$/u;
+export type N5ReadingSegment = Segment & { reading: string | null; conjugation: string | null };
 
-export async function createN5Segmenter(catalog: ContentCatalog): Promise<(text: string) => Segment[]> {
+let japaneseTokenizer: Promise<Tokenizer<IpadicFeatures>> | undefined;
+
+function getJapaneseTokenizer() {
+  return japaneseTokenizer ??= new Promise<Tokenizer<IpadicFeatures>>((resolveTokenizer, reject) => {
+    const require = createRequire(resolve("package.json"));
+    const dicPath = resolve(dirname(require.resolve("kuromoji/package.json")), "dict");
+    kuromoji.builder({ dicPath }).build((error, built) => {
+      if (error) reject(error);
+      else resolveTokenizer(built);
+    });
+  });
+}
+
+export async function createN5ReadingSegmenter(catalog: ContentCatalog): Promise<(text: string) => N5ReadingSegment[]> {
   const idsByForm = new Map<string, Set<string>>();
   const formsByReading = new Map<string, Set<string>>();
 
@@ -41,20 +56,15 @@ export async function createN5Segmenter(catalog: ContentCatalog): Promise<(text:
     if (item.type === "word" && item.levels.includes("N5")) indexWord(item.form, [item.reading], item.id);
   }
 
-  const packageUrl = import.meta.resolve("kuromoji/package.json");
-  const dicPath = fileURLToPath(new URL("./dict/", packageUrl));
-  const tokenizer = await new Promise<Tokenizer<IpadicFeatures>>((resolve, reject) => {
-    kuromoji.builder({ dicPath }).build((error, built) => {
-      if (error) reject(error);
-      else resolve(built);
-    });
-  });
+  const tokenizer = await getJapaneseTokenizer();
 
   return (text) => tokenizer.tokenize(text).map((token) => {
     const { surface_form: surface, word_position: position, pos } = token;
     const lemma = token.word_type === "KNOWN" && token.basic_form && token.basic_form !== "*"
       ? token.basic_form.normalize("NFKC") : null;
-    const base = { surface, lemma, position, pos, candidateForms: [], candidateIds: [] };
+    const reading = token.reading && token.reading !== "*" ? toHiragana(token.reading, { passRomaji: true }) : null;
+    const conjugation = token.conjugated_form && token.conjugated_form !== "*" ? token.conjugated_form : null;
+    const base = { surface, lemma, position, pos, reading, conjugation, candidateForms: [], candidateIds: [] };
 
     if (/^[\p{P}\s]+$/u.test(surface) || (lemma && pos === "記号")) return { ...base, status: "punctuation" };
     if (!lemma) return { ...base, status: "unknown" };
@@ -70,4 +80,9 @@ export async function createN5Segmenter(catalog: ContentCatalog): Promise<(text:
     const candidateIds = [...new Set(candidateForms.flatMap((form) => [...(idsByForm.get(form) ?? [])]))].toSorted();
     return { ...base, status: "reading", candidateForms, candidateIds };
   });
+}
+
+export async function createN5Segmenter(catalog: ContentCatalog): Promise<(text: string) => Segment[]> {
+  const segment = await createN5ReadingSegmenter(catalog);
+  return (text) => segment(text).map(({ reading: _reading, conjugation: _conjugation, ...token }) => token);
 }

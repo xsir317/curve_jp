@@ -2,6 +2,7 @@ import { z, type ZodType } from "zod";
 
 type StructuredRequest<T> = { name: string; schema: ZodType<T>; system: string; prompt: string };
 export type StructuredModel = {
+  readonly modelId?: string;
   generate<T>(request: StructuredRequest<T>): Promise<T>;
 };
 
@@ -69,6 +70,7 @@ export function createStructuredModel(env: Record<string, string | undefined> = 
   const endpoint = `https://${host}/compatible-mode/v1/chat/completions`;
 
   return {
+    modelId: model,
     async generate<T>({ name, schema, system, prompt }: StructuredRequest<T>): Promise<T> {
       if (!/^[A-Za-z0-9_-]{1,64}$/u.test(name)) throw new Error("百炼 JSON Schema 名称无效。");
       let jsonSchema: object;

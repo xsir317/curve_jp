@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadContent } from "./load.ts";
+import { checkRegularReadingContent } from "./regular-reading.ts";
 
 const { knowledgePoints, materials, starterLessons, starterTextReadings, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
   kanaParticleNotes, kanaConcepts } = loadContent();
+checkRegularReadingContent({ knowledgePoints });
 const kana = knowledgePoints.filter((item) => item.type === "kana");
 const words = knowledgePoints.filter((item) => item.type === "word");
 const wordForms = new Set(words.map(({ form }) => form));

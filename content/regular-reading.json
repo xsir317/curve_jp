@@ -1,0 +1,56 @@
+{
+  "words": {
+    "w.これ.1": { "label": "这个", "roles": ["demonstrative"] },
+    "w.それ.1": { "label": "那个", "roles": ["demonstrative"] },
+    "w.私.1": { "label": "我", "roles": ["person"] },
+    "w.友達.1": { "label": "朋友", "roles": ["person"] },
+    "w.先生.1": { "label": "老师", "roles": ["person"] },
+    "w.学生.1": { "label": "学生", "roles": ["person"] },
+    "w.子供.1": { "label": "孩子", "roles": ["person"] },
+    "w.家.1": { "label": "家", "roles": ["place"] },
+    "w.部屋.1": { "label": "房间", "roles": ["place"] },
+    "w.図書館.1": { "label": "图书馆", "roles": ["place"] },
+    "w.学校.1": { "label": "学校", "roles": ["place"] },
+    "w.店.1": { "label": "商店", "roles": ["place"] },
+    "w.駅.1": { "label": "车站", "roles": ["place"] },
+    "w.本.1": { "label": "书", "roles": ["thing", "readable"] },
+    "w.水.1": { "label": "水", "roles": ["thing", "drink"], "incidental": true },
+    "w.お茶.1": { "label": "茶", "roles": ["thing", "drink"], "incidental": true },
+    "w.ご飯.1": { "label": "米饭", "roles": ["thing", "food"], "incidental": true },
+    "w.パン.1": { "label": "面包", "roles": ["thing", "food"], "incidental": true },
+    "w.魚.1": { "label": "鱼", "roles": ["thing", "food"], "incidental": true },
+    "w.肉.1": { "label": "肉", "roles": ["thing", "food"], "incidental": true },
+    "w.卵.1": { "label": "鸡蛋", "roles": ["thing", "food"], "incidental": true },
+    "w.野菜.1": { "label": "蔬菜", "roles": ["thing", "food"], "incidental": true },
+    "w.読む.1": { "label": "读", "roles": ["action"], "takes": "readable" },
+    "w.食べる.1": { "label": "吃", "roles": ["action"], "takes": "food" },
+    "w.飲む.1": { "label": "喝", "roles": ["action"], "takes": "drink" },
+    "w.ある.1": { "label": "有", "roles": ["exist"] }
+  },
+  "frames": [
+    {
+      "id": "drinks-by-demonstrative", "label": "确认两种饮品", "construction": "これ／それ ＋ は ＋ 饮品 ＋ です。",
+      "grammarIds": ["g.は.主題", "g.です.名詞"], "fixedWords": ["w.これ.1", "w.それ.1"],
+      "slots": { "nearDrink": ["w.水.1", "w.お茶.1"], "farDrink": ["w.水.1", "w.お茶.1"] },
+      "distinct": [["nearDrink", "farDrink"]]
+    },
+    {
+      "id": "objects-at-places", "label": "说明两处有什么", "construction": "地点 ＋ に ＋ 物品 ＋ が ＋ あります。",
+      "grammarIds": ["g.に.存在場所", "g.が.主語", "g.ます.1"], "fixedWords": ["w.ある.1"],
+      "slots": { "firstPlace": ["w.部屋.1", "w.図書館.1"], "firstObject": ["w.水.1", "w.本.1"], "secondPlace": ["w.部屋.1", "w.図書館.1"], "secondObject": ["w.水.1", "w.本.1"] },
+      "distinct": [["firstPlace", "secondPlace"], ["firstObject", "secondObject"]]
+    },
+    {
+      "id": "read-at-places", "label": "说谁在哪里读书", "construction": "人物 ＋ は ＋ 地点 ＋ で ＋ 本 ＋ を ＋ 読みます。",
+      "grammarIds": ["g.は.主題", "g.で.場所", "g.を.対象", "g.ます.1"], "fixedWords": ["w.本.1", "w.読む.1"],
+      "slots": { "firstPerson": ["w.学生.1"], "firstPlace": ["w.部屋.1", "w.図書館.1", "w.家.1"], "secondPerson": ["w.友達.1"], "secondPlace": ["w.部屋.1", "w.図書館.1", "w.家.1"] },
+      "distinct": [["firstPlace", "secondPlace"]]
+    },
+    {
+      "id": "eat-at-places", "label": "说谁在哪里吃饭", "construction": "人物 ＋ は ＋ 地点 ＋ で ＋ 食物 ＋ を ＋ 食べます。",
+      "grammarIds": ["g.は.主題", "g.で.場所", "g.を.対象", "g.ます.1"], "fixedWords": ["w.食べる.1"],
+      "slots": { "firstPerson": ["w.私.1"], "firstPlace": ["w.家.1", "w.部屋.1"], "firstObject": ["w.魚.1", "w.肉.1", "w.野菜.1"], "secondPerson": ["w.友達.1"], "secondPlace": ["w.家.1", "w.部屋.1"], "secondObject": ["w.魚.1", "w.肉.1", "w.野菜.1"] },
+      "distinct": [["firstPlace", "secondPlace"], ["firstObject", "secondObject"]], "incidentalSlot": "secondObject"
+    }
+  ]
+}
