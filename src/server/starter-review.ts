@@ -3,20 +3,19 @@ import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
 import { EventSchema } from "../domain/learner.ts";
-import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState } from "../domain/study.ts";
+import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState, WordPracticeDimension } from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { appendLearnerAttempt, appendStarterEvidenceEvent, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
 import { studyDay } from "./learning-activity.ts";
-import { replayMastery, type MasteryCard } from "./mastery.ts";
+import { isMastered, replayMastery, type MasteryCard } from "./mastery.ts";
+import { assessedGrammarDimensions as grammarDimensions, wordMasteryDimensions } from "./mastery-dimensions.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 import { gradeSentence } from "./starter-study.ts";
 import { planStudyDay, type StudyTarget } from "./study-planner.ts";
 
-const wordDimensions = ["读音", "听辨", "产出"] as const;
-const grammarDimensions = ["接续", "产出"] as const;
 type GrammarDimension = (typeof grammarDimensions)[number];
-type ReviewDimension = (typeof wordDimensions)[number] | GrammarDimension;
+type ReviewDimension = WordPracticeDimension | GrammarDimension;
 const questionSeconds = 30;
 
 type ReviewAnswer = {
@@ -184,7 +183,7 @@ export class StarterReview {
       }
     }
     const cues = [...new Set([...words.values()].map(({ cue }) => cue))];
-    const canListen = (word: ReviewWord) => Boolean(word.asset && cues.length > 1);
+    const wordDimensions = new Map([...words].map(([id, word]) => [id, wordMasteryDimensions(word.text, Boolean(word.asset && cues.length > 1))]));
     const events = readLearnerEvidence(this.#database, user).filter((event) =>
       "item" in event && (words.has(event.item) || grammar.has(event.item)));
     const declarations = replayDeclarations(events, user, now);
@@ -192,11 +191,7 @@ export class StarterReview {
       if (card.dim === "接续" || card.dim === "产出") {
         if (grammar.get(card.item)?.has(card.dim)) return true;
       }
-      const word = words.get(card.item);
-      if (!word) return false;
-      if (card.dim === "听辨") return canListen(word);
-      if (card.dim === "读音") return /\p{Script=Han}/u.test(word.text);
-      return card.dim === "产出";
+      return wordDimensions.get(card.item)?.some((dim) => dim === card.dim) ?? false;
     });
     const byItem = new Map<string, Map<MasteryCard["dim"], MasteryCard>>();
     for (const card of mastery) {
@@ -221,9 +216,10 @@ export class StarterReview {
           retrievability: cards?.get(dim)?.retrievability ?? 0, lastOutcome: "pass", hasPassed: false });
         continue;
       }
-      const known = wordDimensions.filter((dim) => cards?.has(dim));
+      const dimensions = wordDimensions.get(word.item) ?? [];
+      const known = dimensions.filter((dim) => cards?.has(dim));
       if (known.length) scheduled.push(target(word.item, known));
-      const missing = canListen(word) && !cards?.has("听辨") ? "听辨" : !cards?.has("产出") ? "产出" : null;
+      const missing = dimensions.includes("听辨") && !cards?.has("听辨") ? "听辨" : !cards?.has("产出") ? "产出" : null;
       if (missing) {
         firstPractice.push(target(word.item, [missing]));
         ready.add(word.item);
@@ -241,7 +237,7 @@ export class StarterReview {
     }
 
     return {
-      words, grammar, cues, mastery, scheduledMastery, declarations, scheduled, firstPractice, due: ready.size,
+      words, grammar, cues, mastery, scheduledMastery, declarations, scheduled, firstPractice, wordDimensions, byItem, due: ready.size,
       nextDue: scheduledMastery.map(({ due }) => due).sort()[0] ?? null,
     };
   }
@@ -273,7 +269,7 @@ export class StarterReview {
     });
   }
 
-  start(user: string, minutes: number): StarterReviewState {
+  start(user: string, minutes: number, focus?: WordPracticeDimension): StarterReviewState {
     return this.#transaction(() => {
       const now = this.#clock();
       const projected = this.#projection(user, now);
@@ -281,11 +277,15 @@ export class StarterReview {
       if (prior && prior.cursor < prior.steps.length) return this.#view(prior, projected);
 
       const input = { date: studyDay(now), now };
-      const due = planStudyDay({ ...input, budgetMinutes: minutes, targets: projected.scheduled,
+      const focusedTargets = focus && [...projected.wordDimensions].flatMap(([id, dims]) =>
+        dims.includes(focus) && !projected.declarations.has(id) ? [target(id, [focus])] : []);
+      const due = planStudyDay({ ...input, budgetMinutes: minutes, targets: focusedTargets || projected.scheduled,
         mastery: projected.scheduledMastery, reviewOnly: true, oneReviewPerItem: true });
       const seen = new Set(due.steps.map(({ item }) => item));
+      const firstPractice = focus && focusedTargets ? focusedTargets.filter(({ id }) => !isMastered(projected.byItem.get(id)?.get(focus)))
+        : projected.firstPractice;
       const intro = planStudyDay({ ...input, budgetMinutes: minutes - due.estimatedSeconds / 60,
-        targets: projected.firstPractice.filter(({ id }) => !seen.has(id)), mastery: [] });
+        targets: firstPractice.filter(({ id }) => !seen.has(id)), mastery: [] });
       const steps = [...due.steps, ...intro.steps].flatMap((step) => {
         if (step.kind === "learn") return [];
         const word = projected.words.get(step.item);

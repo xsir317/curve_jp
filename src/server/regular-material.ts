@@ -6,6 +6,7 @@ import { getDatabase } from "./database.ts";
 import { katakanaEligible as hasCompletedCoreStarter } from "./katakana-content.ts";
 import { readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets, readRegularCoveredItems } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
+import { assessedStarterDimensions } from "./mastery-dimensions.ts";
 import { createRegularMaterialPlan } from "./regular-material-generator.ts";
 import { buildRegularMaterialScope, composeRegularMaterial, type RegularMaterial } from "./regular-material-scope.ts";
 import { RegularMaterialService } from "./regular-material-service.ts";
@@ -53,8 +54,11 @@ export function createRegularMaterialService(database: DatabaseSync, catalog: Co
         }
       }
       const masteredDimensions = new Set(replayMastery(events, user, now).filter(isMastered).map(({ item, dim }) => `${item}:${dim}`));
-      const masteredItems = new Set(catalog.knowledgePoints.filter(({ id, type }) =>
-        MASTERY_DIMENSIONS_BY_TYPE[type].every((dim) => masteredDimensions.has(`${id}:${dim}`))).map(({ id }) => id));
+      const assessable = assessedStarterDimensions(catalog, lessons);
+      const masteredItems = new Set(catalog.knowledgePoints.flatMap(({ id, type }) => {
+        const dimensions = type === "kana" ? MASTERY_DIMENSIONS_BY_TYPE.kana : [...(assessable.get(id) ?? [])];
+        return dimensions.length && dimensions.every((dim) => masteredDimensions.has(`${id}:${dim}`)) ? [id] : [];
+      }));
       const row = database.prepare("SELECT domains FROM account_profiles WHERE user_id = ?").get(user) as { domains: string } | undefined;
       const domains = row ? JSON.parse(row.domains) as string[] : [];
       const history = database.prepare(`SELECT payload FROM regular_materials WHERE user_id = ? AND phase = 'completed'

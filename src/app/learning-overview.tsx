@@ -209,6 +209,12 @@ function ProgressCategory({ group }: { group: Category }) {
             <progress className="meter" max={total || 1} value={mastered} aria-label={`${group.label}${label}掌握量`} />
           </div>
         ))}
+        {group.wordPractice && (
+          <p>
+            在可同时验证的词里，{group.wordPractice.dimension}比{group.wordPractice.comparedWith}少掌握 {group.wordPractice.fewer} 个义项。
+            {" "}<Link href={`/starter/review?focus=${encodeURIComponent(group.wordPractice.dimension)}`}>练习{group.wordPractice.dimension}</Link>
+          </p>
+        )}
         {fullyUnavailable ? <p className="muted">下列条目来自课程参考清单，独立掌握评估待开放。</p> : (
           <div className={styles.statusFilters} role="group" aria-label={`${group.label}学习状态`}>
             {statuses.map((state) => (

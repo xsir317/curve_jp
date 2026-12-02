@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState } from "../domain/study.ts";
+import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState, WordPracticeDimension } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
 import { StarterWordMastery } from "./starter-word-mastery.tsx";
@@ -27,7 +27,7 @@ const reviewTime = new Intl.DateTimeFormat("zh-CN", {
   month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", timeZone: "Asia/Shanghai",
 });
 
-type Action = { action: "start" } | { action: "answer"; questionId: string; answer: string; responseMs: number };
+type Action = { action: "start"; focus?: WordPracticeDimension } | { action: "answer"; questionId: string; answer: string; responseMs: number };
 
 function NextReview({ nextDue, spotCheck = false }: { nextDue: string | null; spotCheck?: boolean }) {
   return nextDue && (
@@ -81,7 +81,7 @@ function ReviewAnswer({ feedback }: { feedback: StarterReviewFeedback }) {
   );
 }
 
-export function StarterReviewView() {
+export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) {
   const [state, setState] = useState<StarterReviewState | null>(null);
   const [graded, setGraded] = useState<StarterReviewResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,11 +92,13 @@ export function StarterReviewView() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void requestApi<StarterReviewState>(endpoint, undefined, controller.signal)
-      .then((value) => { if (!controller.signal.aborted) setState(value); })
+    const load = focus
+      ? requestApi<StarterReviewResult>(endpoint, { action: "start", focus }, controller.signal).then(({ state }) => state)
+      : requestApi<StarterReviewState>(endpoint, undefined, controller.signal);
+    void load.then((value) => { if (!controller.signal.aborted) setState(value); })
       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
-  }, [loadVersion]);
+  }, [focus, loadVersion]);
 
   const submit = useCallback((action: Action) => {
     if (submitting.current) return;

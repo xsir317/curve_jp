@@ -346,7 +346,7 @@
     ],
     "corpus_freq": {},
     "relations": {
-      "prereq": [],
+      "prereq": ["g.を.対象"],
       "confusable": [
         "g.と.共同",
         "g.を.対象"

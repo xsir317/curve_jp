@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wordPracticeDimensions } from "../../../domain/study.ts";
 import { json, requestJson, RequestError, route } from "../../../server/http.ts";
 import { StarterReviewError } from "../../../server/starter-review.ts";
 import { starterReviewLearner } from "./access.ts";
@@ -6,7 +7,7 @@ import { starterReviewLearner } from "./access.ts";
 export const runtime = "nodejs";
 
 const ReviewRequest = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("start") }),
+  z.strictObject({ action: z.literal("start"), focus: z.enum(wordPracticeDimensions).optional() }),
   z.strictObject({ action: z.literal("declare"), itemId: z.string().min(1).max(128) }),
   z.strictObject({
     action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200),
@@ -22,7 +23,7 @@ export const GET = route((request: Request) => {
 export const POST = route(async (request: Request) => {
   const { userId, minutes, review } = starterReviewLearner(request);
   const action = ReviewRequest.parse(await requestJson(request));
-  if (action.action === "start") return json({ state: review.start(userId, minutes), feedback: null });
+  if (action.action === "start") return json({ state: review.start(userId, minutes, action.focus), feedback: null });
   try {
     if (action.action === "declare") return json(review.declare(userId, minutes, action.itemId));
     return json(review.answer(userId, minutes, action.questionId, action.answer, action.responseMs ?? null));

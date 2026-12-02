@@ -91,6 +91,8 @@ export type LearningActivity = {
 };
 
 export type ProgressItemState = "mastered" | "learning" | "unlearned" | "unavailable";
+export const wordPracticeDimensions = ["读音", "听辨", "产出"] as const;
+export type WordPracticeDimension = (typeof wordPracticeDimensions)[number];
 export type ProgressItem = { id: string; label: string; detail?: string; state: ProgressItemState };
 export type ProgressCounts = Record<ProgressItemState, number> & { total: number };
 
@@ -99,6 +101,7 @@ export type N5ProgressGroup = ProgressCounts & {
   label: string;
   dimensions: { label: MasteryDimension; mastered: number; total: number }[];
   items: ProgressItem[];
+  wordPractice?: { dimension: WordPracticeDimension; comparedWith: WordPracticeDimension; fewer: number };
 };
 
 export type N5Progress = ProgressCounts & {

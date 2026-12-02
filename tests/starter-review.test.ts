@@ -112,6 +112,17 @@ test("仅复习本人已经完成的起步课词汇，旧完成事件不会凭�
   assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "attempt").length, 0);
 });
 
+test("可从进度直接开始指定维度的复习，已开始的队列保留续做", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const service = new StarterReview(database, catalog, () => time);
+  complete(database);
+  const focused = service.start(user, 1, "读音");
+  assert.equal(focused.session?.total, 2);
+  assert.equal(focused.session?.question?.kind, "read");
+  assert.deepEqual(service.start(user, 1, "产出"), focused);
+});
+
 test("到期优先，同批每个词只练一次，作答事件与断点及重试一致", (t) => {
   const database = openDatabase(":memory:");
   t.after(() => database.close());

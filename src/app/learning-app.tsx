@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult } from "../domain/study.ts";
+import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { RegularMaterialView } from "./regular-material-view.tsx";
 import { StarterReviewView } from "./starter-review-view.tsx";
@@ -286,7 +286,7 @@ function LearningNav({ screen, placement }: { screen: Screen; placement: "deskto
   );
 }
 
-export function LearningApp({ screen }: { screen: Screen }) {
+export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?: WordPracticeDimension }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [study, setStudy] = useState<DashboardStudyState | null>(null);
@@ -443,7 +443,7 @@ export function LearningApp({ screen }: { screen: Screen }) {
     return <StarterView />;
   }
   if (screen === "starter-review") {
-    return <StarterReviewView />;
+    return <StarterReviewView focus={wordFocus} />;
   }
   if (screen === "regular") {
     return <RegularMaterialView />;

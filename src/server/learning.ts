@@ -86,7 +86,8 @@ export class LearningCycle {
       this.#catalog.knowledgePoints.filter((item) => item.type === "kana").filter(({ form }) => /^[ァ-ヶ]$/u.test(form)),
       "katakana") : null;
     const n5 = buildN5Progress({ catalog: this.#catalog, events, user, now, scheduleHiragana: !kana.kanaGraduated,
-      katakanaAvailable: kataEligible, scheduleKatakana: kataEligible && !katakana?.kanaGraduated });
+      katakanaAvailable: kataEligible, scheduleKatakana: kataEligible && !katakana?.kanaGraduated,
+      completedStarterLessons: readLearnerMilestoneTargets(this.#database, user, "starter_completed") });
     return { activity: readLearningActivity(this.#database, user, now), n5, kana, katakana };
   }
 

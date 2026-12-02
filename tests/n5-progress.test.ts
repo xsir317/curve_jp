@@ -7,12 +7,41 @@ import { buildN5Progress } from "../src/server/n5-progress.ts";
 const catalog = loadContent();
 const now = new Date("2026-12-01T09:30:00Z");
 
-function answer(item: string, dim: "认读" | "听辨", options: Partial<Extract<LearnerEvent, { outcome: unknown }>> = {}): LearnerEvent {
+function answer(item: string, dim: "认读" | "读音" | "听辨" | "产出", options: Partial<Extract<LearnerEvent, { outcome: unknown }>> = {}): LearnerEvent {
   return {
     user: "u1", item, dim, ts: "2026-12-01T09:00:00Z",
     outcome: "pass", evidence: "strong", modality: "typed", ...options,
   };
 }
+
+test("词汇进度按当前可验证的义项和维度统计，已学但缺少适用录音的词不压低听辨", () => {
+  const progress = buildN5Progress({
+    catalog: { ...catalog, vocabularyAudio: catalog.vocabularyAudio.filter(({ items }) => !items.includes("w.水.1")) },
+    events: [
+      answer("w.水.1", "读音"), answer("w.水.1", "听辨"),
+      answer("w.お茶.1", "读音"), answer("w.お茶.1", "听辨"),
+      answer("w.お茶.1", "产出", { evidence: "weak" }),
+      answer("w.図書館.1", "产出"), answer("w.これ.1", "读音"),
+    ],
+    completedStarterLessons: new Set(["starter.01"]), user: "u1", now,
+  });
+  const words = progress.groups.find(({ id }) => id === "words")!;
+  assert.deepEqual(words.dimensions, [
+    { label: "读音", mastered: 2, total: 2 },
+    { label: "听辨", mastered: 1, total: 3 },
+    { label: "产出", mastered: 0, total: 4 },
+  ]);
+  assert.equal(words.items.find(({ id }) => id === "word:水")?.state, "learning");
+  assert.equal(words.items.find(({ id }) => id === "word:図書館")?.state, "unavailable");
+  assert.deepEqual(words.wordPractice, { dimension: "产出", comparedWith: "读音", fewer: 2 });
+});
+
+test("动作相手的对照依赖已可单独验证的动作对象助词", () => {
+  const partner = catalog.knowledgePoints.find(({ id }) => id === "g.に.相手");
+  assert.ok(partner?.relations.prereq.includes("g.を.対象"));
+  assert.ok(catalog.starterLessons.some(({ grammarReview }) =>
+    grammarReview?.some(({ item, dimension }) => item === "g.を.対象" && dimension === "产出")));
+});
 
 test("0 到 N5 的计划总量按假名、参考词形和参考句型计算，未开放内容独立显示", () => {
   const progress = buildN5Progress({ catalog, events: [], user: "u1", now });
