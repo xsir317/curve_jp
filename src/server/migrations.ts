@@ -7,11 +7,12 @@ import { migrateStarterReviewSessions } from "./db-migrations/005-starter-review
 import { migrateKanaScript } from "./db-migrations/006-kana-script.ts";
 import { migrateRegularMaterials } from "./db-migrations/007-regular-materials.ts";
 import { migrateLearnerEventLog } from "./db-migrations/008-learner-event-log.ts";
+import { migrateRegularPractice } from "./db-migrations/009-regular-practice.ts";
 import { catchUpLearnerEvents } from "./learner-events.ts";
 import { catchUpRegularReadingEvents } from "./regular-material-events.ts";
 
 const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints, migrateStarterReviewSessions,
-  migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog];
+  migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog, migrateRegularPractice];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();

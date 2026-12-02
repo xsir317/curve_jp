@@ -37,13 +37,15 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
     userId, kind: "reading_answered", materialId: "reading.01", targetId: "reading.01:0", occurredAt,
     questionIndex: 0, optionId: "choice-1", correct: true,
   });
+  appendRegularLearnerEvent(database, { userId, kind: "production_hinted", materialId: "reading.01",
+    targetId: "reading.01", occurredAt, itemId: "g.です.名詞", correct: false });
 
   const output = [...exportLearnerEvents(path)];
   const decoded = output.map((line) => JSON.parse(line));
   assert.deepEqual(decoded[0], { format: "curve.learner-events", version: 2 });
   assert.deepEqual(decoded.slice(1).map(({ seq, kind }) => ({ seq, kind })), [
     { seq: 1, kind: "exit_passed" }, { seq: 2, kind: "attempt" }, { seq: 3, kind: "starter_completed" },
-    { seq: 4, kind: "declare_mastered" }, { seq: 5, kind: "reading_answered" },
+    { seq: 4, kind: "declare_mastered" }, { seq: 5, kind: "reading_answered" }, { seq: 6, kind: "production_hinted" },
   ]);
   assert.equal(decoded[1].script, "hiragana");
   assert.equal(decoded[2].userId, userId);
@@ -57,6 +59,10 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
   assert.deepEqual(decoded[5], {
     seq: 5, userId, occurredAt, day: null, kind: "reading_answered", source: "regular", materialId: "reading.01",
     questionIndex: 0, optionId: "choice-1", correct: true, strength: "weak",
+  });
+  assert.deepEqual(decoded[6], {
+    seq: 6, userId, occurredAt, day: null, kind: "production_hinted", source: "regular", materialId: "reading.01",
+    itemId: "g.です.名詞", correct: false, strength: "weak",
   });
   for (const secret of [token, inviteCode, "private-auth-password", "export-test-account", "internal-"]) {
     assert.ok(output.every((row) => !row.includes(secret)));

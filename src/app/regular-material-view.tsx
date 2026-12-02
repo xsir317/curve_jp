@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RegularInputLesson, RegularInputState } from "../domain/regular-study.ts";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
+import { RegularPracticeView } from "./regular-practice-view.tsx";
 
 const endpoint = "/api/regular-material";
 const requestTimeoutMs = 12_000;
@@ -100,14 +101,8 @@ function InputLesson({ lesson, busy, submit }: {
         )}
       </section>
       <Comprehension lesson={lesson} busy={busy} submit={submit} />
-      {lesson.step === "practice" && lesson.productionPrompt && (
-        <section className="panel stack" aria-labelledby="regular-practice-heading">
-          <h2 id="regular-practice-heading">试着用日语回答</h2>
-          <p>{lesson.productionPrompt}</p>
-          <button className="button primary full" type="button" disabled={busy}
-            onClick={() => submit({ action: "complete", lessonId: lesson.id })}>完成阅读</button>
-        </section>
-      )}
+      <RegularPracticeView key={lesson.id} lesson={lesson} busy={busy}
+        onComplete={() => submit({ action: "complete", lessonId: lesson.id })} />
     </>
   );
 }

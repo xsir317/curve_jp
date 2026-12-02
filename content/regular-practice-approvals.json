@@ -1,0 +1,12 @@
+{
+  "batch": "n5-starter-01-03",
+  "explanations": {
+    "exp.g.か.疑問": "ba45f67d4ad66471a17813f373e315cc2e305fd860500a13ba2b5ccaabaf5dad",
+    "exp.g.が.主語": "2f06f350e195cb9f5d6ef19dc52a43e0f82537e0c305f1d08767648bcda5d2af",
+    "exp.g.です.名詞": "fc497d025a1c65c25bcd3880b4e3c091e7f0f5817bb3d9730cd9966e55b3a44f",
+    "exp.g.に.存在場所": "e306241161a7caf64474deacf3f4f7019b451c917ae28abb62fb6a62af55ac11",
+    "exp.g.は.主題": "cd069471569d8d9ea5817d7a4914f265d2a61f74f6f9040ea24c56dc5a9e1165",
+    "exp.g.ます.1": "391981128fe93d9605df9560e7edb5e0d98c1e66f0b843485f19b9ece033ea23",
+    "exp.g.を.対象": "22b977b116517a9b87520bde399fc0b75f3c722d53d1922d7ba753263b2d481e"
+  }
+}

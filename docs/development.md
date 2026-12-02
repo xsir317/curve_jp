@@ -103,8 +103,12 @@ docker compose stop web
 
 理解题询问指代及人物、地点、物品间的关系。新材料采用更新后的题目，已开始的课次沿用原题和选项。SQLite 课次仍保留早期预览用的 `audio` 和 `visible` 列，供旧预览数据库兼容；阅读流程与学习事件均以正文和作答为准。[阅读事件](architecture.md#31-事件event)
 
+阅读练习试点沿用相同的试用范围、模型配置和账号门槛。只有当前材料关联的讲解正文与起步课确认批次中的指纹一致时，才显示对应的批改或追问入口。产出一稿只给修改提示，修改一次后显示参考和审核讲解。每份材料可就一个审核过的知识点追问一次。阅读可直接完成。两类反馈的学习日志只保存材料和关联知识点及结果分类，试点不保存输入原文。[确认批次](reviews/n5/starter-import-approved.json) · [试点指纹](../content/regular-practice-approvals.json)
+
+2026-12-02 用「名词＋です」的隔离样例实测 Qwen4-Max。首稿提示、修改后显示参考、就当前讲解追问共三个请求，合计 4.61 秒，三步弱证据均写入事件日志。
+
 ```powershell
-docker compose run --rm -T tools node --test tests/regular-material-scope.test.ts tests/regular-material-generator.test.ts tests/regular-material-service.test.ts tests/structured-model.test.ts
+docker compose run --rm -T tools node --test tests/regular-material-scope.test.ts tests/regular-material-generator.test.ts tests/regular-material-service.test.ts tests/regular-practice.test.ts tests/structured-model.test.ts
 ```
 
 #### 2026-12-02 运行时配音原型实测

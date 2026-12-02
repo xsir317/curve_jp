@@ -38,6 +38,13 @@ function exportRecord(event: LearnerLogEvent) {
       return { ...base, source: event.source, materialId: event.materialId, itemId: event.itemId };
     case "reading_completed":
       return { ...base, source: event.source, materialId: event.materialId };
+    case "production_hinted":
+    case "production_revised":
+      return { ...base, source: event.source, materialId: event.materialId, itemId: event.itemId,
+        correct: event.correct, strength: event.strength };
+    case "reading_followup":
+      return { ...base, source: event.source, materialId: event.materialId, itemId: event.itemId,
+        answered: event.answered, strength: event.strength };
   }
 
   const { source, attemptId, correct, responseMs, reviewDue, strength, sentence, lessonId, stage, questionKind,

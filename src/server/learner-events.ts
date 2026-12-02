@@ -53,10 +53,14 @@ type RegularActivity = { materialId: string } & (
   { kind: "reading_answered"; questionIndex: number; optionId: string; correct: boolean } |
   { kind: "reading_completed" } |
   { kind: "reading_exposed"; itemId: string; incidental?: boolean; legacy?: boolean } |
-  { kind: "reading_introduced"; itemId: string }
+  { kind: "reading_introduced"; itemId: string } |
+  { kind: "production_hinted" | "production_revised"; itemId: string; correct: boolean } |
+  { kind: "reading_followup"; itemId: string; answered: boolean }
 );
+const weakRegularKinds = ["reading_answered", "reading_exposed", "production_hinted", "production_revised", "reading_followup"] as const;
+type WeakRegularKind = typeof weakRegularKinds[number];
 type RegularLearnerEvent = EventPosition & { targetId: string } & (
-  Extract<RegularActivity, { kind: "reading_answered" | "reading_exposed" }> & { strength: "weak" } |
+  Extract<RegularActivity, { kind: WeakRegularKind }> & { strength: "weak" } |
   Extract<RegularActivity, { kind: "reading_completed" | "reading_introduced" }>
 );
 export type LearnerLogEvent = LearnerAttemptEvent | LearnerMilestoneEvent | LearnerSupplementEvent | RegularLearnerEvent;
@@ -82,7 +86,7 @@ type MilestoneWrite = { userId: string; kind: Milestone; targetId: string; occur
 type EventRow = {
   seq: number;
   user_id: string;
-  kind: LearnerLogEvent["kind"];
+  kind: string;
   source: string;
   target_id: string;
   occurred_at: string | null;
@@ -137,7 +141,7 @@ export function appendStarterEvidenceEvent(database: DatabaseSync, key: string, 
 export function appendRegularLearnerEvent(database: DatabaseSync,
   input: Omit<EventPosition, "seq" | "source" | "day"> & { targetId: string; day?: string } & RegularActivity) {
   const { userId, targetId, occurredAt, day, kind, ...activity } = input;
-  const payload = kind === "reading_answered" || kind === "reading_exposed" ? { ...activity, strength: "weak" } : activity;
+  const payload = weakRegularKinds.some((value) => value === kind) ? { ...activity, strength: "weak" } : activity;
   database.prepare(`
     INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, day, payload_json)
     VALUES (?, ?, 'regular', ?, ?, ?, ?)
@@ -213,7 +217,7 @@ export function readKanaExitSummary(database: DatabaseSync, userId: string, sess
   return { total, correct, averageMs: Math.round(averageMs) };
 }
 
-function decodeEvent(row: EventRow): LearnerLogEvent {
+function decodeEvent(row: EventRow): LearnerLogEvent | null {
   const position = {
     seq: row.seq, userId: row.user_id, source: row.source, occurredAt: row.occurred_at, day: row.day,
   };
@@ -240,24 +244,30 @@ function decodeEvent(row: EventRow): LearnerLogEvent {
     case "reading_completed":
     case "reading_exposed":
     case "reading_introduced":
+    case "production_hinted":
+    case "production_revised":
+    case "reading_followup":
       return { ...payload, ...position, kind, targetId };
+    default:
+      return null;
   }
 }
 
 export function readLearnerEvents(database: DatabaseSync, userId: string): LearnerLogEvent[] {
   const rows = database.prepare("SELECT * FROM learner_event_log_v2 WHERE user_id = ? ORDER BY seq").all(userId) as EventRow[];
-  return rows.map(decodeEvent);
+  return rows.map(decodeEvent).filter((event) => event !== null);
 }
 
 export function iterateLearnerEvents(database: DatabaseSync) {
   const rows = database.prepare("SELECT * FROM learner_event_log_v2 ORDER BY seq").iterate() as unknown as Iterable<EventRow>;
-  return Iterator.from(rows).map(decodeEvent);
+  return Iterator.from(rows).map(decodeEvent).filter((event) => event !== null);
 }
 
 export function readLearnerEvidence(database: DatabaseSync, userId: string): LearnerEvent[] {
   const rows = database.prepare(`
     SELECT json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
-    WHERE user_id = ? AND json_extract(payload_json, '$.evidence') IS NOT NULL ORDER BY seq
+    WHERE user_id = ? AND kind IN ('attempt', 'concept_read', 'concept_reshown', 'declare_mastered')
+      AND json_extract(payload_json, '$.evidence') IS NOT NULL ORDER BY seq
   `).all(userId) as { evidence: string }[];
   return rows.map(({ evidence }) => EventSchema.parse(JSON.parse(evidence)));
 }

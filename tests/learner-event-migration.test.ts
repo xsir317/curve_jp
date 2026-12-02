@@ -20,12 +20,12 @@ import {
 test("启动迁移一次性建立各业务表及索引，无需先构造业务服务", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 8);
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 9);
   const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all();
   assert.deepEqual(tables.map(({ name }) => name), [
     "account_invites", "account_profiles", "account_sessions", "account_users", "content_issue_reports",
     "kana_audio_deliveries", "learner_event_log", "learner_event_log_v2", "learning_answers", "learning_sessions", "regular_materials",
-    "starter_review_sessions", "starter_study_answers",
+    "regular_practice_responses", "starter_review_sessions", "starter_study_answers",
     "starter_study_progress", "starter_word_checkpoints",
   ]);
   assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_kana_session'").get());
@@ -47,7 +47,7 @@ test("旧资料随数据库升级保留，新学习活动可见性默认为关�
   legacy.close();
   const upgraded = openDatabase(path);
   try {
-    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 8);
+    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 9);
     assert.deepEqual({ ...upgraded.prepare(`
       SELECT goals, minutes, domains, show_learning_activity FROM account_profiles WHERE user_id = 'old-user'
     `).get() }, { goals: '["jlpt"]', minutes: 12, domains: '["日常"]', show_learning_activity: 0 });
@@ -243,4 +243,17 @@ test("已有旧版日志保持原序号，回退时旧版直接写入也进入�
   assert.deepEqual(readLearnerEvents(reopened, "learner").map(({ seq, kind }) => [seq, kind]),
     [[5, "exit_passed"], [7, "starter_completed"], [8, "reading_completed"], [9, "attempt"]]);
   assert.deepEqual([...readKanaExitTargets(reopened, "learner", "katakana")], ["historical-exit"]);
+});
+
+test("未来版本独有的事件和证据不阻断已知学习记录的重放", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const occurredAt = "2026-12-02T08:00:00.000Z";
+  appendLearnerMilestone(database, { userId: "learner", kind: "starter_completed", targetId: "starter.01", occurredAt });
+  database.exec(`
+    INSERT INTO learner_event_log_v2 (user_id, source, kind, target_id, payload_json)
+    VALUES ('learner', 'future-source', 'future_event', 'future.1', '{"evidence":{"future":true}}');
+  `);
+  assert.deepEqual(readLearnerEvents(database, "learner").map(({ kind }) => kind), ["starter_completed"]);
+  assert.deepEqual(readLearnerEvidence(database, "learner"), []);
 });

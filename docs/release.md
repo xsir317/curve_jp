@@ -52,6 +52,8 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
 3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
 4. 发生回归且数据库与旧版兼容时，恢复上一版的发布参数及对应 Compose 文件，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
 
+启用常规期练习后，回退演练需包含已有 `production_hinted`、`production_revised`、`reading_followup` 的数据库。选择仍使用旧事件表的现网基线，或能跳过未知事件类型的新版镜像作为候选回退目标，并实际验证学习及导出。早期只接受固定事件类型的 v2 开发镜像仍需单独做兼容检查。
+
 ### 回退到只识别音频路径的旧镜像
 
 新假名课次按假名或辨音选项的标识找录音。若目标旧镜像只识别音频文件路径，先停止 Curve 的 `web` 并备份当前数据。保持候选镜像参数，在同一 Curve 数据卷执行以下命令，数据库路径按当前配置替换。
