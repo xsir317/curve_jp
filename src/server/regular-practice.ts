@@ -129,7 +129,7 @@ export class RegularPracticeService {
 
   async submit(user: string, id: string, action: RegularPracticeAction, raw: string): Promise<RegularPracticeState> {
     const input = raw.trim();
-    if (!input || input.length > 240) throw new RegularPracticeError("请输入 1 至 240 个字符。");
+    if (!input || raw.length > 240) throw new RegularPracticeError("请输入 1 至 240 个字符。");
     const reservation = this.#write(() => {
       const context = this.#context(user, id);
       const anchor = action === "followup" ? context.followup : context.production;
@@ -190,7 +190,8 @@ export class RegularPracticeService {
           appendRegularLearnerEvent(this.#database, { ...activity, kind: "reading_followup", answered: result.supported });
         } else {
           appendRegularLearnerEvent(this.#database, { ...activity,
-            kind: action === "draft" ? "production_hinted" : "production_revised", correct: result.issue === "none" });
+            kind: action === "draft" ? "production_hinted" : "production_revised", correct: result.issue === "none",
+            ...(result.issue !== "none" && { wrongText: raw }) });
         }
         return this.view(user, id);
       });

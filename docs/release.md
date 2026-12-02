@@ -49,6 +49,15 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
 3. 保存现用程序镜像和内容版本这一对发布参数，一次切换到已通过校验的新内容版本。单独修订内容沿用原镜像，切换时只重建或重启 `web`。兼有程序变更时再传新镜像或镜像差量。用户学习 SQLite 的结构升级在单独的备份、迁移及回退流程中处理。
 4. 核对实际读到的内容版本、外部播放及既有课程续学。回退选择原来兼容的程序镜像和内容版本，并保留学习数据卷。记录基线与目标版本、上传的 MP3 数量和字节数、清单与数据库摘要以及验收结果。
 
+在准备机用 Node.js 24 和已安装项目依赖导出差量。在暂存端用同一已验收工具对基线重建到新目录。
+
+```text
+node tools/n5-content-delta.ts create <已校验基线包> <完整目标包> <新差量目录>
+node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目录> <新内容版本目录>
+```
+
+传输目录中的 `delta.json`、目标 `manifest.json`、教学 SQLite 和新增指纹的 MP3。按[文件传输](operations.md#curve-文件传输)核对归档。重建后仍需跑完整目录校验和应用验收。在首次差量切换前，叠加 [历史内容挂载配置](../deploy/compose.content-history.yaml)，令 `CURVE_N5_HISTORY_SOURCE` 指向保留已验收版本的目录。旧复习题按保存的指纹查阅留存录音，历史查询只服务本人的有效复习题。先验收旧题，再从另一账号或公开音频地址核对访问条件。
+
 ## 切换、验收与回滚
 
 1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。

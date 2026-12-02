@@ -7,6 +7,7 @@ type Milestone = "exit_passed" | "starter_completed";
 type StarterStage = "dictation" | "substitution";
 type EvidenceStrength = "strong" | "weak";
 type KanaQuestionKind = "read" | "listen" | "contrast" | "word" | "exit";
+type Submission = { kind: "typed" | "choice"; value: string };
 
 export type StarterSentenceEvidence = {
   strength: "weak";
@@ -38,6 +39,7 @@ type AttemptPayload = {
   stage: StarterStage | null;
   contentVersion: string | null;
   audioVersions: string[];
+  submission?: Submission;
 };
 
 export type LearnerAttemptEvent = EventPosition & AttemptPayload & { kind: "attempt"; attemptId: string };
@@ -54,7 +56,7 @@ type RegularActivity = { materialId: string } & (
   { kind: "reading_completed" } |
   { kind: "reading_exposed"; itemId: string; incidental?: boolean; legacy?: boolean } |
   { kind: "reading_introduced"; itemId: string } |
-  { kind: "production_hinted" | "production_revised"; itemId: string; correct: boolean } |
+  { kind: "production_hinted" | "production_revised"; itemId: string; correct: boolean; wrongText?: string } |
   { kind: "reading_followup"; itemId: string; answered: boolean } |
   { kind: "fixed_listening_played"; recordingVersion: string }
 );
@@ -80,6 +82,7 @@ type AttemptWrite = {
   kana?: { sessionId: string; questionKind: KanaQuestionKind };
   contentVersion?: string;
   audioVersions?: string[];
+  submission?: Submission;
 };
 
 type MilestoneWrite = { userId: string; kind: Milestone; targetId: string; occurredAt: string };
@@ -105,10 +108,10 @@ export function starterAttemptId(lessonId: string, version: number) {
 export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite) {
   const {
     userId, source, attemptId, occurredAt, responseMs, correct, reviewDue, evidence, sentence, starterLessonId, kana,
-    contentVersion, audioVersions,
+    contentVersion, audioVersions, submission,
   } = input;
   const strength = evidence && "evidence" in evidence ? evidence.evidence : source === "starter" ? "weak" : null;
-  return database.prepare(`
+  const write = () => database.prepare(`
     INSERT INTO learner_event_log
       (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
        evidence_json, sentence_json, session_id, question_kind, lesson_id, stage, content_version, audio_versions_json)
@@ -118,6 +121,25 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
     evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
     kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? starterLessonId ?? null, sentence?.stage ?? null,
     contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null).changes !== 0;
+
+  if (!submission || (submission.kind === "typed" && correct)) return write();
+  database.exec("SAVEPOINT append_attempt_submission");
+  try {
+    const inserted = write();
+    if (inserted) {
+      // The legacy write mirrors to v2. Extra fields stay in v2 for old binary compatibility.
+      const result = database.prepare(`
+        UPDATE learner_event_log_v2 SET payload_json = json_set(payload_json, '$.submission', json(?))
+        WHERE user_id = ? AND source = ? AND kind = 'attempt' AND target_id = ?
+      `).run(JSON.stringify(submission), userId, source, attemptId);
+      if (result.changes !== 1) throw new Error("作答事件未写入学习日志。");
+    }
+    database.exec("RELEASE append_attempt_submission");
+    return inserted;
+  } catch (error) {
+    database.exec("ROLLBACK TO append_attempt_submission; RELEASE append_attempt_submission");
+    throw error;
+  }
 }
 
 export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,

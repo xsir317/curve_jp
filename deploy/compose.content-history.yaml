@@ -1,0 +1,11 @@
+services:
+  web:
+    environment:
+      CURVE_N5_HISTORY_DIR: /app-n5-history
+    volumes:
+      - type: bind
+        source: ${CURVE_N5_HISTORY_SOURCE:?specify the directory of retained N5 content versions}
+        target: /app-n5-history
+        read_only: true
+        bind:
+          create_host_path: false

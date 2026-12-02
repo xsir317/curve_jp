@@ -7,7 +7,7 @@ import { buildN5Progress } from "../src/server/n5-progress.ts";
 const catalog = loadContent();
 const now = new Date("2026-12-01T09:30:00Z");
 
-function answer(item: string, dim: "认读" | "读音" | "听辨" | "产出", options: Partial<Extract<LearnerEvent, { outcome: unknown }>> = {}): LearnerEvent {
+function answer(item: string, dim: "认读" | "读音" | "听辨" | "接续" | "产出", options: Partial<Extract<LearnerEvent, { outcome: unknown }>> = {}): LearnerEvent {
   return {
     user: "u1", item, dim, ts: "2026-12-01T09:00:00Z",
     outcome: "pass", evidence: "strong", modality: "typed", ...options,
@@ -34,6 +34,22 @@ test("词汇进度按当前可验证的义项和维度统计，已学但缺少�
   assert.equal(words.items.find(({ id }) => id === "word:水")?.state, "learning");
   assert.equal(words.items.find(({ id }) => id === "word:図書館")?.state, "unavailable");
   assert.deepEqual(words.wordPractice, { dimension: "产出", comparedWith: "读音", fewer: 2 });
+});
+
+test("语法进度只统计已开放且有独立作答的维度", () => {
+  const completedStarterLessons = new Set(["starter.02"]);
+  const events = [
+    answer("g.ます.1", "接续"),
+    answer("g.ます.1", "产出", { evidence: "weak" }),
+    answer("g.は.主題", "产出"),
+  ];
+  const view = (attempts: LearnerEvent[]) => buildN5Progress({ catalog, events: attempts, user: "u1", now,
+    completedStarterLessons }).groups.find(({ id }) => id === "grammar")!;
+  const partial = view(events);
+  assert.equal(partial.items.find(({ id }) => id === "masu")?.state, "learning");
+  assert.equal(partial.items.find(({ id }) => id === "wa")?.state, "unavailable");
+  assert.equal(partial.dimensions.find(({ label }) => label === "理解")?.total, 0);
+  assert.equal(view([...events, answer("g.ます.1", "产出")]).items.find(({ id }) => id === "masu")?.state, "mastered");
 });
 
 test("动作相手的对照依赖已可单独验证的动作对象助词", () => {

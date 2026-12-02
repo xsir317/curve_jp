@@ -2,12 +2,14 @@ import { existsSync } from "node:fs";
 import { loadContent } from "./load.ts";
 import { contentAudioFile } from "./n5-mounted-content.ts";
 import { checkRegularReadingContent } from "./regular-reading.ts";
-import { readFixedListeningPilot } from "./fixed-listening.ts";
+import { readFixedListeningPilot, readMountedFixedListening } from "./fixed-listening.ts";
 
 const { knowledgePoints, materials, starterLessons, starterTextReadings, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
   kanaParticleNotes, kanaConcepts } = loadContent();
 checkRegularReadingContent({ knowledgePoints });
 readFixedListeningPilot();
+const mountedDirectory = process.env.CURVE_N5_CONTENT_DIR;
+const mountedListening = mountedDirectory && readMountedFixedListening(mountedDirectory);
 const kana = knowledgePoints.filter((item) => item.type === "kana");
 const words = knowledgePoints.filter((item) => item.type === "word");
 const wordForms = new Set(words.map(({ form }) => form));
@@ -31,3 +33,4 @@ console.log(`教学样例 ${wordForms.size} 个词形（${words.length} 个义�
 console.log(`语料 ${materials.length} 条（待审核 ${drafts.length} 条），讲解 ${explanations.length} 份`);
 console.log(`起步期固定课程 ${starterLessons.length} 节`);
 console.log(`起步手册文字阅读 ${starterTextReadings.length} 份`);
+if (mountedListening) console.log(`挂载的已审固定听力 ${mountedListening.length} 份`);

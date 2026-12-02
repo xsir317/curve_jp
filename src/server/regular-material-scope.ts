@@ -78,6 +78,12 @@ function activity(person: ReadingWord, place: ReadingWord, object: ReadingWord, 
     words: [person, place, object, action], zh: person.label + "在" + place.label + action.label + object.label };
 }
 
+function travel(person: ReadingWord, destination: ReadingWord, transport: ReadingWord, go: ReadingWord): RenderedLine {
+  return { line: { text: person.text + "は" + transport.text + "で" + destination.text + "に行きます。",
+    reading: person.reading + "は" + transport.reading + "で" + destination.reading + "にいきます。" },
+    words: [person, destination, transport, go], zh: person.label + "坐" + transport.label + "去" + destination.label };
+}
+
 function renderFrame(id: FrameId, pick: PickWord, word: PickWord) {
   if (id === "drinks-by-demonstrative") {
     const near = word("w.これ.1");
@@ -103,6 +109,14 @@ function renderFrame(id: FrameId, pick: PickWord, word: PickWord) {
   }
   const firstPerson = pick("firstPerson");
   const secondPerson = pick("secondPerson");
+  if (id === "travel-to-places") {
+    const train = word("w.電車.1");
+    const go = word("w.行く.1");
+    return { first: travel(firstPerson, firstPlace, train, go), second: travel(secondPerson, secondPlace, train, go),
+      comprehension: relationshipQuestions([firstPerson, firstPlace], [secondPerson, secondPlace], {
+        prompt: "哪组出行目的地符合短文？", link: "去", inverse: ({ label }) => "谁要去「" + label + "」？",
+      }) };
+  }
   const reading = id === "read-at-places";
   const action = word(reading ? "w.読む.1" : "w.食べる.1");
   const firstObject = reading ? word("w.本.1") : pick("firstObject");

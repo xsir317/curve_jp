@@ -13,7 +13,8 @@ export default async function RegularMaterialPage() {
   if (process.env.CURVE_REGULAR_MATERIAL !== "1") notFound();
   const listening = getFixedListening();
   const session = listening && accounts().getSession(sessionToken(new Request("http://localhost", { headers: await headers() })));
-  const showListening = session?.profile && listening?.view(session.userId).materials.length;
+  const listeningState = session?.profile && listening?.view(session.userId);
+  const showListening = listeningState && (listeningState.materials.length || listeningState.preparation?.length);
   return <>
     {Boolean(showListening) && <nav className="app-shell" style={{ minHeight: "auto", paddingInline: "1.25rem" }} aria-label="常规期活动">
       <Link className="button full" href="/regular/listening">固定听力与回放</Link>

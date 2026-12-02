@@ -67,8 +67,8 @@ function knownWordParts(line: DialoguePlan, lookups: LookupWord[]): StarterDialo
   return parts;
 }
 
-function getLessonInfo({ id, title, number }: LessonInfo): LessonInfo {
-  return { id, title, number };
+function getLessonInfo({ id, title, number, optional }: LessonInfo): LessonInfo {
+  return { id, title, number, ...(optional && { optional }) };
 }
 
 export function createStarterAudioLookup() {
@@ -136,7 +136,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
       }
     }
     return {
-      id: lesson.id, title: lesson.title, number: index + 1,
+      id: lesson.id, title: lesson.title, number: index + 1, optional: lesson.optional,
       content: lesson,
       dialogue, words, wordPractice, chineseUsageNotes, patterns,
       dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution, lesson.substitutionPractice),
@@ -176,11 +176,13 @@ export class StarterStudyError extends Error {}
 export class StarterStudy {
   readonly #database: DatabaseSync;
   readonly #lessons: LessonPlan[];
+  readonly #coreTotal: number;
   readonly #clock: () => Date;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
     this.#database = database;
     this.#lessons = makePlans(catalog);
+    this.#coreTotal = this.#lessons.filter(({ optional }) => !optional).length;
     this.#clock = clock;
   }
 
@@ -194,12 +196,21 @@ export class StarterStudy {
     const byId = new Map(records.map((record) => [record.lesson_id, record]));
     const milestones = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
     const course = this.#lessons.map((plan) => ({ plan, progress: byId.get(plan.id), completed: milestones.has(plan.id) }));
-    const unfinished = course.filter(({ completed }) => !completed);
-    const current = unfinished.find(({ progress }) => progress && progress.stage !== "complete");
-    const lastComplete = course.findLast(({ progress, completed }) => completed && progress?.stage === "complete");
-    const next = current ? undefined : unfinished[0];
-    const completed = course.length - unfinished.length;
-    return { current: current ?? lastComplete, next, completed };
+    const unfinishedCore = course.filter(({ plan, completed }) => !plan.optional && !completed);
+    const extensions = unfinishedCore.length === 0 ? course.filter(({ plan }) => plan.optional) : [];
+    const unfinishedOptional = extensions.filter(({ completed }) => !completed);
+    const current = [...unfinishedCore, ...unfinishedOptional].find(({ progress }) => progress && progress.stage !== "complete");
+    const lastComplete = course.findLast(({ plan, progress, completed }) =>
+      (!plan.optional || extensions.length > 0) && completed && progress?.stage === "complete");
+    return {
+      current: current ?? lastComplete,
+      next: current ? undefined : unfinishedCore[0],
+      completed: this.#coreTotal - unfinishedCore.length,
+      optional: extensions.length ? {
+        total: extensions.length, completed: extensions.length - unfinishedOptional.length,
+        next: current ? undefined : unfinishedOptional[0],
+      } : undefined,
+    };
   }
 
   #step(user: string, plan: LessonPlan, progress: LessonProgress): StarterStudyStep {
@@ -235,7 +246,8 @@ export class StarterStudy {
       case "substitution-result":
         return { kind: stage, ...plan.substitution.result };
       case "complete":
-        return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes };
+        return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes,
+          ...(plan.content.notes?.length && { lessonNotes: plan.content.notes }) };
     }
   }
 
@@ -270,15 +282,20 @@ export class StarterStudy {
   }
 
   view(user: string, eligible: boolean): StarterStudyState {
-    const total = this.#lessons.length;
+    const total = this.#coreTotal;
     if (!eligible) return { eligible, total, completed: 0, lesson: null, nextLesson: null };
-    const { current, next, completed } = this.#course(user);
+    const { current, next, completed, optional } = this.#course(user);
     const lesson = current?.progress ? {
       ...getLessonInfo(current.plan),
       version: current.progress.version,
       step: this.#step(user, current.plan, current.progress),
     } : null;
-    return { eligible, total, completed, lesson, nextLesson: next ? getLessonInfo(next.plan) : null };
+    return {
+      eligible, total, completed, lesson, nextLesson: next ? getLessonInfo(next.plan) : null,
+      ...(optional && { optional: {
+        total: optional.total, completed: optional.completed, nextLesson: optional.next ? getLessonInfo(optional.next.plan) : null,
+      } }),
+    };
   }
 
   currentReportTarget(user: string, lessonId: string, version: number) {
@@ -317,7 +334,7 @@ export class StarterStudy {
     `).run(user, lesson, version, word, phase, Number(incorrect));
   }
 
-  #transition(user: string, input: Exclude<StarterStudyAction, { action: "start" }>, plan: LessonPlan, progress: LessonProgress) {
+  #transition(user: string, input: Exclude<StarterStudyAction, { action: "start" | "start-optional" }>, plan: LessonPlan, progress: LessonProgress) {
     const { stage, version } = progress;
     const practice = getWordPractice(plan, progress);
     if (practice && stage === "listen" && input.action === "advance") {
@@ -342,12 +359,13 @@ export class StarterStudy {
     `).run(user, plan.id, version, stage, occurredAt, Number(correct), responseMs);
     appendLearnerAttempt(this.#database, {
       userId: user, source: "starter", attemptId: starterAttemptId(plan.id, version), occurredAt, responseMs, correct,
+      submission: { kind: "typed", value: input.answer },
       sentence: { strength: "weak", lessonId: plan.id, stage, materialId, materialVersion, itemIds },
     });
     return correct ? `${stage}-result` as const : stage;
   }
 
-  #transitionWord(user: string, input: Exclude<StarterStudyAction, { action: "start" }>, lesson: string, version: number,
+  #transitionWord(user: string, input: Exclude<StarterStudyAction, { action: "start" | "start-optional" }>, lesson: string, version: number,
     { phase, word, next }: NonNullable<ReturnType<typeof getWordPractice>>): StepKind {
     if (phase === "read" && input.action === "advance") {
       this.#saveWordCheckpoint(user, lesson, version + 1, word.id, "word");
@@ -372,6 +390,7 @@ export class StarterStudy {
     appendLearnerAttempt(this.#database, {
       userId: user, source: "starter", starterLessonId: lesson, attemptId: `word:${starterAttemptId(lesson, version)}`,
       occurredAt, responseMs: input.responseMs ?? null, correct, contentVersion: word.contentVersion,
+      submission: { kind: "typed", value: input.answer },
       evidence: EventSchema.parse({
         user, item: word.id, dim: "读音", outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
         ts: occurredAt, response_ms: input.responseMs,
@@ -385,8 +404,13 @@ export class StarterStudy {
     if (!eligible) throw new StarterStudyError("完成平假名学习后可以学习起步课程。");
     this.#database.exec("BEGIN IMMEDIATE");
     try {
-      const { current, next } = this.#course(user);
-      if (input.action === "start") {
+      const course = this.#course(user);
+      const { current } = course;
+      if (input.action === "start" || input.action === "start-optional") {
+        if (input.action === "start-optional" && !course.optional) {
+          throw new StarterStudyError("核心起步课完成后开放选修练习。");
+        }
+        const next = input.action === "start" ? course.next : course.optional?.next;
         if (next) {
           const { version } = this.#database.prepare(`
             INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'listen', 0)

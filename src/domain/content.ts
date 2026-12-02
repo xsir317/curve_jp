@@ -97,6 +97,8 @@ const StarterGrammarReviewSchema = z.discriminatedUnion("dimension", [
 export const StarterLessonSchema = z.strictObject({
   id: NonBlankText,
   title: NonBlankText,
+  optional: z.literal(true).optional(),
+  notes: z.array(NonBlankText).optional(),
   dialogue: References.min(2).max(3),
   targets: References.min(1),
   readingPrompts: z.record(NonBlankText, NonBlankText).optional(),

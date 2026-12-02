@@ -2244,6 +2244,1069 @@
       "explanation_id": "exp.w.便利.1"
     },
     {
+      "id": "w.電話.1",
+      "type": "word",
+      "form": "電話",
+      "reading": "でんわ",
+      "sense": "电话",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.電話.1"
+    },
+    {
+      "id": "w.番号.1",
+      "type": "word",
+      "form": "番号",
+      "reading": "ばんごう",
+      "sense": "号码；番号",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.番号.1"
+    },
+    {
+      "id": "w.お願いします.1",
+      "type": "word",
+      "form": "お願いします",
+      "reading": "おねがいします",
+      "sense": "拜托了；麻烦了",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "惯用表达"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.お願いします.1"
+    },
+    {
+      "id": "w.暗い.1",
+      "type": "word",
+      "form": "暗い",
+      "reading": "くらい",
+      "sense": "暗；黑",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.暗い.1"
+    },
+    {
+      "id": "w.電気.1",
+      "type": "word",
+      "form": "電気",
+      "reading": "でんき",
+      "sense": "电；电灯（按语境）",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.電気.1"
+    },
+    {
+      "id": "w.つける.1",
+      "type": "word",
+      "form": "つける",
+      "reading": "つける",
+      "sense": "打开（电器等）；点亮",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・一段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.つける.1"
+    },
+    {
+      "id": "w.窓.1",
+      "type": "word",
+      "form": "窓",
+      "reading": "まど",
+      "sense": "窗户",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.窓.1"
+    },
+    {
+      "id": "w.開ける.1",
+      "type": "word",
+      "form": "開ける",
+      "reading": "あける",
+      "sense": "打开",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・一段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.開ける.1"
+    },
+    {
+      "id": "w.明るい.1",
+      "type": "word",
+      "form": "明るい",
+      "reading": "あかるい",
+      "sense": "明亮的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.明るい.1"
+    },
+    {
+      "id": "w.閉める.1",
+      "type": "word",
+      "form": "閉める",
+      "reading": "しめる",
+      "sense": "关闭，关上",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・一段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.閉める.1"
+    },
+    {
+      "id": "w.どの.1",
+      "type": "word",
+      "form": "どの",
+      "reading": "どの",
+      "sense": "哪个（后接名词）",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "连体词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.どの.1"
+    },
+    {
+      "id": "w.服.1",
+      "type": "word",
+      "form": "服",
+      "reading": "ふく",
+      "sense": "衣服",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.服.1"
+    },
+    {
+      "id": "w.着る.1",
+      "type": "word",
+      "form": "着る",
+      "reading": "きる",
+      "sense": "穿（上衣）",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・一段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.着る.1"
+    },
+    {
+      "id": "w.白い.1",
+      "type": "word",
+      "form": "白い",
+      "reading": "しろい",
+      "sense": "白色的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.白い.1"
+    },
+    {
+      "id": "w.黒い.1",
+      "type": "word",
+      "form": "黒い",
+      "reading": "くろい",
+      "sense": "黑的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.黒い.1"
+    },
+    {
+      "id": "w.上着.1",
+      "type": "word",
+      "form": "上着",
+      "reading": "うわぎ",
+      "sense": "外套，上衣",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.上着.1"
+    },
+    {
+      "id": "w.脱ぐ.1",
+      "type": "word",
+      "form": "脱ぐ",
+      "reading": "ぬぐ",
+      "sense": "脱下（衣物等）",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・五段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.脱ぐ.1"
+    },
+    {
+      "id": "w.手.1",
+      "type": "word",
+      "form": "手",
+      "reading": "て",
+      "sense": "手",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.手.1"
+    },
+    {
+      "id": "w.洗う.1",
+      "type": "word",
+      "form": "洗う",
+      "reading": "あらう",
+      "sense": "洗",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・五段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.洗う.1"
+    },
+    {
+      "id": "w.歯.1",
+      "type": "word",
+      "form": "歯",
+      "reading": "は",
+      "sense": "牙齿",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.歯.1"
+    },
+    {
+      "id": "w.磨く.1",
+      "type": "word",
+      "form": "磨く",
+      "reading": "みがく",
+      "sense": "刷，擦",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・五段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.磨く.1"
+    },
+    {
+      "id": "w.お風呂.1",
+      "type": "word",
+      "form": "お風呂",
+      "reading": "おふろ",
+      "sense": "洗澡；浴室",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.お風呂.1"
+    },
+    {
+      "id": "w.入る.1",
+      "type": "word",
+      "form": "入る",
+      "reading": "はいる",
+      "sense": "进入",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・五段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.入る.1"
+    },
+    {
+      "id": "w.頭.1",
+      "type": "word",
+      "form": "頭",
+      "reading": "あたま",
+      "sense": "头",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.頭.1"
+    },
+    {
+      "id": "w.痛い.1",
+      "type": "word",
+      "form": "痛い",
+      "reading": "いたい",
+      "sense": "疼的，痛的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.痛い.1"
+    },
+    {
+      "id": "w.病院.1",
+      "type": "word",
+      "form": "病院",
+      "reading": "びょういん",
+      "sense": "医院",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.病院.1"
+    },
+    {
+      "id": "w.医者.1",
+      "type": "word",
+      "form": "医者",
+      "reading": "いしゃ",
+      "sense": "医生",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.医者.1"
+    },
+    {
+      "id": "w.薬.1",
+      "type": "word",
+      "form": "薬",
+      "reading": "くすり",
+      "sense": "药",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.薬.1"
+    },
+    {
+      "id": "w.もらう.1",
+      "type": "word",
+      "form": "もらう",
+      "reading": "もらう",
+      "sense": "从别人那里得到；收下",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・五段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.もらう.1"
+    },
+    {
+      "id": "w.先週.1",
+      "type": "word",
+      "form": "先週",
+      "reading": "せんしゅう",
+      "sense": "上周",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.先週.1"
+    },
+    {
+      "id": "w.山.1",
+      "type": "word",
+      "form": "山",
+      "reading": "やま",
+      "sense": "山",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.山.1"
+    },
+    {
+      "id": "w.今週.1",
+      "type": "word",
+      "form": "今週",
+      "reading": "こんしゅう",
+      "sense": "这周；本周",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.今週.1"
+    },
+    {
+      "id": "w.来週.1",
+      "type": "word",
+      "form": "来週",
+      "reading": "らいしゅう",
+      "sense": "下周",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.来週.1"
+    },
+    {
+      "id": "w.海.1",
+      "type": "word",
+      "form": "海",
+      "reading": "うみ",
+      "sense": "海，大海",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.海.1"
+    },
+    {
+      "id": "w.旅行.1",
+      "type": "word",
+      "form": "旅行",
+      "reading": "りょこう",
+      "sense": "旅行",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.旅行.1"
+    },
+    {
+      "id": "w.楽しい.1",
+      "type": "word",
+      "form": "楽しい",
+      "reading": "たのしい",
+      "sense": "快乐的，愉快的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.楽しい.1"
+    },
+    {
+      "id": "w.休み.1",
+      "type": "word",
+      "form": "休み",
+      "reading": "やすみ",
+      "sense": "休息；假期",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.休み.1"
+    },
+    {
+      "id": "w.短い.1",
+      "type": "word",
+      "form": "短い",
+      "reading": "みじかい",
+      "sense": "短的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.短い.1"
+    },
+    {
+      "id": "w.一日.1",
+      "type": "word",
+      "form": "一日",
+      "reading": "いちにち",
+      "sense": "一天（一整天的时长）",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.一日.1"
+    },
+    {
+      "id": "w.休む.1",
+      "type": "word",
+      "form": "休む",
+      "reading": "やすむ",
+      "sense": "休息",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "动词・五段"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.休む.1"
+    },
+    {
+      "id": "w.一月.1",
+      "type": "word",
+      "form": "一月",
+      "reading": "ひとつき",
+      "sense": "一个月（时长）",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.一月.1"
+    },
+    {
+      "id": "w.長い.1",
+      "type": "word",
+      "form": "長い",
+      "reading": "ながい",
+      "sense": "长的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.長い.1"
+    },
+    {
+      "id": "w.毎月.1",
+      "type": "word",
+      "form": "毎月",
+      "reading": "まいつき",
+      "alternate_readings": [
+        "まいげつ"
+      ],
+      "sense": "每个月",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.毎月.1"
+    },
+    {
+      "id": "w.新しい.1",
+      "type": "word",
+      "form": "新しい",
+      "reading": "あたらしい",
+      "sense": "新的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.新しい.1"
+    },
+    {
+      "id": "w.大きい.1",
+      "type": "word",
+      "form": "大きい",
+      "reading": "おおきい",
+      "sense": "大的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.大きい.1"
+    },
+    {
+      "id": "w.でも.1",
+      "type": "word",
+      "form": "でも",
+      "reading": "でも",
+      "sense": "但是；不过",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "接续词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.でも.1"
+    },
+    {
+      "id": "w.荷物.1",
+      "type": "word",
+      "form": "荷物",
+      "reading": "にもつ",
+      "sense": "行李",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.荷物.1"
+    },
+    {
+      "id": "w.重い.1",
+      "type": "word",
+      "form": "重い",
+      "reading": "おもい",
+      "sense": "重的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.重い.1"
+    },
+    {
+      "id": "w.古い.1",
+      "type": "word",
+      "form": "古い",
+      "reading": "ふるい",
+      "sense": "旧的；历史久的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.古い.1"
+    },
+    {
+      "id": "w.小さい.1",
+      "type": "word",
+      "form": "小さい",
+      "reading": "ちいさい",
+      "sense": "小的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.小さい.1"
+    },
+    {
+      "id": "w.軽い.1",
+      "type": "word",
+      "form": "軽い",
+      "reading": "かるい",
+      "sense": "轻的",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "い形容词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.軽い.1"
+    },
+    {
+      "id": "w.四月.1",
+      "type": "word",
+      "form": "四月",
+      "reading": "しがつ",
+      "sense": "四月",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "数量词"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.四月.1"
+    },
+    {
+      "id": "w.一日.2",
+      "type": "word",
+      "form": "一日",
+      "reading": "ついたち",
+      "sense": "每月一号",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "名词（日期）"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "zh_relation": "无对应",
+      "explanation_id": "exp.w.一日.2"
+    },
+    {
       "id": "g.n5.ga-aru-ga-iru",
       "type": "grammar",
       "pattern": "对象がある／いる",
@@ -2584,6 +3647,114 @@
         "confusable": []
       },
       "explanation_id": "exp.g.n5.kute-de"
+    },
+    {
+      "id": "g.n5.masen",
+      "type": "grammar",
+      "pattern": "动词ます词干＋ません",
+      "meaning": "表达礼貌的非过去否定，可用于习惯或未来安排。",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "通用"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "explanation_id": "exp.g.n5.masen"
+    },
+    {
+      "id": "g.n5.te-kudasai",
+      "type": "grammar",
+      "pattern": "动词て形＋ください",
+      "meaning": "请对方做某个动作，也可用于清楚告知指示。",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "通用"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "explanation_id": "exp.g.n5.te-kudasai"
+    },
+    {
+      "id": "g.n5.mashou-ka",
+      "type": "grammar",
+      "pattern": "动词ます词干＋ましょうか",
+      "meaning": "主动表示是否可以提供帮助，或询问要不要一起按某个方案做。",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "通用"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "explanation_id": "exp.g.n5.mashou-ka"
+    },
+    {
+      "id": "g.n5.ku-naru-ni-naru",
+      "type": "grammar",
+      "pattern": "〜くなる／〜になる",
+      "meaning": "说明状态、性质或身份发生变化，不突出谁造成了变化。",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "通用"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "explanation_id": "exp.g.n5.ku-naru-ni-naru"
+    },
+    {
+      "id": "g.n5.ni-iku",
+      "type": "grammar",
+      "pattern": "动词ます词干＋に行く",
+      "meaning": "说明移动是为了做什么。",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "通用"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "explanation_id": "exp.g.n5.ni-iku"
+    },
+    {
+      "id": "g.n5.dake",
+      "type": "grammar",
+      "pattern": "名词・数量＋だけ",
+      "meaning": "把范围限制在指定事物或数量内，表示「只」。",
+      "levels": [
+        "N5"
+      ],
+      "usage": [
+        "通用"
+      ],
+      "corpus_freq": {},
+      "relations": {
+        "prereq": [],
+        "confusable": []
+      },
+      "explanation_id": "exp.g.n5.dake"
     }
   ],
   "explanations": [
@@ -2609,7 +3780,8 @@
       "body": "「何を食べますか」中的「何」读「なに」。「何ですか」「何時」中的「何」读「なん」。题目给出语境时按该语境判断。",
       "examples": [
         "s.n5.m2.04.b",
-        "s.n5.m2.13.c"
+        "s.n5.m2.13.c",
+        "s.n5.m2.29.a"
       ],
       "contrasts": []
     },
@@ -2699,7 +3871,8 @@
       "id": "exp.w.次.1",
       "body": "表示顺序上的下一个",
       "examples": [
-        "s.n5.m2.08.b"
+        "s.n5.m2.08.b",
+        "s.n5.m2.32.a"
       ],
       "contrasts": []
     },
@@ -2717,7 +3890,8 @@
       "body": "指代眼前的事物",
       "examples": [
         "s.n5.m2.09.a",
-        "s.n5.m2.16.a"
+        "s.n5.m2.16.a",
+        "s.n5.m2.28.b"
       ],
       "contrasts": []
     },
@@ -2886,7 +4060,8 @@
       "body": "紙に書く",
       "examples": [
         "s.n5.m2.12.c",
-        "s.n5.m2.12.practice"
+        "s.n5.m2.12.practice",
+        "s.n5.m2.26.c"
       ],
       "contrasts": []
     },
@@ -2982,7 +4157,8 @@
       "body": "かばんを持つ",
       "examples": [
         "s.n5.m2.15.a",
-        "s.n5.m2.15.c"
+        "s.n5.m2.15.c",
+        "s.n5.m2.33.a"
       ],
       "contrasts": []
     },
@@ -3035,7 +4211,8 @@
       "body": "稍后再说",
       "examples": [
         "s.n5.m2.16.b",
-        "s.n5.m2.17.c"
+        "s.n5.m2.17.c",
+        "s.n5.m2.27.c"
       ],
       "contrasts": []
     },
@@ -3069,7 +4246,9 @@
       "id": "exp.w.分かる.1",
       "body": "明白意思",
       "examples": [
-        "s.n5.m2.17.b"
+        "s.n5.m2.17.b",
+        "s.n5.m2.26.a",
+        "s.n5.m2.26.b"
       ],
       "contrasts": []
     },
@@ -3396,7 +4575,8 @@
       "id": "exp.w.何時.1",
       "body": "「何時に〜ますか」询问事情发生的钟点。问时长时可以用「何時間（なんじかん）」。",
       "examples": [
-        "s.n5.m2.23.a"
+        "s.n5.m2.23.a",
+        "s.n5.m2.34.c"
       ],
       "contrasts": []
     },
@@ -3423,7 +4603,8 @@
       "id": "exp.w.半.1",
       "body": "表示一半，也可接在钟点后表示三十分，例如「八時半」。单独说物品的一半时常用「半分」。",
       "examples": [
-        "s.n5.m2.23.b"
+        "s.n5.m2.23.b",
+        "s.n5.m2.34.practice"
       ],
       "contrasts": []
     },
@@ -3431,7 +4612,8 @@
       "id": "exp.w.四時.1",
       "body": "四点说「四時（よじ）」。留意数字「四」在这里读「よ」。",
       "examples": [
-        "s.n5.m2.23.b"
+        "s.n5.m2.23.b",
+        "s.n5.m2.34.practice"
       ],
       "contrasts": []
     },
@@ -3545,6 +4727,454 @@
       "contrasts": []
     },
     {
+      "id": "exp.w.電話.1",
+      "body": "打电话",
+      "examples": [
+        "s.n5.m2.26.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.番号.1",
+      "body": "电话号码",
+      "examples": [
+        "s.n5.m2.26.a",
+        "s.n5.m2.26.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.お願いします.1",
+      "body": "点餐时说：これをお願いします",
+      "examples": [
+        "s.n5.m2.26.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.暗い.1",
+      "body": "暗い道",
+      "examples": [
+        "s.n5.m2.27.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.電気.1",
+      "body": "「電気をつける／消す」在房间里通常表示开灯／关灯。",
+      "examples": [
+        "s.n5.m2.27.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.つける.1",
+      "body": "電気をつける",
+      "examples": [
+        "s.n5.m2.27.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.窓.1",
+      "body": "窓を開ける",
+      "examples": [
+        "s.n5.m2.27.b",
+        "s.n5.m2.27.c",
+        "s.n5.m2.27.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.開ける.1",
+      "body": "窓を開ける",
+      "examples": [
+        "s.n5.m2.27.b",
+        "s.n5.m2.27.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.明るい.1",
+      "body": "明るい部屋",
+      "examples": [
+        "s.n5.m2.27.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.閉める.1",
+      "body": "关门",
+      "examples": [
+        "s.n5.m2.27.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.どの.1",
+      "body": "用于从多个事物中指定一个",
+      "examples": [
+        "s.n5.m2.28.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.服.1",
+      "body": "买新衣服",
+      "examples": [
+        "s.n5.m2.28.a",
+        "s.n5.m2.28.b",
+        "s.n5.m2.28.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.着る.1",
+      "body": "穿衣服",
+      "examples": [
+        "s.n5.m2.28.a",
+        "s.n5.m2.28.b",
+        "s.n5.m2.28.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.白い.1",
+      "body": "白い雲",
+      "examples": [
+        "s.n5.m2.28.b",
+        "s.n5.m2.28.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.黒い.1",
+      "body": "黒い靴",
+      "examples": [
+        "s.n5.m2.28.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.上着.1",
+      "body": "穿外套",
+      "examples": [
+        "s.n5.m2.28.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.脱ぐ.1",
+      "body": "靴を脱ぐ",
+      "examples": [
+        "s.n5.m2.28.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.手.1",
+      "body": "手を洗う",
+      "examples": [
+        "s.n5.m2.29.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.洗う.1",
+      "body": "用「物を洗う」表示把东西洗干净，如「手を洗う」。礼貌形是「洗います（あらいます）」。",
+      "examples": [
+        "s.n5.m2.29.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.歯.1",
+      "body": "「歯を磨く」表示刷牙。",
+      "examples": [
+        "s.n5.m2.29.b",
+        "s.n5.m2.29.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.磨く.1",
+      "body": "歯を磨く",
+      "examples": [
+        "s.n5.m2.29.b",
+        "s.n5.m2.29.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.お風呂.1",
+      "body": "洗个澡：お風呂に入る",
+      "examples": [
+        "s.n5.m2.29.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.入る.1",
+      "body": "进房间",
+      "examples": [
+        "s.n5.m2.29.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.頭.1",
+      "body": "頭が痛い",
+      "examples": [
+        "s.n5.m2.30.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.痛い.1",
+      "body": "頭が痛い",
+      "examples": [
+        "s.n5.m2.30.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.病院.1",
+      "body": "病院へ行く",
+      "examples": [
+        "s.n5.m2.30.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.医者.1",
+      "body": "医者になる",
+      "examples": [
+        "s.n5.m2.30.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.薬.1",
+      "body": "薬を飲む",
+      "examples": [
+        "s.n5.m2.30.c",
+        "s.n5.m2.30.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.もらう.1",
+      "body": "接受者作叙述中心，可用「人に物をもらう」。例句中的书是朋友送给我的。",
+      "examples": [
+        "s.n5.m2.30.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.先週.1",
+      "body": "先週旅行する",
+      "examples": [
+        "s.n5.m2.31.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.山.1",
+      "body": "爬山",
+      "examples": [
+        "s.n5.m2.31.a",
+        "s.n5.m2.31.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.今週.1",
+      "body": "这个星期",
+      "examples": [
+        "s.n5.m2.31.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.来週.1",
+      "body": "来週会う",
+      "examples": [
+        "s.n5.m2.31.b",
+        "s.n5.m2.31.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.海.1",
+      "body": "看海",
+      "examples": [
+        "s.n5.m2.31.b",
+        "s.n5.m2.31.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.旅行.1",
+      "body": "旅行に行く",
+      "examples": [
+        "s.n5.m2.31.b",
+        "s.n5.m2.31.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.楽しい.1",
+      "body": "楽しい一日",
+      "examples": [
+        "s.n5.m2.31.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.休み.1",
+      "body": "暑假",
+      "examples": [
+        "s.n5.m2.32.a",
+        "s.n5.m2.32.b",
+        "s.n5.m2.32.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.短い.1",
+      "body": "短い時間",
+      "examples": [
+        "s.n5.m2.32.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.一日.1",
+      "body": "本条的一天时长读「いちにち」。「一日中（いちにちじゅう）」表示一整天；每月一号读「ついたち」。",
+      "examples": [
+        "s.n5.m2.32.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.休む.1",
+      "body": "好好休息",
+      "examples": [
+        "s.n5.m2.32.a",
+        "s.n5.m2.32.b",
+        "s.n5.m2.32.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.一月.1",
+      "body": "表示一个月时长，读「ひとつき」，也写作「ひと月」。本句描述要花多久。月份义读「いちがつ」。",
+      "examples": [
+        "s.n5.m2.32.b",
+        "s.n5.m2.32.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.長い.1",
+      "body": "形容长度或距离大",
+      "examples": [
+        "s.n5.m2.32.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.毎月.1",
+      "body": "毎月一回（每月一次）",
+      "examples": [
+        "s.n5.m2.32.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.新しい.1",
+      "body": "新しい車",
+      "examples": [
+        "s.n5.m2.33.a",
+        "s.n5.m2.33.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.大きい.1",
+      "body": "形容尺寸大",
+      "examples": [
+        "s.n5.m2.33.a",
+        "s.n5.m2.33.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.でも.1",
+      "body": "把「でも」放在后一句的开头，引出与上句相反或出乎意料的情况。",
+      "examples": [
+        "s.n5.m2.33.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.荷物.1",
+      "body": "荷物を持つ",
+      "examples": [
+        "s.n5.m2.33.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.重い.1",
+      "body": "荷物が重い",
+      "examples": [
+        "s.n5.m2.33.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.古い.1",
+      "body": "可形容物品或建筑，通常不用来形容人的年龄。",
+      "examples": [
+        "s.n5.m2.33.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.小さい.1",
+      "body": "形容物体或年龄小，可作谓语或修饰名词",
+      "examples": [
+        "s.n5.m2.33.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.軽い.1",
+      "body": "軽いかばん",
+      "examples": [
+        "s.n5.m2.33.c",
+        "s.n5.m2.33.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.四月.1",
+      "body": "月份用「月（がつ）」。四月说「四月（しがつ）」。",
+      "examples": [
+        "s.n5.m2.34.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.w.一日.2",
+      "body": "表示每月一号时读「ついたち」。表示一天时长时读「いちにち」。",
+      "examples": [
+        "s.n5.m2.34.b"
+      ],
+      "contrasts": []
+    },
+    {
       "id": "exp.g.n5.ga-aru-ga-iru",
       "body": "指出某个东西、活动、人物或动物存在。「ある」也可表示有某个活动或安排。 「に」可以另标存在地点。植物通常也用「ある」，所以先用物品、人与动物建立对照。",
       "examples": [
@@ -3579,7 +5209,8 @@
       "body": "用指示词限定后面的名词。「この本」指说话人这边的书，「その本」指对方那边的书。 「どの本」后有名词。「どれ」可独立问是哪件。",
       "examples": [
         "s.n5.m2.09.a",
-        "s.n5.m2.16.a"
+        "s.n5.m2.16.a",
+        "s.n5.m2.28.a"
       ],
       "contrasts": []
     },
@@ -3649,7 +5280,8 @@
       "id": "exp.g.n5.ato-de",
       "body": "表示在指定行动完成或时段结束之后再进行另一项行动。 「前に」前接动词辞书形，「後で」前接动词た形。",
       "examples": [
-        "s.n5.m2.16.b"
+        "s.n5.m2.16.b",
+        "s.n5.m2.27.c"
       ],
       "contrasts": []
     },
@@ -3683,7 +5315,9 @@
       "id": "exp.g.n5.te",
       "body": "这里练用て形串联动作。整句的礼貌与时态主要落在最后的述语上。 特别强调「做完前项才做后项」可用「〜てから」。て形也能用于其他连接关系，需看语境。",
       "examples": [
-        "s.n5.m2.18.c"
+        "s.n5.m2.18.c",
+        "s.n5.m2.26.c",
+        "s.n5.m2.26.practice"
       ],
       "contrasts": []
     },
@@ -3692,7 +5326,8 @@
       "body": "礼貌地提议一个行动。和别人一起做时常表示「我们……吧」。 「ましょうか」可以询问对方的意见，也可以主动提议自己帮忙。",
       "examples": [
         "s.n5.m2.21.c",
-        "s.n5.m2.21.practice"
+        "s.n5.m2.21.practice",
+        "s.n5.m2.27.b"
       ],
       "contrasts": []
     },
@@ -3708,7 +5343,60 @@
       "id": "exp.g.n5.kute-de",
       "body": "连接同一事物的两个性质、身份或描述。根据语境也可能带有理由的意味。 い形容词用例如「近くて」，な形容词用例如「便利で」。注意「いい」变为「よくて」。",
       "examples": [
-        "s.n5.m2.25.c"
+        "s.n5.m2.25.c",
+        "s.n5.m2.33.c",
+        "s.n5.m2.33.practice"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.g.n5.masen",
+      "body": "表达礼貌的非过去否定，可用于习惯或未来安排。 完成时间在过去时，礼貌否定用「ませんでした」。",
+      "examples": [
+        "s.n5.m2.26.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.g.n5.te-kudasai",
+      "body": "请对方做某个动作，也可用于清楚告知指示。 与不熟悉的人交流时，可先加「すみません」缓和语气。",
+      "examples": [
+        "s.n5.m2.26.c",
+        "s.n5.m2.26.practice",
+        "s.n5.m2.27.c"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.g.n5.mashou-ka",
+      "body": "主动表示是否可以提供帮助，或询问要不要一起按某个方案做。 主语看语境。你主动替对方拿包时，行动者通常是说话者。",
+      "examples": [
+        "s.n5.m2.27.a"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.g.n5.ku-naru-ni-naru",
+      "body": "说明状态、性质或身份发生变化，不突出谁造成了变化。 「静かになりました」表示变安静了。「静かにしました」突出有人使之安静。",
+      "examples": [
+        "s.n5.m2.27.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.g.n5.ni-iku",
+      "body": "说明移动是为了做什么。 在「図書館へ本を借りに行く」中，「図書館へ」说方向，「借りに」说目的。",
+      "examples": [
+        "s.n5.m2.31.b"
+      ],
+      "contrasts": []
+    },
+    {
+      "id": "exp.g.n5.dake",
+      "body": "把范围限制在指定事物或数量内，表示「只」。 主格等助词按句型保留，例如「一つだけが残っています」。宾语可以用「水だけを」。",
+      "examples": [
+        "s.n5.m2.32.a",
+        "s.n5.m2.32.practice"
       ],
       "contrasts": []
     }
@@ -5786,6 +7474,879 @@
           "N5 全量文稿复核"
         ]
       }
+    },
+    {
+      "id": "s.n5.m2.26.a",
+      "audioMaterialId": "s.n5.m2.26.a",
+      "kind": "sentence",
+      "text": "電話番号が分かりますか。",
+      "reading": "でんわばんごうがわかりますか。",
+      "zh": "你知道电话号码吗？",
+      "items": [
+        "w.電話.1",
+        "w.番号.1",
+        "w.分かる.1",
+        "g.が.主語",
+        "g.ます.1",
+        "g.か.疑問"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.26.b",
+      "audioMaterialId": "s.n5.m2.26.b",
+      "kind": "sentence",
+      "text": "分かりません。先生に聞きます。",
+      "reading": "わかりません。せんせいにききます。",
+      "zh": "不知道，我去问老师。",
+      "items": [
+        "w.分かる.1",
+        "w.先生.1",
+        "w.聞く.2",
+        "g.n5.masen",
+        "g.に.相手",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.26.c",
+      "audioMaterialId": "s.n5.m2.26.c",
+      "kind": "sentence",
+      "text": "お願いします。番号を紙に書いてください。",
+      "reading": "おねがいします。ばんごうをかみにかいてください。",
+      "zh": "拜托了。请把号码写在纸上。",
+      "items": [
+        "w.お願いします.1",
+        "w.番号.1",
+        "w.紙.1",
+        "w.書く.1",
+        "g.を.対象",
+        "g.n5.te",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.26.practice",
+      "audioMaterialId": "s.n5.m2.26.practice",
+      "kind": "sentence",
+      "text": "先生に聞いてください。",
+      "reading": "せんせいにきいてください。",
+      "zh": "请你去问老师。",
+      "items": [
+        "w.先生.1",
+        "w.聞く.2",
+        "g.に.相手",
+        "g.n5.te",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.27.a",
+      "audioMaterialId": "s.n5.m2.27.a",
+      "kind": "sentence",
+      "text": "部屋が暗いです。電気をつけましょうか。",
+      "reading": "へやがくらいです。でんきをつけましょうか。",
+      "zh": "房间有点暗。要开灯吗？",
+      "items": [
+        "w.部屋.1",
+        "w.暗い.1",
+        "w.電気.1",
+        "w.つける.1",
+        "g.が.主語",
+        "g.です.名詞",
+        "g.を.対象",
+        "g.n5.mashou-ka"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.27.b",
+      "audioMaterialId": "s.n5.m2.27.b",
+      "kind": "sentence",
+      "text": "窓を開けましょう。明るくなります。",
+      "reading": "まどをあけましょう。あかるくなります。",
+      "zh": "开窗吧，会亮一些。",
+      "items": [
+        "w.窓.1",
+        "w.開ける.1",
+        "w.明るい.1",
+        "g.を.対象",
+        "g.n5.mashou",
+        "g.n5.ku-naru-ni-naru",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.27.c",
+      "audioMaterialId": "s.n5.m2.27.c",
+      "kind": "sentence",
+      "text": "では、後で窓を閉めてください。",
+      "reading": "では、あとでまどをしめてください。",
+      "zh": "那请一会儿把窗关上。",
+      "items": [
+        "w.では.1",
+        "w.後.1",
+        "w.窓.1",
+        "w.閉める.1",
+        "g.n5.ato-de",
+        "g.を.対象",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.27.practice",
+      "audioMaterialId": "s.n5.m2.27.practice",
+      "kind": "sentence",
+      "text": "窓を開けてください。",
+      "reading": "まどをあけてください。",
+      "zh": "请开窗。",
+      "items": [
+        "w.窓.1",
+        "w.開ける.1",
+        "g.を.対象",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.28.a",
+      "audioMaterialId": "s.n5.m2.28.a",
+      "kind": "sentence",
+      "text": "どの服を着ますか。",
+      "reading": "どのふくをきますか。",
+      "zh": "你穿哪件衣服？",
+      "items": [
+        "w.どの.1",
+        "w.服.1",
+        "w.着る.1",
+        "g.n5.kono-sono-ano-dono",
+        "g.を.対象",
+        "g.ます.1",
+        "g.か.疑問"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.28.b",
+      "audioMaterialId": "s.n5.m2.28.b",
+      "kind": "sentence",
+      "text": "この白い服を着ます。",
+      "reading": "このしろいふくをきます。",
+      "zh": "穿这件白色衣服。",
+      "items": [
+        "w.この.1",
+        "w.白い.1",
+        "w.服.1",
+        "w.着る.1",
+        "g.n5.kono-sono-ano-dono",
+        "g.を.対象",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.28.c",
+      "audioMaterialId": "s.n5.m2.28.c",
+      "kind": "sentence",
+      "text": "では、黒い上着は脱いでください。",
+      "reading": "では、くろいうわぎはぬいでください。",
+      "zh": "那请把黑色外套脱掉。",
+      "items": [
+        "w.では.1",
+        "w.黒い.1",
+        "w.上着.1",
+        "w.脱ぐ.1",
+        "g.は.主題",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.28.practice",
+      "audioMaterialId": "s.n5.m2.28.practice",
+      "kind": "sentence",
+      "text": "この白い服を着てください。",
+      "reading": "このしろいふくをきてください。",
+      "zh": "请穿这件白色衣服。",
+      "items": [
+        "w.この.1",
+        "w.白い.1",
+        "w.服.1",
+        "w.着る.1",
+        "g.n5.kono-sono-ano-dono",
+        "g.を.対象",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.29.a",
+      "audioMaterialId": "s.n5.m2.29.a",
+      "kind": "sentence",
+      "text": "朝、何をしますか。",
+      "reading": "あさ、なにをしますか。",
+      "zh": "早上你做什么？",
+      "items": [
+        "w.朝.1",
+        "w.何.1",
+        "w.する.1",
+        "g.を.対象",
+        "g.ます.1",
+        "g.か.疑問"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.29.b",
+      "audioMaterialId": "s.n5.m2.29.b",
+      "kind": "sentence",
+      "text": "手を洗って、歯を磨きます。",
+      "reading": "てをあらって、はをみがきます。",
+      "zh": "洗手，然后刷牙。",
+      "items": [
+        "w.手.1",
+        "w.洗う.1",
+        "w.歯.1",
+        "w.磨く.1",
+        "g.を.対象",
+        "g.n5.te",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.29.c",
+      "audioMaterialId": "s.n5.m2.29.c",
+      "kind": "sentence",
+      "text": "夜はお風呂に入ります。",
+      "reading": "よるはおふろにはいります。",
+      "zh": "晚上洗澡。",
+      "items": [
+        "w.夜.1",
+        "w.お風呂.1",
+        "w.入る.1",
+        "g.は.主題",
+        "g.に.目的地",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.29.practice",
+      "audioMaterialId": "s.n5.m2.29.practice",
+      "kind": "sentence",
+      "text": "朝、歯を磨きます。",
+      "reading": "あさ、はをみがきます。",
+      "zh": "早上刷牙。",
+      "items": [
+        "w.朝.1",
+        "w.歯.1",
+        "w.磨く.1",
+        "g.を.対象",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.30.a",
+      "audioMaterialId": "s.n5.m2.30.a",
+      "kind": "sentence",
+      "text": "頭が痛いです。",
+      "reading": "あたまがいたいです。",
+      "zh": "我头疼。",
+      "items": [
+        "w.頭.1",
+        "w.痛い.1",
+        "g.が.主語",
+        "g.です.名詞"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.30.b",
+      "audioMaterialId": "s.n5.m2.30.b",
+      "kind": "sentence",
+      "text": "まず病院へ行きましょう。",
+      "reading": "まずびょういんへいきましょう。",
+      "zh": "先去医院吧。",
+      "items": [
+        "w.病院.1",
+        "w.行く.1",
+        "g.へ.方向",
+        "g.n5.mashou"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.30.c",
+      "audioMaterialId": "s.n5.m2.30.c",
+      "kind": "sentence",
+      "text": "医者に薬をもらいましょう。",
+      "reading": "いしゃにくすりをもらいましょう。",
+      "zh": "找医生开点药吧。",
+      "items": [
+        "w.医者.1",
+        "w.薬.1",
+        "w.もらう.1",
+        "g.に.相手",
+        "g.を.対象",
+        "g.n5.mashou"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.30.practice",
+      "audioMaterialId": "s.n5.m2.30.practice",
+      "kind": "sentence",
+      "text": "薬を飲んでください。",
+      "reading": "くすりをのんでください。",
+      "zh": "请吃药。",
+      "items": [
+        "w.薬.1",
+        "w.飲む.1",
+        "g.を.対象",
+        "g.n5.te-kudasai"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.31.a",
+      "audioMaterialId": "s.n5.m2.31.a",
+      "kind": "sentence",
+      "text": "先週は山へ行きました。",
+      "reading": "せんしゅうはやまへいきました。",
+      "zh": "我上周去了山里。",
+      "items": [
+        "w.先週.1",
+        "w.山.1",
+        "w.行く.1",
+        "g.は.主題",
+        "g.へ.方向",
+        "g.n5.mashita"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.31.b",
+      "audioMaterialId": "s.n5.m2.31.b",
+      "kind": "sentence",
+      "text": "今週は学校です。来週は海へ旅行に行きます。",
+      "reading": "こんしゅうはがっこうです。らいしゅうはうみへりょこうにいきます。",
+      "zh": "这周要上学，下周去海边旅行。",
+      "items": [
+        "w.今週.1",
+        "w.学校.1",
+        "w.来週.1",
+        "w.海.1",
+        "w.旅行.1",
+        "w.行く.1",
+        "g.は.主題",
+        "g.です.名詞",
+        "g.へ.方向",
+        "g.n5.ni-iku",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.31.c",
+      "audioMaterialId": "s.n5.m2.31.c",
+      "kind": "sentence",
+      "text": "海への旅行は楽しいですね。",
+      "reading": "うみへのりょこうはたのしいですね。",
+      "zh": "去海边旅行很有意思啊。",
+      "items": [
+        "w.海.1",
+        "w.旅行.1",
+        "w.楽しい.1",
+        "g.へ.方向",
+        "g.の.所属",
+        "g.は.主題",
+        "g.です.名詞",
+        "g.n5.ne"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.31.practice",
+      "audioMaterialId": "s.n5.m2.31.practice",
+      "kind": "sentence",
+      "text": "来週は山へ行きます。",
+      "reading": "らいしゅうはやまへいきます。",
+      "zh": "下周去山里。",
+      "items": [
+        "w.来週.1",
+        "w.山.1",
+        "w.行く.1",
+        "g.は.主題",
+        "g.へ.方向",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.32.a",
+      "audioMaterialId": "s.n5.m2.32.a",
+      "kind": "sentence",
+      "text": "次の休みは短いです。一日だけ休みます。",
+      "reading": "つぎのやすみはみじかいです。いちにちだけやすみます。",
+      "zh": "下一次假很短，只休一天。",
+      "items": [
+        "w.次.1",
+        "w.休み.1",
+        "w.短い.1",
+        "w.一日.1",
+        "w.休む.1",
+        "g.の.所属",
+        "g.は.主題",
+        "g.です.名詞",
+        "g.n5.dake",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.32.b",
+      "audioMaterialId": "s.n5.m2.32.b",
+      "kind": "sentence",
+      "text": "私は一月休みます。長い休みです。",
+      "reading": "わたしはひとつきやすみます。ながいやすみです。",
+      "zh": "我要休一个月，假挺长。",
+      "items": [
+        "w.私.1",
+        "w.一月.1",
+        "w.休む.1",
+        "w.長い.1",
+        "w.休み.1",
+        "g.は.主題",
+        "g.ます.1",
+        "g.です.名詞"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.32.c",
+      "audioMaterialId": "s.n5.m2.32.c",
+      "kind": "sentence",
+      "text": "毎月、休みはありますか。",
+      "reading": "まいつき、やすみはありますか。",
+      "zh": "你每个月都有休息时间吗？",
+      "items": [
+        "w.毎月.1",
+        "w.休み.1",
+        "w.ある.1",
+        "g.は.主題",
+        "g.n5.ga-aru-ga-iru",
+        "g.ます.1",
+        "g.か.疑問"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.32.practice",
+      "audioMaterialId": "s.n5.m2.32.practice",
+      "kind": "sentence",
+      "text": "一月だけ休みます。",
+      "reading": "ひとつきだけやすみます。",
+      "zh": "我只休一个月。",
+      "items": [
+        "w.一月.1",
+        "w.休む.1",
+        "g.n5.dake",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.33.a",
+      "audioMaterialId": "s.n5.m2.33.a",
+      "kind": "sentence",
+      "text": "新しいかばんは大きいです。",
+      "reading": "あたらしいかばんはおおきいです。",
+      "zh": "新包很大。",
+      "items": [
+        "w.新しい.1",
+        "w.かばん.1",
+        "w.大きい.1",
+        "g.は.主題",
+        "g.です.名詞"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.33.b",
+      "audioMaterialId": "s.n5.m2.33.b",
+      "kind": "sentence",
+      "text": "でも、荷物が重いです。",
+      "reading": "でも、にもつがおもいです。",
+      "zh": "不过，行李很重。",
+      "items": [
+        "w.でも.1",
+        "w.荷物.1",
+        "w.重い.1",
+        "g.が.主語",
+        "g.です.名詞"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.33.c",
+      "audioMaterialId": "s.n5.m2.33.c",
+      "kind": "sentence",
+      "text": "古いかばんは小さくて軽いです。",
+      "reading": "ふるいかばんはちいさくてかるいです。",
+      "zh": "旧包又小又轻。",
+      "items": [
+        "w.古い.1",
+        "w.かばん.1",
+        "w.小さい.1",
+        "w.軽い.1",
+        "g.は.主題",
+        "g.n5.kute-de",
+        "g.です.名詞"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.33.practice",
+      "audioMaterialId": "s.n5.m2.33.practice",
+      "kind": "sentence",
+      "text": "新しいかばんは大きくて軽いです。",
+      "reading": "あたらしいかばんはおおきくてかるいです。",
+      "zh": "新包又大又轻。",
+      "items": [
+        "w.新しい.1",
+        "w.かばん.1",
+        "w.大きい.1",
+        "w.軽い.1",
+        "g.は.主題",
+        "g.n5.kute-de",
+        "g.です.名詞"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.34.a",
+      "audioMaterialId": "s.n5.qd.011",
+      "kind": "sentence",
+      "text": "今日、図書館に行きますか？",
+      "reading": "きょう、としょかんにいきますか？",
+      "zh": "你今天去图书馆吗？",
+      "items": [
+        "w.今日.1",
+        "w.図書館.1",
+        "w.行く.1",
+        "g.に.目的地",
+        "g.ます.1",
+        "g.か.疑問"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.34.b",
+      "audioMaterialId": "s.n5.qd.012",
+      "kind": "sentence",
+      "text": "いいえ、四月一日に行きます。",
+      "reading": "いいえ、しがつついたちにいきます。",
+      "zh": "不，我四月一日去。",
+      "items": [
+        "w.いいえ.1",
+        "w.四月.1",
+        "w.一日.2",
+        "w.行く.1",
+        "g.に.時間",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.34.c",
+      "audioMaterialId": "s.n5.qd.013",
+      "kind": "sentence",
+      "text": "何時に会いますか？",
+      "reading": "なんじにあいますか？",
+      "zh": "几点见面？",
+      "items": [
+        "w.何時.1",
+        "w.会う.1",
+        "g.に.時間",
+        "g.ます.1",
+        "g.か.疑問"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
+    },
+    {
+      "id": "s.n5.m2.34.practice",
+      "audioMaterialId": "s.n5.qd.014",
+      "kind": "sentence",
+      "text": "四時半に会います。",
+      "reading": "よじはんにあいます。",
+      "zh": "四点半见面。",
+      "items": [
+        "w.四時.1",
+        "w.半.1",
+        "w.会う.1",
+        "g.に.時間",
+        "g.ます.1"
+      ],
+      "domain": "起步课",
+      "source": "curated",
+      "review": {
+        "status": "approved",
+        "reviewers": [
+          "N5 全量文稿复核"
+        ]
+      }
     }
   ],
   "starterLessons": [
@@ -5814,7 +8375,16 @@
       "substitutionPractice": {
         "prompt": "保持原句的礼貌结尾，把「我是学生」换成「我是老师」。",
         "accepted": []
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.です.名詞",
+          "dimension": "接续",
+          "prompt": "私は学生（　）。",
+          "answer": "です",
+          "hint": "用礼貌的句尾介绍自己是学生。"
+        }
+      ]
     },
     {
       "id": "starter.05",
@@ -5841,7 +8411,16 @@
       "substitutionPractice": {
         "prompt": "保持礼貌体，把「我现在在外面」换成「我现在在家」。",
         "accepted": []
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.に.存在場所",
+          "dimension": "接续",
+          "prompt": "今は外（　）います。",
+          "answer": "に",
+          "hint": "填标出人所在地点的助词。"
+        }
+      ]
     },
     {
       "id": "starter.06",
@@ -5895,7 +8474,30 @@
       "substitutionPractice": {
         "prompt": "保留对话中的目的地助词「に」，用「行く」的礼貌过去形说「昨天去学校了」。",
         "accepted": []
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.に.目的地",
+          "dimension": "接续",
+          "prompt": "私は毎日、学校（　）行きます。",
+          "answer": "に",
+          "hint": "把学校作为目的地，填与表示存在地点时写法相同的助词。"
+        },
+        {
+          "item": "g.で.場所",
+          "dimension": "接续",
+          "prompt": "学校（　）勉強しました。",
+          "answer": "で",
+          "hint": "填标出学习活动发生地点的助词。"
+        },
+        {
+          "item": "g.n5.mashita",
+          "dimension": "接续",
+          "prompt": "昨日、学校に行き（　）か。",
+          "answer": "ました",
+          "hint": "礼貌地询问昨天是否去了学校，填肯定的过去式句尾。"
+        }
+      ]
     },
     {
       "id": "starter.08",
@@ -5972,7 +8574,16 @@
       "substitutionPractice": {
         "prompt": "把「近」换成「远」，问「商店离这里远吗？」。",
         "accepted": []
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.から.起点",
+          "dimension": "接续",
+          "prompt": "店はここ（　）近いですか。",
+          "answer": "から",
+          "hint": "填标出从哪里算起的助词。"
+        }
+      ]
     },
     {
       "id": "starter.11",
@@ -6030,7 +8641,16 @@
       "substitutionPractice": {
         "prompt": "用本课的问价句式问「纸多少钱」。",
         "accepted": []
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.も.追加",
+          "dimension": "接续",
+          "prompt": "紙（　）ください。",
+          "answer": "も",
+          "hint": "前面已买了铅笔。再加买纸，填表示「也」的助词。"
+        }
+      ]
     },
     {
       "id": "starter.13",
@@ -6198,7 +8818,16 @@
       "substitutionPractice": {
         "prompt": "沿用问雨的句式，问「会下雪吗」。",
         "accepted": []
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.が.主語",
+          "dimension": "接续",
+          "prompt": "雪（　）降ります。",
+          "answer": "が",
+          "hint": "在说明会下雪时，填标出降下什么的主语助词。"
+        }
+      ]
     },
     {
       "id": "starter.19",
@@ -6404,7 +9033,307 @@
             "reading": "じてんしゃでかいしゃへいきます。"
           }
         ]
-      }
+      },
+      "grammarReview": [
+        {
+          "item": "g.へ.方向",
+          "dimension": "接续",
+          "prompt": "会社（　）は自転車で行きますか。",
+          "answer": "へ",
+          "hint": "填本句中读作 e 的方向助词，用该助词的假名写法。"
+        },
+        {
+          "item": "g.で.手段",
+          "dimension": "接续",
+          "prompt": "会社へは自転車（　）行きますか。",
+          "answer": "で",
+          "hint": "填标出所用交通方式的助词。"
+        },
+        {
+          "item": "g.まで.終点",
+          "dimension": "接续",
+          "prompt": "会社（　）は車の方が速くて便利ですね。",
+          "answer": "まで",
+          "hint": "这里比较到公司这段路。填标出终点的助词。"
+        }
+      ]
+    },
+    {
+      "id": "starter.26",
+      "title": "记下电话号码",
+      "dialogue": [
+        "s.n5.m2.26.a",
+        "s.n5.m2.26.b",
+        "s.n5.m2.26.c"
+      ],
+      "targets": [
+        "w.電話.1",
+        "w.番号.1",
+        "w.聞く.2",
+        "w.書く.1",
+        "w.お願いします.1",
+        "g.が.主語",
+        "g.n5.masen",
+        "g.に.相手",
+        "g.n5.te-kudasai",
+        "g.n5.te"
+      ],
+      "dictation": "s.n5.m2.26.b",
+      "substitution": "s.n5.m2.26.practice",
+      "substitutionPractice": {
+        "prompt": "用「聞く」和「〜てください」，礼貌地请对方去问老师。",
+        "accepted": []
+      },
+      "optional": true,
+      "notes": [
+        "「聞く」的て形是「聞いて（きいて）」。第 17 课听过「聞いています」，这里练「聞いてください」。"
+      ]
+    },
+    {
+      "id": "starter.27",
+      "title": "房间太暗，开窗还是开灯",
+      "dialogue": [
+        "s.n5.m2.27.a",
+        "s.n5.m2.27.b",
+        "s.n5.m2.27.c"
+      ],
+      "targets": [
+        "w.暗い.1",
+        "w.電気.1",
+        "w.つける.1",
+        "w.窓.1",
+        "w.開ける.1",
+        "w.明るい.1",
+        "w.閉める.1",
+        "g.n5.mashou",
+        "g.n5.mashou-ka",
+        "g.n5.ku-naru-ni-naru",
+        "g.n5.te-kudasai"
+      ],
+      "dictation": "s.n5.m2.27.b",
+      "substitution": "s.n5.m2.27.practice",
+      "substitutionPractice": {
+        "prompt": "把请人关窗的指示改为「请开窗」。",
+        "accepted": []
+      },
+      "optional": true
+    },
+    {
+      "id": "starter.28",
+      "title": "选择出门的衣服",
+      "dialogue": [
+        "s.n5.m2.28.a",
+        "s.n5.m2.28.b",
+        "s.n5.m2.28.c"
+      ],
+      "targets": [
+        "w.どの.1",
+        "w.服.1",
+        "w.着る.1",
+        "w.白い.1",
+        "w.黒い.1",
+        "w.上着.1",
+        "w.脱ぐ.1",
+        "g.n5.kono-sono-ano-dono",
+        "g.を.対象",
+        "g.n5.te-kudasai"
+      ],
+      "dictation": "s.n5.m2.28.b",
+      "substitution": "s.n5.m2.28.practice",
+      "substitutionPractice": {
+        "prompt": "对象仍是这件白色衣服，礼貌地请求「请穿这件白色衣服」。",
+        "accepted": []
+      },
+      "optional": true
+    },
+    {
+      "id": "starter.29",
+      "title": "起床后和睡前的习惯",
+      "dialogue": [
+        "s.n5.m2.29.a",
+        "s.n5.m2.29.b",
+        "s.n5.m2.29.c"
+      ],
+      "targets": [
+        "w.する.1",
+        "w.手.1",
+        "w.洗う.1",
+        "w.歯.1",
+        "w.磨く.1",
+        "w.夜.1",
+        "w.お風呂.1",
+        "w.入る.1",
+        "g.n5.te",
+        "g.は.主題",
+        "g.を.対象",
+        "g.に.目的地"
+      ],
+      "dictation": "s.n5.m2.29.b",
+      "substitution": "s.n5.m2.29.practice",
+      "substitutionPractice": {
+        "prompt": "用本课的说法说「早上刷牙」。",
+        "accepted": []
+      },
+      "optional": true,
+      "notes": [
+        "这课先用「洗う→洗って」连接先后的动作。「磨く」和「入る」在对话里沿用ます形。"
+      ]
+    },
+    {
+      "id": "starter.30",
+      "title": "去看医生",
+      "dialogue": [
+        "s.n5.m2.30.a",
+        "s.n5.m2.30.b",
+        "s.n5.m2.30.c"
+      ],
+      "targets": [
+        "w.頭.1",
+        "w.痛い.1",
+        "w.病院.1",
+        "w.医者.1",
+        "w.薬.1",
+        "w.もらう.1",
+        "g.へ.方向",
+        "g.に.相手",
+        "g.n5.mashou"
+      ],
+      "dictation": "s.n5.m2.30.b",
+      "substitution": "s.n5.m2.30.practice",
+      "substitutionPractice": {
+        "prompt": "用「飲む」的て形礼貌地说「请吃药」。",
+        "accepted": []
+      },
+      "optional": true,
+      "notes": [
+        "「飲む」已在第 3 课呈现。这里用第 26 课学过的请求句，把它变成「飲んでください」。"
+      ]
+    },
+    {
+      "id": "starter.31",
+      "title": "过去和接下来的旅行",
+      "dialogue": [
+        "s.n5.m2.31.a",
+        "s.n5.m2.31.b",
+        "s.n5.m2.31.c"
+      ],
+      "targets": [
+        "w.先週.1",
+        "w.山.1",
+        "w.今週.1",
+        "w.来週.1",
+        "w.海.1",
+        "w.旅行.1",
+        "w.楽しい.1",
+        "g.は.主題",
+        "g.へ.方向",
+        "g.n5.mashita",
+        "g.n5.ni-iku",
+        "g.n5.ne"
+      ],
+      "dictation": "s.n5.m2.31.b",
+      "substitution": "s.n5.m2.31.practice",
+      "substitutionPractice": {
+        "prompt": "用「行く」的礼貌非过去形，把「上周去了山里」改成「下周去山里」。",
+        "accepted": [
+          {
+            "text": "来週は山に行きます。",
+            "reading": "らいしゅうはやまにいきます。"
+          }
+        ]
+      },
+      "optional": true
+    },
+    {
+      "id": "starter.32",
+      "title": "一天假和一个月的假",
+      "dialogue": [
+        "s.n5.m2.32.a",
+        "s.n5.m2.32.b",
+        "s.n5.m2.32.c"
+      ],
+      "targets": [
+        "w.休み.1",
+        "w.短い.1",
+        "w.一日.1",
+        "w.休む.1",
+        "w.一月.1",
+        "w.長い.1",
+        "w.毎月.1",
+        "g.は.主題",
+        "g.n5.dake",
+        "g.の.所属",
+        "g.n5.ga-aru-ga-iru"
+      ],
+      "dictation": "s.n5.m2.32.b",
+      "substitution": "s.n5.m2.32.practice",
+      "substitutionPractice": {
+        "prompt": "沿用同样的句式，说「我只休一个月」。",
+        "accepted": [
+          {
+            "text": "ひと月だけ休みます。",
+            "reading": "ひとつきだけやすみます。"
+          }
+        ]
+      },
+      "optional": true,
+      "notes": [
+        "表示一个月时「一月」也写成「ひと月」，都读「ひとつき」。这里通过休假时长确定读法。"
+      ]
+    },
+    {
+      "id": "starter.33",
+      "title": "比较两个包和行李",
+      "dialogue": [
+        "s.n5.m2.33.a",
+        "s.n5.m2.33.b",
+        "s.n5.m2.33.c"
+      ],
+      "targets": [
+        "w.新しい.1",
+        "w.大きい.1",
+        "w.荷物.1",
+        "w.重い.1",
+        "w.古い.1",
+        "w.小さい.1",
+        "w.軽い.1",
+        "g.は.主題",
+        "g.が.主語",
+        "g.n5.kute-de"
+      ],
+      "dictation": "s.n5.m2.33.b",
+      "substitution": "s.n5.m2.33.practice",
+      "substitutionPractice": {
+        "prompt": "沿用「くて」连接形容词，用本课的话说「新包又大又轻」。",
+        "accepted": []
+      },
+      "optional": true
+    },
+    {
+      "id": "starter.34",
+      "title": "约在四月一日去图书馆",
+      "dialogue": [
+        "s.n5.m2.34.a",
+        "s.n5.m2.34.b",
+        "s.n5.m2.34.c"
+      ],
+      "targets": [
+        "w.四月.1",
+        "w.一日.2",
+        "g.に.時間",
+        "g.に.目的地",
+        "g.か.疑問"
+      ],
+      "dictation": "s.n5.m2.34.b",
+      "substitution": "s.n5.m2.34.practice",
+      "substitutionPractice": {
+        "prompt": "用「四時半」回答见面时间。",
+        "accepted": []
+      },
+      "optional": true,
+      "notes": [
+        "「四月一日」的读音可分作「しがつ｜ついたち」，前后的「つ」都是大假名。第 23 课已听过四时（よじ）和半（はん），此处用在约见时间「四時半（よじはん）」。"
+      ]
     }
   ],
   "vocabularyAudio": [
@@ -6455,6 +9384,183 @@
         "w.何人.1"
       ],
       "audioMaterialId": "w.n5.full.038b33e018a1ab22"
+    },
+    {
+      "form": "もらう",
+      "reading": "もらう",
+      "items": [
+        "w.もらう.1"
+      ],
+      "audioMaterialId": "w.n5.full.b66a96c289d4b065"
+    },
+    {
+      "form": "毎月",
+      "reading": "まいつき",
+      "items": [
+        "w.毎月.1"
+      ],
+      "audioMaterialId": "w.n5.full.8fc44a5690a33a1b"
+    },
+    {
+      "form": "一日",
+      "reading": "ついたち",
+      "items": [
+        "w.一日.2"
+      ],
+      "audioMaterialId": "w.n5.full.394d6fcfb2d94d09"
+    }
+  ],
+  "grammarReferences": [
+    {
+      "itemId": "g.n5.ga-aru-ga-iru",
+      "referenceIds": [
+        "ga-aru-ga-iru"
+      ]
+    },
+    {
+      "itemId": "g.n5.koko-soko-asoko-doko",
+      "referenceIds": [
+        "koko-soko-asoko-doko"
+      ]
+    },
+    {
+      "itemId": "g.n5.mashita",
+      "referenceIds": [
+        "mashita"
+      ]
+    },
+    {
+      "itemId": "g.n5.kono-sono-ano-dono",
+      "referenceIds": [
+        "kono-sono-ano-dono"
+      ]
+    },
+    {
+      "itemId": "g.n5.de-wa-arimasen-ja-nai",
+      "referenceIds": [
+        "de-wa-arimasen-ja-nai"
+      ]
+    },
+    {
+      "itemId": "g.n5.ne",
+      "referenceIds": [
+        "ne"
+      ]
+    },
+    {
+      "itemId": "g.n5.tai",
+      "referenceIds": [
+        "tai"
+      ]
+    },
+    {
+      "itemId": "g.n5.o-kudasai",
+      "referenceIds": [
+        "o-kudasai"
+      ]
+    },
+    {
+      "itemId": "g.n5.to-to-dochira-ga",
+      "referenceIds": [
+        "to-to-dochira-ga"
+      ]
+    },
+    {
+      "itemId": "g.n5.ga-suki-ga-kirai",
+      "referenceIds": [
+        "ga-suki-ga-kirai"
+      ]
+    },
+    {
+      "itemId": "g.n5.ta",
+      "referenceIds": [
+        "ta"
+      ]
+    },
+    {
+      "itemId": "g.n5.ato-de",
+      "referenceIds": [
+        "ato-de"
+      ]
+    },
+    {
+      "itemId": "g.n5.te-iru",
+      "referenceIds": [
+        "te-iru"
+      ]
+    },
+    {
+      "itemId": "g.n5.ga-but",
+      "referenceIds": [
+        "ga-but"
+      ]
+    },
+    {
+      "itemId": "g.n5.nai",
+      "referenceIds": [
+        "nai"
+      ]
+    },
+    {
+      "itemId": "g.n5.te",
+      "referenceIds": [
+        "te"
+      ]
+    },
+    {
+      "itemId": "g.n5.mashou",
+      "referenceIds": [
+        "mashou"
+      ]
+    },
+    {
+      "itemId": "g.n5.yori",
+      "referenceIds": [
+        "yori",
+        "no-hou-ga-yori"
+      ]
+    },
+    {
+      "itemId": "g.n5.kute-de",
+      "referenceIds": [
+        "kute-de"
+      ]
+    },
+    {
+      "itemId": "g.n5.masen",
+      "referenceIds": [
+        "masen"
+      ]
+    },
+    {
+      "itemId": "g.n5.te-kudasai",
+      "referenceIds": [
+        "te-kudasai"
+      ]
+    },
+    {
+      "itemId": "g.n5.mashou-ka",
+      "referenceIds": [
+        "mashou-ka"
+      ]
+    },
+    {
+      "itemId": "g.n5.ku-naru-ni-naru",
+      "referenceIds": [
+        "ku-naru-ni-naru"
+      ]
+    },
+    {
+      "itemId": "g.n5.ni-iku",
+      "referenceIds": [
+        "ni-iku"
+      ]
+    },
+    {
+      "itemId": "g.n5.dake",
+      "referenceIds": [
+        "dake"
+      ]
     }
   ]
 }

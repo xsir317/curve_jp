@@ -8,7 +8,7 @@ export const maxDuration = 90;
 const Input = z.strictObject({
   action: z.enum(["draft", "revision", "followup"]),
   lessonId: z.uuid(),
-  input: z.string().trim().min(1).max(240),
+  input: z.string().max(240).refine((value) => value.trim().length > 0),
 });
 
 function learner(request: Request) {

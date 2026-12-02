@@ -15,5 +15,5 @@ export default async function FixedListeningPage() {
   if (!session?.profile) redirect("/");
   const state = listening.view(session.userId);
   if (!state.eligible) notFound();
-  return <FixedListeningLibrary initial={state.materials} />;
+  return <FixedListeningLibrary initial={state} />;
 }

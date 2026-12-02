@@ -148,6 +148,60 @@ const course = {
     ["会社 車 速い 便利", "made wa no-hou-ga-yori kute-de ne"],
     ["自転車 会社 行く", "de-means ni-destination masu"],
   ],
+  "26": [
+    ["電話 番号 分かる", "ga-subject masu ka-question"],
+    ["分かる 先生 聞く", "masen ni-indirect-object masu"],
+    ["お願いします 番号 紙 書く", "o te te-kudasai"],
+    ["先生 聞く", "ni-indirect-object te te-kudasai"],
+  ],
+  "27": [
+    ["部屋 暗い 電気 つける", "ga-subject desu o mashou-ka"],
+    ["窓 開ける 明るい", "o mashou ku-naru-ni-naru masu"],
+    ["では 後 窓 閉める", "ato-de o te-kudasai"],
+    ["窓 開ける", "o te-kudasai"],
+  ],
+  "28": [
+    ["どの 服 着る", "kono-sono-ano-dono o masu ka-question"],
+    ["この 白い 服 着る", "kono-sono-ano-dono o masu"],
+    ["では 黒い 上着 脱ぐ", "wa te-kudasai"],
+    ["この 白い 服 着る", "kono-sono-ano-dono o te-kudasai"],
+  ],
+  "29": [
+    ["朝 何 する", "o masu ka-question"],
+    ["手 洗う 歯 磨く", "o te masu"],
+    ["夜 お風呂 入る", "wa ni-destination masu"],
+    ["朝 歯 磨く", "o masu"],
+  ],
+  "30": [
+    ["頭 痛い", "ga-subject desu"],
+    ["病院 行く", "e mashou"],
+    ["医者 薬 もらう", "ni-indirect-object o mashou"],
+    ["薬 飲む", "o te-kudasai"],
+  ],
+  "31": [
+    ["先週 山 行く", "wa e mashita"],
+    ["今週 学校 来週 海 旅行 行く", "wa desu e ni-iku masu"],
+    ["海 旅行 楽しい", "e no wa desu ne"],
+    ["来週 山 行く", "wa e masu"],
+  ],
+  "32": [
+    ["次 休み 短い 一日 休む", "no wa desu dake masu"],
+    ["私 一月 休む 長い 休み", "wa masu desu"],
+    ["毎月 休み ある", "wa ga-aru-ga-iru masu ka-question"],
+    ["一月 休む", "dake masu"],
+  ],
+  "33": [
+    ["新しい かばん 大きい", "wa desu"],
+    ["でも 荷物 重い", "ga-subject desu"],
+    ["古い かばん 小さい 軽い", "wa kute-de desu"],
+    ["新しい かばん 大きい 軽い", "wa kute-de desu"],
+  ],
+  "34": [
+    ["今日 図書館 行く", "ni-destination masu ka-question"],
+    ["いいえ 四月 一日 行く", "ni-time masu"],
+    ["何時 会う", "ni-time masu ka-question"],
+    ["四時 半 会う", "ni-time masu"],
+  ],
 };
 
 // Composition entries from the reviewed course dialogues. The complete expressions
@@ -157,9 +211,39 @@ const composed = {
   九時: ["くじ", "九点", "钟点用「時（じ）」。九点说「九時（くじ）」。"],
   四時: ["よじ", "四点", "四点说「四時（よじ）」。留意数字「四」在这里读「よ」。"],
   三人: ["さんにん", "三个人", "三个人说「三人（さんにん）」。一人、二人分别读「ひとり」「ふたり」。"],
+  四月: ["しがつ", "四月", "月份用「月（がつ）」。四月说「四月（しがつ）」。"],
 };
 
-const studies = { knowledgePoints: [], explanations: [], materials: [], starterLessons: [], vocabularyAudio: [] };
+// Insert one blank in an existing reviewed line. The completed prompt must match that line.
+const connectionReviews = {
+  "starter.04": [
+    ["desu", "s.n5.m2.04.a", "私は学生（　）。", "です", "用礼貌的句尾介绍自己是学生。"],
+  ],
+  "starter.05": [
+    ["ni-location", "s.n5.m2.05.b", "今は外（　）います。", "に", "填标出人所在地点的助词。"],
+  ],
+  "starter.07": [
+    ["ni-destination", "s.n5.m2.07.c", "私は毎日、学校（　）行きます。", "に", "把学校作为目的地，填与表示存在地点时写法相同的助词。"],
+    ["de-place", "s.n5.m2.07.b", "学校（　）勉強しました。", "で", "填标出学习活动发生地点的助词。"],
+    ["mashita", "s.n5.m2.07.a", "昨日、学校に行き（　）か。", "ました", "礼貌地询问昨天是否去了学校，填肯定的过去式句尾。"],
+  ],
+  "starter.10": [
+    ["kara-from", "s.n5.m2.10.a", "店はここ（　）近いですか。", "から", "填标出从哪里算起的助词。"],
+  ],
+  "starter.12": [
+    ["mo", "s.n5.m2.12.c", "紙（　）ください。", "も", "前面已买了铅笔。再加买纸，填表示「也」的助词。"],
+  ],
+  "starter.18": [
+    ["ga-subject", "s.n5.m2.18.b", "雪（　）降ります。", "が", "在说明会下雪时，填标出降下什么的主语助词。"],
+  ],
+  "starter.25": [
+    ["e", "s.n5.m2.25.a", "会社（　）は自転車で行きますか。", "へ", "填本句中读作 e 的方向助词，用该助词的假名写法。"],
+    ["de-means", "s.n5.m2.25.a", "会社へは自転車（　）行きますか。", "で", "填标出所用交通方式的助词。"],
+    ["made", "s.n5.m2.25.c", "会社（　）は車の方が速くて便利ですね。", "まで", "这里比较到公司这段路。填标出终点的助词。"],
+  ],
+};
+
+const studies = { knowledgePoints: [], explanations: [], materials: [], starterLessons: [], vocabularyAudio: [], grammarReferences: [] };
 const usedWords = new Map();
 const usedGrammar = new Map();
 const introduced = new Set(read("../content/starter-lessons.json").flatMap(({ dialogue }) => dialogue)
@@ -173,9 +257,9 @@ function wordFor(form, target) {
     (word.reading === target.reading || word.variants?.some(({ reading }) => reading === target.reading))
   )));
   if (matches.length === 1) return matches[0];
-  if (!matches.length && target?.supplement && composed[form]) {
+  if (!matches.length && (!target || target.supplement) && composed[form]) {
     const [reading, meaning, usage] = composed[form];
-    if (reading !== target.reading) throw new Error(`组合词读音与大纲不符 ${form}`);
+    if (target && reading !== target.reading) throw new Error(`组合词读音与大纲不符 ${form}`);
     return { id: `w.${form}.1`, form, reading, meaning, usage, pos: "数量词", composed: true };
   }
   throw new Error(`课程词汇需要明确区分 ${form} ${target?.reading ?? ""}`);
@@ -188,6 +272,7 @@ function grammarFor(ref) {
 }
 
 const milestones = read(stage + "curriculum.json").filter(({ id }) => Object.hasOwn(course, id.split(".")[1]));
+const reviewedWritingVariants = new Map([["starter.32", { text: "ひと月だけ休みます。", reading: "ひとつきだけやすみます。" }]]);
 for (const lesson of milestones) {
   const lines = [...lesson.dialogue, lesson.practice];
   const mapping = course[lesson.id.split(".")[1]];
@@ -214,6 +299,15 @@ for (const lesson of milestones) {
   const dialogueItems = new Set(materials.slice(0, -1).flatMap(({ items }) => items));
   const wordTargets = [...targets.values()].filter(({ target }) => !target.contrastOnly).map(({ word }) => word.id);
   const grammarTargets = lesson.grammar.map((ref) => grammarFor(ref).id).filter((id) => dialogueItems.has(id));
+  const grammarReview = (connectionReviews[lesson.id] ?? []).map(([ref, source, prompt, answer, hint]) => {
+    const item = grammarFor(ref).id;
+    const example = materials.slice(0, -1).find(({ id }) => id === source);
+    if (!grammarTargets.includes(item) || !example?.items.includes(item) ||
+        !example.text.includes(prompt.replace("（　）", answer))) {
+      throw new Error(`${lesson.id} 的语法复习题须能填回本课对话 ${source} ${item}`);
+    }
+    return { item, dimension: "接续", prompt, answer, hint };
+  });
   for (const target of wordTargets) {
     if (!dialogueItems.has(target)) throw new Error(`${lesson.id} 的词汇未在对话中出现 ${target}`);
   }
@@ -223,18 +317,25 @@ for (const lesson of milestones) {
   }
   studies.materials.push(...materials);
   const { prompt, accepted, text, reading } = lesson.practice;
-  if (accepted.length % 2 !== 0 || accepted[0] !== text || accepted[1] !== reading) {
+  const reviewedVariant = reviewedWritingVariants.get(lesson.id);
+  const pairEnd = accepted.length - (reviewedVariant ? 1 : 0);
+  if (pairEnd % 2 !== 0 || accepted[0] !== text || accepted[1] !== reading ||
+      (reviewedVariant && accepted.at(-1) !== reviewedVariant.text)) {
     throw new Error(`${lesson.id} 的替换题答案应依次列出本课原句、假名及每组替代答案`);
   }
   const alternatives = [];
-  for (let index = 2; index < accepted.length; index += 2) {
+  for (let index = 2; index < pairEnd; index += 2) {
     alternatives.push({ text: accepted[index], reading: accepted[index + 1] });
   }
+  if (reviewedVariant) alternatives.push(reviewedVariant);
   studies.starterLessons.push({
     id: lesson.id, title: lesson.title, dialogue: lesson.dialogue.map(({ id }) => id),
     targets: [...new Set([...wordTargets, ...grammarTargets])],
     dictation: lesson.dictation, substitution: lesson.practice.id,
     substitutionPractice: { prompt, accepted: alternatives },
+    ...(grammarReview.length && { grammarReview }),
+    ...(lesson.track === "starter-extension" && { optional: true }),
+    ...(lesson.track === "starter-extension" && lesson.notes?.length && { notes: lesson.notes }),
   });
 }
 
@@ -268,6 +369,7 @@ for (const word of usedWords.values()) {
 
 for (const entry of usedGrammar.values()) {
   if (existingIds.has(entry.id)) continue;
+  studies.grammarReferences.push({ itemId: entry.id, referenceIds: entry.referenceIds });
   const explanation = `exp.${entry.id}`;
   if (!entry.usage) throw new Error(`缺少语法讲解 ${entry.id}`);
   studies.knowledgePoints.push({

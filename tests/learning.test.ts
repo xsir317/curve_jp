@@ -269,8 +269,12 @@ test("首次练习促音时先单独讲解，再用同一组词听辨，答对�
   const target = lesson.sokuon?.examples.find(({ audio }) => audio === `/${sound}`)?.kana;
   assert.ok(target);
 
-  const wrong = learner.answer(user, 3, question.id, target === "さか" ? "さっか" : "さか", 500);
+  const chosen = target === "さか" ? "さっか" : "さか";
+  const wrong = learner.answer(user, 3, question.id, chosen, 500);
   assert.equal(wrong.feedback?.correct, false);
+  const recorded = readLearnerEvents(database, user).find((event) => event.kind === "attempt" && event.attemptId === question.id);
+  assert.ok(recorded?.kind === "attempt");
+  assert.deepEqual(recorded.submission, { kind: "choice", value: chosen });
   const retry = wrong.state.lesson?.question;
   assert.equal(retry?.kind, "contrast");
   assert.notEqual(retry.id, question.id);

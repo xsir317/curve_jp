@@ -4,14 +4,14 @@ import { z } from "zod";
 import { NonBlankText } from "../domain/fields.ts";
 import type { ContentCatalog } from "./load.ts";
 
-const Role = z.enum(["demonstrative", "person", "place", "thing", "drink", "food", "readable", "action", "exist"]);
-const FrameId = z.enum(["drinks-by-demonstrative", "objects-at-places", "read-at-places", "eat-at-places"]);
+const Role = z.enum(["demonstrative", "person", "place", "thing", "drink", "food", "readable", "action", "exist", "transport", "go"]);
+const FrameId = z.enum(["drinks-by-demonstrative", "objects-at-places", "read-at-places", "eat-at-places", "travel-to-places"]);
 const Frames = z.array(z.strictObject({
   id: FrameId, label: NonBlankText, construction: NonBlankText,
   grammarIds: z.array(NonBlankText).min(1), fixedWords: z.array(NonBlankText).min(1),
   slots: z.record(NonBlankText, z.array(NonBlankText).min(1)),
   distinct: z.array(z.tuple([NonBlankText, NonBlankText])), incidentalSlot: NonBlankText.optional(),
-})).length(4);
+})).length(FrameId.options.length);
 
 const ReadingData = z.strictObject({
   words: z.record(NonBlankText, z.strictObject({
@@ -25,6 +25,7 @@ export const regularReadingGrammar = {
   nominal: ["g.は.主題", "g.です.名詞"],
   existence: ["g.に.存在場所", "g.が.主語", "g.ます.1"],
   activity: ["g.は.主題", "g.で.場所", "g.を.対象", "g.ます.1"],
+  travel: ["g.は.主題", "g.で.手段", "g.に.目的地", "g.ます.1"],
 } as const;
 
 const frameContracts = {
@@ -35,6 +36,8 @@ const frameContracts = {
     slots: { firstPerson: "person", firstPlace: "place", secondPerson: "person", secondPlace: "place" } },
   "eat-at-places": { form: "activity", fixed: ["w.食べる.1"],
     slots: { firstPerson: "person", firstPlace: "place", firstObject: "food", secondPerson: "person", secondPlace: "place", secondObject: "food" } },
+  "travel-to-places": { form: "travel", fixed: ["w.電車.1", "w.行く.1"],
+    slots: { firstPerson: "person", firstPlace: "place", secondPerson: "person", secondPlace: "place" } },
 } as const satisfies Record<z.infer<typeof FrameId>, {
   form: keyof typeof regularReadingGrammar; fixed: string[]; slots: Record<string, ReadingRole>;
 }>;

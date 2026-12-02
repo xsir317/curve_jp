@@ -13,6 +13,8 @@
     "w.学校.1": { "label": "学校", "roles": ["place"] },
     "w.店.1": { "label": "商店", "roles": ["place"] },
     "w.駅.1": { "label": "车站", "roles": ["place"] },
+    "w.電車.1": { "label": "电车", "roles": ["transport"] },
+    "w.行く.1": { "label": "去", "roles": ["go"] },
     "w.本.1": { "label": "书", "roles": ["thing", "readable"] },
     "w.水.1": { "label": "水", "roles": ["thing", "drink"], "incidental": true },
     "w.お茶.1": { "label": "茶", "roles": ["thing", "drink"], "incidental": true },
@@ -51,6 +53,12 @@
       "grammarIds": ["g.は.主題", "g.で.場所", "g.を.対象", "g.ます.1"], "fixedWords": ["w.食べる.1"],
       "slots": { "firstPerson": ["w.私.1"], "firstPlace": ["w.家.1", "w.部屋.1"], "firstObject": ["w.魚.1", "w.肉.1", "w.野菜.1"], "secondPerson": ["w.友達.1"], "secondPlace": ["w.家.1", "w.部屋.1"], "secondObject": ["w.魚.1", "w.肉.1", "w.野菜.1"] },
       "distinct": [["firstPlace", "secondPlace"], ["firstObject", "secondObject"]], "incidentalSlot": "secondObject"
+    },
+    {
+      "id": "travel-to-places", "label": "说谁坐电车去哪里", "construction": "人物 ＋ は ＋ 電車 ＋ で ＋ 目的地 ＋ に ＋ 行きます。",
+      "grammarIds": ["g.は.主題", "g.で.手段", "g.に.目的地", "g.ます.1"], "fixedWords": ["w.電車.1", "w.行く.1"],
+      "slots": { "firstPerson": ["w.私.1", "w.学生.1"], "firstPlace": ["w.学校.1", "w.図書館.1", "w.店.1"], "secondPerson": ["w.友達.1", "w.先生.1"], "secondPlace": ["w.学校.1", "w.図書館.1", "w.店.1"] },
+      "distinct": [["firstPlace", "secondPlace"]]
     }
   ]
 }

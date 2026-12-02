@@ -28,6 +28,7 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
     userId, source: "kana", attemptId: "detailed-attempt", occurredAt, responseMs: 175, correct: true,
     reviewDue: true, evidence: proof, contentVersion: "content-sha", audioVersions: ["audio-sha"],
     kana: { sessionId: "internal-lesson-session", questionKind: "read" },
+    submission: { kind: "typed", value: "correct text" },
   });
   appendLearnerMilestone(database, { userId: "another-learner", kind: "starter_completed", targetId: "starter.03", occurredAt });
   appendStarterEvidenceEvent(database, "declaration", {
@@ -52,6 +53,7 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
   assert.equal(decoded[2].evidence.item, "w.水.1");
   assert.equal(decoded[2].responseMs, 175);
   assert.equal(decoded[2].reviewDue, true);
+  assert.equal(decoded[2].submission, undefined);
   assert.deepEqual(decoded[2].audioVersions, ["audio-sha"]);
   assert.equal(decoded[3].targetId, "starter.03");
   assert.equal(decoded[2].evidence.spot_check_for, decoded[4].evidence.declaration_id);
@@ -67,6 +69,26 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
   for (const secret of [token, inviteCode, "private-auth-password", "export-test-account", "internal-"]) {
     assert.ok(output.every((row) => !row.includes(secret)));
   }
+});
+
+test("导出保留首次错答的原文和所选选项，重复提交不会覆盖", (context) => {
+  const dir = mkdtempSync(join(tmpdir(), "curve-export-input-"));
+  const path = join(dir, "source.sqlite");
+  const database = openDatabase(path);
+  context.after(() => {
+    database.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const input = { userId: "learner", source: "starter" as const, occurredAt: "2026-12-02T06:00:00.000Z", responseMs: 300 };
+  const first = { kind: "typed", value: "  ａ？ " } as const;
+  const option = { kind: "choice", value: "choice-2" } as const;
+  assert.ok(appendLearnerAttempt(database, { ...input, attemptId: "typed", correct: false, submission: first }));
+  assert.equal(appendLearnerAttempt(database, {
+    ...input, attemptId: "typed", correct: false, submission: { kind: "typed", value: "duplicate" },
+  }), false);
+  assert.ok(appendLearnerAttempt(database, { ...input, attemptId: "choice", correct: true, submission: option }));
+  const rows = [...exportLearnerEvents(path)].slice(1).map((line) => JSON.parse(line));
+  assert.deepEqual(rows.map(({ submission }) => submission), [first, option]);
 });
 
 test("导出拒绝无日志的旧库并且不会新建数据库", (context) => {

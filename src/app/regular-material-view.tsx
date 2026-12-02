@@ -210,6 +210,9 @@ export function RegularMaterialView() {
         {phase === "active" && state?.lesson && <InputLesson lesson={state.lesson} busy={busy} submit={submit} />}
         {phase && phase !== "active" && (
           <section className="panel stack" aria-busy={busy}>
+            {(phase === "idle" || phase === "ready" || phase === "failed") && (
+              <Link className="button full" href="/starter/review">先复习词汇和句型</Link>
+            )}
             {phase === "preparing" ? <p role="status">正在准备材料。可以稍后回来查看。</p>
               : phase === "ready" ? (
                 <button className="button primary full" type="button" disabled={busy}

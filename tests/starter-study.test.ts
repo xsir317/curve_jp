@@ -46,6 +46,52 @@ function advanceToDictation(study: StarterStudy, state: StarterStudyState) {
   return next;
 }
 
+test("选修课在核心课全部完成后手动开始，续做和完成均不改核心课进度", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const extension = { ...catalog.starterLessons[0], id: "starter.26", optional: true } as const;
+  const optionalCatalog = { ...catalog, starterLessons: [...catalog.starterLessons, extension] };
+  let study = new StarterStudy(database, optionalCatalog, () => now);
+  const startOptional = { action: "start-optional" } as const;
+  assert.equal(study.view(user, true).total, catalog.starterLessons.length);
+  assert.equal(study.view(user, true).optional, undefined);
+  assert.throws(() => study.act(user, true, startOptional), StarterStudyError);
+
+  for (const { id } of catalog.starterLessons) {
+    appendLearnerMilestone(database, { userId: user, kind: "starter_completed", targetId: id, occurredAt: now.toISOString() });
+  }
+  const graduated = study.view(user, true);
+  assert.equal(graduated.completed, graduated.total);
+  assert.equal(graduated.nextLesson, null);
+  assert.equal(graduated.optional?.completed, 0);
+  assert.equal(graduated.optional?.total, 1);
+  assert.equal(graduated.optional?.nextLesson?.id, extension.id);
+  assert.deepEqual(study.act(user, true, { action: "start" }), graduated);
+  assert.equal(study.view("another-learner", true).optional, undefined);
+  assert.equal(study.view(user, false).optional, undefined);
+
+  const active = study.act(user, true, startOptional);
+  assert.equal(active.lesson?.id, extension.id);
+  assert.equal(active.lesson?.step.kind, "listen");
+  assert.equal(active.lesson?.optional, true);
+  assert.equal(active.optional?.nextLesson, null);
+  assert.deepEqual(study.act(user, true, startOptional), active);
+  study = new StarterStudy(database, optionalCatalog, () => now);
+  assert.deepEqual(study.view(user, true), active);
+  const advance = (state: StarterStudyState) => study.act(user, true, { action: "advance", ...current(state) });
+  const answer = (state: StarterStudyState, value: string) =>
+    study.act(user, true, { action: "answer", answer: value, ...current(state) });
+  const dictation = advance(advance(active));
+  assert.equal(dictation.lesson?.step.kind, "dictation");
+  const substitution = advance(answer(dictation, "それはみずですか"));
+  const complete = advance(answer(substitution, "それはおちゃですか"));
+  assert.equal(complete.lesson?.step.kind, "complete");
+  assert.equal(complete.optional?.completed, 1);
+  assert.equal(complete.optional?.nextLesson, null);
+  assert.equal(complete.completed, graduated.completed);
+  assert.equal(complete.total, graduated.total);
+});
+
 test("句型替换显示审定的练习提示并接受另一个正确写法", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
@@ -114,6 +160,7 @@ test("新词独立验证读音，错答和续学不泄露答案，答对后才�
   ]);
   assert.equal(attempts[1]?.contentVersion, createHash("sha256")
     .update(JSON.stringify(["H₂O，平时用来解渴的无色液体", "水", "みず"])).digest("hex"));
+  assert.deepEqual(attempts.map(({ submission }) => submission), [{ kind: "typed", value: "水" }, undefined]);
   assert.deepEqual(attempts[1]?.evidence, {
     user, item: "w.水.1", dim: "读音", outcome: "pass", evidence: "strong", modality: "typed",
     ts: now.toISOString(), response_ms: 1200,
@@ -227,6 +274,9 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
       assert.match(event.sentence.materialVersion, /^[a-f0-9]{64}$/);
       assert.deepEqual(event.sentence.itemIds, catalog.materials.find((item) => item.id === materialId)?.items);
     }
+    assert.deepEqual(events.map((event) => event.kind === "attempt" ? event.submission : null), [
+      { kind: "typed", value: "それは木ですか" }, undefined, { kind: "typed", value: "それはみずですか" },
+    ]);
     assert.deepEqual(readTodayLearningActivity(database, user, now), {
       date: "2026-12-01", newItems: 4, answers: 7, reviews: 0, intensity: 2,
     });

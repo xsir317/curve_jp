@@ -43,7 +43,7 @@ function setup(context: { after(close: () => void): void }, fixture = material, 
 
 test("首稿只返回可执行的提示，修改一次后显示参考，记录弱证据并可刷新和重试", async (context) => {
   const { database, service, practice, id, user, replies, prompts, other } = setup(context);
-  const firstSubmission = "最初の入力";
+  const firstSubmission = "  最初の入力  ";
   const secondSubmission = "変更した入力";
   appendLearnerAttempt(database, { userId: user, source: "starter", attemptId: "practice-proof", occurredAt, correct: true,
     responseMs: 500, evidence: { user, item: target, dim: "产出", outcome: "pass", evidence: "strong", modality: "typed", ts: occurredAt } });
@@ -73,8 +73,9 @@ test("首稿只返回可执行的提示，修改一次后显示参考，记录�
   const events = readLearnerEvents(database, user);
   assert.deepEqual(events.map(({ kind }) => kind), ["attempt", "production_hinted", "production_revised"]);
   assert.ok(events.slice(1).every((event) => "strength" in event && event.strength === "weak"));
-  assert.ok(!JSON.stringify(events).includes(firstSubmission));
-  assert.ok(!JSON.stringify(events).includes(secondSubmission));
+  assert.ok(events[1].kind === "production_hinted" && events[2].kind === "production_revised");
+  assert.equal(events[1].wrongText, firstSubmission);
+  assert.equal(events[2].wrongText, undefined);
   assert.equal(readLearnerEvidence(database, user).length, 1);
 });
 

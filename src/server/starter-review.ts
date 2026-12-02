@@ -330,6 +330,8 @@ export class StarterReview {
         userId: user, source: "starter", starterLessonId: step.lessonId, attemptId: questionId,
         occurredAt, responseMs, correct, reviewDue: step.reviewDue, contentVersion: contentVersion(step),
         evidence,
+        submission: step.question.kind === "listen" ? (answer ? { kind: "choice", value: answer } : undefined)
+          : { kind: "typed", value: answer },
       });
       if (appended) history.push(evidence);
       const projected = this.#projection(user, now, history);

@@ -26,6 +26,7 @@ import {
   type VocabularySkeleton,
 } from "../domain/content.ts";
 import { NonBlankText } from "../domain/fields.ts";
+import { bindMountedListeningPreparation } from "./fixed-listening-preparation.ts";
 import { bindMountedStarterContent } from "./n5-mounted-content.ts";
 import { resolveContentScope } from "./release-scope.ts";
 
@@ -342,6 +343,8 @@ export function loadContent(): ContentCatalog {
   if (directory && resolveContentScope() === "trial") {
     const continuation: unknown = JSON.parse(readFileSync(resolve("content", "n5-starter-continuation.json"), "utf8"));
     catalog = bindMountedStarterContent(catalog, continuation, directory);
+    catalog = bindMountedListeningPreparation(catalog, directory);
+    catalog.starterConcepts.push(...readContentList("n5-starter-concepts.json", StarterConceptLessonSchema));
   }
   checkContentReferences(catalog);
   return catalog;

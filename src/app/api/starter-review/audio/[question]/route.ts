@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { contentAudioFile } from "../../../../../content/n5-mounted-content.ts";
+import { retainedContentAudioFile } from "../../../../../content/n5-mounted-content.ts";
 import { RequestError, route } from "../../../../../server/http.ts";
 import { mp3Response } from "../../../../../web/mp3-response.ts";
 import { starterReviewLearner } from "../../access.ts";
@@ -12,7 +12,7 @@ const sendAudio = route(async (request: Request, { params }: AudioContext) => {
   const { userId, review } = starterReviewLearner(request);
   const { question } = await params;
   const asset = review.audioFile(userId, question);
-  const path = asset && /^audio\/(?:n5|n5review)\/[a-z0-9._-]+\.mp3$/u.test(asset) && contentAudioFile(asset);
+  const path = asset && /^audio\/(?:n5|n5review)\/[a-z0-9._-]+\.mp3$/u.test(asset) && retainedContentAudioFile(asset);
   if (!path) {
     throw new RequestError(404, "音频未找到。");
   }

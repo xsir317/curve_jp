@@ -12,6 +12,7 @@ export const maxDuration = 200;
 const step = { lessonId: z.string().max(64), version: z.number().int().nonnegative() };
 const StarterRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
+  z.strictObject({ action: z.literal("start-optional") }),
   z.strictObject({ action: z.literal("advance"), ...step }),
   z.strictObject({ action: z.literal("reread"), ...step }),
   z.strictObject({ action: z.literal("lookup"), itemId: z.string().min(1).max(128), ...step }),

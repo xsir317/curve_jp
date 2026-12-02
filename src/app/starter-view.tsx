@@ -305,6 +305,7 @@ export function StarterView() {
   const lesson = state?.lesson;
   const kind = lesson?.step.kind;
   const chineseUsageNotes = lesson?.step.kind === "complete" ? lesson.step.chineseUsageNotes : undefined;
+  const lessonNotes = lesson?.step.kind === "complete" ? lesson.step.lessonNotes : undefined;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [lesson?.id, kind]);
@@ -320,7 +321,7 @@ export function StarterView() {
       <header className={`study-top ${styles.top}`}>
         <Link className="button minimal" href="/">返回今日</Link>
         <h1>{lesson ? lesson.title : "起步课"}</h1>
-        {lesson && <span className="muted">第 {lesson.number} 课</span>}
+        {lesson && <span className="muted">{lesson.optional ? "选修 · " : ""}第 {lesson.number} 课</span>}
       </header>
       <main className={`study-main ${styles.main}`}>
         {error && (
@@ -333,7 +334,7 @@ export function StarterView() {
         {state && !state.eligible && (
           <section className="panel stack" aria-label="起步课解锁条件">
             <h2>完成平假名学习后开放</h2>
-            <p className="muted">通过后可学首批三节简短对话，练习单词读音、听写和句型替换。</p>
+            <p className="muted">通过后可学习 {state.total} 节起步对话，练习单词读音、听写和句型替换。</p>
             <Link className="button primary full" href="/">继续平假名学习</Link>
           </section>
         )}
@@ -352,7 +353,7 @@ export function StarterView() {
         {state?.eligible && (!lesson || kind === "complete") && (
           <section className="panel stack" aria-label={lesson ? "起步课小结" : "起步课安排"}>
             <h2>{lesson ? "本课已完成" : "固定对话练习"}</h2>
-            <p className="muted">已完成 {state.completed} / {state.total} 课。</p>
+            {!lesson?.optional && <p className="muted">核心起步课已完成 {state.completed} / {state.total} 课。</p>}
             {!lesson && state.nextLesson?.number === 1 && (
               <p>起步对话多用「です・ます」礼貌体。词典里常见的「行く」和对话里的「行きます」是同一个词的两种形式。</p>
             )}
@@ -369,16 +370,32 @@ export function StarterView() {
                 </dl>
               </section>
             )}
+            {lessonNotes && lessonNotes.length > 0 && (
+              <section className="stack" aria-labelledby="starter-lesson-notes">
+                <h3 id="starter-lesson-notes">本课要点</h3>
+                <ul>{lessonNotes.map((note) => <li key={note}>{note}</li>)}</ul>
+              </section>
+            )}
             {lesson && <StarterConceptLinks lessonId={lesson.id} />}
             {state.nextLesson ? (
               <SubmittingButton busy={busy} onClick={() => submit({ action: "start" })}>
                 {`开始第 ${state.nextLesson.number} 课 · ${state.nextLesson.title}`}
               </SubmittingButton>
+            ) : state.optional ? (
+              <Link className="button primary full" href="/katakana">进入片假名</Link>
             ) : (
-              <>
-                <p>首批起步课已全部完成。</p>
-                <Link className="button primary full" href="/">返回今日</Link>
-              </>
+              <Link className="button primary full" href="/">返回今日</Link>
+            )}
+            {state.optional && (
+              <section className="stack" aria-labelledby="starter-optional">
+                <h3 id="starter-optional">选修对话练习</h3>
+                <p className="muted">已完成 {state.optional.completed} / {state.optional.total} 课。</p>
+                {state.optional.nextLesson && (
+                  <button type="button" className="button full" disabled={busy} onClick={() => submit({ action: "start-optional" })}>
+                    {busy ? "正在开始…" : `选修第 ${state.optional.nextLesson.number} 课 · ${state.optional.nextLesson.title}`}
+                  </button>
+                )}
+              </section>
             )}
             {state.completed > 0 && <Link className="button full" href="/starter/review">复习词汇与语法</Link>}
             {state.completed > 0 && <Link className="button full" href={starterConceptsHref}>起步概念手册</Link>}

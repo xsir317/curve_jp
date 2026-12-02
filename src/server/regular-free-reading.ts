@@ -33,7 +33,7 @@ function parseLine(text: string, tokens: N5ReadingSegment[], words: ReadonlyMap<
 
   function word(index: number, role: ReadingRole, optionalObject = false) {
     const token = body[index];
-    const verb = role === "action" || role === "exist";
+    const verb = role === "action" || role === "exist" || role === "go";
     if (token.pos !== (verb ? "動詞" : "名詞") || !token.reading || (verb && token.conjugation !== "連用形")) {
       throw languageError("无法确认词或活用「" + token.surface + "」的用法。");
     }
@@ -83,7 +83,15 @@ function parseLine(text: string, tokens: N5ReadingSegment[], words: ReadonlyMap<
     const object = word(placeFirst ? 4 : 2, data[action.itemId].takes!, true);
     return finish("activity", person, place, [person, place, object, action], person.label + "在" + place.label + action.label + object.label);
   }
-  throw languageError("无法确认整句语法。仅支持使用指定用法的名词判断、存在句和礼貌体及物动作句。");
+  const transportFirst = is(3, "で") && is(5, "に");
+  if (body.length === 8 && is(1, "は") && (transportFirst || (is(3, "に") && is(5, "で"))) && is(7, "ます", "助動詞")) {
+    const person = word(0, "person");
+    const transport = word(transportFirst ? 2 : 4, "transport");
+    const destination = word(transportFirst ? 4 : 2, "place");
+    const go = word(6, "go");
+    return finish("travel", person, destination, [person, destination, transport, go], person.label + "坐" + transport.label + "去" + destination.label);
+  }
+  throw languageError("无法确认整句语法。仅支持使用指定用法的名词判断、存在、及物动作和出行句。");
 }
 
 function relationPair(lines: readonly AnalyzedLine[]) {
@@ -120,9 +128,9 @@ export async function validateRegularWriting(catalog: ContentCatalog, words: Rea
   if (targetItemIds.size && !itemIds.some((id) => targetItemIds.has(id))) throw languageError("正文缺少指定的当课目标知识点。");
 
   const [left, right] = relationPair(analyzed);
-  const link = { activity: "在", existence: "里有", nominal: "是" }[left.form];
+  const link = { activity: "在", existence: "里有", nominal: "是", travel: "去" }[left.form];
   const inverse = ({ label }: ReadingWord) => ({ activity: "谁在「" + label + "」活动？",
-    existence: "短文里哪个地方有「" + label + "」？", nominal: "说话者用哪个词指「" + label + "」？" })[left.form];
+    existence: "短文里哪个地方有「" + label + "」？", nominal: "说话者用哪个词指「" + label + "」？", travel: "谁要去「" + label + "」？" })[left.form];
   const comprehension = relationshipQuestions([left.role, left.value], [right.role, right.value], {
     prompt: "哪组对应关系符合短文？", link, inverse,
     inverseLabel: (role) => left.form === "nominal" ? role.text : role.label,

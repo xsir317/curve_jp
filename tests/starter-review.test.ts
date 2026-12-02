@@ -144,12 +144,15 @@ test("到期优先，同批每个词只练一次，作答事件与断点及重�
   assert.ok(first.feedback?.nextDue && Date.parse(first.feedback.nextDue) > time.getTime());
   assert.deepEqual(service.answer(user, 10, read.id, "mizu", 964), first);
   state = first.state;
+  const choices = new Map<string, string>();
   while (state.session?.question) {
     const listen = state.session.question;
     assert.equal(listen.kind, "listen");
     assert.throws(() => service.answer(user, 10, listen.id, "arbitrary-option", 50), StarterReviewError);
-    const result = service.answer(user, 10, listen.id, "", 200);
-    assert.equal(result.feedback?.correct, false);
+    const answer = choices.size ? "" : listen.options[0].id;
+    if (answer) choices.set(listen.id, answer);
+    const result = service.answer(user, 10, listen.id, answer, 200);
+    if (!answer) assert.equal(result.feedback?.correct, false);
     assert.equal(service.audioFile(user, listen.id), null);
     state = result.state;
   }
@@ -163,6 +166,9 @@ test("到期优先，同批每个词只练一次，作答事件与断点及重�
     assert.ok(event.evidence && "dim" in event.evidence);
     assert.equal(event.reviewDue, event.evidence.dim === "读音");
     assert.equal(event.responseMs, event.evidence.item === "w.水.1" ? 321 : 200);
+    const choice = choices.get(event.attemptId);
+    assert.deepEqual(event.submission, event.attemptId === read.id ? { kind: "typed", value: "水" }
+      : choice ? { kind: "choice", value: choice } : undefined);
     return event.evidence.item;
   });
   assert.deepEqual(new Set(items), new Set(firstWords));

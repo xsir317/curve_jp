@@ -155,7 +155,7 @@ export type StarterDialogueLine = DialogueLine & {
 };
 export type ChineseUsageNote = { id: string; form: string; reading: string; meaning: string; hint: string };
 export type StarterPattern = { pattern: string; meaning: string };
-export type LessonInfo = { id: string; title: string; number: number };
+export type LessonInfo = { id: string; title: string; number: number; optional?: true };
 
 export type StarterStudyStep =
   | { kind: "listen"; audio: string[] }
@@ -170,7 +170,7 @@ export type StarterStudyStep =
   | ({ kind: "dictation-result" } & SentenceResult)
   | { kind: "substitution"; zh: string; incorrect: boolean }
   | ({ kind: "substitution-result" } & SentenceResult)
-  | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[] };
+  | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[]; lessonNotes?: string[] };
 
 export type StarterStudyState = {
   eligible: boolean;
@@ -178,11 +178,13 @@ export type StarterStudyState = {
   completed: number;
   lesson: (LessonInfo & { version: number; step: StarterStudyStep }) | null;
   nextLesson: LessonInfo | null;
+  optional?: { total: number; completed: number; nextLesson: LessonInfo | null };
 };
 
 type LessonVersion = { lessonId: string; version: number };
 export type StarterStudyAction =
   | { action: "start" }
+  | { action: "start-optional" }
   | ({ action: "advance" | "reread" } & LessonVersion)
   | ({ action: "lookup"; itemId: string } & LessonVersion)
   | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);

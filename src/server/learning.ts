@@ -264,6 +264,8 @@ export class LearningCycle {
           kana: { sessionId: session.id, questionKind: kind },
           contentVersion: createHash("sha256").update(prompt).digest("hex"),
           audioVersions: takeKanaAudioVersions(this.#database, user, questionId),
+          submission: step.options ? (step.options.includes(raw) ? { kind: "choice", value: raw } : undefined)
+            : { kind: "typed", value: raw },
         });
       }
 

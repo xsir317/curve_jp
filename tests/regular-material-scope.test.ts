@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
 import { buildRegularMaterialScope, composeRegularMaterial, RegularMaterialProposalSchema,
   RegularMaterialScopeError } from "../src/server/regular-material-scope.ts";
+import { validateRegularWriting } from "../src/server/regular-free-reading.ts";
 
 const catalog = loadContent();
 const locationGrammar = ["g.に.存在場所", "g.が.主語", "g.ます.1"];
@@ -11,6 +12,29 @@ const activityGrammar = ["g.は.主題", "g.で.場所", "g.を.対象", "g.ま�
 const foodChoices = { firstPerson: "w.私.1", firstPlace: "w.家.1", firstObject: "w.魚.1",
   secondPerson: "w.友達.1", secondPlace: "w.部屋.1", secondObject: "w.野菜.1" };
 const slots = (entries: Record<string, string>) => Object.entries(entries).map(([name, itemId]) => ({ name, itemId }));
+
+test("交通出行使用手段で和目的地に，按各自的正式用法开放", async () => {
+  const known = new Set(["w.私.1", "w.友達.1", "w.学校.1", "w.図書館.1", "w.電車.1", "w.行く.1",
+    "g.は.主題", "g.ます.1", "g.に.目的地", "g.で.手段"]);
+  const scope = buildRegularMaterialScope(catalog, { knownItemIds: known });
+  assert.deepEqual(scope.offers.map(({ id }) => id), ["travel-to-places"]);
+  const material = composeRegularMaterial(scope, { frameId: "travel-to-places", slots: slots({
+    firstPerson: "w.私.1", firstPlace: "w.学校.1", secondPerson: "w.友達.1", secondPlace: "w.図書館.1",
+  }) });
+  assert.equal(material.lines[0].text, "私は電車で学校に行きます。");
+  assert.equal(material.comprehension.length, 2);
+  assert.ok(material.itemIds.includes("g.で.手段") && material.itemIds.includes("g.に.目的地"));
+  const reading = await validateRegularWriting(catalog, scope.words, known, new Set(["g.で.手段"]), {
+    lines: [material.lines[0].text, "友達は図書館に電車で行きます。"],
+  });
+  assert.equal(reading.lines[1].reading, "ともだちはとしょかんにでんしゃでいきます。");
+  const unrelated = new Set([...known].filter((id) => id !== "g.で.手段"));
+  unrelated.add("g.で.場所");
+  assert.deepEqual(buildRegularMaterialScope(catalog, { knownItemIds: unrelated }).offers, []);
+  await assert.rejects(validateRegularWriting(catalog, scope.words, unrelated, new Set(), {
+    lines: material.lines.map(({ text }) => text),
+  }), /超出.*g\.で\.手段/u);
+});
 
 test("只开放学过具体语法用法和已复核词义项的句框，不用同字助词替代", () => {
   const scope = buildRegularMaterialScope(catalog, { knownItemIds: new Set([
