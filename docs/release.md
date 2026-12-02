@@ -29,10 +29,10 @@ if ($LASTEXITCODE -ne 0) { throw "tar extraction failed" }
 本次若含 N5 已审录音，先按[内容包流程](content.md#n5-已审录音与文字内容包)生成并验证对应版本的整包。数据库、清单和 MP3 随同一个镜像发布，目标为构建上下文的 `content/n5-reviewed/`。
 
 ```powershell
-$batch = (Resolve-Path -LiteralPath .local/n5-reviewed-content-2026-12-03).Path
+$batch = (Resolve-Path -LiteralPath .local/n5-reviewed-content-2026-12-03 -ErrorAction Stop).Path
 $target = Join-Path $context 'content/n5-reviewed'
 if (Test-Path -LiteralPath $target) { throw "content package already exists" }
-Copy-Item -LiteralPath $batch -Destination $target -Recurse
+Copy-Item -LiteralPath $batch -Destination $target -Recurse -ErrorAction Stop
 ```
 
 构建会复查包内 SQLite 和逐份 MP3 的指纹及引用匹配。验收时记录清单中的文字批次、音频批次和 SQLite 摘要，并确认本次开放的学习入口和音频采用对应版本。回退镜像时连同内容包版本一起回退，学习数据库按原卷继续使用。
@@ -40,6 +40,8 @@ Copy-Item -LiteralPath $batch -Destination $target -Recurse
 ```powershell
 docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision" --tag $image $context
 ```
+
+含本批 N5 录音的发布在构建命令中加上 `--build-arg CURVE_REQUIRE_N5_PACKAGE=1`。缺少整包或其文件与 SQLite 引用不一致时，镜像构建会失败。
 
 ## 传输镜像
 
