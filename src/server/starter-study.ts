@@ -379,7 +379,7 @@ export class StarterStudy {
   }
 
   act(user: string, eligible: boolean, input: StarterStudyAction): StarterStudyState {
-    if (!eligible) throw new StarterStudyError("通过平假名出口测试后可以学习起步课程。");
+    if (!eligible) throw new StarterStudyError("完成平假名学习后可以学习起步课程。");
     this.#database.exec("BEGIN IMMEDIATE");
     try {
       const { current, next } = this.#course(user);

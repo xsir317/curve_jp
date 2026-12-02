@@ -12,7 +12,7 @@ const QUESTION_LABELS: Record<Question["kind"], string> = {
   listen: "听辨",
   contrast: "辨音",
   word: "假名拼读",
-  exit: "平假名出口测试",
+  exit: "平假名阶段测试",
 };
 const KATAKANA_LABELS: Partial<typeof QUESTION_LABELS> = {
   word: "外来词拼读",
@@ -238,7 +238,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
   const responseDuration = useAnswerDuration(question?.id);
   const position = feedback?.position ?? lesson?.position ?? 1;
   const exitResult = mode === "exit" ? state.exitResult : null;
-  const exitLabel = katakana ? "入门验证结果" : "出口测试结果";
+  const exitLabel = katakana ? "入门验证结果" : "阶段测试结果";
   const title = question ? (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
     : exitResult ? exitLabel : "学习小结";
 
@@ -289,7 +289,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
           </section>
         ) : exitResult ? (
           <section className="panel stack">
-            <h2>{exitResult.passed ? "已通过" : "本次未通过"}{katakana ? "片假名入门验证" : "出口测试"}</h2>
+            <h2>{exitResult.passed ? "已通过" : "本次未通过"}{katakana ? "片假名入门验证" : "阶段测试"}</h2>
             <dl className="metric-grid">
               <div><dt>读对</dt><dd>{exitResult.correct} / {exitResult.total}</dd></div>
             </dl>

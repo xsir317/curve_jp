@@ -16,7 +16,7 @@ function learner(request: Request) {
   const { userId, profile } = requireSession(request);
   if (!profile) throw new RequestError(409, "请先完成学习设置。");
   if (!trialContentEnabled()) throw new RequestError(404, "起步课回放暂未开放。");
-  if (!getLearningCycle().hasPassedExit(userId)) throw new RequestError(409, "请先通过平假名出口测试。");
+  if (!getLearningCycle().hasPassedExit(userId)) throw new RequestError(409, "请先完成平假名学习。");
   return userId;
 }
 

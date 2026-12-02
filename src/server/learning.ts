@@ -212,9 +212,10 @@ export class LearningCycle {
       if (mode === "exit") {
         const { progress } = this.#progress(user, now, this.#events(user));
         if (progress.exitPassed) return this.view(user, minutes);
-        if (!progress.levelReady) throw new StudyError(`两种${this.#script === "katakana" ? "片假名" : "平假名"}练习都完成后可开始出口测试。`);
+        const assessment = this.#script === "katakana" ? "片假名入门验证" : "平假名阶段测试";
+        if (!progress.levelReady) throw new StudyError(`完成认读和听辨练习后可开始${assessment}。`);
         const exitSteps = this.#kanaLesson.exitSteps();
-        if (!exitSteps) throw new StudyError("出口测试的词语暂不足 20 个。");
+        if (!exitSteps) throw new StudyError(`${assessment}的词语暂不足 20 个。`);
         steps = exitSteps;
       } else {
         const events = this.#events(user);

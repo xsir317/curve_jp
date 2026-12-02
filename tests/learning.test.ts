@@ -535,7 +535,7 @@ test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题�
     const catalog = loadContent();
     const learner = new LearningCycle(database, catalog, () => now);
     const user = "exit-test";
-    assert.throws(() => learner.start(user, 5, "exit"), /出口测试/);
+    assert.throws(() => learner.start(user, 5, "exit"), /阶段测试/);
     const daily = learner.start(user, 5).lesson;
     assert.ok(daily);
 
@@ -558,7 +558,7 @@ test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题�
     const almostReady = learner.view(user, 5).progress;
     assert.equal(almostReady.recognitionVerified, almostReady.total);
     assert.equal(almostReady.listeningVerified, almostReady.total - 1);
-    assert.throws(() => learner.start(user, 5, "exit"), /出口测试/);
+    assert.throws(() => learner.start(user, 5, "exit"), /阶段测试/);
     addEvidence.run(user, daily.id, "k.あ-听辨", JSON.stringify({
       user, item: "k.あ", dim: "听辨", outcome: "pass", evidence: "strong", modality: "typed", ts: earlier,
     }));

@@ -232,7 +232,7 @@ function ProgressCategory({ group }: { group: Category }) {
 
 function KanaPhase({ phase, katakana = false }: { phase: LearningPhases["kana"]; katakana?: boolean }) {
   const { total, recognitionVerified, listeningVerified, exitPassed, levelReady, kanaGraduated } = phase;
-  const exitStatus = exitPassed ? "已通过" : levelReady ? "可参加" : "待解锁";
+  const exitStatus = exitPassed ? "已通过" : "可参加";
   const headingId = katakana ? "katakana-progress-heading" : "kana-progress-heading";
   const heading = katakana ? "片假名入门" : "假名入门";
   const script = katakana ? "片假名" : "平假名";
@@ -245,7 +245,7 @@ function KanaPhase({ phase, katakana = false }: { phase: LearningPhases["kana"];
           <progress className="meter" max={total || 1} value={count} aria-label={`${label}已验证数量`} />
         </div>
       ))}
-      <p className="muted">{katakana ? "入门验证" : "出口测试"} {exitStatus}</p>
+      {(levelReady || exitPassed) && <p className="muted">{katakana ? "入门验证" : "阶段测试"} {exitStatus}</p>}
     </section>
   );
 }
@@ -260,7 +260,7 @@ function StarterPhase({ phase }: { phase: LearningPhases["starter"] }) {
           <progress className="meter" max={phase.total || 1} value={phase.completed} aria-label="起步课已完成数量" />
         </div>
       ) : (
-        <p className="muted">{phase ? "通过平假名出口测试后解锁。" : "待开放"}</p>
+        <p className="muted">{phase ? "完成平假名学习后开放。" : "待开放"}</p>
       )}
     </section>
   );

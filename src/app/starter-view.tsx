@@ -332,7 +332,7 @@ export function StarterView() {
         {!state && !error && <p className="muted" role="status">正在加载起步课…</p>}
         {state && !state.eligible && (
           <section className="panel stack" aria-label="起步课解锁条件">
-            <h2>通过平假名出口测试后开放</h2>
+            <h2>完成平假名学习后开放</h2>
             <p className="muted">通过后可学首批三节简短对话，练习单词读音、听写和句型替换。</p>
             <Link className="button primary full" href="/">继续平假名学习</Link>
           </section>

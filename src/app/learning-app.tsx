@@ -163,8 +163,8 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
   const { due, newItems, lesson, progress, dailyCompleted } = study;
   const active = lesson?.question != null;
   const canBegin = active || due > 0 || (!dailyCompleted && newItems > 0);
-  const exitLabel = katakana ? "片假名入门验证" : "平假名出口测试";
-  const startLabel = active ? (lesson.mode === "exit" ? (katakana ? "继续入门验证" : "继续出口测试") : "继续学习")
+  const exitLabel = katakana ? "片假名入门验证" : "平假名阶段测试";
+  const startLabel = active ? (lesson.mode === "exit" ? (katakana ? "继续入门验证" : "继续阶段测试") : "继续学习")
     : due > 0 && (dailyCompleted || newItems === 0) ? "开始复习" : "开始学习";
   const heading = katakana || !progress.exitPassed ? "今天这一节" : "平假名复习";
   const primary = katakana || !study.starterEnabled || !progress.exitPassed;
@@ -197,7 +197,7 @@ function Today(props: KanaPlanProps) {
   const showStarter = study.starterEnabled && progress.exitPassed;
   const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
   const phaseSummary = progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
-    ? "已通过平假名出口测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
+    ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
 
   return (
     <>
