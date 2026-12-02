@@ -1,0 +1,11 @@
+services:
+  web:
+    environment:
+      CURVE_N5_CONTENT_DIR: /app-n5-content
+    volumes:
+      - type: bind
+        source: ${CURVE_N5_CONTENT_SOURCE:?specify the approved N5 content version directory}
+        target: /app-n5-content
+        read_only: true
+        bind:
+          create_host_path: false

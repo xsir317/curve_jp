@@ -7,17 +7,18 @@ function readJson(file: string): unknown {
 }
 
 const args = process.argv.slice(2);
-if (args.length < 2 || args.length > 3) {
-  console.error("用法：node tools/import-n5-audio-feedback.ts <试听清单.json> <反馈导出.json> [选定候选.json]");
+if (args.length < 2 || args.length > 4) {
+  console.error("用法：node tools/import-n5-audio-feedback.ts <试听清单.json> <反馈导出.json> [选定候选.json] [抽检放行.json]");
   process.exitCode = 2;
 } else {
-  const [manifestPath, feedbackPath, selectionPath] = args;
+  const [manifestPath, feedbackPath, selectionPath, batchApprovalPath] = args;
   try {
     const result = evaluateAudioReviewFeedback({
       root: dirname(resolve(manifestPath)),
       manifest: readJson(manifestPath),
       feedback: readJson(feedbackPath),
       selection: selectionPath ? readJson(selectionPath) : undefined,
+      batchApproval: batchApprovalPath ? readJson(batchApprovalPath) : undefined,
     });
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {

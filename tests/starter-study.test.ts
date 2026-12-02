@@ -46,6 +46,34 @@ function advanceToDictation(study: StarterStudy, state: StarterStudyState) {
   return next;
 }
 
+test("句型替换显示审定的练习提示并接受另一个正确写法", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const [first, ...later] = catalog.starterLessons;
+  const study = new StarterStudy(database, {
+    ...catalog,
+    starterLessons: [{
+      ...first,
+      substitutionPractice: {
+        prompt: "用本课的判断句问这是不是茶。",
+        accepted: [{ text: "これはお茶ですか。", reading: "これはおちゃですか。" }],
+      },
+    }, ...later],
+  }, () => now);
+  const step = (state: StarterStudyState, answer?: string) => study.act(user, true, answer === undefined
+    ? { action: "advance", ...current(state) }
+    : { action: "answer", ...current(state), answer });
+  const listen = study.act(user, true, { action: "start" });
+  let dictation = advanceToDictation(study, step(listen));
+  dictation = step(dictation, "これはおちゃですか");
+  assert.equal(dictation.lesson?.step.kind, "dictation");
+  const substitution = step(step(dictation, "それはみずですか"));
+  assert.deepEqual(substitution.lesson?.step, {
+    kind: "substitution", zh: "用本课的判断句问这是不是茶。", incorrect: false,
+  });
+  assert.equal(step(substitution, "kore ha ocha desu ka").lesson?.step.kind, "substitution-result");
+});
+
 test("新词独立验证读音，错答和续学不泄露答案，答对后才显示写法", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());

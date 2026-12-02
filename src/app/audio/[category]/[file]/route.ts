@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { loadContent } from "../../../../content/load.ts";
+import { contentAudioFile, mountedN5AudioCategory } from "../../../../content/n5-mounted-content.ts";
 import { isLegacyKanaAudioFilename, studyContentForScope, trialContentEnabled } from "../../../../content/release-scope.ts";
 import { mp3Response } from "../../../../web/mp3-response.ts";
 
@@ -22,18 +22,21 @@ function availableN5Audio() {
 
 export async function GET(request: Request, { params }: AudioContext): Promise<Response> {
   const { category, file } = await params;
-  if ((category !== "kana" && category !== "n5") || !/^[a-z0-9][a-z0-9._-]*\.mp3$/.test(file)) {
+  if ((category !== "kana" && category !== "n5" && category !== mountedN5AudioCategory) || !/^[a-z0-9][a-z0-9._-]*\.mp3$/.test(file)) {
     return new Response(null, { status: 404 });
   }
   if (!trialContentEnabled() && (category !== "kana" || !isLegacyKanaAudioFilename(file))) {
     return new Response(null, { status: 404 });
   }
-  if (category === "n5" && !availableN5Audio().has("audio/n5/" + file)) {
+  const audio = `audio/${category}/${file}`;
+  if (category !== "kana" && !availableN5Audio().has(audio)) {
     return new Response(null, { status: 404 });
   }
 
   try {
-    const body = new Uint8Array(await readFile(resolve("content", "audio", category, file)));
+    const path = contentAudioFile(audio);
+    if (!path) return new Response(null, { status: 404 });
+    const body = new Uint8Array(await readFile(path));
     return mp3Response(request, body, "public, max-age=3600");
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {

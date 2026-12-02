@@ -4,9 +4,11 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { evaluateAudioReviewFeedback } from "../src/content/audio-review-feedback.ts";
+import { verifyN5AudioPackage, writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "curve-audio-results-"));
@@ -73,6 +75,77 @@ test("多个通过候选需要明确选择，选择文件不能批准未通过�
   assert.throws(() => evaluateAudioReviewFeedback(input), /多个候选通过/);
   assert.throws(() => evaluateAudioReviewFeedback({ ...input, feedback: feedback.slice(0, 1), selection }), /没有对应的当前通过反馈/);
   assert.equal(evaluateAudioReviewFeedback({ ...input, selection }).reusable[0].sha256, data.other.sha256);
+});
+
+function sampledFixture(t: TestContext) {
+  const data = fixture(t);
+  const manifest = { ...data.manifest, rows: data.manifest.rows.map((row) => ({
+    ...row, variants: [], archived: [], queue: "常规抽听", spokenMatch: true, textMatch: true,
+  })) };
+  const feedback = [{ sha256: data.original.sha256, number: ["016"], status: "通过" }];
+  const batchApproval = {
+    approvedBy: "项目维护者", approvedOn: "2026-12-03", reason: "两种听写相符，人工抽检通过。",
+    samples: [data.original.sha256], recordings: [data.pending.sha256],
+  };
+  return { ...data, manifest, feedback, batchApproval };
+}
+
+test("明确授权后，仅按当前指纹放行双模型一致的常规抽听录音，并区分审核方式", (t) => {
+  const data = sampledFixture(t);
+  const { root, manifest, feedback, batchApproval } = data;
+  assert.equal(evaluateAudioReviewFeedback({ root, manifest, feedback }).rows[1].status, "pending");
+  const report = evaluateAudioReviewFeedback({ root, manifest, feedback, batchApproval });
+  assert.equal(report.summary.approved, 2);
+  assert.equal(report.summary.individualApproved, 1);
+  assert.equal(report.summary.sampledApproved, 1);
+  assert.equal(report.rows[0].approval?.method, "individual");
+  assert.equal(report.rows[1].approval?.method, "dual-transcription-sampled");
+  assert.equal(report.rows[1].recordings[0].status, "");
+  assert.equal(report.reusable.at(-1)?.approval.method, "dual-transcription-sampled");
+  assert.match(report.rows[1].approval?.method === "dual-transcription-sampled" ? report.rows[1].approval.batch.sha256 : "", /^[0-9a-f]{64}$/u);
+});
+
+test("批次放行拒绝听写不一致、候选、历史退回、未审样本和陌生指纹", (t) => {
+  const data = sampledFixture(t);
+  const changedRow = (changes: object) => ({ ...data.manifest, rows: [data.manifest.rows[0], { ...data.manifest.rows[1], ...changes }] });
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, manifest: changedRow({ spokenMatch: false }) }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, manifest: changedRow({ textMatch: false }) }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, manifest: changedRow({ queue: "优先人工听" }) }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, manifest: changedRow({ archived: [data.archived] }) }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, manifest: changedRow({ variants: [data.variant] }) }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, feedback: [] }), /抽检样本.*人工通过/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, batchApproval: { ...data.batchApproval, recordings: ["a".repeat(64)] } }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, feedback: [...data.feedback,
+    { sha256: "f".repeat(64), number: ["044"], status: "需修正" }] }), /批次放行条件/);
+  assert.throws(() => evaluateAudioReviewFeedback({ ...data, feedback: [...data.feedback,
+    { sha256: data.pending.sha256, number: ["044"], status: "待确认" }] }), /批次放行条件/);
+});
+
+test("命令行批次放行的授权来源随 MP3 写入并通过内容库校验", (t) => {
+  const data = sampledFixture(t);
+  const paths = ["review.json", "feedback.json", "selected.json", "batch-approval.json"].map((file) => join(data.root, file));
+  const inputs = [data.manifest, data.feedback, {}, data.batchApproval];
+  paths.forEach((file, index) => writeFileSync(file, JSON.stringify(inputs[index]), "utf8"));
+  const cli = fileURLToPath(new URL("../tools/import-n5-audio-feedback.ts", import.meta.url));
+  const run = spawnSync(process.execPath, [cli, ...paths], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  const expected = evaluateAudioReviewFeedback(data);
+  assert.deepEqual(JSON.parse(run.stdout), expected);
+  const directory = join(data.root, "package");
+  const rows = expected.reusable.map(({ id, source, reading }) => ({
+    kind: "sentence", id, source: "review.md", reviewVersion: "reviewed-text", note: "", content: { source, reading },
+    audio: [{ id, text: source, reading }],
+  }));
+  const manifest = writeN5AudioPackage({ directory, audioRoot: data.root, rows,
+    recordings: expected.reusable.map((entry) => ({ ...entry, note: "" })) });
+  assert.deepEqual(verifyN5AudioPackage(directory), manifest);
+  const database = new DatabaseSync(join(directory, manifest.database.file), { readOnly: true });
+  try {
+    const row = database.prepare("SELECT payload FROM reviewed_content_records WHERE kind = 'audio' AND id = ?").get("s.other");
+    assert.deepEqual(JSON.parse(String(row?.payload)).review.approval, expected.rows[1].approval);
+  } finally {
+    database.close();
+  }
 });
 
 test("缺失录音不会复用，字节不匹配和越界路径会报错", (t) => {

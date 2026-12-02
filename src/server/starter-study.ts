@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
+import { contentAudioFile } from "../content/n5-mounted-content.ts";
 import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
 import type { StarterLesson } from "../domain/content.ts";
 import { EventSchema } from "../domain/learner.ts";
@@ -76,7 +76,9 @@ export function createStarterAudioLookup() {
   return (audio: string) => {
     const cached = urls.get(audio);
     if (cached) return cached;
-    const hash = createHash("sha256").update(readFileSync(resolve("content", audio))).digest("hex");
+    const path = contentAudioFile(audio);
+    if (!path) throw new Error(`起步期课程缺少录音文件 ${audio}`);
+    const hash = createHash("sha256").update(readFileSync(path)).digest("hex");
     const url = `/${audio}?v=${hash.slice(0, 16)}`;
     urls.set(audio, url);
     return url;
@@ -90,12 +92,12 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   const audioUrl = createStarterAudioLookup();
   const taughtWords = new Map<string, LookupWord>();
 
-  function sentence(id: string): SentencePlan {
+  function sentence(id: string, practice?: StarterLesson["substitutionPractice"]): SentencePlan {
     const material = materialById.get(id);
     if (!material?.audio) throw new Error(`起步期课程缺少语音材料 ${id}`);
     const { reading, text, zh, audio, items } = material;
     const result = { reading, text, zh, audio: audioUrl(audio) };
-    const revision = JSON.stringify([result.text, result.reading, result.zh, result.audio, items]);
+    const revision = JSON.stringify([result.text, result.reading, result.zh, result.audio, items, ...(practice ? [practice] : [])]);
     const materialVersion = createHash("sha256").update(revision).digest("hex");
     return { result, materialId: id, materialVersion, itemIds: items };
   }
@@ -137,7 +139,7 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
       id: lesson.id, title: lesson.title, number: index + 1,
       content: lesson,
       dialogue, words, wordPractice, chineseUsageNotes, patterns,
-      dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution),
+      dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution, lesson.substitutionPractice),
     };
   });
 }
@@ -226,7 +228,7 @@ export class StarterStudy {
         const incorrect = previous?.correct === 0;
         return stage === "dictation"
           ? { kind: stage, audio: plan.dictation.result.audio, incorrect }
-          : { kind: stage, zh: plan.substitution.result.zh, incorrect };
+          : { kind: stage, zh: plan.content.substitutionPractice?.prompt ?? plan.substitution.result.zh, incorrect };
       }
       case "dictation-result":
         return { kind: stage, ...plan.dictation.result };
@@ -330,7 +332,8 @@ export class StarterStudy {
     if (input.action !== "answer" || !answering) throw new StarterStudyError("请按当前课程步骤继续。");
 
     const { result, materialId, materialVersion, itemIds } = plan[stage];
-    const correct = gradeSentence(result, input.answer);
+    const alternatives = stage === "substitution" ? plan.content.substitutionPractice?.accepted : undefined;
+    const correct = gradeSentence(result, input.answer) || (alternatives?.some((answer) => gradeSentence(answer, input.answer)) ?? false);
     const occurredAt = this.#clock().toISOString();
     const responseMs = input.responseMs ?? null;
     this.#database.prepare(`

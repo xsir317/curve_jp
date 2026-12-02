@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { readVerifiedRecording } from "./audio-review-feedback.ts";
+import { AudioApproval, readVerifiedRecording } from "./audio-review-feedback.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest, reviewedTextRecord } from "./reviewed-content-db.ts";
 
 const databaseFile = "n5-content.sqlite";
@@ -23,12 +23,12 @@ const audioPayload = z.strictObject({
   asset: z.strictObject({ id: z.string(), number: z.string(), text: z.string(), reading: z.string() }),
   recording: z.strictObject({ path: z.string(), sha256, voice: z.string().min(1) }),
   targets: z.array(z.strictObject({ kind: z.string(), id: z.string(), version: sha256 })).min(1),
-  review: z.strictObject({ status: z.literal("approved"), note: z.string() }),
+  review: z.strictObject({ status: z.literal("approved"), note: z.string(), approval: AudioApproval.optional() }),
 });
 
 type TextRow = Parameters<typeof reviewedTextRecord>[0] & { audio: { id: string; text: string; reading: string }[] };
 type Recording = { id: string; number: string; source: string; reading: string;
-  sha256: string; relativePath: string; voice: string; note: string };
+  sha256: string; relativePath: string; voice: string; note: string; approval?: z.infer<typeof AudioApproval> };
 
 const fileSha = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const targetKey = (kind: string, id: string) => JSON.stringify([kind, id]);
@@ -54,19 +54,21 @@ export function writeN5AudioPackage({ directory, audioRoot, rows, recordings }: 
     }
   }
   const audioIds = new Set<string>();
-  const audioRecords = recordings.map(({ id, number, source, reading, sha256: digest, voice, note }) => {
+  const audioRecords = recordings.map(({ id, number, source, reading, sha256: digest, voice, note, approval }) => {
     const clip = clips.get(id);
     if (!clip || clip.text !== source || clip.reading !== reading) throw new Error(`录音和已审正文或注音不匹配 ${id}`);
     if (audioIds.has(id)) throw new Error(`录音素材重复 ${id}`);
     audioIds.add(id);
     const payload = audioPayload.parse({ asset: { id, number, text: source, reading },
       recording: { path: recordingPath(digest), sha256: digest, voice }, targets: clip.targets,
-      review: { status: "approved", note } });
+      review: { status: "approved", note, ...(approval ? { approval } : {}) } });
     return { kind: "audio", id, version: reviewedContentDigest(payload), payload };
   });
   if (!audioRecords.length) throw new Error("内容包必须含已通过的录音");
   const textBatch = createReviewedContentBatch(textBatchId, sources, textRecords);
-  const audioBatch = createReviewedContentBatch(audioBatchId, [textBatch.version, "N5 人工试听复核"], audioRecords);
+  const audioReviewSource = recordings.some(({ approval }) => approval?.method === "dual-transcription-sampled")
+    ? "N5 人工试听和双模型一致抽检放行" : "N5 人工试听复核";
+  const audioBatch = createReviewedContentBatch(audioBatchId, [textBatch.version, audioReviewSource], audioRecords);
   const staging = mkdtempSync(join(parent, `.${basename(output)}-`));
   try {
     mkdirSync(join(staging, "audio"));

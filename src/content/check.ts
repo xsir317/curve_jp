@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { loadContent } from "./load.ts";
+import { contentAudioFile } from "./n5-mounted-content.ts";
 import { checkRegularReadingContent } from "./regular-reading.ts";
 import { readFixedListeningPilot } from "./fixed-listening.ts";
 
@@ -19,7 +19,8 @@ const kanaAudio = new Set([
 ].filter((audio) => audio !== undefined));
 const approvedMaterialAudio = materials.flatMap(({ review, audio }) => review.status === "approved" && audio ? [audio] : []);
 for (const audio of new Set([...approvedMaterialAudio, ...vocabularyAudio.map(({ audio }) => audio)])) {
-  if (!existsSync(resolve("content", audio))) throw new Error("缺少录音文件 " + audio);
+  const path = contentAudioFile(audio);
+  if (!path || !existsSync(path)) throw new Error("缺少录音文件 " + audio);
 }
 
 console.log("内容校验通过");

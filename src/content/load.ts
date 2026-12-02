@@ -26,6 +26,8 @@ import {
   type VocabularySkeleton,
 } from "../domain/content.ts";
 import { NonBlankText } from "../domain/fields.ts";
+import { bindMountedStarterContent } from "./n5-mounted-content.ts";
+import { resolveContentScope } from "./release-scope.ts";
 
 const VocabularyAudioSchema = z.strictObject({
   form: NonBlankText,
@@ -311,7 +313,7 @@ export function checkContentReferences(catalog: ContentCatalog): void {
 }
 
 export function loadContent(): ContentCatalog {
-  const catalog = {
+  let catalog: ContentCatalog = {
     knowledgePoints: [
       ...readContentList("kana.json", KnowledgePointSchema),
       ...readContentList("n5-words.json", KnowledgePointSchema),
@@ -336,6 +338,11 @@ export function loadContent(): ContentCatalog {
     kanaParticleNotes: readContentList("kana-particle-notes.json", KanaParticleNoteSchema),
     kanaConcepts: readContentList("kana-concepts.json", KanaConceptLessonSchema),
   };
+  const directory = process.env.CURVE_N5_CONTENT_DIR;
+  if (directory && resolveContentScope() === "trial") {
+    const continuation: unknown = JSON.parse(readFileSync(resolve("content", "n5-starter-continuation.json"), "utf8"));
+    catalog = bindMountedStarterContent(catalog, continuation, directory);
+  }
   checkContentReferences(catalog);
   return catalog;
 }

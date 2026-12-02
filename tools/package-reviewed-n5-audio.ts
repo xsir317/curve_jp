@@ -15,13 +15,15 @@ try {
     review: { type: "string", default: reviewDirectory + "review.json" },
     feedback: { type: "string", default: ".local/n5-cosy-v2-review-feedback.json" },
     selection: { type: "string", default: reviewDirectory + "selected-voices.json" },
+    "batch-approval": { type: "string" },
     "source-plan": { type: "string", default: ".local/n5-full-audio-r1.json" },
   } });
   if (!values.output?.trim()) throw new Error("请用 --output 指定尚未创建的内容包目录。");
   if (existsSync(values.output)) throw new Error(`内容包目标已存在 ${values.output}`);
   const audioRoot = dirname(resolve(values.review));
   const report = evaluateAudioReviewFeedback({ root: audioRoot,
-    manifest: read(values.review), feedback: read(values.feedback), selection: read(values.selection) });
+    manifest: read(values.review), feedback: read(values.feedback), selection: read(values.selection),
+    batchApproval: values["batch-approval"] ? read(values["batch-approval"]) : undefined });
   if (report.rows.some((row) => row.status === "missing" && row.recordings.some(({ status }) => status === "通过"))) {
     throw new Error("已通过的录音缺失，无法生成完整内容包。");
   }

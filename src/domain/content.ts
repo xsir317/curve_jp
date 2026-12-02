@@ -103,6 +103,10 @@ export const StarterLessonSchema = z.strictObject({
   grammarReview: z.array(StarterGrammarReviewSchema).optional(),
   dictation: NonBlankText,
   substitution: NonBlankText,
+  substitutionPractice: z.strictObject({
+    prompt: NonBlankText,
+    accepted: z.array(z.strictObject({ text: NonBlankText, reading: NonBlankText })),
+  }).optional(),
 });
 
 export const ExplanationSchema = z.strictObject({
