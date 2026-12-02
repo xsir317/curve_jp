@@ -8,6 +8,7 @@ import type { RegularMaterial } from "./regular-material-scope.ts";
 const leaseMs = 4 * 60_000;
 const retryMs = 30_000;
 const freshMs = 48 * 60 * 60_000;
+const recoveryBatchSize = 4;
 
 export type RegularMaterialJob = () => Promise<void>;
 export type RegularMaterialPlan = {
@@ -20,7 +21,13 @@ type Dependencies = {
   clock?: () => Date;
 };
 type Active = { id: string; payload: string; answers: string };
-type Queued = { id: string; phase: "generating" | "ready" | "failed"; available_until: number; range_key: string };
+type Queued = {
+  id: string;
+  phase: "generating" | "ready" | "failed";
+  available_until: number;
+  range_key: string;
+  lease_token: string | null;
+};
 
 function state(phase: RegularInputPhase, lesson: RegularInputLesson | null = null): RegularInputState {
   return { phase, lesson };
@@ -75,7 +82,7 @@ export class RegularMaterialService {
   }
 
   #queue(user: string) {
-    return this.#db.prepare(`SELECT id, phase, available_until, range_key FROM regular_materials
+    return this.#db.prepare(`SELECT id, phase, available_until, range_key, lease_token FROM regular_materials
       WHERE user_id = ? AND phase IN ('generating', 'ready', 'failed')`).get(user) as Queued | undefined;
   }
 
@@ -100,9 +107,9 @@ export class RegularMaterialService {
     if (!plan) return state("unavailable");
     const queued = this.#queue(user);
     if (!queued || queued.range_key !== plan.key) return state("idle");
+    if (queued.phase === "generating") return state("preparing");
     if (queued.phase === "failed") return state("failed");
-    if (queued.available_until <= date.getTime()) return state("idle");
-    return state(queued.phase === "ready" ? "ready" : "preparing");
+    return state(queued.available_until > date.getTime() ? "ready" : "idle");
   }
 
   #reserve(user: string): RegularMaterialJob | null {
@@ -110,36 +117,75 @@ export class RegularMaterialService {
     if (!plan) return null;
     const time = this.#clock().getTime();
     const previous = this.#queue(user);
+    if (previous?.phase === "generating") {
+      if (previous.range_key !== plan.key) {
+        this.#db.prepare("UPDATE regular_materials SET range_key = ? WHERE id = ?").run(plan.key, previous.id);
+      }
+      return previous.lease_token !== null && previous.available_until <= time
+        ? () => this.#generate(user, previous.id) : null;
+    }
     if (previous?.range_key === plan.key && previous.available_until > time) return null;
     if (previous) this.#db.prepare("DELETE FROM regular_materials WHERE id = ?").run(previous.id);
     const id = randomUUID();
-    const token = randomUUID();
-    this.#db.prepare(`INSERT INTO regular_materials (id, user_id, phase, range_key, lease_token, available_until)
-      VALUES (?, ?, 'generating', ?, ?, ?)`).run(id, user, plan.key, token, time + leaseMs);
-    return () => this.#generate(user, id, token, plan);
+    this.#db.prepare(`INSERT INTO regular_materials (id, user_id, phase, range_key, available_until)
+      VALUES (?, ?, 'generating', ?, ?)`).run(id, user, plan.key, time + leaseMs);
+    return () => this.#generate(user, id);
   }
 
-  async #generate(user: string, id: string, token: string, plan: RegularMaterialPlan) {
-    const exists = () => this.#db.prepare(`SELECT 1 FROM regular_materials
-      WHERE id = ? AND lease_token = ? AND phase = 'generating' AND available_until > ?`).get(id, token, this.#clock().getTime());
-    try {
-      if (!exists()) return;
-      if (!this.#deps.eligible(user) || this.#deps.plan(user)?.key !== plan.key) {
-        this.#db.prepare(`DELETE FROM regular_materials WHERE id = ? AND lease_token = ?`).run(id, token);
-        return;
-      }
-      const material = await plan.generate();
-      if (!this.#deps.eligible(user) || this.#deps.plan(user)?.key !== plan.key) {
-        this.#db.prepare(`DELETE FROM regular_materials WHERE id = ? AND lease_token = ?`).run(id, token);
-        return;
-      }
+  #currentPlan(user: string) {
+    return this.#deps.eligible(user) && !this.#active(user) ? this.#deps.plan(user) : null;
+  }
+
+  async #generate(user: string, id: string) {
+    const claim = this.#write(() => {
       const now = this.#clock().getTime();
-      this.#db.prepare(`UPDATE regular_materials SET phase = 'ready', lease_token = NULL, available_until = ?, payload = ?
-        WHERE id = ? AND lease_token = ? AND phase = 'generating' AND available_until > ?`)
-        .run(now + freshMs, JSON.stringify(material), id, token, now);
+      const pending = this.#db.prepare(`SELECT 1 FROM regular_materials
+        WHERE id = ? AND user_id = ? AND phase = 'generating' AND (lease_token IS NULL OR available_until <= ?)`).get(id, user, now);
+      if (!pending) return null;
+      const plan = this.#currentPlan(user);
+      if (!plan) {
+        this.#db.prepare("DELETE FROM regular_materials WHERE id = ?").run(id);
+        return null;
+      }
+      const token = randomUUID();
+      this.#db.prepare("UPDATE regular_materials SET lease_token = ?, available_until = ?, range_key = ? WHERE id = ?")
+        .run(token, now + leaseMs, plan.key, id);
+      return { token, plan };
+    });
+    if (!claim) return;
+    const { token, plan } = claim;
+    let material: RegularMaterial | undefined;
+    try {
+      material = await plan.generate();
     } catch {
-      this.#db.prepare(`UPDATE regular_materials SET phase = 'failed', lease_token = NULL, available_until = ?
-        WHERE id = ? AND lease_token = ? AND phase = 'generating'`).run(this.#clock().getTime() + retryMs, id, token);
+      // Record the failure only if this worker still owns the task.
+    }
+
+    this.#write(() => {
+      const now = this.#clock().getTime();
+      const owned = this.#db.prepare(`SELECT 1 FROM regular_materials WHERE id = ? AND lease_token = ?
+        AND phase = 'generating' AND available_until > ?`).get(id, token, now);
+      if (!owned) return;
+      const current = this.#currentPlan(user);
+      if (!current) {
+        this.#db.prepare("DELETE FROM regular_materials WHERE id = ?").run(id);
+      } else if (current.key !== plan.key) {
+        this.#db.prepare("UPDATE regular_materials SET range_key = ?, available_until = ?, lease_token = NULL WHERE id = ?")
+          .run(current.key, now + leaseMs, id);
+      } else {
+        this.#db.prepare("UPDATE regular_materials SET phase = ?, available_until = ?, lease_token = NULL, payload = ? WHERE id = ?")
+          .run(material ? "ready" : "failed", now + (material ? freshMs : retryMs), material ? JSON.stringify(material) : null, id);
+      }
+    });
+  }
+
+  async resumePending(): Promise<void> {
+    const pending = this.#db.prepare(`SELECT id, user_id FROM regular_materials
+      WHERE phase IN ('generating', 'ready', 'failed') AND phase = 'generating'
+        AND (lease_token IS NULL OR available_until <= ?)
+      ORDER BY available_until, rowid LIMIT ?`).all(this.#clock().getTime(), recoveryBatchSize) as { id: string; user_id: string }[];
+    for (const { id, user_id } of pending) {
+      await this.#generate(user_id, id);
     }
   }
 
@@ -184,9 +230,9 @@ export class RegularMaterialService {
   }
 
   complete(user: string, id: string): RegularMaterialJob | null {
-    const completed = this.#write(() => {
+    return this.#write(() => {
       if (this.#deps.eligible(user) && this.#db.prepare(`SELECT 1 FROM regular_materials
-        WHERE user_id = ? AND id = ? AND phase = 'completed'`).get(user, id)) return false;
+        WHERE user_id = ? AND id = ? AND phase = 'completed'`).get(user, id)) return null;
       const lesson = this.#lesson(user, id);
       const { material, answers } = unpack(lesson);
       if (answers.length !== material.comprehension.length) throw new RegularMaterialError("请先完成理解题。");
@@ -195,8 +241,7 @@ export class RegularMaterialService {
       this.#db.prepare("UPDATE regular_materials SET phase = 'completed', completed_day = ? WHERE id = ?")
         .run(day, id);
       recordCompletedReading(this.#db, { userId: user, materialId: id, occurredAt: date.toISOString(), day }, material);
-      return true;
+      return this.#reserve(user);
     });
-    return completed ? async () => { await this.prepare(user)?.(); } : null;
   }
 }

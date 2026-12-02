@@ -197,13 +197,16 @@ test("重新开库后收回旧预览的答题和已读记录，不推断历史�
 });
 
 test("范围变化使待用材料失效，恢复旧课次并防止过期任务覆盖新任务", async (context) => {
-  const { service, user, time, revise, defer } = setup(context);
+  const { service, user, time, revise, defer, calls } = setup(context);
   const release = defer();
   const first = service.prepare(user)?.();
   revise();
   const next = service.prepare(user)?.();
+  assert.equal(calls(), 1);
   release();
   await Promise.all([first, next]);
+  await service.resumePending();
+  assert.equal(calls(), 2);
   assert.equal(service.view(user).phase, "ready");
   time("2026-12-06T03:00:00Z");
   assert.equal(service.view(user).phase, "idle");
@@ -212,6 +215,88 @@ test("范围变化使待用材料失效，恢复旧课次并防止过期任务�
   revise();
   time("2026-12-09T03:00:00Z");
   assert.equal(service.view(user).lesson?.id, active);
+});
+
+test("首次准备及完成后的预生成在回调丢失时可由另一个连接接续，每个请求只领取一次", async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-reading-worker-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, "worker.sqlite");
+  const request = openDatabase(filename);
+  const worker = openDatabase(filename);
+  context.after(() => { worker.close(); request.close(); });
+  const accounts = new Accounts(request);
+  const user = accounts.register({ username: "regular-job", password: "regular-test-password", inviteCode: accounts.createInvite() }).userId;
+  let clock = new Date("2026-12-02T03:00:00Z");
+  let calls = 0;
+  const deps = {
+    eligible: (id: string) => id === user,
+    plan: () => ({ key: "stable-lesson", generate: async () => { calls++; return generated; } }),
+    clock: () => clock,
+  };
+  const initial = new RegularMaterialService(request, deps);
+  const restarted = new RegularMaterialService(worker, deps);
+  assert.ok(initial.prepare(user));
+  assert.equal(restarted.view(user).phase, "preparing");
+  await restarted.resumePending();
+  assert.equal(calls, 1);
+
+  const lesson = initial.start(user).lesson;
+  assert.ok(lesson);
+  initial.answer(user, lesson.id, 0, "water");
+  initial.answer(user, lesson.id, 1, "tea");
+  const callback = initial.complete(user, lesson.id);
+  assert.ok(callback);
+  assert.equal(calls, 1);
+  assert.equal(restarted.view(user).phase, "done");
+  await Promise.all([restarted.resumePending(), initial.resumePending()]);
+  assert.equal(calls, 2);
+  await callback();
+  assert.equal(calls, 2);
+  clock = new Date("2026-12-03T03:00:00Z");
+  assert.equal(restarted.view(user).phase, "ready");
+});
+
+test("恢复工作者尊重未过期租约，过期领取后旧请求无法覆盖材料", async (context) => {
+  const { database, service, dependencies, user, defer, time, calls } = setup(context);
+  const release = defer();
+  const old = service.prepare(user)?.();
+  assert.ok(old);
+  const newerOutput = { ...generated, lines: [{ text: "新しい資料です。", reading: "あたらしいしりょうです。" }] };
+  let recovered = 0;
+  const restarted = new RegularMaterialService(database, { ...dependencies,
+    plan: () => ({ ...dependencies.plan(), generate: async () => { recovered++; return newerOutput; } }),
+  });
+  time("2026-12-02T03:03:59Z");
+  await restarted.resumePending();
+  assert.equal(recovered, 0);
+  assert.equal(restarted.view(user).phase, "preparing");
+  time("2026-12-02T03:04:01Z");
+  await restarted.resumePending();
+  assert.equal(recovered, 1);
+  release();
+  await old;
+  assert.equal(calls(), 1);
+  assert.equal(restarted.start(user).lesson?.lines[0]?.text, newerOutput.lines[0].text);
+});
+
+test("恢复时重新确认学员资格和材料范围", async (context) => {
+  const { database, service, dependencies, user, calls } = setup(context);
+  assert.ok(service.prepare(user));
+  const locked = new RegularMaterialService(database, { ...dependencies, eligible: () => false });
+  await locked.resumePending();
+  assert.equal(calls(), 0);
+  assert.equal(service.view(user).phase, "idle");
+
+  assert.ok(service.prepare(user));
+  let resumed = 0;
+  const latest = { ...generated, lines: [{ text: "もう一度。", reading: "もういちど。" }] };
+  const revised = new RegularMaterialService(database, { ...dependencies,
+    plan: () => ({ key: "new-scope", generate: async () => { resumed++; return latest; } }),
+  });
+  await revised.resumePending();
+  assert.equal(calls(), 0);
+  assert.equal(resumed, 1);
+  assert.equal(revised.start(user).lesson?.lines[0]?.text, latest.lines[0].text);
 });
 
 test("生成失败保留可重试状态，等待后可以重新准备", async (context) => {

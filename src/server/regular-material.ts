@@ -75,3 +75,22 @@ export function getRegularMaterialService() {
   if (!model) return null;
   return regular ??= createRegularMaterialService(getDatabase(), loadContent(), model);
 }
+
+let recoveryStarted = false;
+export function startRegularMaterialRecovery() {
+  if (recoveryStarted) return;
+  const service = getRegularMaterialService();
+  if (!service) return;
+  recoveryStarted = true;
+
+  const recover = async () => {
+    try {
+      await service.resumePending();
+    } catch (error) {
+      console.error("常规期阅读任务恢复失败。", error);
+    } finally {
+      setTimeout(() => void recover(), 10_000).unref();
+    }
+  };
+  void recover();
+}
