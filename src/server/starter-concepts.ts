@@ -34,11 +34,13 @@ export class StarterConcepts {
   readonly #database: DatabaseSync;
   readonly #plans: Plan[];
   readonly #lessonExplanations: Map<string, StarterReferenceItem[]>;
+  readonly #readings: ContentCatalog["starterTextReadings"];
   readonly #clock: () => Date;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, clock: () => Date = () => new Date()) {
     this.#database = database;
     this.#clock = clock;
+    this.#readings = catalog.starterTextReadings;
     const materials = new Map(catalog.materials.map((material) => [material.id, material]));
     const items = new Map(catalog.knowledgePoints.map((item) => [item.id, item]));
     this.#lessonExplanations = new Map(catalog.starterLessons.map(({ id, targets }) => [id, targets.flatMap((target): StarterReferenceItem[] => {
@@ -63,8 +65,8 @@ export class StarterConcepts {
     const rows = this.#database.prepare(`
       SELECT lesson_id FROM starter_study_progress WHERE user_id = ? AND stage <> 'listen'
     `).all(user) as { lesson_id: string }[];
-    const exposed = new Set(rows.map(({ lesson_id }) => lesson_id));
-    for (const event of events) if (event.kind === "starter_completed") exposed.add(event.targetId);
+    const completed = new Set(events.flatMap((event) => event.kind === "starter_completed" ? [event.targetId] : []));
+    const exposed = new Set([...completed, ...rows.map(({ lesson_id }) => lesson_id)]);
     const attempts = events.filter((event) => event.kind === "attempt");
     const records = new Set(events.flatMap((event) =>
       event.kind === "concept_read" || event.kind === "concept_checkpoint" ? [event.targetId] : []));
@@ -94,12 +96,18 @@ export class StarterConcepts {
       if (!exposed.has(lesson)) continue;
       for (const item of items) explanations.set(item.id, item);
     }
-    return { entries, explanations: [...explanations.values()] };
+    return { entries, explanations: [...explanations.values()], completed };
   }
 
   #view(user: string, now: Date): StarterConceptState {
-    const { entries, explanations } = this.#project(user, now);
-    return { concepts: entries.map(({ card }) => card), ...(explanations.length ? { explanations } : {}) };
+    const { entries, explanations, completed } = this.#project(user, now);
+    const readings = this.#readings.filter(({ afterLesson }) => completed.has(afterLesson))
+      .map(({ id, title, lines }) => ({ id, title, lines }));
+    return {
+      concepts: entries.map(({ card }) => card),
+      ...(explanations.length ? { explanations } : {}),
+      ...(readings.length ? { readings } : {}),
+    };
   }
 
   view(user: string): StarterConceptState {

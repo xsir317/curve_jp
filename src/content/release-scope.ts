@@ -25,7 +25,7 @@ export function studyContentForScope(catalog: ContentCatalog, scope: ContentScop
   }));
   const studyCatalog = { ...catalog, materials, explanations };
   if (scope !== "trial") {
-    return { ...studyCatalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [], starterConcepts: [] };
+    return { ...studyCatalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [], starterConcepts: [], starterTextReadings: [] };
   }
   const canPlay = (id: string) => Boolean(approved.get(id)?.audio);
   const pendingLesson = catalog.starterLessons.findIndex(({ dialogue, dictation, substitution }) =>
@@ -37,6 +37,7 @@ export function studyContentForScope(catalog: ContentCatalog, scope: ContentScop
     kanaParticleNotes: catalog.kanaParticleNotes.filter(({ exampleId }) => approved.has(exampleId)),
     starterConcepts: catalog.starterConcepts.filter(({ body, lessons }) =>
       body.examples.every(canPlay) && lessons.every((id) => lessonIds.has(id))),
+    starterTextReadings: catalog.starterTextReadings.filter(({ afterLesson }) => lessonIds.has(afterLesson)),
   };
 }
 

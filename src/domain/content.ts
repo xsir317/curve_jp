@@ -149,6 +149,24 @@ export const StarterConceptLessonSchema = z.strictObject({
   lessons: References.min(1),
 });
 
+export const StarterTextReadingSchema = z.strictObject({
+  id: NonBlankText,
+  title: NonBlankText,
+  afterLesson: NonBlankText,
+  lines: z.array(z.strictObject({
+    id: NonBlankText,
+    speaker: NonBlankText,
+    text: NonBlankText,
+    reading: NonBlankText,
+    zh: NonBlankText,
+  })).min(1),
+  review: z.strictObject({
+    status: z.literal("approved"),
+    source: NonBlankText,
+    version: z.string().regex(/^[a-f0-9]{16}$/u),
+  }),
+});
+
 const HiraganaText = z.string().regex(/^[ぁ-ゖ]+$/u);
 const RomajiWord = z.string().regex(/^[a-z]+$/u);
 
@@ -218,6 +236,7 @@ export type StarterLesson = z.infer<typeof StarterLessonSchema>;
 export type Explanation = z.infer<typeof ExplanationSchema>;
 export type Concept = z.infer<typeof ConceptSchema>;
 export type StarterConceptLesson = z.infer<typeof StarterConceptLessonSchema>;
+export type StarterTextReading = z.infer<typeof StarterTextReadingSchema>;
 export type KanaParticleNote = z.infer<typeof KanaParticleNoteSchema>;
 export type KanaConceptLesson = z.infer<typeof KanaConceptLessonSchema>;
 export type VocabularySkeleton = z.infer<typeof VocabularySkeletonSchema>;

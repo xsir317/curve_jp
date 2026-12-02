@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadContent } from "./load.ts";
 
-const { knowledgePoints, materials, starterLessons, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
+const { knowledgePoints, materials, starterLessons, starterTextReadings, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
   kanaParticleNotes, kanaConcepts } = loadContent();
 const kana = knowledgePoints.filter((item) => item.type === "kana");
 const words = knowledgePoints.filter((item) => item.type === "word");
@@ -25,3 +25,4 @@ console.log(`假名读音专栏 ${kanaParticleNotes.length} 张，假名概念 $
 console.log(`教学样例 ${wordForms.size} 个词形（${words.length} 个义项），语法 ${grammar.length} 条`);
 console.log(`语料 ${materials.length} 条（待审核 ${drafts.length} 条），讲解 ${explanations.length} 份`);
 console.log(`起步期固定课程 ${starterLessons.length} 节`);
+console.log(`起步手册文字阅读 ${starterTextReadings.length} 份`);

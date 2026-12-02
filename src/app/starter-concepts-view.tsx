@@ -117,7 +117,9 @@ export function StarterConceptsView() {
             }}>重新加载</button>
           </section>
         )}
-        {state?.concepts.length === 0 && !state.explanations?.length && <p className="panel">接触课内例句后，相关讲解会出现在这里。</p>}
+        {state?.concepts.length === 0 && !state.explanations?.length && !state.readings?.length && (
+          <p className="panel">接触课内例句后，相关讲解会出现在这里。</p>
+        )}
         {state?.concepts.map(({ id, title, examples, body, check, state: readingState, suggested }) => {
           const message = messages[id];
           return (
@@ -170,6 +172,40 @@ export function StarterConceptsView() {
                 <div key={id}><dt lang="ja">{label}</dt><dd>{meaning}</dd></div>
               ))}
             </dl>
+          </section>
+        )}
+        {Boolean(state?.readings?.length) && (
+          <section className="panel stack" aria-labelledby="starter-reading-heading">
+            <h2 id="starter-reading-heading">补充阅读</h2>
+            {state?.readings?.map(({ id, title, lines }) => (
+              <article key={id} className="stack">
+                <h3>{title}</h3>
+                <ol className={styles.dialogue} aria-label="对话">
+                  {lines.map(({ id: lineId, speaker, text }) => (
+                    <li key={lineId} className={styles.dialogueLine}>
+                      <div>
+                        <p className="muted">{speaker}</p>
+                        <p className={styles.sentence} lang="ja">{text}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <details className="answer-input-guide">
+                  <summary>查看假名和译文</summary>
+                  <ol className={styles.dialogue}>
+                    {lines.map(({ id: lineId, speaker, reading, zh }) => (
+                      <li key={lineId} className={styles.dialogueLine}>
+                        <div>
+                          <p className="muted">{speaker}</p>
+                          <p lang="ja">{reading}</p>
+                          <p className="muted">{zh}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              </article>
+            ))}
           </section>
         )}
       </main>

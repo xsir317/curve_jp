@@ -1,0 +1,35 @@
+[
+  {
+    "id": "starter.04",
+    "title": "确认姓名与身份",
+    "afterLesson": "starter.03",
+    "lines": [
+      {
+        "id": "s.n5.m2.04.a",
+        "speaker": "A",
+        "text": "はじめまして。私は学生です。",
+        "reading": "はじめまして。わたしはがくせいです。",
+        "zh": "初次见面，我是学生。"
+      },
+      {
+        "id": "s.n5.m2.04.b",
+        "speaker": "B",
+        "text": "私は先生です。お名前は何ですか。",
+        "reading": "わたしはせんせいです。おなまえはなんですか。",
+        "zh": "我是老师。您叫什么名字？"
+      },
+      {
+        "id": "s.n5.m2.04.c",
+        "speaker": "A",
+        "text": "名前はたなかです。どうぞよろしく。",
+        "reading": "なまえはたなかです。どうぞよろしく。",
+        "zh": "我叫田中，请多关照。"
+      }
+    ],
+    "review": {
+      "status": "approved",
+      "source": "docs/reviews/n5/full/documents/curriculum.md",
+      "version": "26469cbbfd97bf9f"
+    }
+  }
+]

@@ -11,6 +11,7 @@ import {
   MaterialSchema,
   StarterConceptLessonSchema,
   StarterLessonSchema,
+  StarterTextReadingSchema,
   VocabularySkeletonSchema,
   type Explanation,
   type GrammarSkeleton,
@@ -21,6 +22,7 @@ import {
   type Material,
   type StarterConceptLesson,
   type StarterLesson,
+  type StarterTextReading,
   type VocabularySkeleton,
 } from "../domain/content.ts";
 import { NonBlankText } from "../domain/fields.ts";
@@ -37,6 +39,7 @@ export interface ContentCatalog {
   materials: Material[];
   starterLessons: StarterLesson[];
   starterConcepts: StarterConceptLesson[];
+  starterTextReadings: StarterTextReading[];
   explanations: Explanation[];
   vocabularyAudio: z.output<typeof VocabularyAudioSchema>[];
   vocabularySkeleton: VocabularySkeleton[];
@@ -199,7 +202,7 @@ function checkStarterConcepts(catalog: ContentCatalog, materials: ReadonlyMap<st
 }
 
 export function checkContentReferences(catalog: ContentCatalog): void {
-  const { knowledgePoints, materials, starterLessons, starterConcepts, explanations, vocabularySkeleton, grammarSkeleton,
+  const { knowledgePoints, materials, starterLessons, starterConcepts, starterTextReadings, explanations, vocabularySkeleton, grammarSkeleton,
     kanaDiscrimination, kanaParticleNotes, kanaConcepts } = catalog;
   const knowledgeIndex = indexUnique(knowledgePoints, ({ id }) => id, "知识点");
   const materialIndex = indexUnique(materials, ({ id }) => id, "语料");
@@ -294,6 +297,12 @@ export function checkContentReferences(catalog: ContentCatalog): void {
   }
   checkStarterLessons(starterLessons, materialIndex, knowledgePoints);
   checkStarterConcepts(catalog, materialIndex);
+  const lessonIndex = new Map(starterLessons.map((lesson) => [lesson.id, lesson]));
+  indexUnique(starterTextReadings, ({ id }) => id, "补充阅读");
+  indexUnique(starterTextReadings.flatMap(({ lines }) => lines), ({ id }) => id, "补充阅读语句");
+  for (const { id, afterLesson } of starterTextReadings) {
+    requireReferences([afterLesson], lessonIndex, "起步课", id);
+  }
 
   for (const explanation of explanations) {
     requireReferences(explanation.examples, materialIndex, "语料", `${explanation.id}.examples`);
@@ -315,6 +324,7 @@ export function loadContent(): ContentCatalog {
     ],
     starterLessons: readContentList("starter-lessons.json", StarterLessonSchema),
     starterConcepts: readContentList("starter-concepts.json", StarterConceptLessonSchema),
+    starterTextReadings: readContentList("starter-text-readings.json", StarterTextReadingSchema),
     explanations: [
       ...readContentList("n5-word-explanations.json", ExplanationSchema),
       ...readContentList("n5-grammar-explanations.json", ExplanationSchema),
