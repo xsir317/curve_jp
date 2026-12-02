@@ -169,7 +169,7 @@ export class StarterReview {
     }
   }
 
-  #projection(user: string, now: Date) {
+  #projection(user: string, now: Date, history = readLearnerEvidence(this.#database, user)) {
     const complete = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
     const words = new Map<string, ReviewWord>();
     const grammar = new Map<string, Map<GrammarDimension, ReviewGrammar>>();
@@ -184,7 +184,7 @@ export class StarterReview {
     }
     const cues = [...new Set([...words.values()].map(({ cue }) => cue))];
     const wordDimensions = new Map([...words].map(([id, word]) => [id, wordMasteryDimensions(word.text, Boolean(word.asset && cues.length > 1))]));
-    const events = readLearnerEvidence(this.#database, user).filter((event) =>
+    const events = history.filter((event) =>
       "item" in event && (words.has(event.item) || grammar.has(event.item)));
     const declarations = replayDeclarations(events, user, now);
     const mastery = replayMastery(events, user, now).filter((card) => {
@@ -308,26 +308,31 @@ export class StarterReview {
     });
   }
 
-  answer(user: string, minutes: number, questionId: string, answer: string, responseMs: number | null): StarterReviewResult {
+  answer(user: string, _minutes: number, questionId: string, answer: string, responseMs: number | null): StarterReviewResult {
     return this.#transaction(() => {
       const now = this.#clock();
-      const session = this.#session(user, replayDeclarations(readLearnerEvidence(this.#database, user), user, now));
-      if (session?.feedback?.questionId === questionId) return { state: this.view(user, minutes), feedback: session.feedback.value };
+      const history = readLearnerEvidence(this.#database, user);
+      const session = this.#session(user, replayDeclarations(history, user, now));
+      if (session?.feedback?.questionId === questionId) {
+        return { state: this.#view(session, this.#projection(user, now, history)), feedback: session.feedback.value };
+      }
       const step = session?.steps[session.cursor];
       if (!session || !step || step.question.id !== questionId) throw new StarterReviewError("这道复习题已更新，请重新载入后继续。");
 
       const correct = grade(step, answer);
       const occurredAt = now.toISOString();
-      appendLearnerAttempt(this.#database, {
+      const evidence = EventSchema.parse({
+        user, item: step.item, dim: step.dim, outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
+        context: `starter-review:${session.id}`, ts: occurredAt, response_ms: responseMs ?? undefined,
+        ...(step.spotCheckFor && { spot_check_for: step.spotCheckFor }),
+      });
+      const appended = appendLearnerAttempt(this.#database, {
         userId: user, source: "starter", starterLessonId: step.lessonId, attemptId: questionId,
         occurredAt, responseMs, correct, reviewDue: step.reviewDue, contentVersion: contentVersion(step),
-        evidence: EventSchema.parse({
-          user, item: step.item, dim: step.dim, outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
-          context: `starter-review:${session.id}`, ts: occurredAt, response_ms: responseMs ?? undefined,
-          ...(step.spotCheckFor && { spot_check_for: step.spotCheckFor }),
-        }),
+        evidence,
       });
-      const projected = this.#projection(user, now);
+      if (appended) history.push(evidence);
+      const projected = this.#projection(user, now, history);
       const declaredUntil = projected.declarations.get(step.item)?.due;
       const nextDue = declaredUntil ?? projected.mastery
         .find(({ item, dim }) => item === step.item && dim === step.dim)?.due ?? null;

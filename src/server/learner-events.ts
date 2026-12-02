@@ -103,7 +103,7 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
     contentVersion, audioVersions,
   } = input;
   const strength = evidence && "evidence" in evidence ? evidence.evidence : source === "starter" ? "weak" : null;
-  database.prepare(`
+  return database.prepare(`
     INSERT INTO learner_event_log
       (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
        evidence_json, sentence_json, session_id, question_kind, lesson_id, stage, content_version, audio_versions_json)
@@ -112,7 +112,7 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
   `).run(userId, source, attemptId, occurredAt, Number(correct), responseMs, Number(Boolean(reviewDue)), strength,
     evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
     kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? starterLessonId ?? null, sentence?.stage ?? null,
-    contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null);
+    contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null).changes !== 0;
 }
 
 export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,
