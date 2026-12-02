@@ -13,6 +13,7 @@
 | [docs/interaction.md](docs/interaction.md) | 文字阶段、起步期和常规期的交互与已定规则 |
 | [docs/ui.md](docs/ui.md) | 已定的界面风格、基础交互和页面线框图 |
 | [docs/mvp.md](docs/mvp.md) | MVP 范围:做什么、不做什么、里程碑、评审基准 |
+| [docs/outside-resources.md](docs/outside-resources.md) | 站外学习资源推荐清单 |
 | [docs/kanban.md](docs/kanban.md) | 工作看板:进行中、待办、待决策、延后事项 |
 | [AGENTS.md](AGENTS.md) | 项目开发约定 |
 | [docs/development.md](docs/development.md) | 本地环境状态、配置和运行说明 |
