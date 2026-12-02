@@ -55,13 +55,14 @@ type RegularActivity = { materialId: string } & (
   { kind: "reading_exposed"; itemId: string; incidental?: boolean; legacy?: boolean } |
   { kind: "reading_introduced"; itemId: string } |
   { kind: "production_hinted" | "production_revised"; itemId: string; correct: boolean } |
-  { kind: "reading_followup"; itemId: string; answered: boolean }
+  { kind: "reading_followup"; itemId: string; answered: boolean } |
+  { kind: "fixed_listening_played"; recordingVersion: string }
 );
 const weakRegularKinds = ["reading_answered", "reading_exposed", "production_hinted", "production_revised", "reading_followup"] as const;
 type WeakRegularKind = typeof weakRegularKinds[number];
 type RegularLearnerEvent = EventPosition & { targetId: string } & (
   Extract<RegularActivity, { kind: WeakRegularKind }> & { strength: "weak" } |
-  Extract<RegularActivity, { kind: "reading_completed" | "reading_introduced" }>
+  Extract<RegularActivity, { kind: "reading_completed" | "reading_introduced" | "fixed_listening_played" }>
 );
 export type LearnerLogEvent = LearnerAttemptEvent | LearnerMilestoneEvent | LearnerSupplementEvent | RegularLearnerEvent;
 
@@ -247,6 +248,7 @@ function decodeEvent(row: EventRow): LearnerLogEvent | null {
     case "production_hinted":
     case "production_revised":
     case "reading_followup":
+    case "fixed_listening_played":
       return { ...payload, ...position, kind, targetId };
     default:
       return null;

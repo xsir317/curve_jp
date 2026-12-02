@@ -91,6 +91,12 @@ Nemo 的生成音频按发布方条款署名 `VOICEVOX Nemo`。发音示范重�
 
 音频经人工复听后随内容存入 `content/audio/`。固定 MP3 的发布路径见[发布检查](release.md#切换验收与回滚)。
 
+### N5 固定听力试点
+
+「介绍家人」和「坐电车还是巴士」使用发起人已经试听通过的原编号 `859` 和 `862`。素材原文、正写假名和译文与定稿一致。运行清单保存复核文本版本及两份 MP3 的 SHA-256。`content:check` 核对文本、录音指纹和重复引用。音频接口还会校验实际响应文件的指纹。[N5 综合材料复核](content-staging/n5/full/documents/materials.md) · [音频试配记录](content-staging/n5/full/README.md#全量音频试听)
+
+每份材料单独记录所需词义项、语法和等待映射的表达。开放同时要求常规期资格、所需知识点及类型在运行内容中、学员已经学过，以及全部待映射项已处理。当前两份材料仍等待部分前置映射和课程接入。[版本化清单](../content/n5-fixed-listening.json)
+
 ## N5 分词实测
 
 首轮使用 Kuromoji 0.1.2 附带的 IPADIC 字典。用词典原形核对 N5 词形骨架和已建 N5 词汇知识点。骨架词允许暂时没有教学 ID。相同词形的各义项都列为候选，如「聞く」的听和询问。只从假名读法匹配到的词形列为读法候选。词典查得到但本项目词表未收录的词，与分词器的未知项分别报告。助词和助动词单独计数。[Kuromoji API](https://github.com/takuyaa/kuromoji.js#api) · [字典与许可说明](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md)

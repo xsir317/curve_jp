@@ -45,6 +45,8 @@ function exportRecord(event: LearnerLogEvent) {
     case "reading_followup":
       return { ...base, source: event.source, materialId: event.materialId, itemId: event.itemId,
         answered: event.answered, strength: event.strength };
+    case "fixed_listening_played":
+      return { ...base, source: event.source, materialId: event.materialId, recordingVersion: event.recordingVersion };
   }
 
   const { source, attemptId, correct, responseMs, reviewDue, strength, sentence, lessonId, stage, questionKind,

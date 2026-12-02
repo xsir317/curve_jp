@@ -1,0 +1,208 @@
+[
+  {
+    "id": "s.n5.full.m.007",
+    "title": "介绍家人",
+    "text": "私の家族は四人です。父と母と姉と私です。姉は大学の近くに住んでいます。土曜日によく一緒に映画を見ます。",
+    "reading": "わたしのかぞくはよにんです。ちちとははとあねとわたしです。あねはだいがくのちかくにすんでいます。どようびによくいっしょにえいがをみます。",
+    "zh": "我家有四个人。爸爸、妈妈、姐姐和我。姐姐住在大学附近。星期六我们经常一起看电影。",
+    "audio": "audio/n5-fixed-listening/review-859-35cc5fefab.mp3",
+    "prerequisites": [
+      {
+        "type": "word",
+        "itemId": "w.私.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.家族.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.父.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.母.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.姉.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.大学.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.近く.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.住む.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.土曜日.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.よく.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.一緒.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.映画.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.見る.1"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.の.所属"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.は.主題"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.です.名詞"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.と.並列"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.n5.te-iru"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.に.時間"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.を.対象"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.ます.1"
+      }
+    ],
+    "pendingMappings": [
+      "四人（よにん）的数量表达",
+      "「大学の近くに住む」中标记居住地点的「に」"
+    ],
+    "review": {
+      "status": "approved",
+      "number": "859",
+      "textVersion": "a07f9fd20deeeec7",
+      "textSha256": "2ff207fb0417356a0051d708fe2e6d6452ca8b3d8b4ddc96b2c63ab9d7a72a3e",
+      "audioSha256": "35cc5fefabdcd3fe055ff669732852bae95a4109e0bed8c4fd356e59f1e91ff2"
+    }
+  },
+  {
+    "id": "s.n5.full.m.010",
+    "title": "坐电车还是巴士",
+    "text": "駅まで、電車とバスとどちらが速いですか。\n電車のほうが速いです。でも、バスのほうが安いです。\nじゃあ、時間がありませんから、電車で行きましょう。",
+    "reading": "えきまで、でんしゃとばすとどちらがはやいですか。\nでんしゃのほうがはやいです。でも、ばすのほうがやすいです。\nじゃあ、じかんがありませんから、でんしゃでいきましょう。",
+    "zh": "去车站的话，电车和巴士哪个快？\n电车更快。不过巴士更便宜。\n那我们时间不够，就坐电车去吧。",
+    "audio": "audio/n5-fixed-listening/review-862-b1d870d0ea.mp3",
+    "prerequisites": [
+      {
+        "type": "word",
+        "itemId": "w.駅.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.電車.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.バス.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.どちら.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.速い.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.安い.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.時間.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.ある.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.行く.1"
+      },
+      {
+        "type": "word",
+        "itemId": "w.でも.1"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.まで.終点"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.と.並列"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.n5.to-to-dochira-ga"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.n5.yori"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.が.主語"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.か.疑問"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.n5.masen"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.n5.kara-reason"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.で.手段"
+      },
+      {
+        "type": "grammar",
+        "itemId": "g.n5.mashou"
+      }
+    ],
+    "pendingMappings": [
+      "「じゃあ」与已复核词条「じゃ」的异写和语境映射",
+      "い形容词直接接「です」的知识点映射"
+    ],
+    "review": {
+      "status": "approved",
+      "number": "862",
+      "textVersion": "decfd1f34104eeb7",
+      "textSha256": "954b7272a051af5bb0a67986dfc2b23b60fe5fb5bf15ca6020f5fc859c9b44db",
+      "audioSha256": "b1d870d0eaafc4b4d52bcdd7dc56c0420fdcac7f979541f3f7af5bde4a2c8e65"
+    }
+  }
+]

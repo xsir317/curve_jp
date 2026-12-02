@@ -115,6 +115,12 @@ docker compose run --rm -T tools node --test tests/regular-material-scope.test.t
 
 在切换为阅读预览前，曾用固定词条实测百炼链路。Qwen4-Max 返回合规方案用时 2.02 秒，CosyVoice-v2 合成和下载用时 1.57 秒，生成两句材料、两道理解题和 65,691 字节 MP3。另合成带「は／を」指定实音的句子，用时 1.44 秒。录音通过本地解码，发音和音调仍待复听。[接入条件](mvp.md#阅读与固定听力)
 
+### M3 固定听力与回放试点
+
+试用范围启用 `CURVE_REGULAR_MATERIAL=1` 后，完成常规期门槛且学过素材所需知识点的学员，可从 `/regular` 进入 `/regular/listening`。录音播放完毕后主动显示文字。首次播放按学员、复核文本版本和录音指纹记入 `fixed_listening_played`，重复播放保留首次记录。回放只提供当前仍符合条件、与原播放记录版本一致的录音。[素材审批与开放条件](content.md#n5-固定听力试点)
+
+使用 `node --test tests/regular-fixed-listening.test.ts` 在 Docker 容器里验证已映射的隔离学员样本，以及缺少前置映射、未学和旧版录音的门禁。现有真实课程仍不足以开放试点。
+
 ## 手机兼容测试页
 
 先安装依赖，再启动本机预览：
