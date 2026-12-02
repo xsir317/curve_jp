@@ -7,9 +7,9 @@
 1. 用验收通过的 Git 提交构建 `linux/amd64` 生产镜像，用提交号标识版本。在开发机或 CI 构建，避免在共享生产机执行 `npm ci` 或 Next.js 编译。常规发布使用完整的 Next.js 构建产物和其对应的运行文件。
 2. 通过[本地检查](development.md#安装与校验)并在独立 Compose 项目、数据卷和回环端口上启动候选镜像。用已有学习进度的测试库验证登录、续学、作答和复习，按改动范围验证音频及静态资源。候选镜像的健康检查会初始化 SQLite，演练应使用隔离库。
 3. 记录 Git 提交、镜像标签和可用的 OCI 摘要、内容批次及配置或数据库结构变更。若有 SQLite 结构变更，先在副本上演练升级与回退，确认新版本写入后上一版能否继续读写。只发布教学内容时按[内容发布](content.md#内容批次与发布)准备。
-4. 固定 MP3 在开发环境离线合成，音频和引用一起打包。替换录音时同步旧课次和公开兼容地址所用的文件，逐字节核对试听定稿。把通过状态和本次开放范围写进发布记录。生产默认 `CURVE_CONTENT_SCOPE=published`，通过兼容地址提供该范围内已确认的假名录音。经发起人确认可开放当前内容时，使用 `CURVE_CONTENT_SCOPE=trial`，并在候选环境验证课程入口、假名单音和 `/audio/` 直链。待复核内容随邀请试用开放时，在清单中保留待复核状态。[人工复核清单](content-review.md)
+4. 固定 MP3 在开发环境离线合成，音频和引用按[独立内容发布](#独立内容发布)管理。替换录音时验证旧课次和公开兼容地址，逐字节核对试听定稿。把通过状态和本次开放范围写进发布记录。生产默认 `CURVE_CONTENT_SCOPE=published`，通过兼容地址提供该范围内已确认的假名录音。经发起人确认可开放当前内容时，使用 `CURVE_CONTENT_SCOPE=trial`，并在候选环境验证课程入口、假名单音和 `/audio/` 直链。待复核内容随邀请试用开放时，在清单中保留待复核状态。[人工复核清单](content-review.md)
 
-功能发布时比对现网和候选的课程、音频地址。若要保留现网已开放的内容，用保留该批素材、隔离新增待审素材的候选版本演练。`published` 对应首发批次，`trial` 对应整个候选镜像里的试用内容。
+功能发布时比对现网和候选的课程、音频地址。若要保留现网已开放的内容，用保留该批素材、隔离新增待审素材的候选版本演练。`published` 对应首发范围，`trial` 按本次确认的试用内容开放。
 
 在 Windows 开发机的仓库根目录构建。从已验收的提交导出临时上下文，构建只读取该提交中的文件。以下命令使用本项目忽略的 `.release` 目录。
 
@@ -24,24 +24,8 @@ git archive --format=tar --output="$context.tar" $revision
 if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
 tar.exe -xf "$context.tar" -C $context
 if ($LASTEXITCODE -ne 0) { throw "tar extraction failed" }
-```
-
-本次若含 N5 已审录音，先按[内容包流程](content.md#n5-已审录音与文字内容包)生成并验证对应版本的整包。数据库、清单和 MP3 随同一个镜像发布，目标为构建上下文的 `content/n5-reviewed/`。
-
-```powershell
-$batch = (Resolve-Path -LiteralPath .local/n5-reviewed-content-2026-12-03 -ErrorAction Stop).Path
-$target = Join-Path $context 'content/n5-reviewed'
-if (Test-Path -LiteralPath $target) { throw "content package already exists" }
-Copy-Item -LiteralPath $batch -Destination $target -Recurse -ErrorAction Stop
-```
-
-构建会复查包内 SQLite 和逐份 MP3 的指纹及引用匹配。验收时记录清单中的文字批次、音频批次和 SQLite 摘要，并确认本次开放的学习入口和音频采用对应版本。回退镜像时连同内容包版本一起回退，学习数据库按原卷继续使用。
-
-```powershell
 docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision" --tag $image $context
 ```
-
-含本批 N5 录音的发布在构建命令中加上 `--build-arg CURVE_REQUIRE_N5_PACKAGE=1`。缺少整包或其文件与 SQLite 引用不一致时，镜像构建会失败。
 
 ## 传输镜像
 
@@ -54,16 +38,21 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
 
 手工 `docker save` 归档包含全部父层，生产机已有的镜像层无法减少 SCP 传输量。单独复制源码也不会更新 `next start` 使用的 `.next`。两个路径都以验收过的镜像为发布单元，保留上一版镜像供回退。[Docker 镜像导出](https://docs.docker.com/reference/cli/docker/image/save/)
 
-## 内容包独立发布方案
+## 独立内容发布
 
-当前 `content/` 随镜像发布，线上修订录音需要重新构建镜像。用户的学习 SQLite 位于独立数据卷，发布参数、反向代理配置与备份在宿主机管理。 [生产布局](operations.md#curve)
+当前生产仍从镜像的 `content/` 读取现有教学资料。程序代码、依赖和 Next.js 构建产物也在镜像内。用户的学习 SQLite 位于独立数据卷，发布参数、反向代理配置与备份在宿主机管理。N5 已审资料的独立内容包已在本地生成和校验，首次只读挂载及差量发布仍需接入和演练。 [生产布局](operations.md#curve) · [N5 内容包](content.md#n5-已审录音与文字内容包)
 
-后续可给应用加上按版本读取只读内容目录的入口。服务器接收含 SQLite、清单及 MP3 的整包，在暂存目录核对 SHA-256、条目引用和应用兼容版本，再让 `web` 读取新的目录版本。内容修订可沿用原镜像，仅在切换版本时重启或重建容器。旧版本目录保留供旧学习记录查音频及回退。该方案待完成隔离演练后纳入生产流程。
+后续用独立的程序镜像、只读教学内容目录和可写学习数据卷。首次迁移为挂载目录建立可校验的基线。内容目录的每个版本由清单、教学 SQLite 和对应 MP3 组成，安装和切换均按版本操作。
+
+1. 从已校验的服务器基线按 SHA-256 计算差量，仅上传宿主机缺少的新 MP3。替换录音生成新指纹，再更新教学 SQLite 里的素材绑定。未变文件在服务器侧复用，历史文件按使用中的课次和回退需求保留。随差量交付目标内容清单和教学 SQLite，或交付能在暂存库中重建同一目标状态的版本化变更。
+2. 在暂存目录复用旧文件并补齐新文件，再装载目标教学 SQLite。完整核对 SQLite、MP3 指纹、对应正文、所需文件和程序兼容性。使用当前程序镜像或已验收的新程序镜像检查历史课次续学、录音播放及缓存。缺项时保留现用版本。
+3. 保存现用程序镜像和内容版本这一对发布参数，一次切换到已通过校验的新内容版本。单独修订内容沿用原镜像，切换时只重建或重启 `web`。兼有程序变更时再传新镜像或镜像差量。用户学习 SQLite 的结构升级在单独的备份、迁移及回退流程中处理。
+4. 核对实际读到的内容版本、外部播放及既有课程续学。回退选择原来兼容的程序镜像和内容版本，并保留学习数据卷。记录基线与目标版本、上传的 MP3 数量和字节数、清单与数据库摘要以及验收结果。
 
 ## 切换、验收与回滚
 
 1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。
-2. 在适合 Curve 短暂中断的窗口更新 `release.env` 中的 `CURVE_IMAGE` 和本次确认的内容范围。如果 Compose 文件随候选版变化，先核对配置差异并保存上一版。使用[生产 Compose 命令](operations.md#操作-curve-的-compose)，只重建 `curve-production` 的 `web`，沿用现有 `127.0.0.1:18082` 和数据卷。常规更新沿用共享 Caddy 的现有路由。
+2. 在适合 Curve 短暂中断的窗口更新 `release.env` 中的 `CURVE_IMAGE` 和本次确认的内容范围。启用独立挂载的环境同步选择已校验的内容版本。如果 Compose 文件随候选版变化，先核对配置差异并保存上一版。使用[生产 Compose 命令](operations.md#操作-curve-的-compose)，只重建 `curve-production` 的 `web`，沿用现有 `127.0.0.1:18082` 和数据卷。常规更新沿用共享 Caddy 的现有路由。
 
    ```bash
    "${compose[@]}" config --quiet
@@ -72,7 +61,7 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
    ```
 
 3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
-4. 发生回归且数据库与旧版兼容时，恢复上一版的发布参数及对应 Compose 文件，重跑上面的切换与验收。普通代码或内容回滚保留 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
+4. 发生回归且数据库与旧版兼容时，恢复上一组程序镜像、内容版本和对应 Compose 参数，重跑上面的切换与验收。普通代码或内容回滚保留学习 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前学习库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
 
 启用常规期练习后，回退演练需包含已有 `production_hinted`、`production_revised`、`reading_followup`、`fixed_listening_played` 的数据库。选择仍使用旧事件表的现网基线，或能跳过未知事件类型的新版镜像作为候选回退目标，并实际验证学习及导出。早期只接受固定事件类型的 v2 开发镜像仍需单独做兼容检查。
 

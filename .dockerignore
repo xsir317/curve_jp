@@ -17,4 +17,3 @@ backups
 **/*.sqlite-*
 **/*.sqlite3
 **/*.sqlite3-*
-!content/n5-reviewed/n5-content.sqlite

@@ -8,14 +8,10 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 FROM build-dependencies AS build
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
-ARG CURVE_REQUIRE_N5_PACKAGE=0
 COPY next.config.mjs postcss.config.mjs tsconfig.json ./
 COPY content ./content
 COPY src ./src
-RUN if [ "$CURVE_REQUIRE_N5_PACKAGE" = 1 ] || [ -e content/n5-reviewed ]; then \
-      node src/content/n5-audio-package.ts content/n5-reviewed || exit 1; \
-    fi \
-    && npm run build && rm -rf .next/cache
+RUN npm run build && rm -rf .next/cache
 
 FROM base AS production-dependencies
 COPY package.json package-lock.json ./
