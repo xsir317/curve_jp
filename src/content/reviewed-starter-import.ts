@@ -1,11 +1,15 @@
 import { createHash } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { NonBlankText } from "../domain/fields.ts";
 import type { Material, StarterLesson } from "../domain/content.ts";
 import { gradeSentence } from "../server/starter-study.ts";
 import type { ContentCatalog } from "./load.ts";
 import type { createN5Segmenter } from "./n5-segmentation.ts";
+import {
+  createReviewedContentBatch, reviewedContentDigest as digest, type ReviewedContentBatch, type ReviewedRecord,
+} from "./reviewed-content-db.ts";
+
+export { importReviewedContentBatch as importStarterBatch } from "./reviewed-content-db.ts";
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/u);
 const ReviewSchema = z.strictObject({
@@ -20,13 +24,6 @@ const ReviewSchema = z.strictObject({
   answers: z.array(z.strictObject({ lesson: NonBlankText, kind: z.enum(["dictation", "substitution"]),
     material: NonBlankText, kana: NonBlankText, romaji: NonBlankText, writing: NonBlankText, rejects: NonBlankText })).min(1),
 });
-
-type ReviewedRecord = { kind: "lesson" | "material" | "answer" | "knowledge" | "explanation"; id: string; version: string; payload: unknown };
-type ReviewedStarterBatch = { id: string; version: string; sources: string[]; records: ReviewedRecord[] };
-
-function digest(value: unknown) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
 
 export function materialVersion({ id, kind, text, reading, zh, audio, items, domain, source }: Material) {
   return digest([id, kind, text, reading, zh, audio ?? null, items, domain, source]);
@@ -43,7 +40,7 @@ function uniqueBy<T>(values: T[], key: (value: T) => string, label: string) {
 }
 
 export function validateStarterBatch(catalog: ContentCatalog, input: unknown,
-  audioBytes: (path: string) => Uint8Array, segment: Awaited<ReturnType<typeof createN5Segmenter>>): ReviewedStarterBatch {
+  audioBytes: (path: string) => Uint8Array, segment: Awaited<ReturnType<typeof createN5Segmenter>>): ReviewedContentBatch {
   const review = ReviewSchema.parse(input);
   const catalogLessons = new Map(catalog.starterLessons.map((lesson) => [lesson.id, lesson]));
   const catalogMaterials = new Map(catalog.materials.map((material) => [material.id, material]));
@@ -113,44 +110,5 @@ export function validateStarterBatch(catalog: ContentCatalog, input: unknown,
   const supportingText = records.filter(({ kind }) => kind === "knowledge" || kind === "explanation")
     .map(({ kind, id, payload }) => [kind, id, payload]);
   if (digest(supportingText) !== review.supportVersion) throw new Error("知识点或讲解正文版本不匹配");
-  const sources = review.sources;
-  return { id: review.batch, version: digest([sources, records.map(({ kind, id, version }) => [kind, id, version])]), sources, records };
-}
-
-const contentApplicationId = 0x43555243;
-
-export function importStarterBatch(database: DatabaseSync, batch: ReviewedStarterBatch) {
-  database.exec("BEGIN IMMEDIATE");
-  try {
-    const applicationId = database.prepare("PRAGMA application_id").get()?.application_id;
-    const existingObjects = database.prepare("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get();
-    if (applicationId !== contentApplicationId && (applicationId !== 0 || existingObjects)) {
-      throw new Error("目标不是 Curve 内容库；请选择单独的内容 SQLite 文件。");
-    }
-    database.exec(`
-      PRAGMA application_id = ${contentApplicationId};
-      CREATE TABLE IF NOT EXISTS reviewed_content_batches (
-        id TEXT NOT NULL, version TEXT NOT NULL, sources TEXT NOT NULL, PRIMARY KEY (id, version)
-      ) STRICT;
-      CREATE TABLE IF NOT EXISTS reviewed_content_records (
-        batch_id TEXT NOT NULL, batch_version TEXT NOT NULL, kind TEXT NOT NULL,
-        id TEXT NOT NULL, version TEXT NOT NULL, payload TEXT NOT NULL,
-        PRIMARY KEY (batch_id, batch_version, kind, id),
-        FOREIGN KEY (batch_id, batch_version) REFERENCES reviewed_content_batches(id, version)
-      ) STRICT;
-    `);
-    const { changes } = database.prepare(`INSERT INTO reviewed_content_batches (id, version, sources)
-      VALUES (?, ?, ?) ON CONFLICT (id, version) DO NOTHING`).run(batch.id, batch.version, JSON.stringify(batch.sources));
-    if (changes > 0) {
-      const add = database.prepare("INSERT INTO reviewed_content_records VALUES (?, ?, ?, ?, ?, ?)");
-      for (const { kind, id, version, payload } of batch.records) {
-        add.run(batch.id, batch.version, kind, id, version, JSON.stringify(payload));
-      }
-    }
-    database.exec("COMMIT");
-    return changes > 0 ? batch.records.length : 0;
-  } catch (error) {
-    database.exec("ROLLBACK");
-    throw error;
-  }
+  return createReviewedContentBatch(review.batch, review.sources, records);
 }

@@ -14,7 +14,7 @@ const cell = (value) => String(value ?? "").replaceAll("|", "&#124;").replace(/\
 const code = (value) => "\x60" + value + "\x60";
 
 /** @typedef {{id:string,text:string,reading:string,zh:string,spoken?:string}} Clip */
-/** @typedef {{id:string,version:string,fields:string[],audio:Clip[]}} ReviewRow */
+/** @typedef {{id:string,version:string,fields:string[],payload:unknown,audio:Clip[]}} ReviewRow */
 /** @typedef {{version:string,status:string,note:string}} ReviewDecision */
 
 export function isKanaReading(text) {
@@ -29,7 +29,7 @@ export function inventoryMissing(catalog, items) {
 
 /** @returns {ReviewRow} */
 export function reviewRow(id, fields, payload) {
-  return { id, fields, version: digest([payload, fields]).slice(0, 16), audio: [] };
+  return { id, fields, payload, version: digest([payload, fields]).slice(0, 16), audio: [] };
 }
 
 /** @returns {Map<string, ReviewDecision>} */
@@ -70,8 +70,8 @@ export function renderReviewTable(title, rows, previous = "") {
   ].join("\n");
 }
 
-/** @param {ReviewRow[]} rows @param {Map<string,ReviewDecision>} decisions @returns {Clip[]} */
-export function approvedAudio(rows, decisions) {
+/** @param {ReviewRow[]} rows @param {Map<string,ReviewDecision>} decisions */
+function requireApprovedRows(rows, decisions) {
   const required = rows.filter(({ id, version }) => {
     const decision = decisions.get(id);
     return decision?.version !== version || decision.status !== "通过";
@@ -79,6 +79,11 @@ export function approvedAudio(rows, decisions) {
   if (required.length) {
     throw new Error("还有 " + required.length + " 项当前版本待复核。前几个编号 " + side(required.slice(0, 6).map(({ id }) => id)));
   }
+}
+
+/** @param {ReviewRow[]} rows @param {Map<string,ReviewDecision>} decisions @returns {Clip[]} */
+export function approvedAudio(rows, decisions) {
+  requireApprovedRows(rows, decisions);
   const clips = new Map();
   for (const row of rows) {
     for (const clip of row.audio) {
@@ -135,7 +140,7 @@ function spokenContent(example) {
   return digest([example.text.normalize("NFKC").trim(), example.reading.normalize("NFKC").trim()]);
 }
 
-function readSections() {
+function readSections({ includeAudio = true } = {}) {
   const raw = Object.fromEntries(draftNames.map((name) => [name, read(resolve(full, name + ".json"))]));
   const words = raw.vocabulary.items;
   const wordCatalog = read("content/n5-vocabulary-skeleton.json");
@@ -153,8 +158,8 @@ function readSections() {
   const existingMaterials = ["n5-word-materials", "n5-grammar-materials", "starter-materials"]
     .flatMap((file) => read("content/" + file + ".json"));
   const materialById = new Map(existingMaterials.map((item) => [item.id, item]));
-  const recordedMaterials = new Set(existingMaterials.filter((item) =>
-    item.audio && existsSync(resolve("content", item.audio))).map(spokenContent));
+  const recordedMaterials = includeAudio ? new Set(existingMaterials.filter((item) =>
+    item.audio && existsSync(resolve("content", item.audio))).map(spokenContent)) : new Set();
   const grammarById = new Map(read("content/n5-grammar.json").map((item) => [item.id, item]));
   const grammarNotes = new Map(read("content/n5-grammar-explanations.json").map((item) => [item.id, item]));
   const wordById = new Map(read("content/n5-words.json").map((item) => [item.id, item]));
@@ -164,11 +169,11 @@ function readSections() {
   for (const id of grammarById.keys()) if (!newGrammarIds.has(id)) fail(id, "现有语法教学编号遗漏");
   const reusedExample = (id) => materialById.get(id) ?? fail(id, "现有语料编号找不到");
   const sections = [];
-  const add = (title, file, rows) => sections.push({ title, file, rows });
+  const add = (title, file, kind, rows) => sections.push({ title, file, kind, rows });
 
   for (let start = 0; start < words.length; start += 80) {
     const part = String(start / 80 + 1).padStart(2, "0");
-    add("N5 词汇第 " + part + " 册", "vocabulary-" + part + ".md", words.slice(start, start + 80).map((item) => {
+    add("N5 词汇第 " + part + " 册", "vocabulary-" + part + ".md", "vocabulary", words.slice(start, start + 80).map((item) => {
       if (!item.pos?.trim() || item.pos === "已收录词汇") fail(item.id, "缺少具体词性");
       if (!item.form?.trim() || !isKanaReading(item.reading) || !item.meaning?.trim() || !item.usage?.trim() ||
           !item.examples?.length || !item.answers?.length) fail(item.id, "词形、读音、词义、讲解、例句和答案均须填写");
@@ -185,12 +190,12 @@ function readSections() {
       const row = reviewRow(item.id, [lines([item.form + "（" + item.reading + "）", item.pos, item.meaning, item.usage,
         variants.length && "骨架异写或读音 " + side(variants), item.notes]),
         lines(item.examples.map(exampleText)), "产出接受 " + side(item.answers)], item);
-      row.audio = [...missingWordAudio(item), ...item.examples.filter((example) => !example.reuse).map(clipFor)];
+      if (includeAudio) row.audio = [...missingWordAudio(item), ...item.examples.filter((example) => !example.reuse).map(clipFor)];
       return row;
     }));
   }
 
-  add("N5 语法与作答", "grammar.md", raw.grammar.map((item) => {
+  add("N5 语法与作答", "grammar.md", "grammar", raw.grammar.map((item) => {
     const existing = item.reuse ? grammarById.get(item.id) : null;
     const note = item.reuse && grammarNotes.get(item.reuse.explanationId);
     if (item.reuse && (!existing || !note)) fail(item.id, "复用的语法编号或讲解找不到");
@@ -201,13 +206,13 @@ function readSections() {
     const row = reviewRow(item.id, [lines([item.pattern ?? existing?.pattern, side(item.referenceIds),
       item.track === "recognize" ? "理解" : "理解与产出", item.usage ?? note?.body, item.formation, ...(item.contrasts ?? [])]),
     lines(examples.map(exampleText)), questionText(item.exercise)], { item, note, examples });
-    row.audio = item.example ? [clipFor(item.example)] : [];
+    if (includeAudio && item.example) row.audio = [clipFor(item.example)];
     return row;
   }));
 
   for (let start = 0; start < raw.kanji.length; start += 100) {
     const part = String(start / 100 + 1).padStart(2, "0");
-    add("N5 汉字读音第 " + part + " 册", "kanji-" + part + ".md", raw.kanji.slice(start, start + 100).map((item) => {
+    add("N5 汉字读音第 " + part + " 册", "kanji-" + part + ".md", "kanji", raw.kanji.slice(start, start + 100).map((item) => {
       if (!item.form?.trim() || !isKanaReading(item.reading) || !item.examples?.length ||
           item.examples.some((example) => !example.form?.trim() || !isKanaReading(example.reading))) fail(item.id, "汉字读音缺少有效的词汇语境");
       return reviewRow(item.id, [lines([item.form + "（" + item.reading + "）", item.note]),
@@ -218,8 +223,9 @@ function readSections() {
 
   const quantities = read("docs/reviews/n5/starter-quantities-dates/examples.json");
   const otherReferences = new Set(read("content/kana-discrimination.json").map(({ id }) => id));
-  const linkedDrafts = new Map(quantities.map((example) => [example.id, example]));
+  const linkedDrafts = new Map();
   const embeddedRows = [
+    ...quantities,
     ...raw.materials,
     ...raw.grammar.flatMap(({ example }) => example ? [example] : []),
     ...raw.curriculum.flatMap(({ dialogue, practice }) => [...dialogue, practice]),
@@ -229,6 +235,16 @@ function readSections() {
     if (!example.id || linkedDrafts.has(example.id) || materialById.has(example.id)) fail(example.id, "草稿语料编号为空或重复");
     linkedDrafts.set(example.id, example);
   }
+  for (const { examples } of words) {
+    for (const example of examples) {
+      const prior = materialById.get(example.id) ?? linkedDrafts.get(example.id);
+      if (!example.id || (prior &&
+          (prior.text !== example.text || prior.reading !== example.reading || prior.zh !== example.zh))) {
+        fail(example.id, "词汇例句编号为空或对应了不同正文");
+      }
+      if (!prior) linkedDrafts.set(example.id, example);
+    }
+  }
   const exampleWithLink = (example) => {
     if (!example.ref) return exampleText(example);
     const resolved = materialById.get(example.ref) ?? linkedDrafts.get(example.ref);
@@ -237,18 +253,27 @@ function readSections() {
     fail(example.ref, "概念的示范编号找不到");
   };
 
-  add("N5 概念与理解题", "concepts.md", raw.concepts.map((item) => {
+  const wordPairs = new Set(words.flatMap((item) => [item, ...item.sources].map(({ form, reading }) => form + "／" + reading)));
+  const coveredIds = new Set([
+    ...otherReferences,
+    ...[...words, ...raw.grammar, ...raw.kanji, ...raw.concepts, ...read("content/kana.json")].map(({ id }) => id),
+  ]);
+  const coversKnown = (id) => id.startsWith("grammar:") ? patternById.has(id.slice(8))
+    : id.startsWith("word:") ? wordPairs.has(id.slice(5).replace("/", "／")) : coveredIds.has(id);
+  add("N5 概念与理解题", "concepts.md", "concept", raw.concepts.map((item) => {
     if (!item.title?.trim() || !item.body?.trim() || !Array.isArray(item.examples)) fail(item.id, "概念缺讲解或示范清单");
+    if (!Array.isArray(item.covers) || !item.covers.length || item.covers.some((id) => !coversKnown(id)) ||
+        (item.trigger.type === "after_examples" && (!Number.isInteger(item.trigger.min) ||
+          item.trigger.min < 1 || item.trigger.min > new Set(item.covers).size))) fail(item.id, "概念范围或前置门槛无效");
     for (const example of item.examples.filter((example) => !example.ref)) validateExample(example, item.id);
     for (const question of item.checks) validateQuestion(question, item.id);
     const row = reviewRow(item.id, [lines([item.title, item.body, "出场 " + item.trigger.stage + " · " + item.trigger.type, side(item.covers)]),
       lines(item.examples.map(exampleWithLink)), lines(item.checks.map(questionText))], item);
-    row.audio = item.examples.filter((example) => !example.ref).map(clipFor);
+    if (includeAudio) row.audio = item.examples.filter((example) => !example.ref).map(clipFor);
     return row;
   }));
 
-  const wordPairs = new Set(words.flatMap((item) => [item, ...item.sources].map(({ form, reading }) => form + "／" + reading)));
-  add("N5 起步课续编", "curriculum.md", raw.curriculum.map((lesson) => {
+  add("N5 起步课续编", "curriculum.md", "starter", raw.curriculum.map((lesson) => {
     if (!lesson.title?.trim() || lesson.dialogue.length < 2 || lesson.dialogue.length > 3 ||
         !lesson.dialogue.some(({ id }) => id === lesson.dictation) ||
         lesson.grammar.some((id) => !patternById.has(id))) fail(lesson.id, "课程名称、听写或句型引用无效");
@@ -268,23 +293,23 @@ function readSections() {
       side(lesson.targets.map(({ form, reading, supplement }) => form + "（" + reading + "）" + (supplement ? " 补充" : ""))),
       side(lesson.grammar.map((id) => patternById.get(id).pattern)), ...(lesson.notes ?? [])]),
     lines(examples.map(exampleText)), lines(["听写 " + lesson.dictation, questionText(lesson.practice)])], lesson);
-    row.audio = examples.filter(({ ref }) => !ref).map(clipFor);
+    if (includeAudio) row.audio = examples.filter(({ ref }) => !ref).map(clipFor);
     return row;
   }));
 
-  add("N5 综合听读与产出", "materials.md", raw.materials.map((item) => {
+  add("N5 综合听读与产出", "materials.md", "material", raw.materials.map((item) => {
     validateExample(item, item.id);
     const questions = [...item.checks, item.production];
     for (const question of questions) validateQuestion(question, item.id);
     const row = reviewRow(item.id, [lines([item.title, side(item.focus)]), exampleText(item), lines(questions.map(questionText))], item);
-    row.audio = [clipFor(item)];
+    if (includeAudio) row.audio = [clipFor(item)];
     return row;
   }));
 
-  add("N5 数量、日期与时间", "quantities-dates.md", quantities.map((item) => {
+  add("N5 数量、日期与时间", "quantities-dates.md", "quantity", quantities.map((item) => {
     validateExample(item, item.id);
     const row = reviewRow(item.id, ["量词、日期与钟点", exampleText(item), "具体理解题与读音辨析见此批原复核表。"], item);
-    row.audio = [clipFor(item)];
+    if (includeAudio) row.audio = [clipFor(item)];
     return row;
   }));
 
@@ -295,6 +320,7 @@ function readSections() {
   for (const row of all) {
     if (!row.id || ids.has(row.id)) fail(row.id, "复核编号为空或重复");
     ids.add(row.id);
+    if (!includeAudio) continue;
     row.audio = row.audio.filter((clip) => {
       if (!recordedMaterials.has(spokenContent(clip))) return true;
       reusedClips.add(clip.id);
@@ -316,11 +342,7 @@ function readSections() {
     plannedAudioIds: clipIds.size, uniqueSpeechInputs } };
 }
 
-function main() {
-  const [flag, output, ...extra] = process.argv.slice(2);
-  if (extra.length || (flag && flag !== "--check" && flag !== "--audio-plan") || (flag === "--audio-plan" && !output) ||
-      (flag !== "--audio-plan" && output)) throw new Error("用法 node tools/build-n5-content-review.mjs [--check | --audio-plan .local/文件.json]");
-  const { sections, statistics } = readSections();
+function prepareReviewFiles(sections) {
   const directory = resolve(full, "documents");
   const files = [];
   const decisions = new Map();
@@ -335,12 +357,39 @@ function main() {
     ...sections.map(({ title, rows, file }) => "| [" + title + "](" + file + ") | " + rows.length + " |"), ""].join("\n");
   const indexPath = resolve(directory, "README.md");
   files.push({ path: indexPath, content: index, previous: existsSync(indexPath) ? readFileSync(indexPath, "utf8").replace(/\r\n/gu, "\n") : "" });
+  return { directory, decisions, files };
+}
+
+function requireCurrentReviewFiles(files) {
+  if (files.some(({ previous, content }) => previous !== content)) {
+    throw new Error("复核文件不存在或版本已变化。请先重新生成复核表。");
+  }
+}
+
+export function readApprovedN5TextRows() {
+  const { sections } = readSections({ includeAudio: false });
+  const { decisions, files } = prepareReviewFiles(sections);
+  requireCurrentReviewFiles(files);
+  requireApprovedRows(sections.flatMap(({ rows }) => rows), decisions);
+  return sections.flatMap(({ file, kind, rows }) => rows.map(({ id, version, payload }) => ({
+    kind, id,
+    source: full + "/documents/" + file,
+    reviewVersion: version,
+    note: decisions.get(id).note,
+    content: JSON.parse(JSON.stringify(payload, (key, value) => key === "audio" ? undefined : value)),
+  })));
+}
+
+function main() {
+  const [flag, output, ...extra] = process.argv.slice(2);
+  if (extra.length || (flag && flag !== "--check" && flag !== "--audio-plan") || (flag === "--audio-plan" && !output) ||
+      (flag !== "--audio-plan" && output)) throw new Error("用法 node tools/build-n5-content-review.mjs [--check | --audio-plan .local/文件.json]");
+  const { sections, statistics } = readSections();
+  const { directory, decisions, files } = prepareReviewFiles(sections);
   if (!flag) {
     mkdirSync(directory, { recursive: true });
     for (const { path, previous, content } of files) if (content !== previous) writeFileSync(path, content);
-  } else if (files.some(({ previous, content }) => previous !== content)) {
-    throw new Error("复核文件不存在或版本已变化。请先重新生成复核表。");
-  }
+  } else requireCurrentReviewFiles(files);
   if (flag === "--audio-plan") {
     const target = resolve(output);
     const allowed = resolve(".local");

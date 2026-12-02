@@ -209,6 +209,18 @@ docker compose run --rm -T audio-tools npm run content:import-starter -- --datab
 
 排除五十音图和假名辨音，现有 N5 音频索引合计 769 条，含 678 条独立词汇和 91 条例句及起步课录音。按 N5 及 N4 当前词表规模、每个词约配一条例句、每个语法点配一到两条例句估算，两级做完约 2,800 至 3,100 条。现有例句计入总数。跨用途复用及最终取舍会改变总量。N3 起的常规材料提供假名注音，原声听力按选材规则另外处理。[N4 当前范围](content-staging/n4/README.md) · [内容来源](product.md#8-内容来源)
 
+#### N5 全量文字离线入库
+
+离线导入以 [N5 分册复核表](content-staging/n5/full/documents/README.md)的当前版本为依据。程序从暂存正文重新计算条目版本，核对表中结论为「通过」，并检查编号、复用例句及课程和概念引用。若有一条待复核或版本不符，先更新复核后再导入整批。
+
+```powershell
+docker compose run --rm -T tools npm run content:import-n5-text
+New-Item -ItemType Directory -Force .local | Out-Null
+docker compose run --rm -T tools npm run content:import-n5-text -- --database .local/n5-reviewed-text.sqlite
+```
+
+当前批次含 1,390 个唯一条目，包括 686 个词汇义项、86 条语法、539 项汉字读音、18 张概念卡、31 节候选课程、12 份综合材料和 18 条数量与时间语料。指定数据库后在独立 SQLite 里保存每条文本、素材 ID、分册来源、复核版本和意见。重复导入同版新增 0 条。此批保留文字注音和实音说明，录音随逐段试听结论另行回填。学习应用使用现有正式内容目录，仍按批次接入适合的内容和题型。
+
 ### 文件导出与导入
 
 日常交接使用 Git 提交。需要单独交接文件时，可从已审核提交导出整个 `content/`，同时交接提交号、兼容的应用版本、内容范围、审核/许可和压缩包的 SHA-256。以下命令在 Windows 开发机的仓库根目录执行。
