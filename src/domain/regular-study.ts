@@ -15,4 +15,13 @@ export type RegularInputLesson = {
   productionPrompt?: string;
 };
 
-export type RegularInputState = { phase: RegularInputPhase; lesson: RegularInputLesson | null };
+export type RegularDaySummary = {
+  day: string;
+  comprehension: { correct: number; answered: number };
+  introduced: string[];
+  verified: string[];
+  missedReviews: string[];
+  help: string[];
+};
+
+export type RegularInputState = { phase: RegularInputPhase; lesson: RegularInputLesson | null; summary?: RegularDaySummary };

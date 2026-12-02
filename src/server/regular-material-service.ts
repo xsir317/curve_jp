@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { RegularInputLesson, RegularInputPhase, RegularInputState } from "../domain/regular-study.ts";
 import { studyDay } from "./learning-activity.ts";
+import { regularDaySummary } from "./regular-daily-summary.ts";
 import { recordCompletedReading, recordReadingAnswer } from "./regular-material-events.ts";
 import type { RegularMaterial } from "./regular-material-scope.ts";
 
@@ -19,6 +20,7 @@ type Dependencies = {
   eligible: (user: string) => boolean;
   plan: (user: string) => RegularMaterialPlan | null;
   clock?: () => Date;
+  itemLabel?: (id: string) => string | undefined;
 };
 type Active = { id: string; payload: string; answers: string };
 type Queued = {
@@ -86,9 +88,9 @@ export class RegularMaterialService {
       WHERE user_id = ? AND phase IN ('generating', 'ready', 'failed')`).get(user) as Queued | undefined;
   }
 
-  #hasCompleted(user: string, date: Date) {
-    return Boolean(this.#db.prepare(`SELECT 1 FROM regular_materials
-      WHERE user_id = ? AND phase = 'completed' AND completed_day = ?`).get(user, studyDay(date)));
+  #completed(user: string, day: string) {
+    return this.#db.prepare(`SELECT id FROM regular_materials
+      WHERE user_id = ? AND phase = 'completed' AND completed_day = ?`).get(user, day) as { id: string } | undefined;
   }
 
   #lesson(user: string, id: string) {
@@ -102,7 +104,10 @@ export class RegularMaterialService {
     const active = this.#active(user);
     if (active) return state("active", publicLesson(active));
     const date = this.#clock();
-    if (this.#hasCompleted(user, date)) return state("done");
+    const day = studyDay(date);
+    const completed = this.#completed(user, day);
+    if (completed) return { phase: "done", lesson: null,
+      summary: regularDaySummary(this.#db, user, completed.id, day, this.#deps.itemLabel) };
     const plan = this.#deps.plan(user);
     if (!plan) return state("unavailable");
     const queued = this.#queue(user);

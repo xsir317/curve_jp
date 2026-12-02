@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { appendLearnerMilestone, readLearnerEvents, readLearnerEvidence, readRegularCoveredItems } from "../src/server/learner-events.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, appendRegularLearnerEvent, readLearnerEvents, readLearnerEvidence, readRegularCoveredItems } from "../src/server/learner-events.ts";
 import { configuredRegularMaterial, createRegularMaterialService } from "../src/server/regular-material.ts";
 import { RegularMaterialService } from "../src/server/regular-material-service.ts";
 import type { RegularMaterial } from "../src/server/regular-material-scope.ts";
@@ -121,6 +121,41 @@ test("完成阅读后准备下一份，同一天保留完成状态，到次日�
   time("2026-12-03T03:00:00Z");
   assert.equal(service.view(user).phase, "ready");
   assert.notEqual(service.start(user).lesson?.id, lesson.id);
+});
+
+test("常规期小结只展示本人的当天阅读和验证证据", async (context) => {
+  const output: RegularMaterial = { ...generated, itemIds: ["w.水.1", "g.です.名詞"],
+    targetItemIds: ["g.です.名詞"] };
+  const { database, service, user, other, time } = setup(context, output);
+  const ts = "2026-12-01T16:05:00.000Z";
+  for (const [actor, outcome, item, stamp, reviewDue] of [
+    [user, "pass", "w.水.1", ts, false], [user, "fail", "w.お茶.1", ts, true],
+    [user, "fail", "w.図書館.1", ts, false], [user, "hint", "w.本.1", ts, false],
+    [user, "pass", "w.朝.1", "2026-12-01T15:55:00.000Z", false],
+    [other, "pass", "w.部屋.1", ts, false],
+  ] as const) {
+    appendLearnerAttempt(database, { userId: actor, source: "starter", attemptId: item, occurredAt: stamp,
+      responseMs: null, correct: outcome === "pass", reviewDue,
+      evidence: { user: actor, item, ts: stamp, dim: "读音", outcome, evidence: "strong", modality: "typed" } });
+  }
+  await service.prepare(user)?.();
+  const id = service.start(user).lesson?.id;
+  assert.ok(id);
+  time("2026-12-01T15:56:00.000Z");
+  service.answer(user, id, 0, "tea");
+  time("2026-12-02T03:00:00.000Z");
+  service.answer(user, id, 1, "tea");
+  appendRegularLearnerEvent(database, { userId: user, materialId: id, itemId: "g.です.名詞", targetId: id,
+    occurredAt: ts, kind: "reading_followup", answered: true });
+  const next = service.complete(user, id);
+  assert.deepEqual(service.view(user).summary, {
+    day: "2026-12-02", comprehension: { correct: 1, answered: 2 },
+    introduced: ["g.です.名詞"], verified: ["w.水.1"], missedReviews: ["w.お茶.1"], help: ["w.本.1", "g.です.名詞"],
+  });
+  assert.equal(service.view(other).summary, undefined);
+  await next?.();
+  time("2026-12-03T03:00:00Z");
+  assert.equal(service.view(user).summary, undefined);
 });
 
 test("阅读事件保存首次作答、实际接触和当课目标，续做和重试不会写入强证据或重复事件", async (context) => {

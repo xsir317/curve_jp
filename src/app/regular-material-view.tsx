@@ -215,6 +215,24 @@ export function RegularMaterialView() {
                 <button className="button primary full" type="button" disabled={busy}
                   onClick={() => void submit({ action: "start" })}>开始阅读</button>
               ) : <p>{idleMessages[phase]}</p>}
+            {state?.summary && (
+              <>
+                <h2>今日小结</h2>
+                <dl>
+                  <div>
+                    <dt>阅读理解</dt><dd>{state.summary.comprehension.correct} / {state.summary.comprehension.answered} 题答对</dd>
+                  </div>
+                  {([
+                    ["今日引入", state.summary.introduced],
+                    ["已通过验证", state.summary.verified],
+                    ["到期复习中答错", state.summary.missedReviews],
+                    ["求助过", state.summary.help],
+                  ] as const).map(([label, items]) => items.length > 0 && (
+                    <div key={label}><dt>{label}</dt><dd>{items.join("、")}</dd></div>
+                  ))}
+                </dl>
+              </>
+            )}
             {(phase === "idle" || phase === "failed") && (
               <button className="button primary full" type="button" disabled={busy}
                 onClick={() => void submit({ action: "prepare" })}>

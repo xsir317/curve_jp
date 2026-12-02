@@ -38,6 +38,7 @@ function nextTarget(catalog: ContentCatalog, knownItemIds: ReadonlySet<string>, 
 export function createRegularMaterialService(database: DatabaseSync, catalog: ContentCatalog,
   model: StructuredModel, clock: () => Date = () => new Date()) {
   const completed = (user: string) => readLearnerMilestoneTargets(database, user, "starter_completed");
+  const labels = new Map(catalog.knowledgePoints.map((item) => [item.id, item.type === "grammar" ? item.pattern : item.form]));
   return new RegularMaterialService(database, {
     eligible(user) {
       return hasCompletedCoreStarter(catalog, completed(user)) && readKanaExitTargets(database, user, "hiragana").size > 0;
@@ -70,6 +71,7 @@ export function createRegularMaterialService(database: DatabaseSync, catalog: Co
         previousText, domains, model });
     },
     clock,
+    itemLabel: (id) => labels.get(id),
   });
 }
 
