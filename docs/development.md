@@ -95,7 +95,7 @@ docker compose stop web
 
 ### M3 常规期阅读预览
 
-运行时模型通过既有北京百炼工作空间调用。缺省模型为 `qwen4-max`，需要切换时在 `.env` 设置 `DASHSCOPE_MODEL`，选择该工作空间中支持严格 JSON Schema 的模型。本地 `trial` 需显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。现有三节固定课仍达不到常规期门槛。[阅读与固定听力](mvp.md#阅读与固定听力)
+运行时模型通过既有北京百炼工作空间调用。缺省模型为 `qwen4-max`，需要切换时在 `.env` 设置 `DASHSCOPE_MODEL`，选择该工作空间中支持严格 JSON Schema 的模型。本地 `trial` 需显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。本地验证这一门槛时需挂载已审 N5 内容包。[独立内容发布](release.md#独立内容发布) · [阅读与固定听力](mvp.md#阅读与固定听力)
 
 本地验收用隔离课程样本检查开放条件、自由写作、分词与语法校验、重写、句框兜底、续做与次日预生成。任务恢复覆盖回调丢失、租约过期、两个 SQLite 连接争用及学习范围改变。发布镜像包含分词词典，`content:check` 验证常规期角色表和句框引用。
 
