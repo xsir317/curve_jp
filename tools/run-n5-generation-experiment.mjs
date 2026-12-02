@@ -7,7 +7,8 @@ import { parseEnv } from "node:util";
 const folder = new URL("../docs/reviews/n5/generation-experiment/", import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, folder), "utf8"));
 const resultsFile = (provider) => new URL(`${provider}.json`, folder);
-const providers = ["deepseek", "qwen"];
+const models = { deepseek: "deepseek-flash", qwen: "qwen3.8-flash", "qwen4-max": "qwen4-max" };
+const providers = Object.keys(models);
 const promptVersion = ({ messages }) => createHash("sha256").update(JSON.stringify(messages)).digest("hex");
 
 /** @typedef {{ form: string, readings: string[] }} Word */
@@ -32,21 +33,38 @@ export function buildExperiment() {
   return { words, scenarios, messages };
 }
 
-export function makeProviderRequest(provider, messages, env) {
-  const common = { messages, stream: false, max_tokens: 2200, temperature: 0.3, response_format: { type: "json_object" } };
+/** @param {readonly string[]} scenarioIds */
+function strictDialogueFormat(scenarioIds) {
+  return { type: "json_schema", json_schema: { name: "starter_dialogues", strict: true, schema: {
+    type: "object", required: ["rows"], additionalProperties: false, properties: {
+      rows: { type: "array", minItems: scenarioIds.length, maxItems: scenarioIds.length, items: {
+        type: "object", required: ["id", "lines"], additionalProperties: false, properties: {
+          id: { type: "string", enum: scenarioIds },
+          lines: { type: "array", minItems: 2, maxItems: 3, items: { type: "string", minLength: 1 } },
+        },
+      } },
+    },
+  } } };
+}
+
+/** @param {readonly string[]} [scenarioIds] */
+export function makeProviderRequest(provider, messages, env, scenarioIds) {
+  if (!providers.includes(provider)) throw new Error(`候选模型只能是 ${providers.join("、")}。`);
+  if (scenarioIds && provider !== "qwen4-max") throw new Error("本实验的严格 JSON 补测使用 qwen4-max。");
+  const response_format = scenarioIds ? strictDialogueFormat(scenarioIds) : { type: "json_object" };
+  const common = { messages, stream: false, max_tokens: 2200, temperature: 0.3, response_format };
   if (provider === "deepseek") {
     if (!env.DEEPSEEK_API_KEY) throw new Error("未配置 DeepSeek 凭证。");
     return { endpoint: "https://api.deepseek.com/chat/completions", token: env.DEEPSEEK_API_KEY,
-      body: { ...common, model: "deepseek-flash", thinking: { type: "disabled" } } };
+      body: { ...common, model: models.deepseek, thinking: { type: "disabled" } } };
   }
-  if (provider !== "qwen") throw new Error("候选模型只能是 deepseek 或 qwen。");
   const hostname = env.DASHSCOPE_HOST;
   if (!/^llm-[a-z0-9]+\.cn-beijing\.maas\.aliyuncs\.com$/u.test(hostname ?? "")) {
     throw new Error("未配置阿里云北京百炼的官方工作空间域名。");
   }
   if (!env.DASHSCOPE_API_KEY) throw new Error("未配置百炼凭证。");
   return { endpoint: `https://${hostname}/compatible-mode/v1/chat/completions`, token: env.DASHSCOPE_API_KEY,
-    body: { ...common, model: "qwen3.8-flash", enable_thinking: false } };
+    body: { ...common, model: models[provider], enable_thinking: false } };
 }
 
 /**
@@ -61,9 +79,8 @@ export function parseExperimentOutput(content, scenarios) {
   } catch {
     throw new Error("响应正文须为 JSON 对象。");
   }
-  if (!Array.isArray(output?.rows) || output.rows.length !== scenarios.length) {
-    throw new Error(`响应须包含 ${scenarios.length} 个场景。`);
-  }
+  if (!Array.isArray(output?.rows)) throw new Error("响应 JSON 缺少 rows 数组。");
+  if (output.rows.length !== scenarios.length) throw new Error(`响应须包含 ${scenarios.length} 个场景，收到 ${output.rows.length} 个。`);
   const known = new Set(scenarios.map(({ id }) => id));
   /** @type {Map<string, Dialogue>} */
   const rows = new Map();
@@ -81,11 +98,12 @@ export function parseExperimentOutput(content, scenarios) {
 const publicCode = (value) => typeof value === "string" && /^[a-z0-9_.-]{1,80}$/iu.test(value) ? value : null;
 const numericUsage = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
 
-async function sendOnce(provider, envPath, experiment) {
+async function sendOnce(provider, envPath, experiment, strictJson) {
   const file = resultsFile(provider);
   if (existsSync(file)) throw new Error("已留存有效响应。复核使用已保存结果。");
   const env = parseEnv(readFileSync(envPath, "utf8"));
-  const { endpoint, token, body } = makeProviderRequest(provider, experiment.messages, env);
+  const scenarioIds = strictJson ? experiment.scenarios.map(({ id }) => id) : undefined;
+  const { endpoint, token, body } = makeProviderRequest(provider, experiment.messages, env, scenarioIds);
   const started = performance.now();
   let response;
   try {
@@ -110,6 +128,7 @@ async function sendOnce(provider, envPath, experiment) {
     outputTokens: numericUsage(payload.usage?.completion_tokens),
     elapsedMs: Math.round(performance.now() - started),
     promptVersion: promptVersion(experiment),
+    responseFormat: body.response_format.type,
     rows: parseExperimentOutput(choice.message?.content, experiment.scenarios),
   };
   writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`, { flag: "wx" });
@@ -135,7 +154,7 @@ async function analyze(experiment) {
     }));
     const counts = { listed: 0, reading: 0, outside: 0, unknown: 0 };
     for (const row of rows) for (const { tokens } of row.lines) for (const { status } of tokens) counts[status]++;
-    return { provider, counts, rows };
+    return { provider, responseFormat: result.responseFormat ?? "json_object", counts, rows };
   });
   console.log(JSON.stringify(report, null, 2));
 }
@@ -145,8 +164,11 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     const experiment = buildExperiment();
     if (action === "analyze" && !argument) await analyze(experiment);
-    else if (providers.includes(action) && argument && !extra.length) await sendOnce(action, argument, experiment);
-    else throw new Error("使用 node tools/run-n5-generation-experiment.mjs [deepseek|qwen] <已有的 .env 路径>，或使用 analyze 离线复核。");
+    else if (providers.includes(action) && argument && (!extra.length || (extra.length === 1 && extra[0] === "--strict-json"))) {
+      await sendOnce(action, argument, experiment, extra.length > 0);
+    } else {
+      throw new Error(`使用 node tools/run-n5-generation-experiment.mjs [${providers.join("|")}] <已有的 .env 路径> [--strict-json]，或使用 analyze 离线复核。`);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : "实验未完成。");
     process.exitCode = 1;

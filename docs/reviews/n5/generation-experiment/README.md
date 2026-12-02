@@ -1,6 +1,6 @@
 # 低词汇量日语生成实验
 
-本次比较为看板 0.1 提供本地验证记录。用同一词表、语法范围和场景比较两个模型能否写出自然、可理解的短对话。样本用于评估生成能力，留在复核目录。
+本次比较为看板 0.1 提供本地验证记录。用同一词表、语法范围和场景比较各模型能否写出自然、可理解的短对话。样本用于评估生成能力，留在复核目录。
 
 ## 固定输入
 
@@ -8,7 +8,7 @@
 
 [固定词表](allowlist.json)从前三课实际教学词义项和后续核心课新词提取，按词形合计 150 个。回看读法只补到已有词形，例如「何」的「なん／なに」。过渡课 26–34 不计。所有场景使用同一词表和同一组起步句型。模型可使用常见异写和自然活用。数字、日期和时刻限于词表中的表达。每个编号要求两到三轮，每轮一句。
 
-DeepSeek 使用 `deepseek-flash`，通义千问使用 `qwen3.8-flash`。两方均以一次普通 Chat Completions 请求发出整批场景，显式关闭思考，要求 JSON 返回，温度 `0.3`，输出上限 2,200 tokens。两家服务各有自己的分词、采样与版本策略。[DeepSeek 接口](https://api-docs.deepseek.com/api/create-chat-completion/) · [阿里云百炼接口](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-api-via-openai-chat-completions)
+基线请求使用 `deepseek-flash` 和 `qwen3.8-flash`。每次以一个 Chat Completions 请求发出整批场景，显式关闭思考，要求 JSON 返回，温度 `0.3`，输出上限 2,200 tokens。两家服务各有自己的分词、采样与版本策略。[DeepSeek 接口](https://api-docs.deepseek.com/api/create-chat-completion/) · [阿里云百炼接口](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-api-via-openai-chat-completions)
 
 ## 复核口径
 
@@ -58,6 +58,21 @@ DeepSeek E10 的「速いですから」用句末「から」表示原因。提�
 
 150 词可以覆盖这些围绕核心课设计的短对话。样本量为每方 10 个场景，每个场景仅生成一次。词形约束通过仍可出现语境遗漏、轮次错位和句型边界不明。模型选择仍待单独决定。
 
+## Qwen4-Max 补测
+
+2026-12-02 追加测试 11 月 16 日上线的 `qwen4-max`。词表、场景、指令指纹、非思考模式、温度和输出上限都沿用基线。普通 `json_object` 模式两次返回均未通过结构校验，第二次明确缺少 `rows` 数组。改用百炼严格 `json_schema` 约束场景数和台词字段后，一次返回全部 10 个场景。该批用量为输入 1,531、输出 273 tokens，耗时 8.51 秒，按北京公开价折合约 0.024 元。前两次请求的用量未留存。[百炼上线记录](https://help.aliyun.com/zh/model-studio/newly-released-models) · [结构化输出](https://help.aliyun.com/zh/model-studio/qwen-structured-output) · [北京计费](https://help.aliyun.com/zh/model-studio/qwen4-max#模型价格)
+
+同一评审代理以匿名台词复评两版 Qwen。场景完成度和日语自然度沿用以上口径。旧样本使用普通 JSON，新样本使用严格 JSON。格式计数只检查每轮是否包含多句。
+
+| 模型与原始台词 | 语境完成度 | 日语自然度 | 多句单轮 | 复核后确认超纲 |
+| --- | ---: | ---: | ---: | ---: |
+| [Qwen3.8 Flash](qwen.json) | 16／20 | 19／20 | 1／10 | 0／10 |
+| [Qwen4-Max](qwen4-max.json) | 19／20 | 18／20 | 2／10 | 0／10 |
+
+新版明确改约到明天在公园见，把猜生日和纠正放在正确的说话人处，并在通勤对话中明确比较自行车和汽车，最后选择自行车。它把生日的两问放进同一轮，也把下雨与提醒带伞写成同一轮的两句。「鉛筆は一ついくらですか」与出门语境里的「傘を持ってください」略显生硬。两版的晚饭对话都表达了鱼肉偏好，未明确交代晚饭情境。
+
+新版分词直接命中 64 个，机器词表外 15／79（19.0%），未知 0 个。词表外项经逐条复核，都来自「ください」「ほう」等允许句型，或生日、日期、钟点等词形的切分。10 个场景均无确认的词汇或语法超纲。每版只有一批可评分样本，且 JSON 约束不同，现有结果可用于了解取舍，模型选型待定。
+
 ## 复现
 
 脚本只从已有 `.env` 读取配置，输出只保留模型标识、用量、耗时、指令指纹和日语台词。已有有效结果时，脚本保留原有结果。以下离线命令使用签入的响应，无需凭证。
@@ -66,4 +81,4 @@ DeepSeek E10 的「速いですから」用句末「から」表示原因。提�
 docker compose run --rm -T tools node tools/run-n5-generation-experiment.mjs analyze
 ```
 
-需要做一轮新实验时，在无历史响应的独立工作树中，分别用 `node tools/run-n5-generation-experiment.mjs deepseek <已有的 .env 路径>` 和 `node tools/run-n5-generation-experiment.mjs qwen <已有的 .env 路径>` 发送各一批。两边只使用各自公开的官方接口。
+需要发起新请求时，在用于复跑的工作树保留原报告，先移出相应的响应 JSON。用 `node tools/run-n5-generation-experiment.mjs deepseek <已有的 .env 路径>` 或 `node tools/run-n5-generation-experiment.mjs qwen <已有的 .env 路径>` 复跑基线。新版用 `node tools/run-n5-generation-experiment.mjs qwen4-max <已有的 .env 路径> --strict-json` 复跑补测。请求使用各自的官方接口。
