@@ -18,6 +18,7 @@
 | [docs/development.md](docs/development.md) | 本地环境状态、配置和运行说明 |
 | [docs/content.md](docs/content.md) | 已整理的内容、数据文件、来源和审核状态 |
 | [docs/content-production-guide.md](docs/content-production-guide.md) | N5、N4 内容制作复盘与后续起草、审阅、配音和接入指南 |
+| [docs/content-staging/README.md](docs/content-staging/README.md) | N5、N4 待入库文稿和逐条复核记录 |
 | [docs/mobile-verification.md](docs/mobile-verification.md) | 手机微信、日文输入法和音频实测 |
 | [docs/release.md](docs/release.md) | 应用发布、镜像层复用、切换与回退 |
 | [docs/operations.md](docs/operations.md) | 共享服务器、首次接入、文件传输与 SQLite 导入导出 |

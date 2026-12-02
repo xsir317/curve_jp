@@ -45,7 +45,7 @@ test("额外过渡课可选，而且其词汇不计入核心课开课条件", ()
 });
 
 test("外来词沿用复核后的 N5 编号、词形及义项，先修对应常规大小的片假名", () => {
-  const fullDraft = JSON.parse(readFileSync("docs/reviews/n5/full/vocabulary.json", "utf8")) as {
+  const fullDraft = JSON.parse(readFileSync("docs/content-staging/n5/full/vocabulary.json", "utf8")) as {
     items: { id: string; form: string; meaning: string }[];
   };
   const reviewed = new Map(fullDraft.items.map((item) => [item.id, item]));

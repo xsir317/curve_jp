@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { audioPlans } from "./build-sentence-audio-review.mjs";
 
-const full = "docs/reviews/n5/full";
+const full = "docs/content-staging/n5/full";
 const draftNames = ["vocabulary", "grammar", "kanji", "concepts", "curriculum", "materials"];
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const lines = (values = []) => values.filter(Boolean).join("\n");

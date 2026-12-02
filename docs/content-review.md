@@ -238,7 +238,7 @@
 
 ## 文本与作答复核
 
-N5 全量文稿按词汇、语法、汉字读音、概念和课程分册，使用正文版本收回复核结论。[N5 全量文稿和 Markdown 复核表](reviews/n5/full/README.md)
+N5 全量文稿按词汇、语法、汉字读音、概念和课程分册，使用正文版本收回复核结论。[N5 全量文稿和 Markdown 复核表](content-staging/n5/full/README.md)
 
 数量、日期和钟点的下一批草稿独立填写复核意见，文字、作答与录音使用同一素材编号。[N5 数量、日期与时间复核表](reviews/n5/starter-quantities-dates/README.md#人工复核)
 

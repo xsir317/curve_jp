@@ -41,7 +41,7 @@ test("起步手册的补充阅读与通过复核的原始对话逐句一致", ()
   const [reading] = catalog.starterTextReadings;
   assert.equal(reading.id, "starter.04");
   assert.equal(reading.afterLesson, "starter.03");
-  const draft = JSON.parse(readFileSync("docs/reviews/n5/full/curriculum.json", "utf8")) as {
+  const draft = JSON.parse(readFileSync("docs/content-staging/n5/full/curriculum.json", "utf8")) as {
     id: string; title: string; dialogue: unknown[];
   }[];
   const source = draft.find(({ id }) => id === reading.id);
