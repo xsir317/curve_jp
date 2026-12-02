@@ -11,7 +11,8 @@ ENV NODE_ENV=production \
 COPY next.config.mjs postcss.config.mjs tsconfig.json ./
 COPY content ./content
 COPY src ./src
-RUN npm run build && rm -rf .next/cache
+RUN if [ -e content/n5-reviewed ]; then node src/content/n5-audio-package.ts content/n5-reviewed || exit 1; fi \
+    && npm run build && rm -rf .next/cache
 
 FROM base AS production-dependencies
 COPY package.json package-lock.json ./

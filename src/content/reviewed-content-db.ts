@@ -8,6 +8,13 @@ export function reviewedContentDigest(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
+export function reviewedTextRecord({ kind, id, source, reviewVersion, note, content }: {
+  kind: string; id: string; source: string; reviewVersion: string; note: string; content: unknown;
+}): ReviewedRecord {
+  const payload = { review: { status: "approved", source, version: reviewVersion, note }, content };
+  return { kind, id, version: reviewedContentDigest(payload), payload };
+}
+
 export function createReviewedContentBatch(id: string, sources: string[], records: ReviewedRecord[]): ReviewedContentBatch {
   return { id, version: reviewedContentDigest([sources, records.map(({ kind, id, version }) => [kind, id, version])]), sources, records };
 }

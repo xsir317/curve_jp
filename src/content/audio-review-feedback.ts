@@ -48,7 +48,7 @@ function describeRecording({ audio, sha256, voice }: Variant): Recording {
   return { relativePath: audio, sha256, voice };
 }
 
-function verifyRecording(root: string, { audio, sha256 }: Variant) {
+export function readVerifiedRecording(root: string, audio: string, sha256: string) {
   const parts = audio.split("/");
   if (!audio.endsWith(".mp3") || parts.some((part) => part === "." || part === ".." || !/^[A-Za-z0-9_.-]+$/u.test(part))) {
     throw new Error(`录音路径无效 ${audio}`);
@@ -57,7 +57,7 @@ function verifyRecording(root: string, { audio, sha256 }: Variant) {
   try {
     file = realpathSync(resolve(root, ...parts));
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
     throw error;
   }
   const location = relative(root, file);
@@ -69,7 +69,7 @@ function verifyRecording(root: string, { audio, sha256 }: Variant) {
   if (!bytes.length || createHash("sha256").update(bytes).digest("hex") !== sha256) {
     throw new Error(`录音文件不符合 SHA-256 ${audio}`);
   }
-  return true;
+  return bytes;
 }
 
 export function evaluateAudioReviewFeedback(input: { root: string; manifest: unknown; feedback: unknown; selection?: unknown }) {
@@ -103,7 +103,7 @@ export function evaluateAudioReviewFeedback(input: { root: string; manifest: unk
       for (const recording of recordings) {
         if (byDigest.has(recording.sha256)) throw new Error(`录音清单的指纹重复 ${recording.sha256}`);
         byDigest.set(recording.sha256, { group, recording, kind });
-        available.set(recording.sha256, verifyRecording(root, recording));
+        available.set(recording.sha256, Boolean(readVerifiedRecording(root, recording.audio, recording.sha256)));
       }
     }
     return group;

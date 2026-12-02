@@ -366,16 +366,17 @@ function requireCurrentReviewFiles(files) {
   }
 }
 
-export function readApprovedN5TextRows() {
-  const { sections } = readSections({ includeAudio: false });
+export function readApprovedN5TextRows({ includeAudio = false } = {}) {
+  const { sections } = readSections({ includeAudio });
   const { decisions, files } = prepareReviewFiles(sections);
   requireCurrentReviewFiles(files);
   requireApprovedRows(sections.flatMap(({ rows }) => rows), decisions);
-  return sections.flatMap(({ file, kind, rows }) => rows.map(({ id, version, payload }) => ({
+  return sections.flatMap(({ file, kind, rows }) => rows.map(({ id, version, payload, audio }) => ({
     kind, id,
     source: full + "/documents/" + file,
     reviewVersion: version,
     note: decisions.get(id).note,
+    audio,
     content: JSON.parse(JSON.stringify(payload, (key, value) => key === "audio" ? undefined : value)),
   })));
 }

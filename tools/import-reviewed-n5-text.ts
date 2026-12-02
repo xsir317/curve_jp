@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { loadContent } from "../src/content/load.ts";
-import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest } from "../src/content/reviewed-content-db.ts";
+import { createReviewedContentBatch, importReviewedContentBatch, reviewedTextRecord } from "../src/content/reviewed-content-db.ts";
 import { readApprovedN5TextRows } from "./build-n5-content-review.mjs";
 
 try {
@@ -20,10 +20,7 @@ try {
   loadContent();
   const rows = readApprovedN5TextRows();
   const sources = [...new Set(rows.map(({ source }) => source))];
-  const records = rows.map(({ kind, id, source, reviewVersion, note, content }) => {
-    const payload = { review: { status: "approved", source, version: reviewVersion, note }, content };
-    return { kind, id, version: reviewedContentDigest(payload), payload };
-  });
+  const records = rows.map(reviewedTextRecord);
   const batch = createReviewedContentBatch("n5-full-reviewed-text", sources, records);
   const countByKind: Record<string, number> = {};
   for (const { kind } of records) countByKind[kind] = (countByKind[kind] ?? 0) + 1;
