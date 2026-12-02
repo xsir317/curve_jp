@@ -40,7 +40,7 @@ export class StarterReplay {
     const started = this.#database.prepare("SELECT 1 FROM starter_study_progress WHERE user_id = ? AND lesson_id = ?")
       .get(user, lessonId);
     if (!started) throw new StarterReplayError("请先打开这节起步课。");
-    // A completed playback has no grade or mastery evidence.
+    // Keep writing the previous table so an older image can replay the same dialogue.
     this.#database.prepare(`
       INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, lesson_id, content_version)
       VALUES (?, 'attempt', 'starter', ?, ?, ?, ?)
@@ -50,11 +50,13 @@ export class StarterReplay {
 
   view(user: string): StarterReplayState {
     const rows = this.#database.prepare(`
-      SELECT lesson_id, content_version, occurred_at FROM learner_event_log
-      WHERE user_id = ? AND kind = 'attempt' AND source = 'starter' AND target_id LIKE ?
+      SELECT json_extract(payload_json, '$.lessonId') AS lesson_id,
+        json_extract(payload_json, '$.contentVersion') AS content_version, occurred_at
+      FROM learner_event_log_v2
+      WHERE user_id = ? AND kind = 'starter_dialogue_played' AND source = 'starter'
         AND occurred_at IS NOT NULL AND occurred_at <= ?
       ORDER BY occurred_at, seq
-    `).all(user, starterPlaybackEventPrefix + "%", this.#clock().toISOString()) as {
+    `).all(user, this.#clock().toISOString()) as {
       lesson_id: string; content_version: string; occurred_at: string;
     }[];
     const replays = rows.flatMap(({ lesson_id, content_version, occurred_at }): StarterReplayItem[] => {

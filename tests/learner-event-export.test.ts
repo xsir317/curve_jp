@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { exportLearnerEvents } from "../src/server/learner-event-export.ts";
-import { appendLearnerAttempt, appendLearnerMilestone, appendStarterEvidenceEvent } from "../src/server/learner-events.ts";
+import { appendLearnerAttempt, appendLearnerMilestone, appendRegularLearnerEvent, appendStarterEvidenceEvent } from "../src/server/learner-events.ts";
 
 test("事件导出以可判别的版本头开头，按顺序保留学习证据且省略认证和课次会话", (context) => {
   const dir = mkdtempSync(join(tmpdir(), "curve-export-"));
@@ -33,13 +33,19 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
   appendStarterEvidenceEvent(database, "declaration", {
     user: userId, item: "w.水.1", kind: "declare_mastered", declaration_id: declarationId, ts: occurredAt,
   });
+  appendRegularLearnerEvent(database, {
+    userId, kind: "reading_answered", materialId: "reading.01", targetId: "reading.01:0", occurredAt,
+    questionIndex: 0, optionId: "choice-1", correct: true,
+  });
 
   const output = [...exportLearnerEvents(path)];
   const decoded = output.map((line) => JSON.parse(line));
-  assert.deepEqual(decoded[0], { format: "curve.learner-events", version: 1 });
+  assert.deepEqual(decoded[0], { format: "curve.learner-events", version: 2 });
   assert.deepEqual(decoded.slice(1).map(({ seq, kind }) => ({ seq, kind })), [
-    { seq: 1, kind: "exit_passed" }, { seq: 2, kind: "attempt" }, { seq: 3, kind: "starter_completed" }, { seq: 4, kind: "attempt" },
+    { seq: 1, kind: "exit_passed" }, { seq: 2, kind: "attempt" }, { seq: 3, kind: "starter_completed" },
+    { seq: 4, kind: "declare_mastered" }, { seq: 5, kind: "reading_answered" },
   ]);
+  assert.equal(decoded[1].script, "hiragana");
   assert.equal(decoded[2].userId, userId);
   assert.equal(decoded[2].evidence.item, "w.水.1");
   assert.equal(decoded[2].responseMs, 175);
@@ -48,6 +54,10 @@ test("事件导出以可判别的版本头开头，按顺序保留学习证据�
   assert.equal(decoded[3].targetId, "starter.03");
   assert.equal(decoded[2].evidence.spot_check_for, decoded[4].evidence.declaration_id);
   assert.equal(decoded[4].evidence.declaration_id, declarationId);
+  assert.deepEqual(decoded[5], {
+    seq: 5, userId, occurredAt, day: null, kind: "reading_answered", source: "regular", materialId: "reading.01",
+    questionIndex: 0, optionId: "choice-1", correct: true, strength: "weak",
+  });
   for (const secret of [token, inviteCode, "private-auth-password", "export-test-account", "internal-"]) {
     assert.ok(output.every((row) => !row.includes(secret)));
   }

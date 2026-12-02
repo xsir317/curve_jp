@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { appendLearnerMilestone } from "../src/server/learner-events.ts";
+import { appendLearnerMilestone, readLearnerEvents, readLearnerEvidence, readRegularCoveredItems } from "../src/server/learner-events.ts";
 import { configuredRegularMaterial, createRegularMaterialService } from "../src/server/regular-material.ts";
 import { RegularMaterialService } from "../src/server/regular-material-service.ts";
 import type { RegularMaterial } from "../src/server/regular-material-scope.ts";
@@ -22,7 +25,7 @@ const generated: RegularMaterial = {
   production: { prompt: "请说明这是水。", reference: { text: "これは水です。", reading: "これはみずです。" }, itemIds: ["w.水.1"] },
 };
 
-function setup(context: { after(fn: () => void): void }) {
+function setup(context: { after(fn: () => void): void }, output = generated) {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
   const accounts = new Accounts(database);
@@ -32,7 +35,6 @@ function setup(context: { after(fn: () => void): void }) {
   let key = "known-on-december-2";
   let failures = 0;
   let calls = 0;
-  const output = generated;
   let generate = async () => output;
   const dependencies = {
     eligible: (id: string) => id === user,
@@ -119,6 +121,79 @@ test("完成阅读后准备下一份，同一天保留完成状态，到次日�
   time("2026-12-03T03:00:00Z");
   assert.equal(service.view(user).phase, "ready");
   assert.notEqual(service.start(user).lesson?.id, lesson.id);
+});
+
+test("阅读事件保存首次作答、实际接触和当课目标，续做和重试不会写入强证据或重复事件", async (context) => {
+  const output: RegularMaterial = { ...generated, itemIds: ["w.水.1", "w.お茶.1", "g.です.名詞"],
+    incidentalItemIds: ["w.お茶.1"], targetItemIds: ["g.です.名詞"] };
+  const { database, service, dependencies, user, other, time } = setup(context, output);
+  await service.prepare(user)?.();
+  const lesson = service.start(user).lesson;
+  assert.ok(lesson);
+  assert.deepEqual(readLearnerEvents(database, user), []);
+
+  service.answer(user, lesson.id, 0, "tea");
+  service.answer(user, lesson.id, 0, "water");
+  const resumed = new RegularMaterialService(database, dependencies);
+  assert.throws(() => resumed.complete(user, lesson.id), /理解题/);
+  assert.throws(() => resumed.answer(other, lesson.id, 1, "tea"), /当前/);
+  const first = readLearnerEvents(database, user);
+  assert.equal(first.length, 1);
+  const answer = first[0];
+  assert.equal(answer.kind, "reading_answered");
+  assert.equal(answer.strength, "weak");
+  assert.equal(answer.occurredAt, "2026-12-02T03:00:00.000Z");
+  assert.equal(answer.materialId, lesson.id);
+  assert.equal(answer.questionIndex, 0);
+  assert.equal(answer.optionId, "tea");
+  assert.equal(answer.correct, false);
+
+  time("2026-12-02T04:00:00Z");
+  resumed.answer(user, lesson.id, 1, "tea");
+  assert.ok(resumed.complete(user, lesson.id));
+  assert.equal(resumed.complete(user, lesson.id), null);
+  const events = readLearnerEvents(database, user);
+  assert.deepEqual(events.map(({ kind }) => kind), ["reading_answered", "reading_answered", "reading_completed",
+    "reading_exposed", "reading_exposed", "reading_exposed", "reading_introduced"]);
+  assert.deepEqual(events.flatMap((event) => event.kind === "reading_exposed" ? [[event.itemId, event.incidental === true]] : []), [
+    ["w.水.1", false], ["w.お茶.1", true], ["g.です.名詞", false],
+  ]);
+  assert.deepEqual(events.flatMap((event) => event.kind === "reading_introduced" ? [event.itemId] : []), ["g.です.名詞"]);
+  assert.deepEqual(readRegularCoveredItems(database, user), new Set(["g.です.名詞"]));
+  assert.deepEqual(readLearnerEvents(database, other), []);
+  assert.deepEqual(readLearnerEvidence(database, user), []);
+});
+
+test("重新开库后收回旧预览的答题和已读记录，不推断历史目标或时间", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-regular-events-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, "preview.sqlite");
+  const prior = openDatabase(filename);
+  const accounts = new Accounts(prior);
+  const user = accounts.register({ username: "regular-old", password: "regular-test-password", inviteCode: accounts.createInvite() }).userId;
+  const original = { ...generated, itemIds: ["w.水.1", "w.お茶.1"], incidentalItemIds: ["w.お茶.1"] };
+  const insert = prior.prepare(`INSERT INTO regular_materials (id, user_id, phase, range_key, available_until, payload, answers, completed_day)
+    VALUES (?, ?, ?, 'legacy', 0, ?, ?, ?)`);
+  insert.run("old-done", user, "completed", JSON.stringify(original), '["water","tea"]', "2026-12-01");
+  insert.run("old-active", user, "active", JSON.stringify(generated), '["tea"]', null);
+  prior.close();
+
+  const reopened = openDatabase(filename);
+  const events = readLearnerEvents(reopened, user);
+  assert.deepEqual(events.map(({ kind }) => kind), ["reading_answered", "reading_answered", "reading_completed",
+    "reading_exposed", "reading_exposed", "reading_answered"]);
+  assert.ok(events.every(({ occurredAt }) => occurredAt === null));
+  assert.equal(events.find(({ kind }) => kind === "reading_completed")?.day, "2026-12-01");
+  assert.equal(events.at(-1)?.day, null);
+  assert.deepEqual(readRegularCoveredItems(reopened, user), new Set(["w.水.1"]));
+  reopened.close();
+
+  const repeated = openDatabase(filename);
+  try {
+    assert.deepEqual(readLearnerEvents(repeated, user), events);
+  } finally {
+    repeated.close();
+  }
 });
 
 test("范围变化使待用材料失效，恢复旧课次并防止过期任务覆盖新任务", async (context) => {

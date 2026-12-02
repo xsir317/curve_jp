@@ -38,7 +38,7 @@ export function createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds
   });
   const scope = { offers };
   const input = JSON.stringify({ domains, targets: [...(targetItemIds ?? [])].sort(), offers });
-  const key = createHash("sha256").update("regular-material-v1\n").update(input).digest("hex");
+  const key = createHash("sha256").update("regular-material-v2\n").update(input).digest("hex");
   return {
     key,
     async generate() {
@@ -46,7 +46,9 @@ export function createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds
         const proposal = await model.generate({ name: "curve_regular_material", schema: RegularMaterialProposalSchema, system,
           prompt: attempt === 0 ? input : `上一份计划未通过范围校验。请选择一组完整的已列搭配并重写。\n${input}` });
         try {
-          return composeRegularMaterial(scope, proposal);
+          const material = composeRegularMaterial(scope, proposal);
+          return { ...material, targetItemIds: material.itemIds.filter((id) =>
+            targetItemIds?.has(id) && !material.incidentalItemIds.includes(id)) };
         } catch (error) {
           if (attempt === 0 && error instanceof RegularMaterialScopeError) continue;
           throw error;

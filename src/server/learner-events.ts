@@ -20,14 +20,12 @@ export type StarterSentenceEvidence = {
 type EventPosition = {
   seq: number;
   userId: string;
+  source: string;
   occurredAt: string | null;
   day: string | null;
 };
 
-export type LearnerAttemptEvent = EventPosition & {
-  kind: "attempt";
-  source: AttemptSource;
-  attemptId: string;
+type AttemptPayload = {
   correct: boolean | null;
   responseMs: number | null;
   reviewDue: boolean;
@@ -42,8 +40,26 @@ export type LearnerAttemptEvent = EventPosition & {
   audioVersions: string[];
 };
 
-export type LearnerMilestoneEvent = EventPosition & { kind: Milestone; targetId: string };
-export type LearnerLogEvent = LearnerAttemptEvent | LearnerMilestoneEvent;
+export type LearnerAttemptEvent = EventPosition & AttemptPayload & { kind: "attempt"; attemptId: string };
+export type LearnerMilestoneEvent = EventPosition & { targetId: string } & (
+  { kind: "exit_passed"; script: KanaScript } | { kind: "starter_completed" }
+);
+type LearnerSupplementEvent = EventPosition & { targetId: string } & (
+  { kind: "concept_read" | "concept_reshown" | "declare_mastered"; evidence: LearnerEvent } |
+  { kind: "concept_checkpoint" } |
+  { kind: "starter_dialogue_played"; lessonId: string; contentVersion: string }
+);
+type RegularActivity = { materialId: string } & (
+  { kind: "reading_answered"; questionIndex: number; optionId: string; correct: boolean } |
+  { kind: "reading_completed" } |
+  { kind: "reading_exposed"; itemId: string; incidental?: boolean; legacy?: boolean } |
+  { kind: "reading_introduced"; itemId: string }
+);
+type RegularLearnerEvent = EventPosition & { targetId: string } & (
+  Extract<RegularActivity, { kind: "reading_answered" | "reading_exposed" }> & { strength: "weak" } |
+  Extract<RegularActivity, { kind: "reading_completed" | "reading_introduced" }>
+);
+export type LearnerLogEvent = LearnerAttemptEvent | LearnerMilestoneEvent | LearnerSupplementEvent | RegularLearnerEvent;
 
 type AttemptWrite = {
   userId: string;
@@ -67,22 +83,11 @@ type EventRow = {
   seq: number;
   user_id: string;
   kind: LearnerLogEvent["kind"];
-  source: AttemptSource;
+  source: string;
   target_id: string;
   occurred_at: string | null;
   day: string | null;
-  correct: number | null;
-  response_ms: number | null;
-  review_due: number;
-  strength: EvidenceStrength | null;
-  evidence_json: string | null;
-  sentence_json: string | null;
-  session_id: string | null;
-  question_kind: KanaQuestionKind | null;
-  lesson_id: string | null;
-  stage: StarterStage | null;
-  content_version: string | null;
-  audio_versions_json: string | null;
+  payload_json: string;
 };
 
 const keepFirstWrite = "ON CONFLICT(user_id, kind, source, target_id) DO NOTHING";
@@ -129,6 +134,29 @@ export function appendStarterEvidenceEvent(database: DatabaseSync, key: string, 
     JSON.stringify(EventSchema.parse(event)), lessonId ?? null);
 }
 
+export function appendRegularLearnerEvent(database: DatabaseSync,
+  input: Omit<EventPosition, "seq" | "source" | "day"> & { targetId: string; day?: string } & RegularActivity) {
+  const { userId, targetId, occurredAt, day, kind, ...activity } = input;
+  const payload = kind === "reading_answered" || kind === "reading_exposed" ? { ...activity, strength: "weak" } : activity;
+  database.prepare(`
+    INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, day, payload_json)
+    VALUES (?, ?, 'regular', ?, ?, ?, ?)
+    ${keepFirstWrite}
+  `).run(userId, kind, targetId, occurredAt, day ?? null, JSON.stringify(payload));
+}
+
+export function readRegularCoveredItems(database: DatabaseSync, userId: string) {
+  const rows = database.prepare(`
+    SELECT json_extract(payload_json, '$.itemId') AS item FROM learner_event_log_v2
+    WHERE user_id = ? AND source = 'regular' AND (
+      kind = 'reading_introduced' OR (kind = 'reading_exposed'
+        AND json_extract(payload_json, '$.legacy') = 1
+        AND coalesce(json_extract(payload_json, '$.incidental'), 0) = 0)
+    )
+  `).all(userId) as { item: string }[];
+  return new Set(rows.map(({ item }) => item));
+}
+
 export function rememberKanaAudioDelivery(database: DatabaseSync, userId: string, questionId: string, version: string) {
   database.prepare(`
     INSERT INTO kana_audio_deliveries (user_id, question_id, version) VALUES (?, ?, ?)
@@ -158,62 +186,80 @@ export function appendLearnerMilestone(database: DatabaseSync, { userId, kind, t
 
 export function readLearnerMilestoneTargets(database: DatabaseSync, userId: string, kind: Milestone) {
   const rows = database.prepare(`
-    SELECT target_id FROM learner_event_log WHERE user_id = ? AND kind = ? AND source = ?
+    SELECT target_id FROM learner_event_log_v2 WHERE user_id = ? AND kind = ? AND source = ?
   `).all(userId, kind, milestoneSource(kind)) as { target_id: string }[];
   return new Set(rows.map(({ target_id }) => target_id));
 }
 
 export function readKanaExitTargets(database: DatabaseSync, userId: string, script: KanaScript) {
   const rows = database.prepare(`
-    SELECT log.target_id FROM learner_event_log AS log
-    LEFT JOIN learning_sessions AS session ON session.id = log.target_id AND session.user_id = log.user_id
-    WHERE log.user_id = ? AND log.kind = 'exit_passed' AND log.source = 'kana'
-      AND coalesce(session.kana_script, 'hiragana') = ?
+    SELECT target_id FROM learner_event_log_v2
+    WHERE user_id = ? AND kind = 'exit_passed' AND source = 'kana'
+      AND json_extract(payload_json, '$.script') = ?
   `).all(userId, script) as { target_id: string }[];
   return new Set(rows.map(({ target_id }) => target_id));
 }
 
 export function readKanaExitSummary(database: DatabaseSync, userId: string, sessionId: string) {
   const { total, correct, averageMs } = database.prepare(`
-    SELECT count(*) AS total, coalesce(sum(correct), 0) AS correct, coalesce(avg(response_ms), 0) AS averageMs
-    FROM learner_event_log
-    WHERE user_id = ? AND source = 'kana' AND kind = 'attempt' AND session_id = ?
-      AND question_kind = 'exit' AND correct IS NOT NULL
+    SELECT count(*) AS total, coalesce(sum(json_extract(payload_json, '$.correct')), 0) AS correct,
+      coalesce(avg(json_extract(payload_json, '$.responseMs')), 0) AS averageMs
+    FROM learner_event_log_v2
+    WHERE user_id = ? AND source = 'kana' AND kind = 'attempt'
+      AND json_extract(payload_json, '$.sessionId') = ?
+      AND json_extract(payload_json, '$.questionKind') = 'exit'
+      AND json_extract(payload_json, '$.correct') IS NOT NULL
   `).get(userId, sessionId) as { total: number; correct: number; averageMs: number };
   return { total, correct, averageMs: Math.round(averageMs) };
 }
 
 function decodeEvent(row: EventRow): LearnerLogEvent {
-  const position = { seq: row.seq, userId: row.user_id, occurredAt: row.occurred_at, day: row.day };
-  if (row.kind !== "attempt") return { ...position, kind: row.kind, targetId: row.target_id };
-  return {
-    ...position, kind: row.kind, source: row.source, attemptId: row.target_id,
-    correct: row.correct === null ? null : row.correct === 1,
-    responseMs: row.response_ms, reviewDue: row.review_due === 1, strength: row.strength,
-    evidence: row.evidence_json ? EventSchema.parse(JSON.parse(row.evidence_json)) : null,
-    sentence: row.sentence_json ? JSON.parse(row.sentence_json) as StarterSentenceEvidence : null,
-    sessionId: row.session_id, questionKind: row.question_kind,
-    lessonId: row.lesson_id, stage: row.stage,
-    contentVersion: row.content_version,
-    audioVersions: row.audio_versions_json ? JSON.parse(row.audio_versions_json) as string[] : [],
+  const position = {
+    seq: row.seq, userId: row.user_id, source: row.source, occurredAt: row.occurred_at, day: row.day,
   };
+  const { kind, target_id: targetId } = row;
+  const payload = JSON.parse(row.payload_json);
+  switch (kind) {
+    case "attempt": {
+      const attempt = payload as AttemptPayload;
+      return { ...position, kind, attemptId: targetId, ...attempt,
+        evidence: attempt.evidence ? EventSchema.parse(attempt.evidence) : null };
+    }
+    case "concept_read":
+    case "concept_reshown":
+    case "declare_mastered":
+      return { ...position, kind, targetId, evidence: EventSchema.parse(payload.evidence) };
+    case "concept_checkpoint":
+    case "starter_completed":
+      return { ...position, kind, targetId };
+    case "starter_dialogue_played":
+      return { ...position, kind, targetId, lessonId: payload.lessonId, contentVersion: payload.contentVersion };
+    case "exit_passed":
+      return { ...position, kind, targetId, script: payload.script };
+    case "reading_answered":
+    case "reading_completed":
+    case "reading_exposed":
+    case "reading_introduced":
+      return { ...payload, ...position, kind, targetId };
+  }
 }
 
 export function readLearnerEvents(database: DatabaseSync, userId: string): LearnerLogEvent[] {
-  const rows = database.prepare("SELECT * FROM learner_event_log WHERE user_id = ? ORDER BY seq").all(userId) as EventRow[];
+  const rows = database.prepare("SELECT * FROM learner_event_log_v2 WHERE user_id = ? ORDER BY seq").all(userId) as EventRow[];
   return rows.map(decodeEvent);
 }
 
 export function iterateLearnerEvents(database: DatabaseSync) {
-  const rows = database.prepare("SELECT * FROM learner_event_log ORDER BY seq").iterate() as unknown as Iterable<EventRow>;
+  const rows = database.prepare("SELECT * FROM learner_event_log_v2 ORDER BY seq").iterate() as unknown as Iterable<EventRow>;
   return Iterator.from(rows).map(decodeEvent);
 }
 
 export function readLearnerEvidence(database: DatabaseSync, userId: string): LearnerEvent[] {
   const rows = database.prepare(`
-    SELECT evidence_json FROM learner_event_log WHERE user_id = ? AND evidence_json IS NOT NULL ORDER BY seq
-  `).all(userId) as { evidence_json: string }[];
-  return rows.map(({ evidence_json }) => EventSchema.parse(JSON.parse(evidence_json)));
+    SELECT json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
+    WHERE user_id = ? AND json_extract(payload_json, '$.evidence') IS NOT NULL ORDER BY seq
+  `).all(userId) as { evidence: string }[];
+  return rows.map(({ evidence }) => EventSchema.parse(JSON.parse(evidence)));
 }
 
 export function catchUpLearnerEvents(database: DatabaseSync) {

@@ -6,10 +6,12 @@ import { migrateStarterWordCheckpoints } from "./db-migrations/004-starter-word-
 import { migrateStarterReviewSessions } from "./db-migrations/005-starter-review-sessions.ts";
 import { migrateKanaScript } from "./db-migrations/006-kana-script.ts";
 import { migrateRegularMaterials } from "./db-migrations/007-regular-materials.ts";
+import { migrateLearnerEventLog } from "./db-migrations/008-learner-event-log.ts";
 import { catchUpLearnerEvents } from "./learner-events.ts";
+import { catchUpRegularReadingEvents } from "./regular-material-events.ts";
 
 const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints, migrateStarterReviewSessions,
-  migrateKanaScript, migrateRegularMaterials];
+  migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();
@@ -20,4 +22,5 @@ export function migrateDatabase(database: DatabaseSync) {
 
   // Older application builds still write their original tables after a rollback.
   catchUpLearnerEvents(database);
+  catchUpRegularReadingEvents(database);
 }

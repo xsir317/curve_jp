@@ -26,6 +26,7 @@ export type RegularMaterial = {
   lines: Line[];
   itemIds: string[];
   incidentalItemIds: string[];
+  targetItemIds?: string[];
   comprehension: Question[];
   production: { prompt: string; reference: Pick<Line, "text" | "reading">; itemIds: string[] };
 };
@@ -66,10 +67,21 @@ type Frame = {
   render: (pick: PickWord) => { first: RenderedLine; second: RenderedLine; comprehension: Question[] };
 };
 
-function question(prompt: string, answer: Word, alternative: Word): Question {
-  const options = [answer, alternative].map(({ itemId, label }) => ({ id: itemId, label }))
-    .sort((left, right) => left.id.localeCompare(right.id, "ja"));
-  return { prompt, options, answerId: answer.itemId };
+function relationshipQuestions([firstRole, firstValue]: readonly [Word, Word], [secondRole, secondValue]: readonly [Word, Word],
+  { prompt, link, inverse, inverseLabel = (word) => word.label }: {
+    prompt: string; link: string; inverse: (value: Word) => string; inverseLabel?: (role: Word) => string;
+  }): Question[] {
+  const options = [
+    { id: firstValue.itemId, label: `${firstRole.label}${link}${firstValue.label}，${secondRole.label}${link}${secondValue.label}` },
+    { id: secondValue.itemId, label: `${firstRole.label}${link}${secondValue.label}，${secondRole.label}${link}${firstValue.label}` },
+  ].sort((left, right) => left.id.localeCompare(right.id, "ja"));
+  const cueIsFirst = options[0].id === firstValue.itemId;
+  return [
+    { prompt, options, answerId: firstValue.itemId },
+    { prompt: inverse(cueIsFirst ? firstValue : secondValue), answerId: (cueIsFirst ? firstRole : secondRole).itemId,
+      options: [firstRole, secondRole].map((role) => ({ id: role.itemId, label: inverseLabel(role) }))
+        .sort((left, right) => left.id.localeCompare(right.id, "ja")) },
+  ];
 }
 
 function nominal(thing: Word, drink: Word): RenderedLine {
@@ -101,10 +113,11 @@ const frames: readonly Frame[] = [
     render: (pick) => {
       const nearDrink = pick("nearDrink");
       const farDrink = pick("farDrink");
-      return { first: nominal(near, nearDrink), second: nominal(far, farDrink), comprehension: [
-        question("说话者指出「这个」是什么？", nearDrink, farDrink),
-        question("说话者指出「那个」是什么？", farDrink, nearDrink),
-      ] };
+      return { first: nominal(near, nearDrink), second: nominal(far, farDrink),
+        comprehension: relationshipQuestions([near, nearDrink], [far, farDrink], {
+          prompt: "哪组指代关系符合短文？", link: "是", inverse: ({ label }) => `说话者用哪个词指「${label}」？`,
+          inverseLabel: ({ text }) => text,
+        }) };
     },
   },
   {
@@ -112,15 +125,16 @@ const frames: readonly Frame[] = [
     grammarIds: ["g.に.存在場所", "g.が.主語", "g.ます.1"], fixedWords: [exist],
     slots: [{ name: "firstPlace", words: [room, library] }, { name: "firstObject", words: [water, book] },
       { name: "secondPlace", words: [room, library] }, { name: "secondObject", words: [water, book] }],
-    permits: (pick) => pick("firstPlace") !== pick("secondPlace") && pick("firstObject") !== pick("secondObject") &&
-      (pick("firstPlace") !== library || pick("firstObject") === book) && (pick("secondPlace") !== library || pick("secondObject") === book),
+    permits: (pick) => pick("firstPlace") !== pick("secondPlace") && pick("firstObject") !== pick("secondObject"),
     render: (pick) => {
       const firstPlace = pick("firstPlace");
       const secondPlace = pick("secondPlace");
-      return { first: existence(firstPlace, pick("firstObject")), second: existence(secondPlace, pick("secondObject")), comprehension: [
-        question("第一句说的是哪个地方？", firstPlace, secondPlace),
-        question("第二句说的是哪个地方？", secondPlace, firstPlace),
-      ] };
+      const firstObject = pick("firstObject");
+      const secondObject = pick("secondObject");
+      return { first: existence(firstPlace, firstObject), second: existence(secondPlace, secondObject),
+        comprehension: relationshipQuestions([firstPlace, firstObject], [secondPlace, secondObject], {
+          prompt: "哪组地点与物品的关系符合短文？", link: "里有", inverse: ({ label }) => `想拿到「${label}」，按短文应该去哪里？`,
+        }) };
     },
   },
   {
@@ -136,10 +150,10 @@ const frames: readonly Frame[] = [
       const secondPerson = pick("secondPerson");
       const secondPlace = pick("secondPlace");
       return { first: activity(firstPerson, firstPlace, book, read, "読みます", "よみます"),
-        second: activity(secondPerson, secondPlace, book, read, "読みます", "よみます"), comprehension: [
-          question(`${firstPerson.label}在哪里读书？`, firstPlace, secondPlace),
-          question(`${secondPerson.label}在哪里读书？`, secondPlace, firstPlace),
-        ] };
+        second: activity(secondPerson, secondPlace, book, read, "読みます", "よみます"),
+        comprehension: relationshipQuestions([firstPerson, firstPlace], [secondPerson, secondPlace], {
+          prompt: "哪组读书地点符合短文？", link: "在", inverse: ({ label }) => `谁在「${label}」读书？`,
+        }) };
     },
   },
   {
@@ -156,10 +170,10 @@ const frames: readonly Frame[] = [
       const secondPerson = pick("secondPerson");
       const secondPlace = pick("secondPlace");
       return { first: activity(firstPerson, firstPlace, pick("firstObject"), eat, "食べます", "たべます"),
-        second: activity(secondPerson, secondPlace, pick("secondObject"), eat, "食べます", "たべます"), comprehension: [
-          question("说话者自己在哪里吃饭？", firstPlace, secondPlace),
-          question(`${secondPerson.label}在哪里吃饭？`, secondPlace, firstPlace),
-        ] };
+        second: activity(secondPerson, secondPlace, pick("secondObject"), eat, "食べます", "たべます"),
+        comprehension: relationshipQuestions([firstPerson, firstPlace], [secondPerson, secondPlace], {
+          prompt: "哪组吃饭地点符合短文？", link: "在", inverse: ({ label }) => `谁在「${label}」吃饭？`,
+        }) };
     },
   },
 ];

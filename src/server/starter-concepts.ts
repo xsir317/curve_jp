@@ -66,19 +66,21 @@ export class StarterConcepts {
     const exposed = new Set(rows.map(({ lesson_id }) => lesson_id));
     for (const event of events) if (event.kind === "starter_completed") exposed.add(event.targetId);
     const attempts = events.filter((event) => event.kind === "attempt");
-    const records = new Map(attempts.map((event) => [event.attemptId, event]));
+    const records = new Set(events.flatMap((event) =>
+      event.kind === "concept_read" || event.kind === "concept_checkpoint" ? [event.targetId] : []));
     const mastered = new Set(replayMastery(attempts.flatMap(({ evidence }) => evidence ? [evidence] : []), user, now)
       .filter(isMastered).map(({ item }) => item));
 
     const entries = this.#plans.flatMap(({ concept, body, checks, lessons, examples }) => {
       const { id, title, trigger, applies_to: items } = concept;
       if (!lessons.some((lesson) => exposed.has(lesson))) return [];
-      const read = records.get(conceptKey(id, "read"));
+      const read = records.has(conceptKey(id, "read"));
       const answered = new Set(checks.filter(({ id: check }) => records.has(conceptKey(id, "check", check))).map(({ id }) => id));
       if (!read && !answered.size && trigger.mode === "after_examples" && items.filter((item) => mastered.has(item)).length < trigger.min_mastered) {
         return [];
       }
-      const since = attempts.findLast(({ evidence }) => evidence && "concept" in evidence && evidence.concept === id)?.seq ?? 0;
+      const since = events.findLast((event) =>
+        "evidence" in event && event.evidence && "concept" in event.evidence && event.evidence.concept === id)?.seq ?? 0;
       const repeat = read ? revisitTrigger(attempts, items, since) : 0;
       const next = !read ? checks.find(({ id }) => !answered.has(id)) : undefined;
       const card: StarterConceptCard = {

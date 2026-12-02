@@ -41,7 +41,7 @@ New-Item -ItemType Directory -Force .local | Out-Null
 docker compose exec -T web sh -c 'npm run --silent learner:export > .local/learner-events.ndjson'
 ```
 
-命令只读打开 `CURVE_DB_PATH`（缺省为 `data/curve.sqlite`），按事件序号向标准输出逐行写入 JSON。第一行的 `format` 为 `curve.learner-events`，`version` 为 `1`，后续每行是一条事件。导出保留系统生成的学习者 ID、内容标识、作答结果、证据和用时。完整起步对话播放以 `starter_dialogue_played` 标记，并提供课次及录音版本。导出内容省略账号资料、凭据和会话标识。学习者 ID 可以关联同一人的学习记录，文件供项目维护者分析。
+命令只读打开 `CURVE_DB_PATH`（缺省为 `data/curve.sqlite`），按事件序号向标准输出逐行写入 JSON。第一行的 `format` 为 `curve.learner-events`，`version` 为 `2`，后续每行是一条事件。第 2 版按自身类型导出概念已读、掌握声明、完整起步对话播放和常规期阅读事件，并附假名出口的文字种类。导出保留系统生成的学习者 ID、内容标识、作答结果、证据和用时。账号资料、凭据和会话标识省略。学习者 ID 可以关联同一人的学习记录，文件供项目维护者分析。
 
 命令需要已经迁移出学习事件表的数据库。出错时退出码为非零，忽略该次输出。
 
@@ -76,6 +76,8 @@ docker compose stop web
 运行时模型使用既有北京百炼工作空间中的 `qwen4-max`。本地 `trial` 需在 `.env` 显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。现有三节固定课仍达不到常规期门槛。[阅读与固定听力](mvp.md#阅读与固定听力)
 
 本地验收可在 Docker 用隔离课程样本检查开放条件、后台生成、正文直接显示、两道理解题、续做与次日预生成。验证阅读页、接口响应和准备流程符合上述输入安排。模型拒绝和重写使用模拟接口验证。
+
+理解题询问指代及人物、地点、物品间的关系。新材料采用更新后的题目，已开始的课次沿用原题和选项。SQLite 课次仍保留早期预览用的 `audio` 和 `visible` 列，供旧预览数据库兼容；阅读流程与学习事件均以正文和作答为准。[阅读事件](architecture.md#31-事件event)
 
 ```powershell
 docker compose run --rm -T tools node --test tests/regular-material-scope.test.ts tests/regular-material-generator.test.ts tests/regular-material-service.test.ts tests/structured-model.test.ts

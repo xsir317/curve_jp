@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { RegularInputLesson, RegularInputPhase, RegularInputState } from "../domain/regular-study.ts";
 import { studyDay } from "./learning-activity.ts";
+import { recordCompletedReading, recordReadingAnswer } from "./regular-material-events.ts";
 import type { RegularMaterial } from "./regular-material-scope.ts";
 
 const leaseMs = 4 * 60_000;
@@ -173,8 +174,11 @@ export class RegularMaterialService {
       if (index !== answers.length || !material.comprehension[index]?.options.some((option) => option.id === optionId)) {
         throw new RegularMaterialError("请回答当前理解题。");
       }
+      const date = this.#clock();
       answers.push(optionId);
       this.#db.prepare("UPDATE regular_materials SET answers = ? WHERE id = ?").run(JSON.stringify(answers), id);
+      recordReadingAnswer(this.#db, { userId: user, materialId: id, occurredAt: date.toISOString(), day: studyDay(date) },
+        material, index, optionId);
       return this.view(user);
     });
   }
@@ -186,8 +190,11 @@ export class RegularMaterialService {
       const lesson = this.#lesson(user, id);
       const { material, answers } = unpack(lesson);
       if (answers.length !== material.comprehension.length) throw new RegularMaterialError("请先完成理解题。");
+      const date = this.#clock();
+      const day = studyDay(date);
       this.#db.prepare("UPDATE regular_materials SET phase = 'completed', completed_day = ? WHERE id = ?")
-        .run(studyDay(this.#clock()), id);
+        .run(day, id);
+      recordCompletedReading(this.#db, { userId: user, materialId: id, occurredAt: date.toISOString(), day }, material);
       return true;
     });
     return completed ? async () => { await this.prepare(user)?.(); } : null;

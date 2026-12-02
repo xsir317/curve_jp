@@ -5,21 +5,31 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { openDatabase } from "../src/server/database.ts";
+import { migrateAccounts } from "../src/server/db-migrations/001-accounts.ts";
+import { migrateStudy } from "../src/server/db-migrations/002-study.ts";
+import { migrateStudyVersions } from "../src/server/db-migrations/003-study-versions.ts";
+import { migrateStarterWordCheckpoints } from "../src/server/db-migrations/004-starter-word-checkpoints.ts";
+import { migrateStarterReviewSessions } from "../src/server/db-migrations/005-starter-review-sessions.ts";
+import { migrateKanaScript } from "../src/server/db-migrations/006-kana-script.ts";
+import { migrateRegularMaterials } from "../src/server/db-migrations/007-regular-materials.ts";
 import {
-  appendLearnerAttempt, appendLearnerMilestone, readLearnerEvents, starterAttemptId,
+  appendLearnerAttempt, appendLearnerMilestone, appendRegularLearnerEvent, appendStarterConceptEvent, appendStarterEvidenceEvent,
+  readKanaExitTargets, readLearnerEvidence, readLearnerEvents, starterAttemptId,
 } from "../src/server/learner-events.ts";
 
 test("启动迁移一次性建立各业务表及索引，无需先构造业务服务", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 7);
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 8);
   const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all();
   assert.deepEqual(tables.map(({ name }) => name), [
     "account_invites", "account_profiles", "account_sessions", "account_users", "content_issue_reports",
-    "kana_audio_deliveries", "learner_event_log", "learning_answers", "learning_sessions", "regular_materials", "starter_review_sessions", "starter_study_answers",
+    "kana_audio_deliveries", "learner_event_log", "learner_event_log_v2", "learning_answers", "learning_sessions", "regular_materials",
+    "starter_review_sessions", "starter_study_answers",
     "starter_study_progress", "starter_word_checkpoints",
   ]);
   assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_kana_session'").get());
+  assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_v2_kana_session'").get());
 });
 
 test("旧资料随数据库升级保留，新学习活动可见性默认为关闭", (context) => {
@@ -37,7 +47,7 @@ test("旧资料随数据库升级保留，新学习活动可见性默认为关�
   legacy.close();
   const upgraded = openDatabase(path);
   try {
-    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 7);
+    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 8);
     assert.deepEqual({ ...upgraded.prepare(`
       SELECT goals, minutes, domains, show_learning_activity FROM account_profiles WHERE user_id = 'old-user'
     `).get() }, { goals: '["jlpt"]', minutes: 12, domains: '["日常"]', show_learning_activity: 0 });
@@ -170,4 +180,67 @@ test("统一事件按来源、用户及作答标识去重，重复写入保留�
   } finally {
     database.close();
   }
+});
+
+test("学习事件按真实活动分类，出口通过离开课次表仍能区分文字种类", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const occurredAt = "2026-12-02T06:00:00.000Z";
+  database.exec(`
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script)
+    VALUES ('old-hiragana', 'one', '2026-12-02', 'exit', '[]', 0, 'hiragana'),
+           ('old-katakana', 'one', '2026-12-02', 'exit', '[]', 0, 'katakana');
+  `);
+  appendLearnerMilestone(database, { userId: "one", kind: "exit_passed", targetId: "old-hiragana", occurredAt });
+  appendLearnerMilestone(database, { userId: "one", kind: "exit_passed", targetId: "old-katakana", occurredAt });
+  const read = { user: "one", kind: "concept_read", concept: "c.topic", ts: occurredAt } as const;
+  const revisited = { ...read, kind: "concept_reshown" } as const;
+  const declared = { user: "one", kind: "declare_mastered", item: "w.水.1", ts: occurredAt } as const;
+  appendStarterConceptEvent(database, "one", "concept-checkpoint", occurredAt, read);
+  appendStarterConceptEvent(database, "one", "concept-reminder", occurredAt, revisited);
+  appendStarterEvidenceEvent(database, "declaration", declared);
+  database.exec("DELETE FROM learning_sessions;");
+  assert.deepEqual([...readKanaExitTargets(database, "one", "hiragana")], ["old-hiragana"]);
+  assert.deepEqual([...readKanaExitTargets(database, "one", "katakana")], ["old-katakana"]);
+  assert.deepEqual(readLearnerEvents(database, "one").map(({ kind }) => kind),
+    ["exit_passed", "exit_passed", "concept_read", "concept_reshown", "declare_mastered"]);
+  assert.deepEqual(readLearnerEvidence(database, "one"), [read, revisited, declared]);
+});
+
+test("已有旧版日志保持原序号，回退时旧版直接写入也进入新日志", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-event-upgrade-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "curve.sqlite");
+  const prior = new DatabaseSync(path);
+  for (const migrate of [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints,
+    migrateStarterReviewSessions, migrateKanaScript, migrateRegularMaterials]) migrate(prior);
+  prior.exec(`
+    PRAGMA user_version = 7;
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script)
+    VALUES ('historical-exit', 'learner', '2026-12-01', 'exit', '[]', 20, 'katakana');
+    INSERT INTO learner_event_log (seq, user_id, kind, source, target_id) VALUES
+      (5, 'learner', 'exit_passed', 'kana', 'historical-exit'),
+      (7, 'learner', 'starter_completed', 'starter', 'starter.01');
+  `);
+  prior.close();
+
+  const upgraded = openDatabase(path);
+  appendRegularLearnerEvent(upgraded, { userId: "learner", materialId: "reading", kind: "reading_completed",
+    targetId: "reading", occurredAt: "2026-12-02T08:00:00Z" });
+  upgraded.close();
+
+  const rolledBack = new DatabaseSync(path);
+  assert.equal(rolledBack.prepare("SELECT count(*) AS total FROM learner_event_log").get()?.total, 2);
+  rolledBack.exec(`
+    INSERT INTO learner_event_log (user_id, kind, source, target_id, correct)
+    VALUES ('learner', 'attempt', 'kana', 'rollback-attempt', 1);
+    DELETE FROM learning_sessions;
+  `);
+  rolledBack.close();
+
+  const reopened = openDatabase(path);
+  context.after(() => reopened.close());
+  assert.deepEqual(readLearnerEvents(reopened, "learner").map(({ seq, kind }) => [seq, kind]),
+    [[5, "exit_passed"], [7, "starter_completed"], [8, "reading_completed"], [9, "attempt"]]);
+  assert.deepEqual([...readKanaExitTargets(reopened, "learner", "katakana")], ["historical-exit"]);
 });

@@ -4,7 +4,7 @@ import { resolveContentScope } from "../content/release-scope.ts";
 import { MASTERY_DIMENSIONS_BY_TYPE } from "../domain/content.ts";
 import { getDatabase } from "./database.ts";
 import { katakanaEligible as hasCompletedCoreStarter } from "./katakana-content.ts";
-import { readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
+import { readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets, readRegularCoveredItems } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 import { createRegularMaterialPlan } from "./regular-material-generator.ts";
 import { buildRegularMaterialScope, composeRegularMaterial, type RegularMaterial } from "./regular-material-scope.ts";
@@ -58,11 +58,10 @@ export function createRegularMaterialService(database: DatabaseSync, catalog: Co
       const row = database.prepare("SELECT domains FROM account_profiles WHERE user_id = ?").get(user) as { domains: string } | undefined;
       const domains = row ? JSON.parse(row.domains) as string[] : [];
       const history = database.prepare(`SELECT payload FROM regular_materials WHERE user_id = ? AND phase = 'completed'
-        ORDER BY completed_day DESC`).all(user) as { payload: string }[];
-      const recent = history.map(({ payload }) => JSON.parse(payload) as RegularMaterial);
-      const completedItems = new Set(recent.flatMap(({ itemIds, incidentalItemIds }) =>
-        itemIds.filter((item) => !incidentalItemIds.includes(item))));
-      const previousText = recent[0]?.lines.map(({ text }) => text).join("");
+        ORDER BY completed_day DESC LIMIT 1`).get(user) as { payload: string } | undefined;
+      const recent = history ? JSON.parse(history.payload) as RegularMaterial : undefined;
+      const completedItems = readRegularCoveredItems(database, user);
+      const previousText = recent?.lines.map(({ text }) => text).join("");
       return createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds: nextTarget(catalog, knownItemIds, masteredItems, completedItems),
         previousText, domains, model });
     },

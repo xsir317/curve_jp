@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import type { LearnerEvent } from "../domain/learner.ts";
-import { iterateLearnerEvents, starterPlaybackEventPrefix, type LearnerLogEvent } from "./learner-events.ts";
+import { iterateLearnerEvents, type LearnerLogEvent } from "./learner-events.ts";
 
 function exportEvidence(evidence: LearnerEvent | null) {
   if (!evidence) return null;
@@ -16,14 +16,32 @@ function exportEvidence(evidence: LearnerEvent | null) {
 function exportRecord(event: LearnerLogEvent) {
   const { seq, userId, occurredAt, day, kind } = event;
   const base = { seq, userId, occurredAt, day, kind };
-  if (kind === "exit_passed") return base;
-  if (event.kind !== "attempt") return { ...base, targetId: event.targetId };
+  switch (event.kind) {
+    case "exit_passed":
+      return { ...base, script: event.script };
+    case "starter_completed":
+    case "concept_checkpoint":
+      return { ...base, targetId: event.targetId };
+    case "concept_read":
+    case "concept_reshown":
+    case "declare_mastered":
+      return { ...base, source: event.source, evidence: exportEvidence(event.evidence) };
+    case "starter_dialogue_played":
+      return { ...base, lessonId: event.lessonId, contentVersion: event.contentVersion };
+    case "reading_answered":
+      return { ...base, source: event.source, materialId: event.materialId, questionIndex: event.questionIndex,
+        optionId: event.optionId, correct: event.correct, strength: event.strength };
+    case "reading_exposed":
+      return { ...base, source: event.source, materialId: event.materialId, itemId: event.itemId, strength: event.strength,
+        incidental: event.incidental, legacy: event.legacy };
+    case "reading_introduced":
+      return { ...base, source: event.source, materialId: event.materialId, itemId: event.itemId };
+    case "reading_completed":
+      return { ...base, source: event.source, materialId: event.materialId };
+  }
 
   const { source, attemptId, correct, responseMs, reviewDue, strength, sentence, lessonId, stage, questionKind,
     evidence, contentVersion, audioVersions } = event;
-  if (source === "starter" && attemptId.startsWith(starterPlaybackEventPrefix)) {
-    return { ...base, kind: "starter_dialogue_played", lessonId, contentVersion };
-  }
   return {
     ...base, source, attemptId, correct, responseMs, reviewDue, strength, lessonId, stage, questionKind,
     evidence: exportEvidence(evidence),
@@ -40,7 +58,7 @@ export function* exportLearnerEvents(filename: string): Generator<string> {
   try {
     database.exec("PRAGMA busy_timeout = 5000;");
     const events = iterateLearnerEvents(database);
-    yield JSON.stringify({ format: "curve.learner-events", version: 1 }) + "\n";
+    yield JSON.stringify({ format: "curve.learner-events", version: 2 }) + "\n";
     for (const event of events) yield JSON.stringify(exportRecord(event)) + "\n";
   } finally {
     database.close();

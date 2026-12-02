@@ -61,6 +61,7 @@ test("未开放句框触发一次重写，选中提示里的可用组合后生�
   const result = await plan.generate();
   assert.deepEqual(calls, ["model", "model"]);
   assert.ok(!("audio" in result));
+  assert.deepEqual(result.targetItemIds, [...targetItemIds]);
   assert.deepEqual(result.lines, [
     { text: "これは水です。", reading: "これはみずです。" },
     { text: "それはお茶です。", reading: "それはおちゃです。" },

@@ -40,8 +40,7 @@ test("掌握声明按词生效，不把未验证的维度列入日常复习，�
   assert.equal(declared.state.session?.question, null);
   assert.deepEqual(review.declare(user, 2, water), declared);
   assert.throws(() => review.answer(user, 2, earlier.id, "水", 200), StarterReviewError);
-  assert.equal(readLearnerEvents(database, user).filter((event) => event.kind === "attempt" &&
-    event.evidence && "kind" in event.evidence && event.evidence.kind === "declare_mastered").length, 1);
+  assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "declare_mastered").length, 1);
   assert.equal(readTodayLearningActivity(database, user, now).answers, 0);
 
   now = new Date(Date.parse(due) - 1);
