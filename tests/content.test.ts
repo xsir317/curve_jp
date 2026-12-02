@@ -42,6 +42,34 @@ test("同一份内容禁止重复标识和悬空引用", () => {
   );
 });
 
+test("掌握前置关系可分层且拒绝自引用和多节点循环", () => {
+  const catalog = loadContent();
+  const [first, second, third] = catalog.knowledgePoints;
+  const withPrereqs = (prereqs: string[][]) => ({
+    ...catalog,
+    knowledgePoints: catalog.knowledgePoints.map((item, index) => index < prereqs.length
+      ? { ...item, relations: { ...item.relations, prereq: prereqs[index] } } : item),
+  });
+  assert.doesNotThrow(() => checkContentReferences(withPrereqs([[second.id, third.id], [third.id], []])));
+  assert.throws(() => checkContentReferences(withPrereqs([[first.id]])), /前置关系存在循环/);
+  assert.throws(() => checkContentReferences(withPrereqs([[second.id], [third.id], [first.id]])), /前置关系存在循环/);
+});
+
+test("词汇音频清单保留可复用录音并验证绑定的词义、词形和读音", () => {
+  const catalog = loadContent();
+  assert.ok(catalog.vocabularyAudio.some(({ items }) => items.length === 0));
+  const linked = catalog.vocabularyAudio.find(({ items }) => items.includes("w.聞く.1"));
+  assert.ok(linked);
+  assert.deepEqual(linked.items, ["w.聞く.1", "w.聞く.2"]);
+  const withRecording = (overrides: Partial<typeof linked>) => ({
+    ...catalog,
+    vocabularyAudio: catalog.vocabularyAudio.map((entry) => entry === linked ? { ...entry, ...overrides } : entry),
+  });
+  assert.throws(() => checkContentReferences(withRecording({ reading: "きこ" })), /词汇音频.*读音/);
+  assert.throws(() => checkContentReferences(withRecording({ items: ["w.missing.1"] })), /找不到词汇 w\.missing\.1/);
+  assert.throws(() => checkContentReferences(withRecording({ items: [...linked.items, linked.items[0]] })), /重复的词汇音频绑定/);
+});
+
 test("假名专栏引用正式语料，促音沿用五组复核过的词对", () => {
   const catalog = loadContent();
   assert.deepEqual(catalog.kanaParticleNotes.map(({ kanaId, grammarId, exampleId, particleReading }) =>

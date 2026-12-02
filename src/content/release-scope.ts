@@ -18,8 +18,26 @@ export function trialContentEnabled(): boolean {
 }
 
 export function studyContentForScope(catalog: ContentCatalog, scope: ContentScope): ContentCatalog {
-  if (scope === "trial") return catalog;
-  return { ...catalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [], starterConcepts: [] };
+  const materials = catalog.materials.filter(({ review }) => review.status === "approved");
+  const approved = new Map(materials.map((material) => [material.id, material]));
+  const explanations = catalog.explanations.map((explanation) => ({
+    ...explanation, examples: explanation.examples.filter((id) => approved.has(id)),
+  }));
+  const studyCatalog = { ...catalog, materials, explanations };
+  if (scope !== "trial") {
+    return { ...studyCatalog, kanaParticleNotes: [], kanaConcepts: [], starterLessons: [], starterConcepts: [] };
+  }
+  const canPlay = (id: string) => Boolean(approved.get(id)?.audio);
+  const pendingLesson = catalog.starterLessons.findIndex(({ dialogue, dictation, substitution }) =>
+    ![...dialogue, dictation, substitution].every(canPlay));
+  const starterLessons = pendingLesson < 0 ? catalog.starterLessons : catalog.starterLessons.slice(0, pendingLesson);
+  const lessonIds = new Set(starterLessons.map(({ id }) => id));
+  return {
+    ...studyCatalog, starterLessons,
+    kanaParticleNotes: catalog.kanaParticleNotes.filter(({ exampleId }) => approved.has(exampleId)),
+    starterConcepts: catalog.starterConcepts.filter(({ body, lessons }) =>
+      body.examples.every(canPlay) && lessons.every((id) => lessonIds.has(id))),
+  };
 }
 
 export function isLegacyKanaAudioFilename(file: string): boolean {

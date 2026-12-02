@@ -86,10 +86,7 @@ export function createStarterAudioLookup() {
 function makePlans(catalog: ContentCatalog): LessonPlan[] {
   const materialById = new Map(catalog.materials.map((material) => [material.id, material]));
   const itemById = new Map(catalog.knowledgePoints.map((item) => [item.id, item]));
-  const vocabularyAudio = JSON.parse(readFileSync(resolve("content", "audio", "n5", "vocabulary.json"), "utf8")) as {
-    items: string[]; audio: string;
-  }[];
-  const audioByWord = new Map(vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
+  const audioByWord = new Map(catalog.vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
   const audioUrl = createStarterAudioLookup();
   const taughtWords = new Map<string, LookupWord>();
 

@@ -1,6 +1,4 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
@@ -37,10 +35,7 @@ type ReviewSession = { id: string; steps: ReviewStep[]; cursor: number; feedback
 type SessionRow = { id: string; questions_json: string; cursor: number; feedback_json: string | null };
 
 function makeReviewCatalog(catalog: ContentCatalog) {
-  const manifest = JSON.parse(readFileSync(resolve("content", "audio", "n5", "vocabulary.json"), "utf8")) as {
-    items: string[]; audio: string; reading: string;
-  }[];
-  const audioById = new Map(manifest.flatMap((row) => row.items.map((id) => [id, row] as const)));
+  const audioById = new Map(catalog.vocabularyAudio.flatMap(({ items, audio }) => items.map((id) => [id, audio] as const)));
   const itemById = new Map(catalog.knowledgePoints.filter((item) => item.type === "word").map((item) => [item.id, item]));
   const grammarById = new Map(catalog.knowledgePoints.filter((item) => item.type === "grammar").map((item) => [item.id, item]));
   const materials = new Map(catalog.materials.map((material) => [material.id, material]));
@@ -56,8 +51,7 @@ function makeReviewCatalog(catalog: ContentCatalog) {
     id, words: targets.flatMap((item): ReviewWord[] => {
       const word = itemById.get(item);
       if (!word) return [];
-      const sound = audioById.get(item);
-      const asset = sound?.reading === word.reading && /^audio\/n5\/[a-z0-9._-]+\.mp3$/u.test(sound.audio) ? sound.audio : undefined;
+      const asset = audioById.get(item);
       const cue = cues.get(item) ?? word.sense;
       const alternateReadings = word.alternate_readings;
       const known = new Set([word.reading, ...(alternateReadings ?? [])]);

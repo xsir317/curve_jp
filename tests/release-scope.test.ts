@@ -5,7 +5,7 @@ import { GET, HEAD } from "../src/app/audio/[category]/[file]/route.ts";
 import { buildKanaChart } from "../src/app/kana/chart-data.ts";
 import { loadContent } from "../src/content/load.ts";
 import {
-  isLegacyKanaAudioFilename, legacyKanaAudioPath, releasedKanaAudioPath, trialContentEnabled,
+  isLegacyKanaAudioFilename, legacyKanaAudioPath, releasedKanaAudioPath, studyContentForScope, trialContentEnabled,
 } from "../src/content/release-scope.ts";
 
 async function inScope<T>(scope: string | undefined, body: () => T | Promise<T>) {
@@ -99,4 +99,46 @@ test("公开播放地址遵守发布范围，限制的录音用 HEAD 请求也�
       }
     });
   }
+});
+
+test("学习范围采用已审语料，已确认的起步课和假名助词例句保持可用", () => {
+  const catalog = loadContent();
+  const approved = [
+    "s.starter.01.a", "s.starter.01.b", "s.starter.01.practice", "s.starter.02.a", "s.n5.w.049",
+    "s.starter.02.practice", "s.starter.03.a", "s.starter.03.b", "s.starter.03.practice", "s.n5.w.001", "s.n5.w.005",
+  ];
+  assert.ok(catalog.materials.some(({ review }) => review.status === "draft"), "离线目录仍可读草稿");
+  for (const scope of ["trial", "published"] as const) {
+    const available = studyContentForScope(catalog, scope);
+    assert.deepEqual(new Set(available.materials.map(({ id }) => id)), new Set(approved));
+    assert.ok(available.materials.every(({ review }) => review.status === "approved" && review.reviewers.length > 0));
+    assert.equal(available.starterLessons.length, scope === "trial" ? 3 : 0);
+    assert.equal(available.kanaParticleNotes.length, scope === "trial" ? 2 : 0);
+  }
+
+  const pending = structuredClone(catalog);
+  pending.materials.find(({ id }) => id === "s.starter.02.a")!.review.status = "draft";
+  pending.materials.find(({ id }) => id === "s.n5.w.005")!.review.status = "draft";
+  const gated = studyContentForScope(pending, "trial");
+  assert.deepEqual(gated.starterLessons.map(({ id }) => id), ["starter.01"]);
+  assert.deepEqual(gated.kanaParticleNotes.map(({ kanaId }) => kanaId), ["k.は"]);
+
+  const withoutAudio = structuredClone(catalog);
+  delete withoutAudio.materials.find(({ id }) => id === "s.starter.02.a")!.audio;
+  const textAvailable = studyContentForScope(withoutAudio, "trial");
+  assert.ok(textAvailable.materials.some(({ id }) => id === "s.starter.02.a"));
+  assert.deepEqual(textAvailable.starterLessons.map(({ id }) => id), ["starter.01"]);
+});
+
+test("试用保留既有词汇和已审句子录音，草稿音频即使有文件也不可播放", async () => {
+  await inScope("trial", async () => {
+    for (const [file, expected] of [
+      ["s.n5.w.049.mp3", 200], ["w-28ddfdc9290cd67d.mp3", 200], ["s.n5.w.002.mp3", 404],
+    ] as const) {
+      assert.ok(existsSync(new URL(`../content/audio/n5/${file}`, import.meta.url)));
+      const context = { params: Promise.resolve({ category: "n5", file }) };
+      const response = await HEAD(new Request(`http://localhost/audio/n5/${file}`, { method: "HEAD" }), context);
+      assert.equal(response.status, expected, file);
+    }
+  });
 });

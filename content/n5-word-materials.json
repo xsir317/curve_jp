@@ -15,8 +15,8 @@
     "domain": "日常",
     "source": "curated",
     "review": {
-      "status": "draft",
-      "reviewers": []
+      "status": "approved",
+      "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"]
     }
   },
   {
@@ -100,8 +100,8 @@
     "domain": "日常",
     "source": "curated",
     "review": {
-      "status": "draft",
-      "reviewers": []
+      "status": "approved",
+      "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"]
     }
   },
   {
@@ -965,8 +965,8 @@
     "domain": "日常",
     "source": "curated",
     "review": {
-      "status": "draft",
-      "reviewers": []
+      "status": "approved",
+      "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"]
     }
   },
   {

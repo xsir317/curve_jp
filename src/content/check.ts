@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { loadContent } from "./load.ts";
 
-const { knowledgePoints, materials, starterLessons, explanations, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
+const { knowledgePoints, materials, starterLessons, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
   kanaParticleNotes, kanaConcepts } = loadContent();
 const kana = knowledgePoints.filter((item) => item.type === "kana");
 const words = knowledgePoints.filter((item) => item.type === "word");
@@ -11,6 +13,10 @@ const kanaAudio = new Set([
   ...kana.map(({ audio }) => audio),
   ...kanaDiscrimination.flatMap(({ options }) => options.map(({ audio }) => audio)),
 ].filter((audio) => audio !== undefined));
+const approvedMaterialAudio = materials.flatMap(({ review, audio }) => review.status === "approved" && audio ? [audio] : []);
+for (const audio of new Set([...approvedMaterialAudio, ...vocabularyAudio.map(({ audio }) => audio)])) {
+  if (!existsSync(resolve("content", audio))) throw new Error("缺少录音文件 " + audio);
+}
 
 console.log("内容校验通过");
 console.log(`假名 ${kana.length} 项，N5 词汇骨架 ${vocabularySkeleton.length} 个词形`);

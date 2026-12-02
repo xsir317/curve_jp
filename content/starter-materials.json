@@ -9,7 +9,7 @@
     "items": ["w.それ.1", "w.水.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.01.b",
@@ -21,7 +21,7 @@
     "items": ["w.これ.1", "w.お茶.1", "g.は.主題", "g.です.名詞"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.01.practice",
@@ -33,7 +33,7 @@
     "items": ["w.それ.1", "w.お茶.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.02.a",
@@ -45,7 +45,7 @@
     "items": ["w.部屋.1", "w.本.1", "w.ある.1", "g.に.存在場所", "g.が.主語", "g.ます.1", "g.か.疑問"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.02.practice",
@@ -57,7 +57,7 @@
     "items": ["w.部屋.1", "w.水.1", "w.ある.1", "g.に.存在場所", "g.が.主語", "g.ます.1"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.03.a",
@@ -69,7 +69,7 @@
     "items": ["w.朝.1", "w.お茶.1", "w.飲む.1", "g.は.主題", "g.を.対象", "g.ます.1", "g.か.疑問"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.03.b",
@@ -81,7 +81,7 @@
     "items": ["w.朝.1", "w.水.1", "w.飲む.1", "g.は.主題", "g.を.対象", "g.ます.1"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   },
   {
     "id": "s.starter.03.practice",
@@ -93,6 +93,6 @@
     "items": ["w.朝.1", "w.お茶.1", "w.飲む.1", "g.は.主題", "g.を.対象", "g.ます.1"],
     "domain": "日常",
     "source": "curated",
-    "review": { "status": "draft", "reviewers": [] }
+    "review": { "status": "approved", "reviewers": ["DeepSeek 首轮复核", "Codex 第二轮复核"] }
   }
 ]

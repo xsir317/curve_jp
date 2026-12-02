@@ -23,6 +23,14 @@ import {
   type StarterLesson,
   type VocabularySkeleton,
 } from "../domain/content.ts";
+import { NonBlankText } from "../domain/fields.ts";
+
+const VocabularyAudioSchema = z.strictObject({
+  form: NonBlankText,
+  reading: NonBlankText,
+  items: z.array(NonBlankText),
+  audio: z.string().regex(/^audio\/n5\/w-[a-z0-9][a-z0-9._-]*\.mp3$/u),
+});
 
 export interface ContentCatalog {
   knowledgePoints: KnowledgePoint[];
@@ -30,6 +38,7 @@ export interface ContentCatalog {
   starterLessons: StarterLesson[];
   starterConcepts: StarterConceptLesson[];
   explanations: Explanation[];
+  vocabularyAudio: z.output<typeof VocabularyAudioSchema>[];
   vocabularySkeleton: VocabularySkeleton[];
   grammarSkeleton: GrammarSkeleton[];
   kanaDiscrimination: KanaDiscrimination[];
@@ -62,6 +71,34 @@ function requireReferences(ids: readonly string[], index: ReadonlyMap<string, un
   for (const id of ids) {
     if (!index.has(id)) {
       throw new Error(`${field} 找不到${label} ${id}`);
+    }
+  }
+}
+
+function checkPrerequisiteGraph(knowledgePoints: ReadonlyMap<string, KnowledgePoint>) {
+  const settled = new Set<string>();
+  const path = new Set<string>();
+  function visit(id: string) {
+    if (settled.has(id)) return;
+    if (path.has(id)) throw new Error("知识点前置关系存在循环 " + [...path, id].join(" → "));
+    path.add(id);
+    for (const prereq of knowledgePoints.get(id)!.relations.prereq) visit(prereq);
+    path.delete(id);
+    settled.add(id);
+  }
+  for (const id of knowledgePoints.keys()) visit(id);
+}
+
+function checkVocabularyAudio(catalog: ContentCatalog, knowledge: ReadonlyMap<string, KnowledgePoint>) {
+  indexUnique(catalog.vocabularyAudio, ({ form, reading }) => JSON.stringify([form, reading]), "词形与读音录音");
+  const bindings = new Set<string>();
+  for (const { form, reading, items } of catalog.vocabularyAudio) {
+    for (const id of items) {
+      const word = knowledge.get(id);
+      if (word?.type !== "word") throw new Error("词汇音频找不到词汇 " + id);
+      if (word.form !== form || word.reading !== reading) throw new Error("词汇音频与词形或读音不符 " + id);
+      if (bindings.has(id)) throw new Error("重复的词汇音频绑定 " + id);
+      bindings.add(id);
     }
   }
 }
@@ -243,9 +280,17 @@ export function checkContentReferences(catalog: ContentCatalog): void {
       requireReferences([item.explanation_id], explanationIndex, "讲解", `${item.id}.explanation_id`);
     }
   }
+  checkPrerequisiteGraph(knowledgeIndex);
+  checkVocabularyAudio(catalog, knowledgeIndex);
 
   for (const material of materials) {
     requireReferences(material.items, knowledgeIndex, "知识点", `${material.id}.items`);
+    if (material.review.status === "approved" && !material.review.reviewers.length) {
+      throw new Error("已审语料缺少复核人 " + material.id);
+    }
+    if (material.audio && !/^audio\/[a-z0-9]+\/[a-z0-9][a-z0-9._-]*\.mp3$/u.test(material.audio)) {
+      throw new Error("语料录音路径格式错误 " + material.id);
+    }
   }
   checkStarterLessons(starterLessons, materialIndex, knowledgePoints);
   checkStarterConcepts(catalog, materialIndex);
@@ -274,6 +319,7 @@ export function loadContent(): ContentCatalog {
       ...readContentList("n5-word-explanations.json", ExplanationSchema),
       ...readContentList("n5-grammar-explanations.json", ExplanationSchema),
     ],
+    vocabularyAudio: readContentList("audio/n5/vocabulary.json", VocabularyAudioSchema),
     vocabularySkeleton: readContentList("n5-vocabulary-skeleton.json", VocabularySkeletonSchema),
     grammarSkeleton: readContentList("n5-grammar-skeleton.json", GrammarSkeletonSchema),
     kanaDiscrimination: readContentList("kana-discrimination.json", KanaDiscriminationSchema),
