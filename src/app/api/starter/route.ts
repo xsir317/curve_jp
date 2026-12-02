@@ -1,10 +1,13 @@
+import { after } from "next/server.js";
 import { z } from "zod";
 import { trialContentEnabled } from "../../../content/release-scope.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../server/http.ts";
 import { getLearningCycle } from "../../../server/learning.ts";
+import { getRegularMaterialService } from "../../../server/regular-material.ts";
 import { getStarterStudy, StarterStudyError } from "../../../server/starter-study.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 200;
 
 const step = { lessonId: z.string().max(64), version: z.number().int().nonnegative() };
 const StarterRequest = z.discriminatedUnion("action", [
@@ -34,7 +37,12 @@ export const POST = route(async (request: Request) => {
   const { userId, eligible, starter } = learner(request);
   const action = StarterRequest.parse(await requestJson(request));
   try {
-    return json(starter.act(userId, eligible, action));
+    const state = starter.act(userId, eligible, action);
+    if (action.action === "advance" && state.lesson?.step.kind === "complete") {
+      const regular = getRegularMaterialService();
+      if (regular) after(async () => { await regular.prepare(userId)?.(); });
+    }
+    return json(state);
   } catch (cause) {
     if (cause instanceof StarterStudyError) throw new RequestError(409, cause.message);
     throw cause;

@@ -46,6 +46,7 @@ export type StudyState = {
   day: string;
   starterEnabled: boolean;
   katakanaEligible: boolean;
+  regularMaterialEnabled?: boolean;
   due: number;
   newItems: number;
   dailyCompleted: boolean;

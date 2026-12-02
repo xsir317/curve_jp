@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult } from "../domain/study.ts";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
+import { RegularMaterialView } from "./regular-material-view.tsx";
 import { StarterReviewView } from "./starter-review-view.tsx";
 import { StarterView } from "./starter-view.tsx";
 import { requestApi } from "./study-api.ts";
@@ -19,7 +20,7 @@ const GOALS = [
   ["hobby", "爱好"],
 ] as const;
 
-type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana";
+type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
 type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean };
 type KanaPlanProps = {
   study: DashboardStudyState;
@@ -194,6 +195,7 @@ function Today(props: KanaPlanProps) {
   const { study } = props;
   const { progress } = study;
   const showStarter = study.starterEnabled && progress.exitPassed;
+  const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
   const phaseSummary = progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
     ? "已通过平假名出口测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
 
@@ -203,11 +205,17 @@ function Today(props: KanaPlanProps) {
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
+      {showRegular && (
+        <section className="panel learning-overview learning-entry" aria-labelledby="regular-entry-heading">
+          <h2 id="regular-entry-heading">常规期听读</h2>
+          <Link className="button primary full" href="/regular">进入听读课</Link>
+        </section>
+      )}
       {study.katakanaEligible && (
         <section className="panel learning-overview learning-entry" aria-labelledby="katakana-entry-heading">
           <h2 id="katakana-entry-heading">片假名</h2>
           <p className="muted">对照认识的平假名学习字形，再拼读外来词。</p>
-          <Link className="button primary full" href="/katakana">进入片假名单元</Link>
+          <Link className={showRegular ? "button full" : "button primary full"} href="/katakana">进入片假名单元</Link>
         </section>
       )}
       {showStarter && (
@@ -436,6 +444,9 @@ export function LearningApp({ screen }: { screen: Screen }) {
   }
   if (screen === "starter-review") {
     return <StarterReviewView />;
+  }
+  if (screen === "regular") {
+    return <RegularMaterialView />;
   }
   if (inLesson && study) {
     return <StudyView state={study} katakana={screen === "katakana"} onUpdate={setStudy} onExit={() => showLesson(false)} />;

@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadContent } from "../src/content/load.ts";
+import { buildRegularMaterialScope, composeRegularMaterial, RegularMaterialProposalSchema,
+  RegularMaterialScopeError } from "../src/server/regular-material-scope.ts";
+
+const catalog = loadContent();
+const locationGrammar = ["g.に.存在場所", "g.が.主語", "g.ます.1"];
+const locationWords = ["w.部屋.1", "w.図書館.1", "w.ある.1", "w.水.1", "w.本.1"];
+const activityGrammar = ["g.は.主題", "g.で.場所", "g.を.対象", "g.ます.1"];
+const foodChoices = { firstPerson: "w.私.1", firstPlace: "w.家.1", firstObject: "w.魚.1",
+  secondPerson: "w.友達.1", secondPlace: "w.部屋.1", secondObject: "w.野菜.1" };
+const slots = (entries: Record<string, string>) => Object.entries(entries).map(([name, itemId]) => ({ name, itemId }));
+
+test("只开放学过具体语法用法和已复核词义项的句框，不用同字助词替代", () => {
+  const scope = buildRegularMaterialScope(catalog, { knownItemIds: new Set([
+    ...locationWords, "g.に.目的地", "g.が.主語", "g.ます.1",
+  ]) });
+  assert.deepEqual(scope.offers, []);
+  const withTarget = buildRegularMaterialScope(catalog, { knownItemIds: new Set([...locationWords, ...locationGrammar.slice(1)]),
+    targetItemIds: new Set(["g.に.存在場所"]) });
+  assert.deepEqual(withTarget.offers.map(({ id }) => id), ["objects-at-places"]);
+  assert.deepEqual(withTarget.offers[0].grammarIds, locationGrammar);
+  assert.equal(buildRegularMaterialScope({ knowledgePoints: catalog.knowledgePoints.filter(({ id }) => id !== "w.本.1") },
+    { knownItemIds: new Set([...locationWords, ...locationGrammar]) }).offers.length, 0);
+});
+
+test("不采信模型的日文、未知词、误用义项、范围外答案、重复槽位或不自然的组合", () => {
+  const scope = buildRegularMaterialScope(catalog, { knownItemIds: new Set([...locationWords, ...locationGrammar]) });
+  const selection = { firstPlace: "w.部屋.1", firstObject: "w.水.1", secondPlace: "w.図書館.1", secondObject: "w.本.1" };
+  const proposal = { frameId: "objects-at-places", slots: slots(selection) };
+  assert.ok(RegularMaterialProposalSchema.safeParse(proposal).success);
+  assert.equal(RegularMaterialProposalSchema.safeParse({ ...proposal, text: "独自に生成した文章" }).success, false);
+  for (const input of [
+    { ...proposal, frameId: "unknown" },
+    { ...proposal, slots: slots({ ...selection, secondPlace: "w.部屋.1" }) },
+    { ...proposal, slots: slots({ ...selection, secondObject: "w.お茶.1" }) },
+    { ...proposal, slots: slots({ ...selection, firstObject: "w.本.1" }) },
+    { ...proposal, slots: slots({ ...selection, firstObject: "w.居る.1" }) },
+    { ...proposal, slots: [...proposal.slots, proposal.slots[0]] },
+    { ...proposal, slots: proposal.slots.slice(0, 3) },
+  ]) assert.throws(() => composeRegularMaterial(scope, input), RegularMaterialScopeError);
+  const chosen = scope.offers[0].combinations[0];
+  assert.deepEqual(composeRegularMaterial(scope, { ...proposal, slots: chosen.toReversed() }), composeRegularMaterial(scope, proposal));
+});
+
+test("只在次句宾语放一个低负担生词，两道理解题和产出均只针对已覆盖内容", () => {
+  const known = ["w.私.1", "w.家.1", "w.魚.1", "w.友達.1", "w.部屋.1", "w.食べる.1", ...activityGrammar];
+  const scope = buildRegularMaterialScope(catalog, { knownItemIds: new Set(known) });
+  const result = composeRegularMaterial(scope, { frameId: "eat-at-places", slots: slots(foodChoices) });
+  assert.throws(() => composeRegularMaterial(scope, { frameId: "eat-at-places",
+    slots: slots({ ...foodChoices, firstObject: "w.肉.1" }) }), RegularMaterialScopeError);
+  assert.equal(result.kind, "passage");
+  assert.deepEqual(result.lines, [
+    { text: "私は家で魚を食べます。", reading: "わたしはいえでさかなをたべます。", spoken: "わたしわいえでさかなおたべます。" },
+    { text: "友達は部屋で野菜を食べます。", reading: "ともだちはへやでやさいをたべます。", spoken: "ともだちわへやでやさいおたべます。" },
+  ]);
+  assert.deepEqual(result.incidentalItemIds, ["w.野菜.1"]);
+  assert.deepEqual(new Set(result.itemIds), new Set([...known, "w.野菜.1"]));
+  assert.deepEqual(result.comprehension.map(({ answerId }) => answerId), ["w.家.1", "w.部屋.1"]);
+  assert.ok(result.comprehension.every(({ options, prompt }) => options.length === 2 && !prompt.includes("蔬菜") &&
+    options.every(({ label }) => !label.includes("蔬菜"))));
+  assert.equal(result.production.reference.text, result.lines[0].text);
+  assert.ok(!result.production.itemIds.includes("w.野菜.1"));
+});
+
+test("名词判断和学过的读书、吃饭动作使用对应该词的活用与正写助词、实音", () => {
+  const all = new Set(catalog.knowledgePoints.map(({ id }) => id));
+  const scope = buildRegularMaterialScope(catalog, { knownItemIds: all });
+  const nominal = composeRegularMaterial(scope, { frameId: "drinks-by-demonstrative",
+    slots: slots({ nearDrink: "w.水.1", farDrink: "w.お茶.1" }) });
+  assert.deepEqual(nominal.lines[1], { text: "それはお茶です。", reading: "それはおちゃです。", spoken: "それわおちゃです。" });
+  const food = composeRegularMaterial(scope, { frameId: "eat-at-places", slots: slots(foodChoices) });
+  assert.deepEqual(food.lines[0], { text: "私は家で魚を食べます。", reading: "わたしはいえでさかなをたべます。",
+    spoken: "わたしわいえでさかなおたべます。" });
+  const reading = composeRegularMaterial(scope, { frameId: "read-at-places", slots: slots({ firstPerson: "w.学生.1",
+    firstPlace: "w.図書館.1", secondPerson: "w.友達.1", secondPlace: "w.家.1" }) });
+  assert.equal(reading.lines[0].text, "学生は図書館で本を読みます。");
+  assert.ok(reading.itemIds.includes("g.で.場所") && !reading.itemIds.includes("g.で.手段"));
+  assert.ok(reading.itemIds.includes("w.読む.1"));
+});
