@@ -54,6 +54,12 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
 
 手工 `docker save` 归档包含全部父层，生产机已有的镜像层无法减少 SCP 传输量。单独复制源码也不会更新 `next start` 使用的 `.next`。两个路径都以验收过的镜像为发布单元，保留上一版镜像供回退。[Docker 镜像导出](https://docs.docker.com/reference/cli/docker/image/save/)
 
+## 内容包独立发布方案
+
+当前 `content/` 随镜像发布，线上修订录音需要重新构建镜像。用户的学习 SQLite 位于独立数据卷，发布参数、反向代理配置与备份在宿主机管理。 [生产布局](operations.md#curve)
+
+后续可给应用加上按版本读取只读内容目录的入口。服务器接收含 SQLite、清单及 MP3 的整包，在暂存目录核对 SHA-256、条目引用和应用兼容版本，再让 `web` 读取新的目录版本。内容修订可沿用原镜像，仅在切换版本时重启或重建容器。旧版本目录保留供旧学习记录查音频及回退。该方案待完成隔离演练后纳入生产流程。
+
 ## 切换、验收与回滚
 
 1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。

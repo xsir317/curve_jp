@@ -16,7 +16,6 @@
     "content:check": "node src/content/check.ts",
     "content:import-starter": "node src/content/import-reviewed-starter.ts",
     "content:import-n5-text": "node tools/import-reviewed-n5-text.ts",
-    "content:package-n5-audio": "node tools/package-reviewed-n5-audio.ts",
     "content:segment": "node src/content/check-n5-segmentation.ts",
     "probe:mobile": "node src/web/mobile-probe.ts",
     "test": "node --test tests/*.test.ts",

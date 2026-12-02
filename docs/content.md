@@ -238,7 +238,7 @@ docker compose run --rm -T tools npm run content:import-n5-text -- --database .l
 在项目根目录运行打包命令。工具读取原始配音计划、试听清单、最终意见和选定音色，并按素材 ID 核对原文及假名。共用录音只存一份 MP3，每个素材仍保留各自的正文。数据库中的每条音频关联包含素材 ID、录音地址与 SHA-256、审核意见、所属词条或材料及其已审正文版本。
 
 ```powershell
-docker compose run --rm -T tools npm run content:package-n5-audio -- --output .local/n5-reviewed-content-2026-12-03
+docker compose run --rm -T tools node tools/package-reviewed-n5-audio.ts --output .local/n5-reviewed-content-2026-12-03
 docker compose run --rm -T tools node src/content/n5-audio-package.ts .local/n5-reviewed-content-2026-12-03
 ```
 
