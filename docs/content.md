@@ -137,6 +137,8 @@ docker compose run --rm -T tools npm run --silent content:segment -- --independe
 
 N5 全量内容先离线编写和交叉复核。文稿定稿后配音，试听检查通过后再进入正式内容库。既有教学 ID 和已校对的录音可按对应义项和读音复用。[N5 全量复核入口](reviews/n5/full/README.md)
 
+两批的起草、复核和配音经验，以及文字先接入、录音后补的方案，见[内容制作复盘和后续指南](content-production-guide.md)。
+
 ### N4 及以上内容制作
 
 早期 N5 MVP 在 `content/` 里整理教学内容。N4 起沿用 N5 全量批次的离线复核流程。当前正式内容库是随镜像读取的 `content/`。将来接入内容数据库时，同一个审核结果可用于批量导入。
