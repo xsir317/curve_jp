@@ -19,7 +19,7 @@ export type RegularFrameOffer = Readonly<{
 }>;
 export type RegularMaterialScope = { readonly offers: readonly RegularFrameOffer[] };
 
-type Line = { text: string; reading: string; spoken: string };
+type Line = { text: string; reading: string };
 type Question = { prompt: string; options: { id: string; label: string }[]; answerId: string };
 export type RegularMaterial = {
   kind: Material["kind"];
@@ -73,20 +73,18 @@ function question(prompt: string, answer: Word, alternative: Word): Question {
 }
 
 function nominal(thing: Word, drink: Word): RenderedLine {
-  return { line: { text: `${thing.text}は${drink.text}です。`, reading: `${thing.reading}は${drink.reading}です。`,
-    spoken: `${thing.reading}わ${drink.reading}です。` }, words: [thing, drink], zh: `${thing.label}是${drink.label}` };
+  return { line: { text: `${thing.text}は${drink.text}です。`, reading: `${thing.reading}は${drink.reading}です。` },
+    words: [thing, drink], zh: `${thing.label}是${drink.label}` };
 }
 
 function existence(place: Word, object: Word): RenderedLine {
-  const reading = `${place.reading}に${object.reading}があります。`;
-  return { line: { text: `${place.text}に${object.text}があります。`, reading, spoken: reading },
+  return { line: { text: `${place.text}に${object.text}があります。`, reading: `${place.reading}に${object.reading}があります。` },
     words: [place, object, exist], zh: `${place.label}里有${object.label}` };
 }
 
 function activity(person: Word, place: Word, object: Word, action: Word, writing: string, kana: string): RenderedLine {
   return { line: { text: `${person.text}は${place.text}で${object.text}を${writing}。`,
-    reading: `${person.reading}は${place.reading}で${object.reading}を${kana}。`,
-    spoken: `${person.reading}わ${place.reading}で${object.reading}お${kana}。` },
+    reading: `${person.reading}は${place.reading}で${object.reading}を${kana}。` },
     words: [person, place, object, action], zh: `${person.label}在${place.label}${action.label}${object.label}` };
 }
 

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { RegularInputLesson, RegularInputState } from "../domain/regular-study.ts";
-import { AudioControls } from "./exercise-controls.tsx";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 
@@ -14,15 +13,15 @@ const maxPolls = 90;
 
 type RegularAction =
   | { action: "prepare" | "start" }
-  | { action: "show-text" | "complete"; lessonId: string }
+  | { action: "complete"; lessonId: string }
   | { action: "answer"; lessonId: string; index: number; optionId: string };
 
 const idleMessages = {
   locked: "完成起步期课程后开放。",
-  unavailable: "听读材料暂不可用。",
-  idle: "准备好材料后，就可以开始听读。",
+  unavailable: "阅读材料暂不可用。",
+  idle: "准备好材料后，就可以开始阅读。",
   failed: "这次未能准备好材料。请稍等片刻再试。",
-  done: "今天的听读已完成。",
+  done: "今天的阅读已完成。",
 };
 
 async function requestState(parentSignal: AbortSignal, action?: RegularAction) {
@@ -51,7 +50,7 @@ function Comprehension({ lesson, busy, submit }: {
   busy: boolean;
   submit: (action: RegularAction) => void;
 }) {
-  const questions = lesson.comprehension ?? [];
+  const questions = lesson.comprehension;
   const unanswered = questions.findIndex(({ selected }) => selected === undefined);
   return (
     <section className="panel stack" aria-labelledby="regular-questions-heading" aria-busy={busy}>
@@ -86,25 +85,27 @@ function InputLesson({ lesson, busy, submit }: {
   busy: boolean;
   submit: (action: RegularAction) => void;
 }) {
-  const listening = lesson.step === "listen";
   return (
     <>
-      <section className={`panel stack${listening ? ` ${styles.centered}` : ""}`} aria-labelledby="regular-input-heading">
-        <h2 id="regular-input-heading">{listening ? "先听材料" : "材料原文"}</h2>
-        {!listening && lesson.lines?.map(({ text }, index) => <p className={styles.sentence} lang="ja" key={index}>{text}</p>)}
-        <AudioControls src={lesson.audio} label={listening ? "播放材料" : "重听材料"} />
-        {listening && (
-          <button className="button primary full" type="button" disabled={busy}
-            onClick={() => submit({ action: "show-text", lessonId: lesson.id })}>显示文字</button>
+      <section className="panel stack" aria-labelledby="regular-input-heading">
+        <h2 id="regular-input-heading">材料原文</h2>
+        {lesson.lines.map(({ text }, index) => <p className={styles.sentence} lang="ja" key={index}>{text}</p>)}
+        {lesson.lines.some(({ text, reading }) => text !== reading) && (
+          <details className="answer-input-guide">
+            <summary>查看假名</summary>
+            <div lang="ja">
+              {lesson.lines.map(({ reading }, index) => <p key={index}>{reading}</p>)}
+            </div>
+          </details>
         )}
       </section>
-      {!listening && <Comprehension lesson={lesson} busy={busy} submit={submit} />}
+      <Comprehension lesson={lesson} busy={busy} submit={submit} />
       {lesson.step === "practice" && lesson.productionPrompt && (
         <section className="panel stack" aria-labelledby="regular-practice-heading">
           <h2 id="regular-practice-heading">试着用日语回答</h2>
           <p>{lesson.productionPrompt}</p>
           <button className="button primary full" type="button" disabled={busy}
-            onClick={() => submit({ action: "complete", lessonId: lesson.id })}>完成听读</button>
+            onClick={() => submit({ action: "complete", lessonId: lesson.id })}>完成阅读</button>
         </section>
       )}
     </>
@@ -201,10 +202,10 @@ export function RegularMaterialView() {
     <div className="app-shell">
       <header className={`study-top ${styles.top}`}>
         <Link className="button minimal" href="/">返回今日</Link>
-        <h1>常规期听读</h1>
+        <h1>常规期阅读</h1>
       </header>
       <main className={`study-main ${styles.main}`}>
-        {!state && !error && <p className="muted" role="status">正在加载听读材料…</p>}
+        {!state && !error && <p className="muted" role="status">正在加载阅读材料…</p>}
         {error && (
           <section className="panel stack">
             <p className="error-message" role="alert">{error}</p>
@@ -214,10 +215,10 @@ export function RegularMaterialView() {
         {phase === "active" && state?.lesson && <InputLesson lesson={state.lesson} busy={busy} submit={submit} />}
         {phase && phase !== "active" && (
           <section className="panel stack" aria-busy={busy}>
-            {phase === "preparing" ? <p role="status">正在准备材料和录音。可以稍后回来查看。</p>
+            {phase === "preparing" ? <p role="status">正在准备材料。可以稍后回来查看。</p>
               : phase === "ready" ? (
                 <button className="button primary full" type="button" disabled={busy}
-                  onClick={() => void submit({ action: "start" })}>开始听读</button>
+                  onClick={() => void submit({ action: "start" })}>开始阅读</button>
               ) : <p>{idleMessages[phase]}</p>}
             {(phase === "idle" || phase === "failed") && (
               <button className="button primary full" type="button" disabled={busy}

@@ -30,7 +30,7 @@ export const POST = route(async (request: Request) => {
   const user = learner(request);
   const input = Action.parse(await requestJson(request));
   const service = getRegularMaterialService();
-  if (!service || service.view(user).phase === "locked") throw new RequestError(404, "常规期听读暂未开放。");
+  if (!service || service.view(user).phase === "locked") throw new RequestError(404, "常规期阅读暂未开放。");
   try {
     let job: RegularMaterialJob | null;
     switch (input.action) {

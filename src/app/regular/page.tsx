@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LearningApp } from "../learning-app.tsx";
 
-export const metadata: Metadata = { title: "常规期听读 · Curve" };
+export const metadata: Metadata = { title: "常规期阅读 · Curve" };
 export const dynamic = "force-dynamic";
 
 export default function RegularMaterialPage() {

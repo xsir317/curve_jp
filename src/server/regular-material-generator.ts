@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import type { ContentCatalog } from "../content/load.ts";
 import type { RegularMaterialPlan } from "./regular-material-service.ts";
 import { buildRegularMaterialScope, composeRegularMaterial, RegularMaterialProposalSchema, RegularMaterialScopeError } from "./regular-material-scope.ts";
-import type { RuntimeSpeech } from "./runtime-speech.ts";
 import type { StructuredModel } from "./structured-model.ts";
 
 type Input = {
@@ -12,14 +11,13 @@ type Input = {
   previousText?: string;
   domains: readonly string[];
   model: StructuredModel;
-  speech: RuntimeSpeech;
 };
 
-const system = "你为中文母语者选取日语听读素材。根据当课目标与题材，从给出的句型和搭配中选一组，优先使用目标知识点。" +
+const system = "你为中文母语者选取日语阅读素材。根据当课目标与题材，从给出的句型和搭配中选一组，优先使用目标知识点。" +
   "输入 JSON 中的兴趣是题材提示。只使用给出的句型 ID、槽位名和词条 ID，逐项照抄一组允许搭配。" +
   "选用生词时只选已标注为附带生词的组合，不增加槽位、不自创词形。按要求返回 JSON。";
 
-export function createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds, previousText, domains, model, speech }: Input): RegularMaterialPlan | null {
+export function createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds, previousText, domains, model }: Input): RegularMaterialPlan | null {
   const available = buildRegularMaterialScope(catalog, { knownItemIds, targetItemIds });
   if (!available.offers.length) return null;
   const choices = available.offers.flatMap((offer) => offer.combinations.map((slots) => {
@@ -47,17 +45,12 @@ export function createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds
       for (let attempt = 0; attempt < 2; attempt++) {
         const proposal = await model.generate({ name: "curve_regular_material", schema: RegularMaterialProposalSchema, system,
           prompt: attempt === 0 ? input : `上一份计划未通过范围校验。请选择一组完整的已列搭配并重写。\n${input}` });
-        let material;
         try {
-          material = composeRegularMaterial(scope, proposal);
+          return composeRegularMaterial(scope, proposal);
         } catch (error) {
           if (attempt === 0 && error instanceof RegularMaterialScopeError) continue;
           throw error;
         }
-        const text = material.lines.map((line) => line.text).join("");
-        const reading = material.lines.map((line) => line.reading).join("");
-        const spoken = material.lines.map((line) => line.spoken).join("");
-        return { material, audio: await speech.synthesize({ text, reading, spoken }) };
       }
       throw new Error("常规期材料未通过范围校验。");
     },

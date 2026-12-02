@@ -52,8 +52,8 @@ test("只在次句宾语放一个低负担生词，两道理解题和产出均�
     slots: slots({ ...foodChoices, firstObject: "w.肉.1" }) }), RegularMaterialScopeError);
   assert.equal(result.kind, "passage");
   assert.deepEqual(result.lines, [
-    { text: "私は家で魚を食べます。", reading: "わたしはいえでさかなをたべます。", spoken: "わたしわいえでさかなおたべます。" },
-    { text: "友達は部屋で野菜を食べます。", reading: "ともだちはへやでやさいをたべます。", spoken: "ともだちわへやでやさいおたべます。" },
+    { text: "私は家で魚を食べます。", reading: "わたしはいえでさかなをたべます。" },
+    { text: "友達は部屋で野菜を食べます。", reading: "ともだちはへやでやさいをたべます。" },
   ]);
   assert.deepEqual(result.incidentalItemIds, ["w.野菜.1"]);
   assert.deepEqual(new Set(result.itemIds), new Set([...known, "w.野菜.1"]));
@@ -64,15 +64,14 @@ test("只在次句宾语放一个低负担生词，两道理解题和产出均�
   assert.ok(!result.production.itemIds.includes("w.野菜.1"));
 });
 
-test("名词判断和学过的读书、吃饭动作使用对应该词的活用与正写助词、实音", () => {
+test("名词判断和学过的读书、吃饭动作使用对应该词的活用与正写假名", () => {
   const all = new Set(catalog.knowledgePoints.map(({ id }) => id));
   const scope = buildRegularMaterialScope(catalog, { knownItemIds: all });
   const nominal = composeRegularMaterial(scope, { frameId: "drinks-by-demonstrative",
     slots: slots({ nearDrink: "w.水.1", farDrink: "w.お茶.1" }) });
-  assert.deepEqual(nominal.lines[1], { text: "それはお茶です。", reading: "それはおちゃです。", spoken: "それわおちゃです。" });
+  assert.deepEqual(nominal.lines[1], { text: "それはお茶です。", reading: "それはおちゃです。" });
   const food = composeRegularMaterial(scope, { frameId: "eat-at-places", slots: slots(foodChoices) });
-  assert.deepEqual(food.lines[0], { text: "私は家で魚を食べます。", reading: "わたしはいえでさかなをたべます。",
-    spoken: "わたしわいえでさかなおたべます。" });
+  assert.deepEqual(food.lines[0], { text: "私は家で魚を食べます。", reading: "わたしはいえでさかなをたべます。" });
   const reading = composeRegularMaterial(scope, { frameId: "read-at-places", slots: slots({ firstPerson: "w.学生.1",
     firstPlace: "w.図書館.1", secondPerson: "w.友達.1", secondPlace: "w.家.1" }) });
   assert.equal(reading.lines[0].text, "学生は図書館で本を読みます。");

@@ -207,8 +207,8 @@ function Today(props: KanaPlanProps) {
       </header>
       {showRegular && (
         <section className="panel learning-overview learning-entry" aria-labelledby="regular-entry-heading">
-          <h2 id="regular-entry-heading">常规期听读</h2>
-          <Link className="button primary full" href="/regular">进入听读课</Link>
+          <h2 id="regular-entry-heading">常规期阅读</h2>
+          <Link className="button primary full" href="/regular">进入阅读课</Link>
         </section>
       )}
       {study.katakanaEligible && (

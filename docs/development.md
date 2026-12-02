@@ -71,17 +71,19 @@ docker compose stop web
 
 起步期验收需使用已通过平假名出口测试的账号。从「今日」进入起步期，检查连续播放、显示假名、听写、替换、退出和重新加载。学完至少一课后，从「今日」或课程小结进入「起步课复习」，检查词汇题、限定语法产出、作答反馈、刷新后恢复和到期复习。学完「找书」课后还可验证 `ある` 的ます形接续。新建账号可单独验收邀请注册和首节平假名课。[起步期界面](ui.md#39-起步期先听)
 
-### M3 常规期听读预览
+### M3 常规期阅读预览
 
-运行时模型使用既有北京百炼工作空间中的 `qwen4-max`。本地 `trial` 需在 `.env` 显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST`、`DASHSCOPE_API_KEY`、`CURVE_RUNTIME_TTS_MODEL=cosyvoice-v2` 和候选音色 `CURVE_RUNTIME_TTS_VOICE=loongyuuna_v2`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。现有三节固定课仍达不到常规期门槛。
+运行时模型使用既有北京百炼工作空间中的 `qwen4-max`。本地 `trial` 需在 `.env` 显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。现有三节固定课仍达不到常规期门槛。[阅读与固定听力](mvp.md#阅读与固定听力)
 
-本地验收可在 Docker 用隔离课程样本跑通开放、后台生成、先听后看、两道理解题、续做与次日预生成。模型拒绝、重写、配音失败和音频权限使用模拟接口验证。
+本地验收可在 Docker 用隔离课程样本检查开放条件、后台生成、正文直接显示、两道理解题、续做与次日预生成。验证阅读页、接口响应和准备流程符合上述输入安排。模型拒绝和重写使用模拟接口验证。
 
 ```powershell
-docker compose run --rm -T tools node --test tests/regular-material-scope.test.ts tests/regular-material-generator.test.ts tests/regular-material-service.test.ts tests/structured-model.test.ts tests/runtime-speech.test.ts
+docker compose run --rm -T tools node --test tests/regular-material-scope.test.ts tests/regular-material-generator.test.ts tests/regular-material-service.test.ts tests/structured-model.test.ts
 ```
 
-2026-12-02 用固定词条实测百炼链路。Qwen4-Max 返回合规方案用时 2.02 秒，CosyVoice-v2 合成和下载用时 1.57 秒，生成两句听读材料、两道理解题和 65,691 字节 MP3。另合成带「は／を」指定实音的句子，用时 1.44 秒。录音通过本地解码，发音、音调及更多句型的试听继续随常规期批次验收。[词汇和语法范围](architecture.md#生成材料的超纲规则)
+#### 2026-12-02 运行时配音原型实测
+
+在切换为阅读预览前，曾用固定词条实测百炼链路。Qwen4-Max 返回合规方案用时 2.02 秒，CosyVoice-v2 合成和下载用时 1.57 秒，生成两句材料、两道理解题和 65,691 字节 MP3。另合成带「は／を」指定实音的句子，用时 1.44 秒。录音通过本地解码，发音和音调仍待复听。[接入条件](mvp.md#阅读与固定听力)
 
 ## 手机兼容测试页
 

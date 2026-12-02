@@ -9,14 +9,11 @@ import { isMastered, replayMastery } from "./mastery.ts";
 import { createRegularMaterialPlan } from "./regular-material-generator.ts";
 import { buildRegularMaterialScope, composeRegularMaterial, type RegularMaterial } from "./regular-material-scope.ts";
 import { RegularMaterialService } from "./regular-material-service.ts";
-import { createRuntimeSpeech, type RuntimeSpeech } from "./runtime-speech.ts";
 import { createStructuredModel, type StructuredModel } from "./structured-model.ts";
 
 export function configuredRegularMaterial(env: Record<string, string | undefined> = process.env) {
   if (env.CURVE_REGULAR_MATERIAL !== "1" || resolveContentScope(env.CURVE_CONTENT_SCOPE) !== "trial") return null;
-  const model = createStructuredModel(env);
-  const speech = createRuntimeSpeech(env);
-  return model && speech ? { model, speech } : null;
+  return createStructuredModel(env);
 }
 
 function nextTarget(catalog: ContentCatalog, knownItemIds: ReadonlySet<string>, masteredItems: ReadonlySet<string>,
@@ -38,7 +35,7 @@ function nextTarget(catalog: ContentCatalog, knownItemIds: ReadonlySet<string>, 
 }
 
 export function createRegularMaterialService(database: DatabaseSync, catalog: ContentCatalog,
-  runtime: { model: StructuredModel; speech: RuntimeSpeech }, clock: () => Date = () => new Date()) {
+  model: StructuredModel, clock: () => Date = () => new Date()) {
   const completed = (user: string) => readLearnerMilestoneTargets(database, user, "starter_completed");
   return new RegularMaterialService(database, {
     eligible(user) {
@@ -67,7 +64,7 @@ export function createRegularMaterialService(database: DatabaseSync, catalog: Co
         itemIds.filter((item) => !incidentalItemIds.includes(item))));
       const previousText = recent[0]?.lines.map(({ text }) => text).join("");
       return createRegularMaterialPlan({ catalog, knownItemIds, targetItemIds: nextTarget(catalog, knownItemIds, masteredItems, completedItems),
-        previousText, domains, ...runtime });
+        previousText, domains, model });
     },
     clock,
   });
@@ -75,7 +72,7 @@ export function createRegularMaterialService(database: DatabaseSync, catalog: Co
 
 let regular: RegularMaterialService | undefined;
 export function getRegularMaterialService() {
-  const runtime = configuredRegularMaterial();
-  if (!runtime) return null;
-  return regular ??= createRegularMaterialService(getDatabase(), loadContent(), runtime);
+  const model = configuredRegularMaterial();
+  if (!model) return null;
+  return regular ??= createRegularMaterialService(getDatabase(), loadContent(), model);
 }

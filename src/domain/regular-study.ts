@@ -2,11 +2,10 @@ export type RegularInputPhase = "locked" | "unavailable" | "idle" | "preparing" 
 
 export type RegularInputLesson = {
   id: string;
-  step: "listen" | "read" | "practice";
-  audio: string;
-  kind?: "sentence" | "dialogue" | "passage";
-  lines?: { text: string; reading: string }[];
-  comprehension?: {
+  step: "read" | "practice";
+  kind: "sentence" | "dialogue" | "passage";
+  lines: { text: string; reading: string }[];
+  comprehension: {
     prompt: string;
     options: { id: string; label: string }[];
     selected?: string;

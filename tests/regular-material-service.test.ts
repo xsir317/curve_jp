@@ -11,8 +11,8 @@ import type { RegularMaterial } from "../src/server/regular-material-scope.ts";
 const generated: RegularMaterial = {
   kind: "dialogue",
   lines: [
-    { text: "これは水ですか。", reading: "これはみずですか。", spoken: "これわみずですか。" },
-    { text: "これはお茶です。", reading: "これはおちゃです。", spoken: "これわおちゃです。" },
+    { text: "これは水ですか。", reading: "これはみずですか。" },
+    { text: "これはお茶です。", reading: "これはおちゃです。" },
   ],
   itemIds: ["w.水.1"], incidentalItemIds: [],
   comprehension: [
@@ -32,7 +32,7 @@ function setup(context: { after(fn: () => void): void }) {
   let key = "known-on-december-2";
   let failures = 0;
   let calls = 0;
-  const output = { material: generated, audio: Uint8Array.of(1, 2, 3) };
+  const output = generated;
   let generate = async () => output;
   const dependencies = {
     eligible: (id: string) => id === user,
@@ -45,7 +45,7 @@ function setup(context: { after(fn: () => void): void }) {
   };
   const service = new RegularMaterialService(database, dependencies);
   return {
-    database, service, dependencies, user, other, output,
+    database, service, dependencies, user, other,
     time: (at: string) => { clock = new Date(at); },
     revise: () => { key += "-changed"; },
     failOnce: () => { failures = 1; },
@@ -58,8 +58,8 @@ function setup(context: { after(fn: () => void): void }) {
   };
 }
 
-test("后台准备去重，只有本人开始后能取得音频，文字和答案各自在对应步骤解锁", async (context) => {
-  const { database, service, dependencies, user, other, calls, output } = setup(context);
+test("后台准备去重，开始后直接阅读，答题前保留答案在服务端", async (context) => {
+  const { database, service, dependencies, user, other, calls } = setup(context);
   assert.equal(service.view(other).phase, "locked");
   assert.equal(service.prepare(other), null);
   const job = service.prepare(user);
@@ -75,29 +75,38 @@ test("后台准备去重，只有本人开始后能取得音频，文字和答�
   assert.equal(started.phase, "active");
   const lesson = started.lesson;
   assert.ok(lesson);
-  assert.equal(lesson.step, "listen");
-  assert.ok(!JSON.stringify(started).includes("これは"));
-  assert.equal(service.audio(other, lesson.id), null);
-  assert.deepEqual(service.audio(user, lesson.id), output.audio);
+  assert.equal(lesson.step, "read");
+  assert.equal(lesson.lines[0]?.text, "これは水ですか。");
+  assert.ok(!("audio" in lesson));
+  assert.equal(database.prepare("SELECT audio FROM regular_materials WHERE id = ?").get(lesson.id)?.audio, null);
   assert.deepEqual(new RegularMaterialService(database, dependencies).view(user), started);
 
-  const reading = service.showText(user, lesson.id);
-  assert.equal(reading.lesson?.step, "read");
-  assert.equal(reading.lesson?.lines?.[0]?.text, "これは水ですか。");
-  assert.ok(!JSON.stringify(reading).includes("answerId"));
+  assert.ok(!JSON.stringify(started).includes("answerId"));
   assert.throws(() => service.answer(user, lesson.id, 1, "tea"), /当前/);
   assert.equal(service.answer(user, lesson.id, 0, "tea").lesson?.comprehension?.[0]?.correct, false);
   assert.equal(service.answer(user, lesson.id, 1, "tea").lesson?.productionPrompt, generated.production.prompt);
   assert.ok(!JSON.stringify(service.view(user)).includes("reference"));
 });
 
-test("完成听读后准备下一份，同一天保留完成状态，到次日接续预生成材料", async (context) => {
+test("旧听读断点从正文恢复，已存录音不进入接口响应", (context) => {
+  const { database, service, user } = setup(context);
+  database.prepare(`INSERT INTO regular_materials (id, user_id, phase, range_key, available_until, payload, audio, visible, answers)
+    VALUES (?, ?, 'active', 'legacy', 0, ?, ?, 0, '["water"]')`)
+    .run("legacy-lesson", user, JSON.stringify(generated), Uint8Array.of(1, 2, 3));
+  const reading = service.view(user);
+  assert.equal(reading.lesson?.step, "read");
+  assert.equal(reading.lesson?.lines[0]?.text, generated.lines[0].text);
+  assert.ok(reading.lesson && !("audio" in reading.lesson));
+  assert.equal(reading.lesson?.comprehension[0]?.selected, "water");
+  assert.equal(service.answer(user, "legacy-lesson", 1, "tea").lesson?.step, "practice");
+});
+
+test("完成阅读后准备下一份，同一天保留完成状态，到次日接续预生成材料", async (context) => {
   const { service, user, time, calls } = setup(context);
   await service.prepare(user)?.();
   const lesson = service.start(user).lesson;
   assert.ok(lesson);
   assert.throws(() => service.complete(user, lesson.id), /理解题/);
-  service.showText(user, lesson.id);
   service.answer(user, lesson.id, 0, "water");
   service.answer(user, lesson.id, 1, "tea");
   const next = service.complete(user, lesson.id);
@@ -145,11 +154,11 @@ test("生成失败保留可重试状态，等待后可以重新准备", async (c
 test("试用需显式配置，并以本人完成 25 节核心起步课及平假名出口为准", async (context) => {
   const { database, user, other } = setup(context);
   const env = { CURVE_REGULAR_MATERIAL: "1", CURVE_CONTENT_SCOPE: "trial", DASHSCOPE_API_KEY: "fixture-only",
-    DASHSCOPE_HOST: "llm-example.cn-beijing.maas.aliyuncs.com", CURVE_RUNTIME_TTS_MODEL: "cosyvoice-v2", CURVE_RUNTIME_TTS_VOICE: "loongyuuna_v2" };
+    DASHSCOPE_HOST: "llm-example.cn-beijing.maas.aliyuncs.com" };
   assert.ok(configuredRegularMaterial(env));
   assert.equal(configuredRegularMaterial({ ...env, CURVE_REGULAR_MATERIAL: undefined }), null);
   assert.equal(configuredRegularMaterial({ ...env, CURVE_CONTENT_SCOPE: "published" }), null);
-  assert.equal(configuredRegularMaterial({ ...env, CURVE_RUNTIME_TTS_VOICE: undefined }), null);
+  assert.equal(configuredRegularMaterial({ ...env, DASHSCOPE_API_KEY: undefined }), null);
 
   const catalog = loadContent();
   const sampleWord = catalog.knowledgePoints.find((item) => item.type === "word");
@@ -160,14 +169,13 @@ test("试用需显式配置，并以本人完成 25 节核心起步课及平假�
     id: `starter.${String(index + 4).padStart(2, "0")}`, targets: index === 0 ? words.map(({ id }) => id) : [] }));
   const core = { ...catalog, knowledgePoints: [...catalog.knowledgePoints, ...words], starterLessons: [...catalog.starterLessons, ...extra] };
   const clock = () => new Date("2026-12-02T03:00:00Z");
-  const runtime = {
-    model: { async generate<T>({ schema, prompt }: { schema: import("zod").ZodType<T>; prompt: string }) {
+  const model = {
+    async generate<T>({ schema, prompt }: { schema: import("zod").ZodType<T>; prompt: string }) {
       const { offers } = JSON.parse(prompt);
       return schema.parse({ frameId: offers[0].id, slots: offers[0].combinations[0] });
-    } },
-    speech: { async synthesize() { return Uint8Array.of(1, 2, 3); } },
+    },
   };
-  const service = createRegularMaterialService(database, core, runtime, clock);
+  const service = createRegularMaterialService(database, core, model, clock);
   const occurredAt = clock().toISOString();
   for (const { id } of core.starterLessons) {
     if (id === "starter.25") continue;
@@ -177,7 +185,7 @@ test("试用需显式配置，并以本人完成 25 节核心起步课及平假�
   appendLearnerMilestone(database, { userId: user, kind: "starter_completed", targetId: "starter.25", occurredAt });
   assert.equal(service.view(user).phase, "locked");
   appendLearnerMilestone(database, { userId: user, kind: "exit_passed", targetId: "saved-hiragana-exit", occurredAt });
-  assert.equal(createRegularMaterialService(database, catalog, runtime, clock).view(user).phase, "locked");
+  assert.equal(createRegularMaterialService(database, catalog, model, clock).view(user).phase, "locked");
   assert.equal(service.view(other).phase, "locked");
   assert.equal(service.view(user).phase, "idle");
   await service.prepare(user)?.();

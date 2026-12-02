@@ -11,14 +11,14 @@ const freshMs = 48 * 60 * 60_000;
 export type RegularMaterialJob = () => Promise<void>;
 export type RegularMaterialPlan = {
   key: string;
-  generate: () => Promise<{ material: RegularMaterial; audio: Uint8Array }>;
+  generate: () => Promise<RegularMaterial>;
 };
 type Dependencies = {
   eligible: (user: string) => boolean;
   plan: (user: string) => RegularMaterialPlan | null;
   clock?: () => Date;
 };
-type Active = { id: string; payload: string; visible: number; answers: string };
+type Active = { id: string; payload: string; answers: string };
 type Queued = { id: string; phase: "generating" | "ready" | "failed"; available_until: number; range_key: string };
 
 function state(phase: RegularInputPhase, lesson: RegularInputLesson | null = null): RegularInputState {
@@ -30,8 +30,6 @@ function unpack(row: Active) {
 }
 
 function publicLesson(row: Active): RegularInputLesson {
-  const audio = `/api/regular-material/audio/${row.id}`;
-  if (!row.visible) return { id: row.id, audio, step: "listen" };
   const { material, answers } = unpack(row);
   const comprehension = material.comprehension.map(({ prompt, options, answerId }, index) => ({
     prompt, options,
@@ -39,7 +37,7 @@ function publicLesson(row: Active): RegularInputLesson {
   }));
   const practiced = answers.length === comprehension.length;
   return {
-    id: row.id, audio, kind: material.kind, step: practiced ? "practice" : "read",
+    id: row.id, kind: material.kind, step: practiced ? "practice" : "read",
     lines: material.lines.map(({ text, reading }) => ({ text, reading })), comprehension,
     ...(practiced && { productionPrompt: material.production.prompt }),
   };
@@ -71,7 +69,7 @@ export class RegularMaterialService {
   }
 
   #active(user: string) {
-    return this.#db.prepare(`SELECT id, payload, visible, answers FROM regular_materials WHERE user_id = ? AND phase = 'active'`)
+    return this.#db.prepare(`SELECT id, payload, answers FROM regular_materials WHERE user_id = ? AND phase = 'active'`)
       .get(user) as Active | undefined;
   }
 
@@ -87,7 +85,7 @@ export class RegularMaterialService {
 
   #lesson(user: string, id: string) {
     const existing = this.#deps.eligible(user) && this.#active(user);
-    if (!existing || existing.id !== id) throw new RegularMaterialError("请打开当前听读课。");
+    if (!existing || existing.id !== id) throw new RegularMaterialError("请打开当前阅读课。");
     return existing;
   }
 
@@ -129,16 +127,15 @@ export class RegularMaterialService {
         this.#db.prepare(`DELETE FROM regular_materials WHERE id = ? AND lease_token = ?`).run(id, token);
         return;
       }
-      const { material, audio } = await plan.generate();
-      if (!audio.length) throw new Error("录音为空。");
+      const material = await plan.generate();
       if (!this.#deps.eligible(user) || this.#deps.plan(user)?.key !== plan.key) {
         this.#db.prepare(`DELETE FROM regular_materials WHERE id = ? AND lease_token = ?`).run(id, token);
         return;
       }
       const now = this.#clock().getTime();
-      this.#db.prepare(`UPDATE regular_materials SET phase = 'ready', lease_token = NULL, available_until = ?, payload = ?, audio = ?
+      this.#db.prepare(`UPDATE regular_materials SET phase = 'ready', lease_token = NULL, available_until = ?, payload = ?
         WHERE id = ? AND lease_token = ? AND phase = 'generating' AND available_until > ?`)
-        .run(now + freshMs, JSON.stringify(material), audio, id, token, now);
+        .run(now + freshMs, JSON.stringify(material), id, token, now);
     } catch {
       this.#db.prepare(`UPDATE regular_materials SET phase = 'failed', lease_token = NULL, available_until = ?
         WHERE id = ? AND lease_token = ? AND phase = 'generating'`).run(this.#clock().getTime() + retryMs, id, token);
@@ -164,17 +161,13 @@ export class RegularMaterialService {
   }
 
   showText(user: string, id: string) {
-    return this.#write(() => {
-      const lesson = this.#lesson(user, id);
-      if (!lesson.visible) this.#db.prepare("UPDATE regular_materials SET visible = 1 WHERE id = ?").run(id);
-      return this.view(user);
-    });
+    // Keep the previous client action usable when it resumes an open preview tab.
+    return state("active", publicLesson(this.#lesson(user, id)));
   }
 
   answer(user: string, id: string, index: number, optionId: string) {
     return this.#write(() => {
       const lesson = this.#lesson(user, id);
-      if (!lesson.visible) throw new RegularMaterialError("请先打开材料正文。");
       const { material, answers } = unpack(lesson);
       if (answers[index]) return this.view(user);
       if (index !== answers.length || !material.comprehension[index]?.options.some((option) => option.id === optionId)) {
@@ -198,12 +191,5 @@ export class RegularMaterialService {
       return true;
     });
     return completed ? async () => { await this.prepare(user)?.(); } : null;
-  }
-
-  audio(user: string, id: string) {
-    if (!this.#deps.eligible(user)) return null;
-    const row = this.#db.prepare("SELECT audio FROM regular_materials WHERE user_id = ? AND id = ? AND phase = 'active'")
-      .get(user, id) as { audio: Uint8Array } | undefined;
-    return row?.audio ?? null;
   }
 }
