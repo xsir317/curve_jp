@@ -15,7 +15,7 @@ function completion(content: string, finishReason = "stop") {
   return Response.json({ choices: [{ finish_reason: finishReason, message: { content } }] });
 }
 
-test("使用北京工作空间与固定 Qwen4-Max 请求严格 JSON Schema", async () => {
+test("使用北京工作空间与默认 Qwen4-Max 请求严格 JSON Schema", async () => {
   const model = createStructuredModel(env, async (url, options) => {
     assert.equal(url, `https://${env.DASHSCOPE_HOST}/compatible-mode/v1/chat/completions`);
     assert.equal(options?.method, "POST");
@@ -42,6 +42,24 @@ test("使用北京工作空间与固定 Qwen4-Max 请求严格 JSON Schema", asy
     return completion(JSON.stringify(material));
   });
   assert.deepEqual(await model?.generate(request), material);
+});
+
+test("模型名可配置并继续使用同一北京端点和严格 JSON Schema", async () => {
+  const configured = { ...env, DASHSCOPE_MODEL: "qwen-quality-test.2026-12-02" };
+  let requestedModel: string | undefined;
+  const model = createStructuredModel(configured, async (url, options) => {
+    assert.equal(url, `https://${env.DASHSCOPE_HOST}/compatible-mode/v1/chat/completions`);
+    assert.equal(options?.redirect, "error");
+    const body = JSON.parse(String(options?.body));
+    requestedModel = body.model;
+    assert.equal(body.response_format.type, "json_schema");
+    assert.equal(body.response_format.json_schema.strict, true);
+    return completion(JSON.stringify(material));
+  });
+  assert.deepEqual(await model?.generate(request), material);
+  assert.equal(requestedModel, configured.DASHSCOPE_MODEL);
+  assert.equal(createStructuredModel({ ...configured, DASHSCOPE_HOST: "example.com" }), null);
+  assert.equal(createStructuredModel({ ...configured, DASHSCOPE_MODEL: "qwen model" }), null);
 });
 
 test("凭证缺失或域名不是确切的官方北京工作空间时停用提供方", () => {

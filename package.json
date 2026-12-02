@@ -18,7 +18,7 @@
     "content:segment": "node src/content/check-n5-segmentation.ts",
     "probe:mobile": "node src/web/mobile-probe.ts",
     "test": "node --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --project tsconfig.typecheck.json"
   },
   "dependencies": {
     "@fontsource/klee-one": "5.3.1",

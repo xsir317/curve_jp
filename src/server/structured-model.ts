@@ -64,7 +64,8 @@ async function readReply(response: Response, signal: AbortSignal) {
 
 export function createStructuredModel(env: Record<string, string | undefined> = process.env, fetcher = fetch): StructuredModel | null {
   const { DASHSCOPE_HOST: host, DASHSCOPE_API_KEY: key } = env;
-  if (!host || !workspaceHost.test(host) || !key || /\s/u.test(key)) return null;
+  const model = env.DASHSCOPE_MODEL?.trim() || "qwen4-max";
+  if (!host || !workspaceHost.test(host) || !key || /\s/u.test(key) || /\s/u.test(model)) return null;
   const endpoint = `https://${host}/compatible-mode/v1/chat/completions`;
 
   return {
@@ -77,7 +78,7 @@ export function createStructuredModel(env: Record<string, string | undefined> = 
         throw new Error("请求结构无法表示为百炼 JSON Schema。");
       }
       const body = JSON.stringify({
-        model: "qwen4-max",
+        model,
         enable_thinking: false,
         stream: false,
         max_tokens: 2_200,

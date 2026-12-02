@@ -18,6 +18,8 @@ docker compose run --rm -e NEXT_TELEMETRY_DISABLED=1 tools npm run build
 
 首次安装会从 npm 公共注册表下载锁定的依赖。`tools` 每次执行完即退出，源码从宿主机挂载，依赖保存在 Compose 的 `node_modules` 卷。修改依赖后重跑 `npm ci`。
 
+`typecheck` 先按当前源码生成 Next.js 路由类型，再校验源码、测试和生成的路由契约。独立类型检查使用 `.next/types`，开发服务器的路由缓存保存在 `.next/dev/types`。
+
 `content:check` 校验文件结构、唯一标识和跨文件引用，并输出实际条数与待审核条数。退出码 `0` 表示结构和引用通过。内容检查可离线运行，无需 API 密钥。
 
 ### N5 分词报告
@@ -73,7 +75,7 @@ docker compose stop web
 
 ### M3 常规期阅读预览
 
-运行时模型使用既有北京百炼工作空间中的 `qwen4-max`。本地 `trial` 需在 `.env` 显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。现有三节固定课仍达不到常规期门槛。[阅读与固定听力](mvp.md#阅读与固定听力)
+运行时模型通过既有北京百炼工作空间调用。缺省模型为 `qwen4-max`，需要切换时在 `.env` 设置 `DASHSCOPE_MODEL`，选择该工作空间中支持严格 JSON Schema 的模型。本地 `trial` 需显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。现有三节固定课仍达不到常规期门槛。[阅读与固定听力](mvp.md#阅读与固定听力)
 
 本地验收可在 Docker 用隔离课程样本检查开放条件、后台生成、正文直接显示、两道理解题、续做与次日预生成。验证阅读页、接口响应和准备流程符合上述输入安排。模型拒绝和重写使用模拟接口验证。
 

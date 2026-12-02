@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "next", "next/image-types/global"]
+  },
+  "exclude": ["node_modules", "next-env.d.ts", ".next/dev"]
+}
