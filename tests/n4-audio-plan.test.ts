@@ -122,6 +122,29 @@ test("keeps Katakana word forms in synthesis while retaining curated Kana for re
     "このボタンをおすと、ドアがあきます。");
 });
 
+test("uses authored Kanji for confirmed headwords and preserves explicit readings when required", async () => {
+  const references = readN4AudioReferences(realDraft);
+  const matches = new Map([["意見", "いけん"], ["枝", "えだ"], ["火事", "かじ"], ["お祝い", "おいわい"]]);
+  const explicit = new Map([["明日", "あす"], ["十分", "じゅうぶん"]]);
+  const heads = references.filter(({ kind, source }) => kind === "word" && (matches.has(source) || explicit.has(source)));
+  const actual = heads.find(({ source }) => source === "火事")!;
+  const { entries } = await buildN4AudioPlan([...heads, { ...actual, id: "unconfirmed-word", reading: "ひごと" }]);
+  for (const [source, reading] of matches) {
+    const entry = entries.find((candidate) => candidate.source === source && candidate.reading === reading);
+    assert.equal(entry?.text, source);
+    assert.equal(entry?.method, "written");
+    assert.equal(entry?.expected, reading);
+  }
+  for (const [source, reading] of explicit) {
+    const entry = entries.find((candidate) => candidate.source === source && candidate.reading === reading);
+    assert.equal(entry?.text, reading);
+    assert.equal(entry?.method, "isolated-kana");
+    assert.equal(entry?.expected, reading);
+  }
+  const mismatch = entries.find(({ reading }) => reading === "ひごと");
+  assert.equal(mismatch?.text, "ひごと");
+});
+
 test("retains Katakana in counters and sends ambiguous readings back for review", async () => {
   const reference = readN4AudioReferences(realDraft).find(({ kind }) => kind === "vocabulary-example")!;
   const { entries: [counter, ambiguous, unmatched] } = await buildN4AudioPlan([

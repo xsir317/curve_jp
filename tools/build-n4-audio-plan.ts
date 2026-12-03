@@ -215,11 +215,14 @@ function pronunciationPlan(reference: N4AudioReference, segment: (line: string) 
   const intents = [...numericSpans, ...polyphonicSpans];
   if (kind === "word") {
     if (/[はへ]/u.test(reading)) riskFlags.push("lexical-ha-he");
-    const text = /[ァ-ヶ]/u.test(cleanSource) &&
-      (kana(cleanSource) === kana(reading) || segment(cleanSource).map(tokenSpelling).join("") === kana(reading))
-      ? source : preserveKatakana(cleanSource, reading);
+    const hasKatakana = /[ァ-ヶ]/u.test(cleanSource);
+    const canUseKanji = !intents.length && /\p{Script=Han}/u.test(cleanSource);
+    const writtenKana = kana(reading);
+    const keepWritten = (hasKatakana || canUseKanji) &&
+      (kana(cleanSource) === writtenKana || segment(cleanSource).map(tokenSpelling).join("") === writtenKana);
+    const text = keepWritten ? source : preserveKatakana(cleanSource, reading);
     if (text === null) riskFlags.push("unverified-pronunciation");
-    return { text: text ?? source, method: text === null ? "written" : "isolated-kana",
+    return { text: text ?? source, method: text === null || (keepWritten && !hasKatakana) ? "written" : "isolated-kana",
       expected: text === null ? null : reading, readingNeedsReview: text === null, riskFlags,
       sensitive: text === null || intents.length > 0 };
   }
