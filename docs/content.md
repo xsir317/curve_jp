@@ -20,7 +20,7 @@
 | 批次已审文字 | 1,390 条，包括 686 个词汇义项、86 个语法用法、539 项汉字读音、18 张概念卡、31 节续编起步课、12 份综合听读和 18 条数量与时间语料。该口径包含复用的既有词汇及语法 ID。 |
 | 本批已审录音 | 876 份 MP3 对应 882 个素材编号。665 段逐段通过，211 段为双模型一致且经人工抽检确认的常规录音。 |
 | 起步课可接入范围 | 第 4 至第 34 课的所需录音已齐。第 4 至第 25 课作为本批核心课程接入，配合前三课覆盖 150 个核心目标词形。第 26 至第 34 课为选修延伸。 |
-| 综合听读可接入范围 | 12 份已审文字与录音及 36 道听后自查题均已入库。第 009、011 份前置映射已齐，按学员已有证据开放。其余 10 份的 16 条增量映射已逐条复核，新增词条、数量用法和待确认关联见[增量表](reviews/n5/fixed-listening-linking.md#复核小结)。 |
+| 综合听读可接入范围 | 12 份已审文字与录音及 36 道听后自查题均已入库。复核后已补齐 16 条待定前置映射，按学员已有证据逐份开放。[增量表](reviews/n5/fixed-listening-linking.md) |
 
 接入顺序和验收项见[工作看板](kanban.md#进行中)。
 
@@ -111,7 +111,7 @@ Nemo 的生成音频按发布方条款署名 `VOICEVOX Nemo`。发音示范重�
 
 挂载 r3 内容包时读取 12 份综合听读的已审正文、假名、译文和音频，并在听后提供 36 道自查题。按复核文本版本与 MP3 指纹绑定，音频接口还校验实际响应文件的指纹。未挂载时，开发环境仍可读取最初两份试点数据。[N5 综合材料复核](content-staging/n5/full/documents/materials.md)
 
-材料逐份校验常规期资格、运行目录中的词义项及语法用法、该学员是否已学过和待映射表达。《把包落在了教室》可在完成核心课后预习「教室」「あの」「黒い」，已学的词会跳过。第 011 份的前置编号已齐，须按常规期进度达到对应学习门槛。剩余增量逐项保留在复核表。[前置映射清单](../content/n5-fixed-listening-prerequisites.json) · [增量复核表](reviews/n5/fixed-listening-linking.md)
+材料逐份校验常规期资格、运行目录中的词义项及语法用法，以及该学员是否已学过。《把包落在了教室》可在完成核心课后预习「教室」「あの」「黒い」，已学的词会跳过。本地当前版本从 SQLite 加载 12 份已审前置映射。旧内容包沿用其兼容映射。[增补映射](../content/n5-fixed-listening-prerequisites-reviewed.json) · [增量复核表](reviews/n5/fixed-listening-linking.md)
 
 ## N5 分词实测
 
@@ -261,8 +261,8 @@ docker compose run --rm -T tools node src/content/n5-audio-package.ts .local/n5-
 
 ```powershell
 docker compose run --rm -T tools node tools/materialize-n5-teaching-package.ts `
-  .local/n5-reviewed-content-2026-12-03-r3 .local/n5-teaching-content-2026-12-03-r5
-docker compose run --rm -T -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-content-2026-12-03-r5 tools npm run content:check
+  .local/n5-reviewed-content-2026-12-03-r3 .local/n5-teaching-content-2026-12-03-r7
+docker compose run --rm -T -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-content-2026-12-03-r7 tools npm run content:check
 ```
 
 正式目录按稳定编号保存词条、讲解、例句、课次和引用。编排会保留原始 1,390 条复核记录及其版本，逐类核对正式目录覆盖数，再从新 SQLite 只读回读。Linux 容器生成的内容目录和文件以只读权限交付运行账号。新增教学语料只有在录音原文、假名及文件指纹能与已有通过记录对上时才绑定。课程顺序、听读前置和掌握证据仍按学习应用校验。
@@ -270,6 +270,10 @@ docker compose run --rm -T -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching
 686 个已审词汇义项均关联已有主读音。700 条不同的词汇例句和 103 条语法例句均有已审录音，其中合计 79 条曾暂缓开放的例句，现用的文字已通过复核，录音也按原试听编号、路径和 SHA-256 核对通过。复用同一例句或录音的条目继续使用同一份素材。正式目录保留既有课程使用的 5 个组合时间与数量词条。[历史音频定稿](content-review.md#2026-12-01-邀请试用音频定稿) · [录音指纹记录](../content/n5-legacy-reviewed-audio.json)
 
 本地 r5 教学库 SHA-256 为 `a87c20c08a43ea6e5843cf6ab7e54a41ea3a3dfb6520fa3f25a725ce863e2d12`。实际挂载验收通过，复习、阅读、理解题、产出、小结和次日准备可继续运行。从 r3 差量重建时复用全部 876 份 MP3，教学 SQLite 与本地完整包逐字节一致。
+
+本地 r7 增补单独保存 8 个新词条、3 个新语法用法、5 个既有条目更新和 12 份听读的前置映射。每份映射绑定原已审材料版本。饮食温度使用独立词条「温かい」，同音的「暖かい」继续用于天气。额外保留「分」的「ふん／ぷん」及「じゃ／じゃあ」的可接受读法。[增量复核表](reviews/n5/fixed-listening-linking.md)
+
+r7 教学库 SHA-256 为 `084ae03bb42f41bff869b27979c1b77e5ed60581029a042931609e91ab1e1188`。挂载后通过目录校验和常规学习流程演练，原有 876 份 MP3 可全部复用。
 
 ### 文件导出与导入
 

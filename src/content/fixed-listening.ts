@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { NonBlankText } from "../domain/fields.ts";
-import { readMountedN5Materials } from "./n5-mounted-content.ts";
+import { mountedN5Manifest, readMountedN5Materials, readMountedN5Text } from "./n5-mounted-content.ts";
+import { FixedListeningId, FixedListeningMappings, readN5FixedListeningMappings } from "./n5-fixed-listening-supplement.ts";
+export { FixedListeningId };
 
 const Sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const TextVersion = z.string().regex(/^[a-f0-9]{16}$/u);
 const ReviewNumber = z.string().regex(/^[0-9]{3}$/u);
-export const FixedListeningId = z.string().regex(/^s\.n5\.full\.m\.[0-9]{3}$/u);
 export const FixedRecordingVersion = z.string().regex(/^[a-f0-9]{16}-[a-f0-9]{64}$/u);
 
 const Pilot = z.array(z.strictObject({
@@ -28,13 +30,6 @@ const ReviewedMaterial = z.object({
     zh: NonBlankText, checks: z.array(SelfCheck).min(1), production: SelfCheck }),
   review: z.object({ status: z.literal("approved"), version: TextVersion }),
 });
-const PrerequisiteMappings = z.array(z.strictObject({
-  id: FixedListeningId,
-  words: z.array(NonBlankText),
-  grammar: z.array(NonBlankText),
-  pendingMappings: z.array(NonBlankText),
-})).min(1);
-
 export type FixedListeningContent = z.infer<typeof Pilot>[number] & { exercises?: z.infer<typeof SelfCheck>[] };
 
 function textHash({ id, title, text, reading, zh }: Pick<FixedListeningContent, "id" | "title" | "text" | "reading" | "zh">) {
@@ -64,11 +59,21 @@ export function readFixedListeningPilot() {
   return materials;
 }
 
-export function readMountedFixedListening(directory: string, input: unknown =
-  JSON.parse(readFileSync(resolve("content", "n5-fixed-listening-prerequisites.json"), "utf8"))): FixedListeningContent[] {
+function mountedMappings(directory: string) {
+  const manifest = mountedN5Manifest(directory);
+  const database = new DatabaseSync(join(directory, manifest.database.file), { readOnly: true });
+  try {
+    return readN5FixedListeningMappings(database, manifest.textBatch.version, readMountedN5Text(directory, "material")) ??
+      JSON.parse(readFileSync(resolve("content", "n5-fixed-listening-prerequisites.json"), "utf8")) as unknown;
+  } finally {
+    database.close();
+  }
+}
+
+export function readMountedFixedListening(directory: string, input: unknown = mountedMappings(directory)): FixedListeningContent[] {
   const materials = readMountedN5Materials(directory);
   const seen = new Set<string>();
-  return PrerequisiteMappings.parse(input).map(({ id, words, grammar, pendingMappings }) => {
+  return FixedListeningMappings.parse(input).map(({ id, words, grammar, pendingMappings }) => {
     if (seen.has(id) || !words.length || new Set([...words, ...grammar]).size !== words.length + grammar.length) {
       throw new Error("固定听力先修映射重复或为空 " + id);
     }

@@ -7,9 +7,14 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { buildN5TeachingCatalog, readN5TeachingCatalog } from "../src/content/load.ts";
+import { buildN5TeachingCatalog, checkContentReferences, readN5TeachingCatalog } from "../src/content/load.ts";
 import { verifyN5AudioPackage } from "../src/content/n5-audio-package.ts";
+import { buildN5FixedListeningSupplement, readN5FixedListeningMappings } from "../src/content/n5-fixed-listening-supplement.ts";
+import { readMountedN5Text } from "../src/content/n5-mounted-content.ts";
 import { writeN5TeachingSnapshot } from "../src/content/n5-teaching-db.ts";
+import { importReviewedContentBatch } from "../src/content/reviewed-content-db.ts";
+
+const readContent = (file: string): unknown => JSON.parse(readFileSync(resolve("content", file), "utf8"));
 
 function ensureNew(path: string) {
   try {
@@ -36,7 +41,11 @@ export function materializeN5TeachingPackage(baseline: string, outputDirectory: 
   const lock = join(parent, `.${basename(output)}.lock`);
   const fd = openSync(lock, "wx", 0o600);
   try {
-    const { catalog, coverage } = buildN5TeachingCatalog(source);
+    const { catalog: original, coverage } = buildN5TeachingCatalog(source);
+    const passages = readMountedN5Text(source, "material");
+    const { catalog, batch } = buildN5FixedListeningSupplement(original, manifest.textBatch.version, passages,
+      readContent("n5-fixed-listening-supplements.json"), readContent("n5-fixed-listening-prerequisites-reviewed.json"));
+    checkContentReferences(catalog);
     const staging = mkdtempSync(join(parent, `.${basename(output)}-`));
     try {
       const databasePath = join(staging, manifest.database.file);
@@ -45,7 +54,9 @@ export function materializeN5TeachingPackage(baseline: string, outputDirectory: 
       const version = { text: manifest.textBatch.version, audio: manifest.audioBatch.version };
       let counts: ReturnType<typeof writeN5TeachingSnapshot>;
       try {
+        importReviewedContentBatch(database, batch);
         counts = writeN5TeachingSnapshot(database, version, catalog);
+        readN5FixedListeningMappings(database, version.text, passages);
         if (database.prepare("PRAGMA quick_check").get()?.quick_check !== "ok" ||
             database.prepare("PRAGMA foreign_key_check").all().length) throw new Error("正式教学库完整性检查失败");
       } finally {
@@ -70,7 +81,7 @@ export function materializeN5TeachingPackage(baseline: string, outputDirectory: 
       }
       ensureNew(output);
       renameSync(staging, output);
-      return { output, database: manifest.database.file, sha256, reviewed: coverage, audio: manifest.audioBatch.records,
+      return { output, database: manifest.database.file, sha256, reviewed: coverage, supplement: batch.records.length, audio: manifest.audioBatch.records,
         recordings: manifest.recordings, catalog: counts };
     } finally {
       if (existsSync(staging)) {
