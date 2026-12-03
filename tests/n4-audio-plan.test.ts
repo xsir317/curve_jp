@@ -100,6 +100,47 @@ test("forces reviewed counter and time readings into synthesis while retaining s
   }
 });
 
+test("keeps Katakana word forms in synthesis while retaining curated Kana for reading checks", async () => {
+  const references = readN4AudioReferences(realDraft);
+  const sources = new Set([
+    "テニス", "消しゴム", "チェックする", "バスは十分おきに来ます。",
+    "料理の後でガスを止めます。", "このボタンを押すと、ドアが開きます。",
+  ]);
+  const { entries } = await buildN4AudioPlan(references.filter(({ source }) => sources.has(source)));
+  assert.equal(entries.length, sources.size);
+  for (const source of ["テニス", "消しゴム", "チェックする"]) {
+    assert.equal(entries.find((entry) => entry.source === source)?.text, source);
+  }
+  assert.equal(entries.find(({ source }) => source === "テニス")?.expected, "てにす");
+  const bus = entries.find(({ source }) => source === "バスは十分おきに来ます。")!;
+  assert.equal(bus.method, "approved-kana-fallback");
+  assert.equal(bus.text, "バスはじゅっぷんおきにきます。");
+  assert.equal(bus.expected, "ばすわじゅっぷんおきにきます。");
+  assert.equal(entries.find(({ source }) => source === "料理の後でガスを止めます。")?.text,
+    "りょうりのあとでガスをとめます。");
+  assert.equal(entries.find(({ source }) => source === "このボタンを押すと、ドアが開きます。")?.text,
+    "このボタンをおすと、ドアがあきます。");
+});
+
+test("retains Katakana in counters and sends ambiguous readings back for review", async () => {
+  const reference = readN4AudioReferences(realDraft).find(({ kind }) => kind === "vocabulary-example")!;
+  const { entries: [counter, ambiguous, unmatched] } = await buildN4AudioPlan([
+    { ...reference, source: "五キロ歩きました。", reading: "ごきろあるきました。" },
+    { ...reference, id: "ambiguous-katakana", source: "明日、ガスが好きな人が集まります。",
+      reading: "あす、がすがすきなひとがあつまります。" },
+    { ...reference, id: "unmatched-katakana", source: "新品のテレビです。", reading: "しんぴんのびでおです。" },
+  ]);
+  assert.equal(counter.method, "mixed-approved-kana");
+  assert.equal(counter.text, "ごキロ歩きました。");
+  for (const entry of [ambiguous, unmatched]) {
+    assert.equal(entry.method, "written");
+    assert.equal(entry.text, entry.source);
+    assert.equal(entry.expected, null);
+    assert.equal(entry.readingNeedsReview, true);
+    assert.ok(entry.riskFlags.includes("unverified-pronunciation"));
+  }
+});
+
 test("does not merge homographs, different spellings or repeated ids; marks an unverified spoken reference", async () => {
   const original = readN4AudioReferences(realDraft).find(({ source }) => source === "朝ご飯を食べないで学校へ行きました。")!;
   const contrast = [

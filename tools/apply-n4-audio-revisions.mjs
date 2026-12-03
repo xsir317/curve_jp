@@ -126,15 +126,27 @@ function validateSelection(numbers) {
   }
 }
 
+function restoresKatakana(before, text) {
+  const words = before.source.match(/[ァ-ヺー]+(?:・[ァ-ヺー]+)*/gu) ?? [];
+  return words.every((word) => text.includes(word)) && words.some((word) => {
+    const kana = word.replace(/[ァ-ヶ]/gu, (character) => String.fromCharCode(character.charCodeAt(0) - 0x60));
+    return word !== kana && !before.synthesisText?.includes(word) && before.synthesisText?.includes(kana);
+  });
+}
+
 export function applyRevisions(currentDirectory, candidateDirectory, numbers, options = {}) {
-  const { dryRun = false, planPath = resolve(candidateDirectory, "plan.json"), needsListen = [], sourceRevisions = [], feedbackPath } = options;
-  const requiresListening = new Set(needsListen), replaceSource = new Set(sourceRevisions);
+  const { dryRun = false, planPath = resolve(candidateDirectory, "plan.json"), needsListen = [], sourceRevisions = [],
+    katakanaRevisions = [], feedbackPath } = options;
+  const requiresListening = new Set(needsListen), replaceSource = new Set(sourceRevisions), restoreSpelling = new Set(katakanaRevisions);
   validateSelection(numbers);
   if (requiresListening.size !== needsListen.length || !needsListen.every((number) => numbers.includes(number))) {
     throw new Error("--needs-listen 必须是 --only 的子集，每个编号只写一次。");
   }
   if (replaceSource.size !== sourceRevisions.length || !sourceRevisions.every((number) => numbers.includes(number))) {
     throw new Error("--source-revisions 必须是 --only 的子集，每个编号只写一次。");
+  }
+  if (restoreSpelling.size !== katakanaRevisions.length || !katakanaRevisions.every((number) => numbers.includes(number) && !replaceSource.has(number))) {
+    throw new Error("--katakana-revisions 必须是 --only 的子集，且与正文修订使用不同的编号。");
   }
   const root = realpathSync(currentDirectory), from = realpathSync(candidateDirectory);
   if (root === from) throw new Error("正式试听目录和重录候选目录需分别指定。");
@@ -166,14 +178,19 @@ export function applyRevisions(currentDirectory, candidateDirectory, numbers, op
       throw new Error(`#${number} 的候选与现用录音 SHA-256 相同。`);
     }
     if (current.rows.some((row) => row.sha256 === fresh.sha256)) throw new Error(`#${number} 的候选指纹属于其他素材。`);
-    if (pendingListen && !humanRejected && (before.spokenStatus !== "differs" || before.writtenStatus !== "differs")) {
+    const katakanaRevision = restoreSpelling.has(number);
+    if (katakanaRevision && !restoresKatakana(before, fresh.synthesisText)) {
+      throw new Error(`#${number} 的候选未恢复旧合成输入中改为平假名的原有片假名。`);
+    }
+    if (pendingListen && !humanRejected && !katakanaRevision && (before.spokenStatus !== "differs" || before.writtenStatus !== "differs")) {
       throw new Error(`#${number} 的旧录音须有同一指纹的人审修正意见，或两路听写均有差异。`);
     }
     const previousAssets = [...(before.previousAssets ?? [])];
     if (reviseSource) previousAssets.push({ source: before.source, reading: before.reading, sha256: before.sha256 });
     const note = pendingListen ? "重录候选，模型听写待确认" : "重录候选，待人工确认";
     changes.set(number, { before, bytes: verified.bytes, pendingListen,
-      row: { ...verified.heard, queue: pendingListen ? "priority" : "focus", reasons: [...verified.heard.reasons, note],
+      row: { ...verified.heard, queue: pendingListen ? "priority" : "focus",
+        reasons: [...verified.heard.reasons, note, ...(katakanaRevision ? ["恢复原有片假名"] : [])],
         ...(previousAssets.length && { previousAssets }) } });
   }
   return publishRevisions(root, original, current, changes, dryRun, models, {
@@ -273,10 +290,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const { positionals, values } = parseArgs({ allowPositionals: true,
       options: { only: { type: "string" }, plan: { type: "string" }, feedback: { type: "string" },
         "dry-run": { type: "boolean" }, "needs-listen": { type: "string" }, "source-revisions": { type: "string" },
-        "reuse-kana": { type: "boolean" } } });
+        "katakana-revisions": { type: "string" }, "reuse-kana": { type: "boolean" } } });
     if (positionals.length !== (values["reuse-kana"] ? 1 : 2) || !values.only ||
-        (values["reuse-kana"] && (!values.feedback || values.plan || values["needs-listen"] || values["source-revisions"]))) {
-      throw new Error("用法 node tools/apply-n4-audio-revisions.mjs .local/当前批次 [.local/候选批次 | --reuse-kana] --only=0062 [--needs-listen=0062] [--source-revisions=0062] [--feedback=反馈文件] [--plan=PLAN] [--dry-run]");
+        (values["reuse-kana"] && (!values.feedback || values.plan || values["needs-listen"] || values["source-revisions"] || values["katakana-revisions"]))) {
+      throw new Error("用法 node tools/apply-n4-audio-revisions.mjs .local/当前批次 [.local/候选批次 | --reuse-kana] --only=0062 [--needs-listen=0062] [--source-revisions=0062] [--katakana-revisions=0062] [--feedback=反馈文件] [--plan=PLAN] [--dry-run]");
     }
     const local = realpathSync(".local");
     if (!positionals.every((path) => inside(local, realpathSync(path)))) throw new Error("试听批次应位于 .local 目录内。");
@@ -284,7 +301,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const result = values["reuse-kana"] ? applyApprovedKana(positionals[0], numbers, common) :
       applyRevisions(positionals[0], positionals[1], numbers,
         { ...common, planPath: values.plan, needsListen: values["needs-listen"]?.split(","),
-          sourceRevisions: values["source-revisions"]?.split(",") });
+          sourceRevisions: values["source-revisions"]?.split(","), katakanaRevisions: values["katakana-revisions"]?.split(",") });
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error(error.message);

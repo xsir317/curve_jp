@@ -13,6 +13,7 @@ const voice = "loongtomoka_v2";
 const accepted = new Set(["正确", "已修订"]);
 const kanaOnly = /^[ぁ-ゖー]+$/u;
 const readingPattern = /^[ぁ-ゖァ-ヶー\p{P}\s]+$/u;
+const katakanaRuns = /[ァ-ヶ][ァ-ヶー]*/gu;
 const particleSounds = new Map([["は", "わ"], ["へ", "え"], ["を", "お"]]);
 const numerical = /[0-9０-９〇零一二三四五六七八九十百千万億]+(?:年間?|月(?:間|目)?|日(?:間|目)?|時間?|分間?|週間?|歳|才|本|匹|枚|冊|杯|個|階|回|度|名|人|円|点|つ|キロ|グラム|メートル)?|(?:一昨|昨日|今日|今朝|今晩|昨夜|何(?:時|分|人|月|日|曜日)|(?:再来|先々|来|先|今|翌|毎|昨)(?:年度?|朝|晩|夜|月|時|週|日))[ぁ-ゖ]*/gu;
 const polyphonic = /図書館|明日|大人|上手|下手|父|母|開[かきくけこい]|空[かきくけこい]|行[かきくけこっ]/gu;
@@ -141,9 +142,40 @@ export function readN4AudioReferences(markdown: DraftText): N4AudioReference[] {
   return [...vocabulary, ...grammar, ...contrasts, ...dialogues];
 }
 
+function toHiragana(value: string) {
+  return value.replace(/[ァ-ヶ]/gu, (letter) => String.fromCharCode(letter.charCodeAt(0) - 0x60));
+}
+
 function kana(value: string) {
-  return value.normalize("NFKC").replace(/[\p{P}\s]/gu, "")
-    .replace(/[ァ-ヶ]/gu, (letter) => String.fromCharCode(letter.charCodeAt(0) - 0x60));
+  return toHiragana(value.normalize("NFKC").replace(/[\p{P}\s]/gu, ""));
+}
+
+function tokenSpelling(token: IpadicFeatures) {
+  const surfaceKana = kana(token.surface_form);
+  return !surfaceKana || kanaOnly.test(surfaceKana) ? surfaceKana : kana(token.reading ?? "");
+}
+
+function preserveKatakana(source: string, reading: string) {
+  const spans = [...source.matchAll(katakanaRuns)].map(([text]) => ({ text, sound: toHiragana(text), start: -1 }));
+  if (!spans.length) return reading;
+  const sound = toHiragana(reading);
+  let end = 0;
+  for (const span of spans) {
+    span.start = sound.indexOf(span.sound, end);
+    if (span.start < 0) return null;
+    end = span.start + span.sound.length;
+  }
+
+  // A span is safe to restore only where the earliest and latest ordered matches agree.
+  let result = reading;
+  let boundary = sound.length;
+  for (const span of spans.reverse()) {
+    const latest = sound.lastIndexOf(span.sound, boundary - span.sound.length);
+    if (latest !== span.start) return null;
+    result = result.slice(0, latest) + span.text + result.slice(latest + span.sound.length);
+    boundary = latest;
+  }
+  return result;
 }
 
 let tokenizer: Promise<Tokenizer<IpadicFeatures>> | undefined;
@@ -183,8 +215,13 @@ function pronunciationPlan(reference: N4AudioReference, segment: (line: string) 
   const intents = [...numericSpans, ...polyphonicSpans];
   if (kind === "word") {
     if (/[はへ]/u.test(reading)) riskFlags.push("lexical-ha-he");
-    return { text: reading, method: "isolated-kana", expected: reading, readingNeedsReview: false, riskFlags,
-      sensitive: intents.length > 0 };
+    const text = /[ァ-ヶ]/u.test(cleanSource) &&
+      (kana(cleanSource) === kana(reading) || segment(cleanSource).map(tokenSpelling).join("") === kana(reading))
+      ? source : preserveKatakana(cleanSource, reading);
+    if (text === null) riskFlags.push("unverified-pronunciation");
+    return { text: text ?? source, method: text === null ? "written" : "isolated-kana",
+      expected: text === null ? null : reading, readingNeedsReview: text === null, riskFlags,
+      sensitive: text === null || intents.length > 0 };
   }
 
   let offset = 0;
@@ -192,8 +229,7 @@ function pronunciationPlan(reference: N4AudioReference, segment: (line: string) 
     const surface = token.surface_form;
     const from = offset;
     offset += surface.length;
-    const surfaceKana = kana(surface);
-    const spelling = !surfaceKana || kanaOnly.test(surfaceKana) ? surfaceKana : kana(token.reading ?? "");
+    const spelling = tokenSpelling(token);
     let spoken = spelling;
     if (token.pos === "助詞") spoken = particleSounds.get(surface) ?? spelling;
     else if (surface === "では" && token.pos === "接続詞" && kana(token.pronunciation ?? "") === "でわ") spoken = "でわ";
@@ -202,19 +238,26 @@ function pronunciationPlan(reference: N4AudioReference, segment: (line: string) 
   const writtenKana = kana(reading);
   const aligned = segments.map(({ surface }) => surface).join("") === cleanSource &&
     segments.map(({ spelling }) => spelling).join("") === writtenKana;
-  const hasUnverifiedParticle = !aligned && /[はへを]/u.test(cleanSource);
-  const expected = hasUnverifiedParticle ? null : aligned
+  let text: string | null = source;
+  let method = "written";
+  if (!aligned) {
+    text = preserveKatakana(cleanSource, reading);
+    method = "approved-kana-fallback";
+  } else if (intents.length) {
+    const mixed = segments.map(({ surface, spelling, forceReading }) =>
+      forceReading && kanaOnly.test(spelling) ? preserveKatakana(surface, spelling) : surface);
+    text = mixed.includes(null) ? null : mixed.join("");
+    method = "mixed-approved-kana";
+  }
+  const readingNeedsReview = text === null || (!aligned && /[はへを]/u.test(cleanSource));
+  const expected = readingNeedsReview ? null : aligned
     ? applySpokenParticles(reading, segments.map(({ spelling }) => spelling), segments.map(({ spoken }) => spoken))
     : reading;
   if (expected !== null && kana(expected) !== writtenKana) riskFlags.push("particle");
   if (/[はへ]/u.test(expected ?? reading)) riskFlags.push("lexical-ha-he");
-  if (hasUnverifiedParticle) riskFlags.push("unverified-pronunciation");
-  const common = { expected, readingNeedsReview: hasUnverifiedParticle, riskFlags, sensitive: hasUnverifiedParticle || intents.length > 0 };
-  if (!aligned) return { ...common, text: reading, method: "approved-kana-fallback" };
-  if (!intents.length) return { ...common, text: source, method: "written" };
-  const mixed = segments.map(({ surface, spelling, forceReading }) =>
-    forceReading && kanaOnly.test(spelling) ? spelling : surface).join("");
-  return { ...common, text: mixed, method: "mixed-approved-kana" };
+  if (readingNeedsReview) riskFlags.push("unverified-pronunciation");
+  return { text: text ?? source, method: text === null ? "written" : method, expected, readingNeedsReview, riskFlags,
+    sensitive: readingNeedsReview || intents.length > 0 };
 }
 
 const n5Reuse = new Map([

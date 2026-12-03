@@ -235,3 +235,34 @@ test("a source revision keeps the number and references and archives the rejecte
     [{ source: original.source, reading: original.reading, sha256: original.sha256 }]);
   assert.deepEqual(readFileSync(join(current, original.audio)), oldClip);
 });
+
+test("an explicit Katakana revision can stage fresh listening when the previous take passed screening", (t) => {
+  const { current, candidate, original, fresh, saveOriginal, saveNew } = fixture(t);
+  const source = "窓にカーテンをかけます。";
+  const reading = "まどにかーてんをかけます。";
+  const expected = "まどにかーてんおかけます。";
+  Object.assign(original, { source, reading, expected, synthesisText: "窓にかーてんをかけます。", queue: "regular",
+    spokenStatus: "matches", writtenStatus: "matches" });
+  saveOriginal();
+  Object.assign(fresh, { source, reading, expected, writtenTranscript: source, spokenTranscript: "まどにかてんおかけます" });
+  const saveWithInput = (text: string) => {
+    fresh.synthesisText = text;
+    saveNew();
+    writeFileSync(join(candidate, "plan.json"), JSON.stringify({ model: "tts", voice: "voice", entries: [{
+      ...fresh, number: 62, original: "0062", ids: fresh.references, text,
+    }] }));
+  };
+  const numbers = ["0062"];
+  saveWithInput(source);
+  assert.throws(() => applyRevisions(current, candidate, numbers, { needsListen: numbers }), /同一指纹/u);
+  const options = { katakanaRevisions: numbers, needsListen: numbers };
+  saveWithInput("窓にかーてんをかけます。");
+  assert.throws(() => applyRevisions(current, candidate, numbers, options), /片假名/u);
+  saveWithInput(source);
+  assert.equal(applyRevisions(current, candidate, numbers, options).applied.length, 1);
+  const published = JSON.parse(readFileSync(join(current, "review.json"), "utf8")).rows[0];
+  assert.equal(published.queue, "priority");
+  assert.equal(published.synthesisText, source);
+  assert.equal(published.expected, expected);
+  assert.deepEqual(applyRevisions(current, candidate, numbers, options).applied, []);
+});
