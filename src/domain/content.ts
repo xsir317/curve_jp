@@ -10,7 +10,7 @@ export const MASTERY_DIMENSIONS_BY_TYPE = {
 
 export const MasteryDimensionSchema = z.enum([...new Set(Object.values(MASTERY_DIMENSIONS_BY_TYPE).flat())]);
 
-const JlptLevel = z.enum(["N5", "N4", "N3", "N2", "N1"]);
+export const JlptLevel = z.enum(["N5", "N4", "N3", "N2", "N1"]);
 const Levels = z.array(JlptLevel).min(1);
 const References = z.array(NonBlankText);
 
