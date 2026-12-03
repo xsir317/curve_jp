@@ -48,6 +48,26 @@ test("静态作品清单接受空列表，拒绝重复标识和无效题材", ()
   assert.throws(() => parseMediaRecommendations([{ ...catalog[0], tags: ["职场", "职场"] }]), /tags/);
 });
 
+test("科幻、青春和悬疑可独立筛选，科幻悬疑可取交集", () => {
+  const works = parseMediaRecommendations([
+    { ...catalog[1], id: "sf-mystery", tags: ["科幻", "悬疑"] },
+    { ...catalog[1], id: "youth-series", tags: ["青春"] },
+    { ...catalog[1], id: "mystery-series", tags: ["悬疑"] },
+  ]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["科幻"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["sf-mystery"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["青春"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["youth-series"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["悬疑"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["sf-mystery", "mystery-series"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["科幻", "悬疑"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["sf-mystery"]);
+});
+
 test("未完整观看的作品需附公开来源，链接使用 HTTPS", () => {
   const unwatched = { ...catalog[0], viewingStatus: "unwatched" };
   assert.throws(() => parseMediaRecommendations([unwatched]), /sources/);

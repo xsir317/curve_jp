@@ -128,5 +128,96 @@
       { "label": "动画官网", "url": "https://hinomaru-zumou.com/" },
       { "label": "日本相扑协会 · 大相扑赛程", "url": "https://www.sumo.or.jp/Admission/schedule/" }
     ]
+  },
+  {
+    "id": "steins-gate",
+    "titleZh": "命运石之门",
+    "titleJa": "STEINS;GATE",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["科幻", "悬疑"],
+    "description": "前几集的铺垫确实难熬。等时间旅行的故事展开，前面埋下的线索逐个接上，就能看出这部科幻佳作的精彩。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Crunchyroll · 部分地区", "url": "https://www.crunchyroll.com/series/GYWE7W5GY/steinsgate" }],
+    "sources": [{ "label": "KADOKAWA 动画目录", "url": "https://kadokawa-animation.jp/lineup/steinsgate" }]
+  },
+  {
+    "id": "a-place-further-than-the-universe",
+    "titleZh": "比宇宙更远的地方",
+    "titleJa": "宇宙よりも遠い場所",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["青春"],
+    "description": "四个女高中生朝南极出发。是我愿意看第二遍的杰作。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/media/md13032" }],
+    "sources": [{ "label": "动画官网", "url": "https://yorimoi.com/" }]
+  },
+  {
+    "id": "diary-of-our-days-at-the-breakwater",
+    "titleZh": "放学后海堤日记",
+    "titleJa": "放課後ていぼう日誌",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["日常"],
+    "listeningDifficulty": "easy",
+    "description": "海边小镇的几个女高中生放学后去钓鱼，跟着新人从头学起。日语听力难度不大，偶尔会遇到钓鱼用语。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/play/ss33026" }],
+    "sources": [{ "label": "动画官网", "url": "https://teibotv.com/" }]
+  },
+  {
+    "id": "hozukis-coolheadedness",
+    "titleZh": "鬼灯的冷彻",
+    "titleJa": "鬼灯の冷徹",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["职场", "奇幻"],
+    "description": "阎魔大王的辅佐官鬼灯天天忙着处理地狱里的大小事务，活像一部地狱职场喜剧。看人物一本正经地搞笑，还能顺便捡到些神话和民间传说的小知识。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第 1 话", "url": "https://www.bilibili.com/bangumi/play/ep85156" }],
+    "sources": [{ "label": "讲谈社作品介绍", "url": "https://morning.kodansha.co.jp/c/hozukinoreitetsu" }]
+  },
+  {
+    "id": "clannad",
+    "titleZh": "CLANNAD",
+    "titleJa": "CLANNAD",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["青春", "日常"],
+    "description": "多次收到推荐。故事从冈崎朋也和古河渚在校园相遇讲起，渐渐写到朋友、家人与小镇生活。参考的公开长评对第一季评价很高。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第 1 话", "url": "https://www.bilibili.com/bangumi/play/ep34489" }],
+    "sources": [
+      { "label": "京都动画", "url": "https://www.kyotoanimation.co.jp/works/clannad/" },
+      { "label": "Japanimation Station · 第一季长评", "url": "https://www.jonathanlack.com/p/reviewing-kyoto-animations-clannad" }
+    ]
+  },
+  {
+    "id": "shirobako",
+    "titleZh": "白箱",
+    "titleJa": "SHIROBAKO",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["职场"],
+    "description": "多次收到推荐。高中动画社的五个伙伴毕业后走进动画行业。公开评论尤其看重工作室里各岗位的群像，以及一部动画在协调、赶工和交付中做出来的过程。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "万代频道 · 日本", "url": "https://www.b-ch.com/titles/4330/" }],
+    "sources": [
+      { "label": "发行方 · TV 动画介绍", "url": "https://www.showgate.jp/eng/pdf/121_SHIROBAKO.pdf" },
+      { "label": "The Nihon Review · 剧评", "url": "https://www.nihonreview.com/anime/shirobako/" }
+    ]
+  },
+  {
+    "id": "monster",
+    "titleZh": "怪物",
+    "titleJa": "MONSTER",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["悬疑"],
+    "description": "改编自浦泽直树的漫画。医生天马救下一个男孩，多年后卷入与他有关的一连串谜案。阴森、压抑，风格很独特，是部悬疑佳作。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/title/70205011" }],
+    "sources": [{ "label": "日本电视台", "url": "https://www.ntv.co.jp/monster/" }]
   }
 ]
