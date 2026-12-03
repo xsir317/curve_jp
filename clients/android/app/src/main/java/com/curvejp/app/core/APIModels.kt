@@ -1,0 +1,680 @@
+package com.curvejp.app.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+@Serializable
+data class APIErrorBody(val error: String = "")
+
+@Serializable
+data class HealthResponse(val status: String = "")
+
+@Serializable
+data class SessionResponse(val account: Account? = null)
+
+@Serializable
+data class Account(
+    val username: String,
+    val profile: Profile? = null,
+)
+
+@Serializable
+data class Profile(
+    val goals: List<String>,
+    val minutes: Int,
+    val domains: List<String>,
+    val showLearningActivity: Boolean = false,
+)
+
+enum class LearningGoal(val id: String, val label: String) {
+    JLPT("jlpt", "考级"),
+    GAOKAO("gaokao", "高考"),
+    CAREER("career", "就业"),
+    LIFE("life", "生活"),
+    HOBBY("hobby", "爱好"),
+}
+
+// MARK: - Kana Chart
+
+@Serializable
+data class KanaChart(
+    val basic: List<KanaChartRow>,
+    val marked: List<KanaChartRow>,
+    val nasal: KanaChartEntry,
+)
+
+@Serializable
+data class KanaChartRow(
+    val heading: String,
+    val cells: List<KanaChartEntry?>,
+)
+
+@Serializable
+data class KanaChartEntry(
+    val hiragana: String,
+    val katakana: String,
+    val reading: String,
+    val hiraganaOrigin: String,
+    val katakanaOrigin: String,
+    val audio: String,
+) {
+    companion object {
+        fun shortOrigin(origin: String): String {
+            val idx = origin.indexOf('（')
+            if (idx >= 0) return "${origin.substring(0, idx)}*"
+            return if (origin.contains("异说")) "异说*" else origin
+        }
+    }
+}
+
+// MARK: - Kana Study
+
+@Serializable
+data class KanaStudyState(
+    val day: String,
+    val starterEnabled: Boolean,
+    val katakanaEligible: Boolean,
+    val n5StudyEnabled: Boolean? = null,
+    val regularMaterialEnabled: Boolean? = null,
+    val enabled: Boolean? = null,
+    val eligible: Boolean? = null,
+    val due: Int,
+    val newItems: Int,
+    val dailyCompleted: Boolean,
+    val exitResult: KanaExitResult? = null,
+    val lesson: KanaLesson? = null,
+    val progress: KanaProgress,
+)
+
+@Serializable
+data class KanaExitResult(
+    val correct: Int,
+    val total: Int,
+    val averageMs: Double,
+    val passed: Boolean,
+)
+
+@Serializable
+data class KanaLesson(
+    val id: String,
+    val mode: String,
+    val position: Int,
+    val total: Int,
+    val question: KanaQuestion? = null,
+)
+
+@Serializable
+data class KanaProgress(
+    val recognition: Int,
+    val listening: Int,
+    val recognitionVerified: Int,
+    val listeningVerified: Int,
+    val total: Int,
+    val nextDue: String? = null,
+    val reviewed: Int,
+    val learned: Int,
+    val levelReady: Boolean,
+    val exitPassed: Boolean,
+    val kanaGraduated: Boolean,
+)
+
+@Serializable
+data class KanaQuestion(
+    val id: String,
+    val kind: String,
+    val prompt: String? = null,
+    val reading: String? = null,
+    val audio: String? = null,
+    val options: List<String>? = null,
+    val origin: String? = null,
+    val hint: String? = null,
+    val pairedKana: String? = null,
+    val meaning: String? = null,
+    val readingFocus: KanaReadingFocus? = null,
+    val sokuon: SokuonFocus? = null,
+)
+
+@Serializable
+data class KanaReadingFocus(
+    val kana: String,
+    val isolatedReading: String,
+    val particleReading: String,
+    val role: String,
+    val word: Word,
+    val example: Example? = null,
+    val reminder: String? = null,
+) {
+    @Serializable
+    data class Word(val kana: String, val romaji: String, val meaning: String)
+
+    @Serializable
+    data class Example(
+        val kana: String,
+        val text: String? = null,
+        val romaji: String? = null,
+        val meaning: String,
+        val audio: String? = null,
+    )
+}
+
+@Serializable
+data class SokuonFocus(
+    val id: String,
+    val title: JsonElement,
+    val paragraphs: List<JsonElement> = emptyList(),
+    val examples: List<Example> = emptyList(),
+) {
+    @Serializable
+    data class Example(val kana: String, val text: String, val meaning: String, val audio: String)
+
+    val titleText: String get() = flattenRichText(title).ifEmpty { "促音" }
+    val paragraphTexts: List<String> get() = paragraphs.map { flattenRichText(it) }.filter { it.isNotEmpty() }
+
+    companion object {
+        private fun flattenRichText(el: JsonElement): String = when (el) {
+            is JsonPrimitive -> el.contentOrNull ?: ""
+            is JsonArray -> el.joinToString("") { flattenRichText(it) }
+            is JsonObject -> el["ja"]?.jsonPrimitive?.contentOrNull
+                ?: el["key"]?.jsonPrimitive?.contentOrNull
+                ?: ""
+        }
+    }
+}
+
+@Serializable
+data class KanaStudyFeedback(
+    val correct: Boolean,
+    val answer: String,
+    val hint: String? = null,
+    val audio: String? = null,
+    val readingFocus: KanaReadingFocus? = null,
+)
+
+@Serializable
+data class KanaStudyResult(
+    val state: KanaStudyState,
+    val feedback: KanaStudyFeedback? = null,
+)
+
+// MARK: - Progress
+
+@Serializable
+data class ActivityDay(
+    val date: String,
+    val newItems: Int,
+    val answers: Int,
+    val reviews: Int,
+    val intensity: Int,
+)
+
+@Serializable
+data class TodayActivityResponse(val today: ActivityDay)
+
+@Serializable
+data class LearningOverview(
+    val activity: Activity,
+    val phases: Phases,
+    val n5: N5Progress,
+) {
+    @Serializable
+    data class Activity(val today: ActivityDay, val days: List<ActivityDay>)
+
+    @Serializable
+    data class Phases(
+        val kana: KanaPhaseInfo,
+        val starter: StarterPhaseInfo? = null,
+        val katakana: KanaPhaseInfo? = null,
+    ) {
+        @Serializable
+        data class KanaPhaseInfo(
+            val total: Int,
+            val recognitionVerified: Int,
+            val listeningVerified: Int,
+            val levelReady: Boolean,
+            val exitPassed: Boolean,
+            val kanaGraduated: Boolean,
+        )
+
+        @Serializable
+        data class StarterPhaseInfo(
+            val eligible: Boolean,
+            val completed: Int,
+            val total: Int,
+        )
+    }
+
+    @Serializable
+    data class N5Progress(
+        val mastered: Int,
+        val learning: Int,
+        val unlearned: Int,
+        val unavailable: Int,
+        val total: Int,
+        val percent: Double,
+        val nextDue: String? = null,
+        val groups: List<ProgressGroup>,
+    )
+}
+
+@Serializable
+data class ProgressGroup(
+    val id: String,
+    val label: String,
+    val mastered: Int,
+    val learning: Int,
+    val unlearned: Int,
+    val unavailable: Int,
+    val total: Int,
+    val dimensions: List<Dimension> = emptyList(),
+    val items: List<Item> = emptyList(),
+    val wordPractice: WordPractice? = null,
+) {
+    @Serializable
+    data class Dimension(val label: String, val mastered: Int, val total: Int)
+
+    @Serializable
+    data class Item(val id: String, val label: String, val state: String, val detail: String? = null)
+
+    @Serializable
+    data class WordPractice(val dimension: String, val comparedWith: String, val fewer: Int)
+
+    fun countFor(state: String): Int = when (state) {
+        "mastered" -> mastered
+        "learning" -> learning
+        "unlearned" -> unlearned
+        "unavailable" -> unavailable
+        else -> 0
+    }
+}
+
+// MARK: - Starter Lessons
+
+@Serializable
+data class StarterLessonSummary(
+    val id: String,
+    val title: String,
+    val number: Int,
+    val optional: Boolean? = null,
+)
+
+@Serializable
+data class StarterOptionalInfo(
+    val total: Int,
+    val completed: Int,
+    val nextLesson: StarterLessonSummary? = null,
+)
+
+@Serializable
+data class StarterState(
+    val eligible: Boolean,
+    val total: Int,
+    val completed: Int,
+    val lesson: StarterLesson? = null,
+    val nextLesson: StarterLessonSummary? = null,
+    val optional: StarterOptionalInfo? = null,
+)
+
+@Serializable
+data class StarterLesson(
+    val id: String,
+    val title: String,
+    val number: Int,
+    val version: Int,
+    val optional: Boolean? = null,
+    val step: StarterStep,
+)
+
+@Serializable
+data class StarterWord(
+    val reading: String,
+    val meaning: String,
+    val audio: String? = null,
+    val alternateReadings: List<String>? = null,
+)
+
+@Serializable
+data class StarterPattern(val pattern: String, val meaning: String)
+
+@Serializable
+data class StarterWordLookup(
+    val id: String,
+    val text: String,
+    val readingMastered: Boolean,
+    val details: Details? = null,
+) {
+    @Serializable
+    data class Details(val reading: String, val meaning: String, val declaredUntil: String? = null)
+}
+
+@Serializable
+data class StarterDialogueLine(
+    val reading: String,
+    val zh: String,
+    val audio: String,
+    val lookups: List<StarterWordLookup>? = null,
+)
+
+@Serializable
+data class ChineseUsageNote(
+    val id: String,
+    val form: String,
+    val reading: String,
+    val meaning: String,
+    val hint: String,
+)
+
+@Serializable
+data class StarterStep(
+    val kind: String,
+    val audio: JsonElement? = null,
+    val dialogue: List<StarterDialogueLine>? = null,
+    val words: List<StarterWord>? = null,
+    val patterns: List<StarterPattern>? = null,
+    val resumeAt: String? = null,
+    val showLookupNotice: Boolean? = null,
+    val prompt: String? = null,
+    val incorrect: Boolean? = null,
+    val text: String? = null,
+    val next: String? = null,
+    val reading: String? = null,
+    val meaning: String? = null,
+    val alternateReadings: List<String>? = null,
+    val zh: String? = null,
+    val chineseUsageNotes: List<ChineseUsageNote>? = null,
+    val lessonNotes: List<String>? = null,
+) {
+    val audioSingle: String?
+        get() = (audio as? JsonPrimitive)?.contentOrNull
+
+    val audioList: List<String>
+        get() = (audio as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+}
+
+// MARK: - Starter Concepts, Replay, Review
+
+@Serializable
+data class StarterConceptState(
+    val concepts: List<Concept> = emptyList(),
+    val explanations: List<Explanation>? = null,
+    val readings: List<Reading>? = null,
+) {
+    @Serializable
+    data class Concept(
+        val id: String,
+        val title: String,
+        val body: String,
+        val examples: List<Example> = emptyList(),
+        val check: Check? = null,
+        val state: String,
+        val suggested: String? = null,
+        val lessonIds: List<String> = emptyList(),
+    ) {
+        @Serializable
+        data class Example(val reading: String, val zh: String, val audio: String)
+
+        @Serializable
+        data class Check(val id: String, val prompt: String, val options: List<String>)
+    }
+
+    @Serializable
+    data class Explanation(val id: String, val kind: String, val label: String, val meaning: String)
+
+    @Serializable
+    data class Reading(val id: String, val title: String, val lines: List<Line>) {
+        @Serializable
+        data class Line(val id: String, val speaker: String, val text: String, val reading: String, val zh: String)
+    }
+}
+
+@Serializable
+data class StarterConceptResult(val state: StarterConceptState, val correct: Boolean? = null)
+
+@Serializable
+data class StarterReplayState(val replays: List<Item> = emptyList()) {
+    @Serializable
+    data class Item(val lessonId: String, val title: String, val playedAt: String, val audio: List<String>)
+}
+
+@Serializable
+data class StarterReviewOption(val id: String, val label: String)
+
+@Serializable
+data class StarterReviewQuestion(
+    val id: String,
+    val kind: String,
+    val audio: String? = null,
+    val options: List<StarterReviewOption>? = null,
+    val prompt: String? = null,
+    val hint: String? = null,
+)
+
+@Serializable
+data class StarterReviewState(
+    val due: Int,
+    val nextDue: String? = null,
+    val session: Session? = null,
+) {
+    @Serializable
+    data class Session(
+        val id: String,
+        val position: Int,
+        val total: Int,
+        val question: StarterReviewQuestion? = null,
+    )
+}
+
+@Serializable
+data class StarterReviewFeedback(
+    val correct: Boolean,
+    val text: String,
+    val reading: String,
+    val meaning: String,
+    val nextDue: String? = null,
+    val kind: String? = null,
+    val wordId: String? = null,
+    val declaredUntil: String? = null,
+    val alternateReadings: List<String>? = null,
+)
+
+@Serializable
+data class StarterReviewResult(
+    val state: StarterReviewState,
+    val feedback: StarterReviewFeedback? = null,
+    val nextDue: String? = null,
+)
+
+// MARK: - N5 Study
+
+@Serializable
+data class N5Example(
+    val text: String,
+    val reading: String,
+    val translation: String,
+    val audio: String? = null,
+)
+
+@Serializable
+data class N5Step(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val reading: String? = null,
+    val meaning: String? = null,
+    val audio: String? = null,
+    val explanation: String? = null,
+    val examples: List<N5Example>? = null,
+    val question: Question? = null,
+    val feedback: Feedback? = null,
+) {
+    @Serializable
+    data class Question(
+        val id: String,
+        val prompt: String,
+        val kind: String,
+        val hint: String? = null,
+        val options: List<StarterReviewOption>? = null,
+        val audio: String? = null,
+    )
+
+    @Serializable
+    data class Feedback(val correct: Boolean, val message: String, val answer: String? = null)
+}
+
+@Serializable
+data class N5State(
+    val phase: String,
+    val day: String? = null,
+    val budgetMinutes: Int? = null,
+    val katakanaPending: Boolean? = null,
+    val progress: Progress? = null,
+    val session: Session? = null,
+    val resources: List<Resource>? = null,
+) {
+    @Serializable
+    data class Progress(val covered: Int, val mastered: Int, val total: Int)
+
+    @Serializable
+    data class Session(
+        val id: String,
+        val completed: Int,
+        val total: Int,
+        val estimatedSeconds: Int,
+        val step: N5Step,
+    )
+
+    @Serializable
+    data class Resource(
+        val id: String,
+        val title: String,
+        val body: String,
+        val examples: List<N5Example>? = null,
+        val checks: List<Check>? = null,
+    ) {
+        @Serializable
+        data class Check(val prompt: String, val accepted: List<String>, val options: List<String>? = null)
+    }
+}
+
+// MARK: - Regular Reading & Practice
+
+@Serializable
+data class RegularReadingLesson(
+    val id: String,
+    val step: String,
+    val kind: String,
+    val lines: List<Line>,
+    val comprehension: List<ComprehensionQuestion>,
+    val productionPrompt: String? = null,
+) {
+    @Serializable
+    data class Line(val text: String, val reading: String)
+
+    @Serializable
+    data class ComprehensionQuestion(
+        val prompt: String,
+        val options: List<StarterReviewOption>,
+        val selected: String? = null,
+        val correct: Boolean? = null,
+        val correctOption: String? = null,
+    )
+}
+
+@Serializable
+data class RegularReadingState(
+    val phase: String,
+    val lesson: RegularReadingLesson? = null,
+    val summary: Summary? = null,
+) {
+    @Serializable
+    data class Summary(
+        val day: String,
+        val comprehension: Comprehension,
+        val introduced: List<String> = emptyList(),
+        val verified: List<String> = emptyList(),
+        val missedReviews: List<String> = emptyList(),
+        val help: List<String> = emptyList(),
+    ) {
+        @Serializable
+        data class Comprehension(val correct: Int, val answered: Int)
+    }
+}
+
+@Serializable
+data class RegularPracticeState(
+    val production: Production? = null,
+    val followup: Followup? = null,
+) {
+    @Serializable
+    data class Production(
+        val step: String,
+        val hint: String? = null,
+        val correct: Boolean? = null,
+        val reference: Reference? = null,
+        val explanation: String? = null,
+    ) {
+        @Serializable
+        data class Reference(val text: String, val reading: String)
+    }
+
+    @Serializable
+    data class Followup(val topic: String, val answer: String? = null)
+}
+
+// MARK: - Fixed Listening
+
+@Serializable
+data class FixedListeningCatalog(
+    val eligible: Boolean,
+    val materials: List<Material> = emptyList(),
+    val preparation: List<Preparation>? = null,
+) {
+    @Serializable
+    data class Material(
+        val id: String,
+        val title: String,
+        val version: String,
+        val audio: String,
+        val playedAt: String? = null,
+        val hasExercises: Boolean? = null,
+    )
+
+    @Serializable
+    data class Preparation(
+        val id: String,
+        val form: String,
+        val reading: String,
+        val meaning: String,
+        val usage: String,
+        val prompt: String,
+        val options: List<String>,
+    )
+}
+
+@Serializable
+data class FixedListeningReceiptResponse(val playedAt: String)
+
+@Serializable
+data class FixedListeningPreparationResult(val correct: Boolean, val state: FixedListeningCatalog)
+
+@Serializable
+data class FixedListeningTranscript(
+    val text: String,
+    val reading: String,
+    val zh: String,
+    val exercises: List<Exercise>? = null,
+) {
+    @Serializable
+    data class Exercise(val prompt: String, val accepted: List<String>, val options: List<String>? = null)
+}
+
+@Serializable
+data class ContentIssueResponse(val saved: Boolean = true)
+
+@Serializable
+data class ReplayRecordResponse(val recorded: Boolean = true)

@@ -1,0 +1,389 @@
+import SwiftUI
+
+// MARK: - Centered Book-like Page Container
+
+struct CurvePageContainer<Content: View>: View {
+    let maxWidth: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    init(maxWidth: CGFloat = CurveTheme.pageMaxWidth, @ViewBuilder content: @escaping () -> Content) {
+        self.maxWidth = maxWidth
+        self.content = content
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                content()
+            }
+            .frame(maxWidth: maxWidth, alignment: .leading)
+            .padding(.horizontal, CurveTheme.pagePadding)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+        }
+        .background(CurveTheme.paper.ignoresSafeArea())
+    }
+}
+
+// MARK: - Surface Panel Card
+
+struct CurvePanel<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: CurveTheme.cardRadius)
+                .fill(CurveTheme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CurveTheme.cardRadius)
+                .stroke(CurveTheme.line, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Study Header Bar (Hidden main navigation during active lessons)
+
+struct StudyTopBar: View {
+    let exitTitle: String
+    let title: String
+    var trailingText: String? = nil
+    var disabled: Bool = false
+    let onExit: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button(exitTitle, action: onExit)
+                    .buttonStyle(CurveMinimalButtonStyle())
+                    .disabled(disabled)
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(CurveTheme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if let trailingText {
+                    Text(trailingText)
+                        .font(.system(size: 13))
+                        .foregroundStyle(CurveTheme.muted)
+                        .monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: CurveTheme.pageMaxWidth)
+            .frame(maxWidth: .infinity)
+            .background(CurveTheme.paper)
+
+            Divider().overlay(CurveTheme.line)
+        }
+    }
+}
+
+// MARK: - Progress Meter Bar
+
+struct CurveMeter: View {
+    let label: String
+    let value: Int
+    let total: Int
+    var suffix: String = ""
+
+    private var progress: Double {
+        guard total > 0 else { return 0 }
+        return min(1, max(0, Double(value) / Double(total)))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 15))
+                    .foregroundStyle(CurveTheme.ink)
+                Spacer()
+                Text("\(value) / \(total)\(suffix)")
+                    .font(.system(size: 14))
+                    .foregroundStyle(CurveTheme.muted)
+                    .monospacedDigit()
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(CurveTheme.accentTint)
+                    Capsule()
+                        .fill(CurveTheme.accent)
+                        .frame(width: geo.size.width * progress)
+                }
+            }
+            .frame(height: 8)
+        }
+    }
+}
+
+// MARK: - Metric Box
+
+struct CurveMetricTile: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 13))
+                .foregroundStyle(CurveTheme.muted)
+            Text(value)
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(CurveTheme.ink)
+                .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .background(
+            RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
+                .fill(CurveTheme.paper)
+        )
+    }
+}
+
+// MARK: - Error Message & Reload Banner
+
+struct CurveErrorBanner: View {
+    let message: String
+    var reloadLabel: String? = nil
+    var onReload: (() -> Void)? = nil
+
+    var body: some View {
+        CurvePanel {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.circle")
+                    .foregroundStyle(CurveTheme.incorrect)
+                Text(message)
+                    .font(.system(size: 15))
+                    .foregroundStyle(CurveTheme.incorrect)
+            }
+            if let reloadLabel, let onReload {
+                Button(reloadLabel, action: onReload)
+                    .buttonStyle(CurveSecondaryButtonStyle())
+            }
+        }
+    }
+}
+
+// MARK: - Audio Controls (1.0x + 0.75x Slow, AutoPlay, Completion Callback)
+
+struct CurveAudioControls: View {
+    @Environment(AppState.self) private var appState
+    let urls: [String]
+    var label: String = "播放"
+    var autoPlay: Bool = false
+    var onComplete: (() -> Void)? = nil
+
+    @State private var didAutoPlay = false
+
+    init(url: String, label: String = "播放", autoPlay: Bool = false, onComplete: (() -> Void)? = nil) {
+        self.urls = [url]
+        self.label = label
+        self.autoPlay = autoPlay
+        self.onComplete = onComplete
+    }
+
+    init(urls: [String], label: String = "播放", autoPlay: Bool = false, onComplete: (() -> Void)? = nil) {
+        self.urls = urls
+        self.label = label
+        self.autoPlay = autoPlay
+        self.onComplete = onComplete
+    }
+
+    private var controlKey: String { urls.joined(separator: "|") }
+    private var isThisActive: Bool { appState.audio.activeKey == controlKey }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Button {
+                    appState.audio.playSequence(urls: urls, rate: 1.0, key: controlKey, onComplete: onComplete)
+                } label: {
+                    HStack(spacing: 6) {
+                        if isThisActive && appState.audio.isLoading {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: isThisActive && appState.audio.isPlaying ? "speaker.wave.2.fill" : "play.fill")
+                        }
+                        Text(autoPlay ? "再听一次" : label)
+                    }
+                }
+                .buttonStyle(CurveSecondaryButtonStyle(fullWidth: false, tinted: true))
+                .accessibilityLabel(autoPlay ? "再听一次" : label)
+
+                Button {
+                    appState.audio.playSequence(urls: urls, rate: 0.75, key: controlKey, onComplete: onComplete)
+                } label: {
+                    Text("慢速 0.75×")
+                }
+                .buttonStyle(CurveSecondaryButtonStyle(fullWidth: false))
+                .accessibilityLabel("慢速\(label)")
+            }
+
+            if let err = appState.audio.errorMessage, isThisActive || appState.audio.activeKey == nil {
+                Text(err)
+                    .font(.system(size: 13))
+                    .foregroundStyle(CurveTheme.muted)
+            }
+        }
+        .onAppear {
+            if autoPlay && !didAutoPlay {
+                didAutoPlay = true
+                appState.audio.playSequence(urls: urls, rate: 1.0, key: controlKey, onComplete: onComplete)
+            }
+        }
+    }
+}
+
+// MARK: - Japanese Answer Form with Live Romaji Preview & Small Kana Guide
+
+struct CurveAnswerForm: View {
+    let instruction: String
+    let busy: Bool
+    var script: RomajiConverter.Script = .hiragana
+    var showInputGuide: Bool = true
+    var resetKey: String = ""
+    let onAnswer: (String?) -> Void
+
+    @State private var input: String = ""
+    @State private var showGuide: Bool = false
+    @FocusState private var focused: Bool
+
+    private var preview: String {
+        let converted = RomajiConverter.preview(input, script: script)
+        return converted == input ? "" : converted
+    }
+
+    private var smallKana: (a: String, ya: String, tsu: String) {
+        script == .katakana ? ("ァ", "ャ", "ッ") : ("ぁ", "ゃ", "っ")
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(instruction)
+                .font(.system(size: 15))
+                .foregroundStyle(CurveTheme.muted)
+                .multilineTextAlignment(.center)
+
+            if showInputGuide {
+                DisclosureGroup(isExpanded: $showGuide) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("用日语输入法的罗马字布局，或直接在答题框键入。单独输入小假名时，先按 x 或小写 l。例如 xa 或 la 输入「\(smallKana.a)」，xya 或 lya 输入「\(smallKana.ya)」。")
+                        Text("小「\(smallKana.tsu)」可以用 xtu 或 ltu 输入。在常见词里也可以把后面开头的辅音键按两次。")
+                        if script == .katakana {
+                            Text("长音符号「ー」可以用 - 输入，例如 su-pa- 输入「スーパー」。")
+                        }
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(CurveTheme.muted)
+                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } label: {
+                    Text("小假名怎么输入？")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(CurveTheme.accent)
+                }
+                .tint(CurveTheme.accent)
+            }
+
+            TextField("", text: $input, prompt: Text("输入假名或罗马字").foregroundStyle(CurveTheme.muted))
+                .font(CurveTheme.japaneseFont(size: 20))
+                .multilineTextAlignment(.center)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled(true)
+                .submitLabel(.done)
+                .focused($focused)
+                .disabled(busy)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 50)
+                .background(
+                    RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
+                        .fill(CurveTheme.paper)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
+                        .stroke(focused ? CurveTheme.accent : CurveTheme.muted.opacity(0.6), lineWidth: focused ? 1.5 : 1)
+                )
+                .onSubmit {
+                    submitInput()
+                }
+
+            Text(preview.isEmpty ? " " : preview)
+                .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
+                .foregroundStyle(CurveTheme.accent)
+                .frame(minHeight: 22)
+
+            HStack(spacing: 10) {
+                Button("不知道") {
+                    onAnswer(nil)
+                }
+                .buttonStyle(CurveSecondaryButtonStyle())
+                .disabled(busy)
+                .frame(maxWidth: 130)
+
+                Button(busy ? "正在确认…" : "确认") {
+                    submitInput()
+                }
+                .buttonStyle(CurvePrimaryButtonStyle())
+                .disabled(busy)
+            }
+        }
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                focused = true
+            }
+        }
+        .onChange(of: resetKey) { _, _ in
+            input = ""
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                focused = true
+            }
+        }
+    }
+
+    private func submitInput() {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !busy else { return }
+        onAnswer(trimmed)
+    }
+}
+
+// MARK: - Character-Level Answer Diff View
+
+struct AnswerDiffText: View {
+    let value: String
+    let comparedWith: String
+
+    var body: some View {
+        let seg = AnswerDiffSegment.compute(value: value, comparedWith: comparedWith)
+        HStack(spacing: 0) {
+            if !seg.prefix.isEmpty {
+                Text(seg.prefix)
+            }
+            if !seg.difference.isEmpty {
+                Text(seg.difference)
+                    .fontWeight(.bold)
+                    .foregroundStyle(CurveTheme.accent)
+                    .padding(.horizontal, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(CurveTheme.accentTint)
+                    )
+            }
+            if !seg.suffix.isEmpty {
+                Text(seg.suffix)
+            }
+        }
+        .font(CurveTheme.japaneseFont(size: 18))
+    }
+}

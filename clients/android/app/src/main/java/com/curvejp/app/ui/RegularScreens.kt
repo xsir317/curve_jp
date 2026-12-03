@@ -1,0 +1,654 @@
+package com.curvejp.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.curvejp.app.core.CurveAppState
+import com.curvejp.app.core.CurveDateFormatter
+import com.curvejp.app.core.FixedListeningCatalog
+import com.curvejp.app.core.FixedListeningPreparationResult
+import com.curvejp.app.core.FixedListeningReceiptResponse
+import com.curvejp.app.core.FixedListeningTranscript
+import com.curvejp.app.core.MainTab
+import com.curvejp.app.core.N5State
+import com.curvejp.app.core.RegularPracticeState
+import com.curvejp.app.core.RegularReadingState
+import com.curvejp.app.core.StudyDestination
+import com.curvejp.app.theme.CurveType
+import com.curvejp.app.theme.LocalCurvePalette
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.net.URLEncoder
+import java.util.UUID
+import kotlin.math.ceil
+
+@Composable
+fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -> Unit) {
+    val palette = LocalCurvePalette.current
+    val scope = rememberCoroutineScope()
+
+    var state by remember { mutableStateOf<N5State?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failureMsg by remember { mutableStateOf("") }
+    var retryPayload by remember { mutableStateOf<JsonObject?>(null) }
+    var shownAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var attemptCounter by remember { mutableIntStateOf(0) }
+
+    val session = state?.session
+    val step = session?.step
+    val revealed = step?.feedback?.answer != null
+    val canContinue = step?.kind == "learn" || step?.feedback?.correct == true || revealed
+
+    suspend fun load() {
+        busy = true
+        failureMsg = ""
+        retryPayload = null
+        try {
+            state = appState.api.get("/n5-study")
+        } catch (e: Exception) {
+            appState.handlePossibleAuthError(e)
+            failureMsg = e.message ?: "加载 N5 日课失败。"
+        } finally {
+            busy = false
+        }
+    }
+
+    fun submit(payload: JsonObject) {
+        if (busy) return
+        busy = true
+        failureMsg = ""
+        retryPayload = null
+        appState.audio.stop()
+        scope.launch {
+            try {
+                state = appState.api.post("/n5-study", payload)
+                if (payload["action"].toString().contains("answer")) {
+                    attemptCounter++
+                    shownAtMs = System.currentTimeMillis()
+                }
+            } catch (e: Exception) {
+                appState.handlePossibleAuthError(e)
+                failureMsg = e.message ?: "日课暂时无法提交。"
+                retryPayload = payload
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(step?.id) { shownAtMs = System.currentTimeMillis() }
+    DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
+
+    Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
+        StudyTopBar(
+            exitTitle = "返回今日",
+            title = "N5 日课",
+            trailingText = session?.let { "${it.completed} / ${it.total} 步 · 约 ${ceil(it.estimatedSeconds / 60.0).toInt()} 分钟" },
+            disabled = busy,
+            onExit = onExit,
+        )
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            CenteredPageColumn {
+                if (state == null && failureMsg.isEmpty()) {
+                    CurvePanel { CircularProgressIndicator() }
+                }
+                if (failureMsg.isNotEmpty()) {
+                    CurvePanel {
+                        Text(failureMsg, fontSize = 15.sp, color = palette.incorrect)
+                        retryPayload?.let { r ->
+                            CurveSecondaryButton("重试", enabled = !busy, onClick = { submit(r) })
+                        }
+                        CurveSecondaryButton("重新加载", enabled = !busy, onClick = { scope.launch { load() } })
+                    }
+                }
+                if (state?.phase == "locked") {
+                    CurvePanel {
+                        Text("完成核心起步课后开放", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = palette.ink)
+                        CurveSecondaryButton("进入起步期", onClick = { appState.openStudy(StudyDestination.StarterLesson) })
+                    }
+                }
+                if (session != null && step != null) {
+                    val kindLabel = when (step.kind) {
+                        "learn" -> "新学"
+                        "review" -> "复习"
+                        else -> "新学练习"
+                    }
+                    CurvePanel {
+                        Text(kindLabel, fontSize = 13.sp, color = palette.muted)
+                        Text(step.title, style = CurveType.japanese(24f, FontWeight.SemiBold), color = palette.ink)
+                        if (step.reading != null && step.reading != step.title) {
+                            Text(step.reading, style = CurveType.japanese(17f), color = palette.accent)
+                        }
+                        step.meaning?.let { Text(it, fontSize = 16.sp, color = palette.ink) }
+                        step.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放读音") }
+                        step.explanation?.let { Text(it, fontSize = 15.sp, color = palette.ink, lineHeight = 23.sp) }
+                        step.examples?.takeIf { it.isNotEmpty() }?.let { exs ->
+                            HorizontalDivider(color = palette.line)
+                            exs.forEach { ex ->
+                                Text(ex.text, style = CurveType.japanese(18f), color = palette.ink)
+                                if (ex.reading != ex.text) Text(ex.reading, style = CurveType.japanese(14f), color = palette.muted)
+                                if (ex.translation.isNotEmpty()) Text(ex.translation, fontSize = 14.sp, color = palette.muted)
+                                ex.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放例句") }
+                            }
+                        }
+                        if (step.question != null && !canContinue) {
+                            val q = step.question
+                            HorizontalDivider(color = palette.line)
+                            q.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放录音") }
+                            q.hint?.let { Text(it, fontSize = 14.sp, color = palette.muted) }
+                            fun answerQ(v: String) {
+                                val elapsed = (System.currentTimeMillis() - shownAtMs).coerceIn(0L, 86_400_000L)
+                                submit(buildJsonObject {
+                                    put("action", "answer")
+                                    put("sessionId", session.id)
+                                    put("questionId", q.id)
+                                    put("attemptId", UUID.randomUUID().toString())
+                                    put("answer", v)
+                                    put("elapsedMs", elapsed)
+                                })
+                            }
+                            if (q.kind == "input") {
+                                CurveAnswerForm(q.prompt, busy || retryPayload != null, resetKey = "${q.id}-$attemptCounter") { answerQ(it.orEmpty()) }
+                            } else {
+                                Text(q.prompt, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.ink)
+                                q.options.orEmpty().forEach { opt ->
+                                    CurveSecondaryButton(opt.label, enabled = !busy && retryPayload == null, onClick = { answerQ(opt.id) })
+                                }
+                                CurveMinimalButton("不知道", enabled = !busy && retryPayload == null, onClick = { answerQ("") })
+                            }
+                        }
+                        step.feedback?.let { fb ->
+                            Text(fb.message, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (fb.correct) palette.correct else palette.incorrect)
+                            fb.answer?.let { Text("参考答案 · $it", style = CurveType.japanese(17f), color = palette.ink) }
+                        }
+                        if (step.feedback?.correct == false && !revealed) {
+                            CurveSecondaryButton("查看答案", enabled = !busy && retryPayload == null, onClick = {
+                                submit(buildJsonObject { put("action", "reveal"); put("sessionId", session.id); put("stepId", step.id) })
+                            })
+                        }
+                        if (canContinue) {
+                            CurvePrimaryButton(if (step.kind == "learn") "开始练习" else "继续", enabled = !busy && retryPayload == null, onClick = {
+                                submit(buildJsonObject { put("action", "next"); put("sessionId", session.id); put("stepId", step.id) })
+                            })
+                        }
+                    }
+                }
+                if (state != null && (state!!.phase == "ready" || state!!.phase == "done")) {
+                    val s = state!!
+                    CurvePanel {
+                        Text(if (s.phase == "ready") "今天的学习计划" else "今天的日课已结束", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = palette.ink)
+                        s.budgetMinutes?.let {
+                            CurveMinimalButton("每日学习时间 $it 分钟", onClick = {
+                                onExit(); appState.selectedTab = MainTab.SETTINGS
+                            })
+                        }
+                        s.progress?.let { p ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CurveMetricTile("已学知识点", "${p.covered} / ${p.total}", Modifier.weight(1f))
+                                CurveMetricTile("当前已掌握", "${p.mastered} / ${p.total}", Modifier.weight(1f))
+                            }
+                        }
+                        if (s.phase == "ready") {
+                            CurvePrimaryButton(if (busy) "请稍等…" else "开始日课", enabled = !busy, onClick = {
+                                submit(buildJsonObject { put("action", "start") })
+                            })
+                        }
+                    }
+                }
+                if (state != null && state!!.phase != "locked" && state!!.phase != "active") {
+                    CurvePanel {
+                        CurveSecondaryButton("固定听读与回放", onClick = { appState.openStudy(StudyDestination.FixedListening) })
+                        if (readingEnabled) {
+                            CurveSecondaryButton("常规期阅读", onClick = { appState.openStudy(StudyDestination.RegularReading) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RegularReadingScreen(appState: CurveAppState, onExit: () -> Unit) {
+    val palette = LocalCurvePalette.current
+    val scope = rememberCoroutineScope()
+
+    var state by remember { mutableStateOf<RegularReadingState?>(null) }
+    var practice by remember { mutableStateOf<RegularPracticeState?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var practiceBusy by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+    var showKana by remember { mutableStateOf(false) }
+    var productionInput by remember { mutableStateOf("") }
+    var followupInput by remember { mutableStateOf("") }
+
+    suspend fun loadPractice(lessonId: String) {
+        practice = runCatching { appState.api.get<RegularPracticeState>("/regular-practice?lesson=$lessonId") }.getOrNull()
+    }
+
+    suspend fun load() {
+        busy = true
+        errorMessage = ""
+        try {
+            val res: RegularReadingState = appState.api.get("/regular-material")
+            state = res
+            res.lesson?.id?.let { loadPractice(it) }
+        } catch (e: Exception) {
+            appState.handlePossibleAuthError(e)
+            errorMessage = e.message ?: "加载阅读材料失败。"
+        } finally {
+            busy = false
+        }
+    }
+
+    fun submitReading(payload: JsonObject) {
+        if (busy) return
+        busy = true
+        errorMessage = ""
+        scope.launch {
+            try {
+                val res: RegularReadingState = appState.api.post("/regular-material", payload)
+                state = res
+                res.lesson?.id?.let { loadPractice(it) }
+            } catch (e: Exception) {
+                appState.handlePossibleAuthError(e)
+                errorMessage = e.message ?: "操作失败。"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun submitPractice(action: String, lessonId: String, input: String) {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty() || practiceBusy) return
+        practiceBusy = true
+        errorMessage = ""
+        scope.launch {
+            try {
+                practice = appState.api.post(
+                    "/regular-practice",
+                    buildJsonObject { put("action", action); put("lessonId", lessonId); put("input", trimmed.take(240)) },
+                )
+                if (action == "followup") followupInput = "" else productionInput = ""
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "批改失败，请重试。"
+            } finally {
+                practiceBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { load() }
+
+    // 3-second polling while preparing
+    LaunchedEffect(state?.phase) {
+        if (state?.phase == "preparing") {
+            repeat(90) {
+                delay(3000)
+                val res = runCatching { appState.api.get<RegularReadingState>("/regular-material") }.getOrNull()
+                if (res != null) {
+                    state = res
+                    if (res.phase != "preparing") return@LaunchedEffect
+                }
+            }
+            errorMessage = "材料仍在准备。可以刷新状态或稍后回来。"
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
+        StudyTopBar("返回今日", "常规期阅读", disabled = busy, onExit = onExit)
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            CenteredPageColumn {
+                if (state == null && errorMessage.isEmpty()) CurvePanel { CircularProgressIndicator() }
+                if (errorMessage.isNotEmpty()) CurveErrorBanner(errorMessage, "重新加载") { scope.launch { load() } }
+                val s = state ?: return@CenteredPageColumn
+                if (s.phase == "active" && s.lesson != null) {
+                    val lesson = s.lesson
+                    CurvePanel {
+                        Text("材料原文", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        lesson.lines.forEach { Text(it.text, style = CurveType.japanese(20f, lineHeightMultiplier = 1.85f), color = palette.ink) }
+                        if (lesson.lines.any { it.text != it.reading }) {
+                            Text(
+                                (if (showKana) "▾ " else "▸ ") + "查看假名",
+                                fontSize = 14.sp,
+                                color = palette.accent,
+                                modifier = Modifier.clickable { showKana = !showKana },
+                            )
+                            if (showKana) {
+                                lesson.lines.forEach { Text(it.reading, style = CurveType.japanese(15f), color = palette.muted) }
+                            }
+                        }
+                    }
+
+                    val unanswered = lesson.comprehension.indexOfFirst { it.selected == null }
+                    val visibleCount = if (unanswered < 0) lesson.comprehension.size else unanswered + 1
+                    CurvePanel {
+                        Text("理解题", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        for (idx in 0 until visibleCount) {
+                            val q = lesson.comprehension[idx]
+                            Text("第 ${idx + 1} 题", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.muted)
+                            Text(q.prompt, fontSize = 16.sp, color = palette.ink)
+                            if (q.selected == null) {
+                                q.options.forEach { opt ->
+                                    CurveSecondaryButton(opt.label, enabled = !busy, onClick = {
+                                        submitReading(buildJsonObject {
+                                            put("action", "answer"); put("lessonId", lesson.id); put("index", idx); put("optionId", opt.id)
+                                        })
+                                    })
+                                }
+                            } else {
+                                val correctLabel = q.options.find { it.id == q.correctOption }?.label.orEmpty()
+                                Text(
+                                    "${if (q.correct == true) "答对了" else "正确答案"} · $correctLabel",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (q.correct == true) palette.correct else palette.incorrect,
+                                )
+                            }
+                        }
+                    }
+
+                    practice?.followup?.let { fu ->
+                        CurvePanel {
+                            Text("问一下", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                            Text("关于「${fu.topic}」", style = CurveType.japanese(15f), color = palette.muted)
+                            if (fu.answer != null) {
+                                Text(fu.answer, fontSize = 15.sp, color = palette.ink)
+                            } else {
+                                CurveTextField(followupInput, { followupInput = it.take(240) }, "输入你的问题", singleLine = false, minLines = 2, enabled = !practiceBusy)
+                                CurveSecondaryButton(
+                                    if (practiceBusy) "正在查看讲解…" else "提交问题",
+                                    enabled = !practiceBusy && followupInput.isNotBlank(),
+                                    onClick = { submitPractice("followup", lesson.id, followupInput) },
+                                )
+                            }
+                        }
+                    }
+
+                    if (lesson.step == "practice") {
+                        CurvePanel {
+                            lesson.productionPrompt?.let {
+                                Text("试着用日语回答", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                                Text(it, fontSize = 15.sp, color = palette.ink)
+                            }
+                            practice?.production?.let { prod ->
+                                if (prod.step == "reviewed") {
+                                    prod.hint?.let { Text(it, fontSize = 15.sp, color = palette.ink) }
+                                    prod.reference?.let { Text("参考答案 ${it.text}", style = CurveType.japanese(17f, FontWeight.Medium), color = palette.accent) }
+                                    prod.explanation?.let { Text(it, fontSize = 14.sp, color = palette.muted) }
+                                } else {
+                                    if (prod.step == "revision" && prod.hint != null) Text(prod.hint, fontSize = 15.sp, color = palette.accent)
+                                    CurveTextField(
+                                        productionInput,
+                                        { productionInput = it.take(240) },
+                                        if (prod.step == "revision") "修改一次" else "你的日语答案",
+                                        singleLine = false,
+                                        minLines = 2,
+                                        isJapanese = true,
+                                        enabled = !practiceBusy,
+                                    )
+                                    CurveSecondaryButton(
+                                        if (practiceBusy) "正在批改…" else if (prod.step == "revision") "提交修改" else "提交答案",
+                                        enabled = !practiceBusy && productionInput.isNotBlank(),
+                                        onClick = { submitPractice(prod.step, lesson.id, productionInput) },
+                                    )
+                                }
+                            }
+                            CurvePrimaryButton("完成阅读", enabled = !busy && !practiceBusy, onClick = {
+                                submitReading(buildJsonObject { put("action", "complete"); put("lessonId", lesson.id) })
+                            })
+                        }
+                    }
+                } else {
+                    CurvePanel {
+                        if (s.phase in listOf("idle", "ready", "failed")) {
+                            CurveSecondaryButton("先复习词汇和句型", onClick = { appState.openStudy(StudyDestination.StarterReview()) })
+                        }
+                        when (s.phase) {
+                            "preparing" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator()
+                                Text("正在准备材料。可以稍后回来查看。", fontSize = 15.sp, color = palette.muted)
+                            }
+                            "ready" -> CurvePrimaryButton("开始阅读", enabled = !busy, onClick = {
+                                submitReading(buildJsonObject { put("action", "start") })
+                            })
+                            else -> Text(
+                                when (s.phase) {
+                                    "locked" -> "完成起步期课程后开放。"
+                                    "unavailable" -> "阅读材料暂不可用。"
+                                    "idle" -> "准备好材料后，就可以开始阅读。"
+                                    "failed" -> "这次未能准备好材料。请稍等片刻再试。"
+                                    "done" -> "今天的阅读已完成。"
+                                    else -> s.phase
+                                },
+                                fontSize = 15.sp,
+                                color = palette.ink,
+                            )
+                        }
+                        s.summary?.let { sum ->
+                            HorizontalDivider(color = palette.line)
+                            Text("今日小结", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                            CurveMetricTile("阅读理解", "${sum.comprehension.correct} / ${sum.comprehension.answered} 题答对", Modifier.fillMaxWidth())
+                            if (sum.introduced.isNotEmpty()) Text("今日引入：${sum.introduced.joinToString("、")}", fontSize = 14.sp, color = palette.ink)
+                            if (sum.verified.isNotEmpty()) Text("已通过验证：${sum.verified.joinToString("、")}", fontSize = 14.sp, color = palette.ink)
+                            if (sum.missedReviews.isNotEmpty()) Text("到期复习中答错：${sum.missedReviews.joinToString("、")}", fontSize = 14.sp, color = palette.ink)
+                            if (sum.help.isNotEmpty()) Text("求助过：${sum.help.joinToString("、")}", fontSize = 14.sp, color = palette.ink)
+                        }
+                        if (s.phase == "idle" || s.phase == "failed") {
+                            CurvePrimaryButton(if (s.phase == "failed") "重试准备材料" else "准备材料", enabled = !busy, onClick = {
+                                submitReading(buildJsonObject { put("action", "prepare") })
+                            })
+                        }
+                        CurveSecondaryButton("固定听读与回放", onClick = { appState.openStudy(StudyDestination.FixedListening) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FixedListeningScreen(appState: CurveAppState, onExit: () -> Unit) {
+    val palette = LocalCurvePalette.current
+    val scope = rememberCoroutineScope()
+
+    var catalog by remember { mutableStateOf<FixedListeningCatalog?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    suspend fun load() {
+        errorMessage = ""
+        try {
+            catalog = appState.api.get("/regular-listening/catalog")
+        } catch (e: Exception) {
+            appState.handlePossibleAuthError(e)
+            errorMessage = e.message ?: "加载固定听力失败。"
+        }
+    }
+
+    LaunchedEffect(Unit) { load() }
+    DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
+
+    Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
+        StudyTopBar("返回", "固定听力", onExit = onExit)
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            CenteredPageColumn {
+                if (errorMessage.isNotEmpty()) CurveErrorBanner(errorMessage, "重新加载") { scope.launch { load() } }
+                else if (catalog == null) CurvePanel { CircularProgressIndicator() }
+                else {
+                    val cat = catalog!!
+                    val preps = cat.preparation.orEmpty()
+                    val waiting = cat.materials.filter { it.playedAt == null }
+                    val replay = cat.materials.filter { it.playedAt != null }.sortedBy { it.playedAt }
+
+                    if (cat.materials.isEmpty() && preps.isEmpty()) {
+                        CurvePanel { Text("听力材料会随已学内容开放。", fontSize = 15.sp, color = palette.muted) }
+                    }
+                    if (preps.isNotEmpty()) {
+                        Text("听前预习", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        preps.forEach { card ->
+                            var quizzing by remember(card.id) { mutableStateOf(false) }
+                            var fb by remember(card.id) { mutableStateOf("") }
+                            CurvePanel {
+                                if (!quizzing) {
+                                    Text(if (card.form == card.reading) card.form else "${card.form}（${card.reading}）", style = CurveType.japanese(19f, FontWeight.SemiBold), color = palette.ink)
+                                    Text(card.meaning, fontSize = 15.sp, color = palette.ink)
+                                    Text(card.usage, fontSize = 14.sp, color = palette.muted)
+                                    CurveSecondaryButton("试着回答", onClick = { quizzing = true })
+                                } else {
+                                    Text(card.prompt, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                                    card.options.forEachIndexed { idx, opt ->
+                                        CurveSecondaryButton(opt, enabled = !busy, onClick = {
+                                            scope.launch {
+                                                busy = true
+                                                try {
+                                                    val res: FixedListeningPreparationResult = appState.api.post(
+                                                        "/regular-listening/preparation",
+                                                        buildJsonObject { put("itemId", card.id); put("optionIndex", idx) },
+                                                    )
+                                                    if (res.correct) catalog = res.state else fb = "再想一想，也可以回看词义。"
+                                                } catch (_: Exception) {
+                                                    fb = "暂时无法保存答案，请重试。"
+                                                } finally {
+                                                    busy = false
+                                                }
+                                            }
+                                        })
+                                    }
+                                    if (fb.isNotEmpty()) Text(fb, fontSize = 14.sp, color = palette.incorrect)
+                                    CurveMinimalButton("回看词义", onClick = { fb = ""; quizzing = false })
+                                }
+                            }
+                        }
+                    }
+
+                    fun markPlayed(id: String, playedAt: String) {
+                        catalog = cat.copy(materials = cat.materials.map { if (it.id == id) it.copy(playedAt = playedAt) else it })
+                    }
+
+                    if (waiting.isNotEmpty()) {
+                        Text("待听", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        waiting.forEach { m -> FixedListeningMaterialCard(appState, m) { markPlayed(m.id, it) } }
+                    }
+                    if (replay.isNotEmpty()) {
+                        Text("回放", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        replay.forEach { m -> FixedListeningMaterialCard(appState, m) { markPlayed(m.id, it) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FixedListeningMaterialCard(
+    appState: CurveAppState,
+    material: FixedListeningCatalog.Material,
+    onPlayed: (String) -> Unit,
+) {
+    val palette = LocalCurvePalette.current
+    val scope = rememberCoroutineScope()
+    var transcript by remember(material.version) { mutableStateOf<FixedListeningTranscript?>(null) }
+    var busy by remember(material.version) { mutableStateOf(false) }
+    var errorMsg by remember(material.version) { mutableStateOf("") }
+    var showReading by remember(material.version) { mutableStateOf(false) }
+
+    CurvePanel {
+        Text(material.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+        material.playedAt?.let { Text("首次听完 ${CurveDateFormatter.formatShortDate(it)}", fontSize = 13.sp, color = palette.muted) }
+        CurveAudioControls(appState.audio, listOf(material.audio), label = "播放录音") {
+            if (material.playedAt == null && !busy) {
+                scope.launch {
+                    busy = true
+                    errorMsg = ""
+                    try {
+                        val res: FixedListeningReceiptResponse = appState.api.post(
+                            "/regular-listening",
+                            buildJsonObject { put("materialId", material.id); put("version", material.version) },
+                        )
+                        onPlayed(res.playedAt)
+                    } catch (_: Exception) {
+                        errorMsg = "暂时无法保存播放记录。"
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+        }
+        if (errorMsg.isNotEmpty()) Text(errorMsg, fontSize = 14.sp, color = palette.incorrect)
+        if (material.playedAt != null && transcript == null) {
+            CurveSecondaryButton(if (material.hasExercises == true) "打开听后自查" else "显示文字", enabled = !busy, onClick = {
+                scope.launch {
+                    busy = true
+                    errorMsg = ""
+                    try {
+                        val qId = URLEncoder.encode(material.id, "UTF-8")
+                        val qVer = URLEncoder.encode(material.version, "UTF-8")
+                        transcript = appState.api.get("/regular-listening?materialId=$qId&version=$qVer")
+                    } catch (_: Exception) {
+                        errorMsg = "暂时无法打开文字，请稍后再试。"
+                    } finally {
+                        busy = false
+                    }
+                }
+            })
+        }
+        transcript?.let { tr ->
+            HorizontalDivider(color = palette.line)
+            tr.exercises?.takeIf { it.isNotEmpty() }?.let { exs ->
+                Text("听后自查", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                exs.forEachIndexed { i, ex ->
+                    var showAns by remember(i) { mutableStateOf(false) }
+                    Text("${i + 1}. ${ex.prompt}", fontSize = 15.sp, color = palette.ink)
+                    Text(
+                        (if (showAns) "▾ " else "▸ ") + "核对参考答案",
+                        fontSize = 13.sp,
+                        color = palette.accent,
+                        modifier = Modifier.clickable { showAns = !showAns },
+                    )
+                    if (showAns) Text(ex.accepted.joinToString("／"), style = CurveType.japanese(14f), color = palette.accent)
+                }
+            }
+            Text(tr.text, style = CurveType.japanese(18f), color = palette.ink)
+            Text(
+                (if (showReading) "▾ " else "▸ ") + "查看假名和译文",
+                fontSize = 14.sp,
+                color = palette.accent,
+                modifier = Modifier.clickable { showReading = !showReading },
+            )
+            if (showReading) {
+                Text(tr.reading, style = CurveType.japanese(15f), color = palette.ink)
+                Text(tr.zh, fontSize = 14.sp, color = palette.muted)
+            }
+        }
+    }
+}
