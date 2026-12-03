@@ -4,21 +4,26 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { readVerifiedRecording } from "../src/content/audio-review-feedback.ts";
+import { verifyApprovedKanaRecording } from "./n4-approved-kana.mjs";
 
 const ReviewNumber = z.string().regex(/^(?!0000)\d{4}$/u);
 const AssetId = z.string().regex(/^n4\.(word|sentence)\.[a-f0-9]{20}$/u);
 const ReferenceId = z.string().regex(/^n4\.[a-z0-9][a-z0-9.-]*$/u);
 const Digest = z.string().regex(/^[a-f0-9]{64}$/u);
 const NonBlank = z.string().refine((value) => value.trim().length > 0);
+const ReuseSource = z.union([
+  z.object({ kind: z.literal("kana"), id: NonBlank, sha256: Digest, path: NonBlank }),
+  z.object({ kind: z.never().optional(), id: NonBlank, number: z.string().regex(/^\d{3}$/u), sha256: Digest, path: NonBlank }),
+]);
 const Row = z.object({
-  id: AssetId, number: ReviewNumber, source: NonBlank, reading: NonBlank,
+  id: AssetId, number: ReviewNumber, source: NonBlank, reading: NonBlank, expected: NonBlank.nullable().optional(),
   references: z.array(z.object({ id: ReferenceId, number: ReviewNumber })).min(1),
   queue: z.enum(["priority", "focus", "regular", "reused", "pending"]),
   audio: NonBlank.nullable(), sha256: Digest.nullable(), playable: z.boolean(),
   spokenStatus: NonBlank, writtenStatus: NonBlank, omniStatus: NonBlank,
   writtenTranscript: z.string().nullable().optional(),
   spokenEvidence: z.enum(["acoustic", "omni"]).nullable(), writtenVariantConfirmed: z.boolean().optional(), reasons: z.array(z.string()),
-  reusedFrom: z.object({ id: NonBlank, number: z.string().regex(/^\d{3}$/u), sha256: Digest, path: NonBlank }).optional(),
+  reusedFrom: ReuseSource.optional(),
 });
 const Manifest = z.object({
   batch: NonBlank, model: NonBlank, voice: NonBlank, rows: z.array(Row).min(1),
@@ -32,7 +37,7 @@ const Feedback = z.object({ batch: NonBlank, reviews: z.array(FeedbackEntry) });
 type Row = z.infer<typeof Row>;
 type FeedbackEntry = z.infer<typeof FeedbackEntry>;
 type Models = z.infer<typeof Manifest>["models"];
-type Approval = { method: "individual" } | { method: "reused-n5" } |
+type Approval = { method: "individual" } | { method: "reused-n5" | "reused-kana" } |
   { method: "dual-model"; models: [string, string]; evidence: "spoken-and-written" | "spoken-and-spoken" };
 type ReviewStatus = "approved" | "pending" | "needs-revision" | "missing";
 
@@ -65,7 +70,7 @@ function validateManifestRows(rows: Row[]) {
     }
     if ((queue === "reused" && !reusedFrom) || (reusedFrom && (sha256 && reusedFrom.sha256 !== sha256 ||
       queue !== "reused" && queue !== "pending"))) {
-      throw new Error(`#${number} 与 N5 复用元数据不符。`);
+      throw new Error(`#${number} 与录音复用元数据不符。`);
     }
   }
 }
@@ -117,6 +122,10 @@ function evaluateRow(row: Row, root: string, reuseRoot: string, models: Models, 
   if (decision?.status === "需修正") return { status: "needs-revision", approval: null };
   if (queue === "pending" || decision?.status === "待确认") return { status: "pending", approval: null };
   if (queue === "reused" && reusedFrom) {
+    if (reusedFrom.kind === "kana") {
+      return verifyApprovedKanaRecording(reuseRoot, row) ? { status: "approved", approval: { method: "reused-kana" } } :
+        { status: "missing", approval: null };
+    }
     if (!readVerifiedRecording(reuseRoot, reusedFrom.path, reusedFrom.sha256)) return { status: "missing", approval: null };
     return { status: "approved", approval: { method: "reused-n5" } };
   }
@@ -145,7 +154,7 @@ export function evaluateN4AudioFeedback(input: { root: string; reuseRoot?: strin
       needsNewListen: needsNewListen && result.status !== "approved", ...(reusedFrom && { reusedFrom }) };
   });
   const statuses: Record<ReviewStatus, number> = { approved: 0, pending: 0, "needs-revision": 0, missing: 0 };
-  const approvals: Record<Approval["method"], number> = { individual: 0, "dual-model": 0, "reused-n5": 0 };
+  const approvals: Record<Approval["method"], number> = { individual: 0, "dual-model": 0, "reused-n5": 0, "reused-kana": 0 };
   for (const { status, approval } of rows) {
     statuses[status]++;
     if (approval) approvals[approval.method]++;
@@ -153,7 +162,8 @@ export function evaluateN4AudioFeedback(input: { root: string; reuseRoot?: strin
   return { version: 1, batch: manifest.batch, model: manifest.model, voice: manifest.voice, models: manifest.models,
     summary: { recordings: rows.length, references: rows.reduce((total, row) => total + row.references.length, 0),
       feedback: feedback.reviews.length, obsolete: obsolete.length, ...statuses,
-      individualApproved: approvals.individual, machineApproved: approvals["dual-model"], reusedApproved: approvals["reused-n5"] },
+      individualApproved: approvals.individual, machineApproved: approvals["dual-model"],
+      reusedApproved: approvals["reused-n5"] + approvals["reused-kana"] },
     rows, obsolete };
 }
 

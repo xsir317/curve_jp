@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { applyRevisions } from "../tools/apply-n4-audio-revisions.mjs";
+import { applyApprovedKana, applyRevisions } from "../tools/apply-n4-audio-revisions.mjs";
 
 const oldClip = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 1)]);
 const newClip = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 2)]);
@@ -105,6 +105,41 @@ test("retries alongside a partially written archive without overwriting it", (t)
   const applied = applyRevisions(current, candidate, ["0062"]);
   assert.notEqual(applied.directory, original);
   assert.deepEqual(readdirSync(join(current, original)), []);
+});
+
+test("reuses the approved kana recording while preserving the word and its old audio", (t) => {
+  const { current, original, originalReview, other, saveOriginal } = fixture(t);
+  const feedbackPath = join(current, "feedback.json");
+  Object.assign(original, { id: "n4.word.5441efde47cd5101f3f6", source: "毛", reading: "け", expected: "け" });
+  saveOriginal();
+
+  const feedback = { batch: originalReview.batch, reviews: [{ id: original.id, number: original.number,
+    sha256: original.sha256, status: "通过" }] };
+  writeFileSync(feedbackPath, JSON.stringify(feedback));
+  assert.throws(() => applyApprovedKana(current, ["0062"], { feedbackPath }), /已人工通过/u);
+  feedback.reviews[0].status = "需修正";
+  writeFileSync(feedbackPath, JSON.stringify(feedback));
+  assert.throws(() => applyApprovedKana(current, ["0062", "0063"], { feedbackPath }), /#0063/u);
+  const preview = applyApprovedKana(current, ["0062"], { feedbackPath, dryRun: true });
+  assert.deepEqual(readdirSync(current).sort(), ["audio", "feedback.json", "index.html", "review.json"]);
+
+  const applied = applyApprovedKana(current, ["0062"], { feedbackPath });
+  assert.deepEqual(applied, preview);
+  const report = JSON.parse(readFileSync(join(current, "review.json"), "utf8"));
+  const [reused, unchanged] = report.rows;
+  assert.deepEqual(unchanged, other);
+  assert.equal(reused.id, original.id);
+  assert.equal(reused.number, original.number);
+  assert.equal(reused.source, "毛");
+  assert.equal(reused.queue, "reused");
+  assert.equal(reused.writtenTranscript, null);
+  assert.equal(reused.spokenTranscript, null);
+  assert.equal(reused.reusedFrom.kind, "kana");
+  assert.equal(reused.reusedFrom.id, "k.け");
+  assert.equal(reused.sha256, digest(readFileSync(reused.reusedFrom.path)));
+  assert.deepEqual(readFileSync(join(current, reused.audio)), readFileSync(reused.reusedFrom.path));
+  assert.deepEqual(readFileSync(join(current, original.audio)), oldClip);
+  assert.deepEqual(applyApprovedKana(current, ["0062"], { feedbackPath }).applied, []);
 });
 
 test("only explicit whitelisted failures may enter the priority queue for fresh listening", (t) => {

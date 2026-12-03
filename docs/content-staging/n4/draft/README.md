@@ -117,7 +117,7 @@ node --env-file=.env tools/build-n4-audio-review.mjs .local/n4-audio/plan.json .
 
 试听页及筛查报告分别为 `.local/n4-audio/index.html` 和 `.local/n4-audio/review.json`。离线重建时，最后一条命令可省略环境文件和 `--written --omni`，沿用本地已有听写和上次识别失败记录。打开页面可直接标注「通过」或「需修正」，按原编号导出意见。确认后按正文、教学卡和录音三方引用导入同一批次。
 
-35 段的原文分词与已审假名未自动对齐。已补逐段的实音参照，录音仍须人工确认。参照按原文和整段正写假名匹配，修订参照可生成独立的试听清单，沿用相同的编号、合成输入和录音文件。 [逐段实音参照](audio-pronunciations.json)
+36 段使用逐段核对的实音参照，其中 #0434 的主题助词实音为「わ」，假名正写保留「は」。参照按原文和整段正写假名匹配。修订参照后生成独立的试听清单，沿用相同的编号与已有文件。 [逐段实音参照](audio-pronunciations.json)
 
 将网页导出的反馈和本批筛查报告一起汇总。汇总命令只读取文件。旧候选的反馈随摘要保留，重录按新指纹校验，已被退回的条目须重新试听。
 
@@ -140,7 +140,7 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirme
 
 `--needs-listen` 可为 `--only` 中的指定候选记录模型分歧。工具仍校验正文、稳定编号、可播放文件和 SHA-256。离线重建主试听页会保留已选中的版本。
 
-配音筛查还发现 #0434 和 #1104 的助词实音参照需改为「わ」，#1156「もし雨なら」的文稿假名需改为「もしあめなら」。这三处先更正文稿或实音参照，关联到正确版本后再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
+配音筛查还发现 #1104 的助词实音参照需改为「わ」，#1156「もし雨なら」的文稿假名需改为「もしあめなら」。这两处先更正文稿或实音参照，关联到正确版本后再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
 
 ### 首批人工复核
 
@@ -153,6 +153,16 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-human-fi
 ```
 
 第二批在原意见上新增 37 条通过和 15 条退回，累计 64 段人工通过。15 段已按原编号换上新候选，其中 8 段读音通过模型复筛，7 段仍有听写差异。#0201「思う」和 #0279「通う」均用完整词形重录，分别按「おもう」「かよう」核对词尾。#0279 的两路实音听写对末尾「う」仍有分歧，列在优先复听。 [东京大学 OJAD「思う」](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/word:%E6%80%9D%E3%81%86) · [东京大学 OJAD「通う」](https://www.gavo.t.u-tokyo.ac.jp/ojad/jpn/search/index/word%3A%E9%80%9A%E3%81%86)
+
+第三批新增 51 条通过和 29 条退回，累计 115 段人工通过。退回的 #0371「毛」、#0519「市」、#0521「字」和同批另外 8 个单音词头复用五十音定稿，保留原编号和教材文字。#0001 的感叹词「あ」保留原录音。其余 26 条退回录音已按原编号重录，仍按新版指纹复听，其中 13 段优先核对。#0456 在「朝」和「ごみ」之间加入了停顿。
+
+复用时指定本批反馈和编号。词头的单字读音与朗读实音须匹配正式五十音素材，套用及验收会核对源录音和 SHA-256。复用项从默认复听队列移出，可通过编号查阅来源。 [假名录音定稿](../../../content.md#五十音图)
+
+```powershell
+node tools/apply-n4-audio-revisions.mjs .local/n4-audio --reuse-kana --only=0371,0519,0521 --feedback=.local/n4-audio-feedback.json --dry-run
+```
+
+本批离线重建改用 `.local/n4-audio-human-third-record/plan-corrected.json`，其中 #0434 已绑定本轮校正的实音参照。原始配音清单和按指纹记录的旧意见可用于追溯。
 
 ## 教学顺序
 

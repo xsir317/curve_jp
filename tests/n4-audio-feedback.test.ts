@@ -71,6 +71,38 @@ test("重生成后历史通过失效，人工退回的普通项须重听", (t) =
   assert.equal(evaluate(review(0, "需修正", older), review(0)).rows[0].approval?.method, "individual");
 });
 
+test("单假名复用只接受五十音素材表中读音一致的录音", (t) => {
+  const { root, manifest, rows } = fixture(t);
+  const previous = rows[2];
+  const source = "毛", reading = "け", kanaId = "k.け";
+  const id = "n4.word." + createHash("sha256").update(JSON.stringify(["word", source, reading])).digest("hex").slice(0, 20);
+  const bytes = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 2)]);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const audio = "audio/kana/cosyvoice-u3051.mp3";
+  const path = `content/${audio}`;
+  mkdirSync(join(root, "content/audio/kana"), { recursive: true });
+  writeFileSync(join(root, "content/kana.json"), JSON.stringify([{ id: kanaId, type: "kana", form: reading, audio }]));
+  writeFileSync(join(root, path), bytes);
+  writeFileSync(join(root, previous.audio), bytes);
+  const row = { ...previous, id, source, reading, expected: reading, sha256, queue: "reused",
+    reusedFrom: { kind: "kana", id: kanaId, sha256, path } };
+  const evaluate = (changed = row) => evaluateN4AudioFeedback({ root, reuseRoot: root,
+    manifest: { ...manifest, rows: [...rows.slice(0, 2), changed, ...rows.slice(3)] },
+    feedback: { batch: manifest.batch, reviews: [{ id, number: row.number, sha256: previous.sha256, status: "需修正", note: "复用单假名" }] },
+  });
+  const approved = evaluate();
+  assert.deepEqual(approved.rows[2].approval, { method: "reused-kana" });
+  assert.equal(approved.rows[2].needsNewListen, false);
+  assert.equal(approved.summary.reusedApproved, 2);
+  assert.equal(approved.summary.obsolete, 1);
+  assert.equal(evaluate({ ...row, expected: "げ" }).rows[2].status, "missing");
+  const forged = "content/audio/kana/other.mp3";
+  writeFileSync(join(root, forged), bytes);
+  assert.equal(evaluate({ ...row, reusedFrom: { ...row.reusedFrom, path: forged } }).rows[2].status, "missing");
+  writeFileSync(join(root, path), Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 3)]));
+  assert.equal(evaluate().rows[2].status, "missing");
+});
+
 test("批次、稳定编号、素材 ID、重复反馈和已知指纹不得串用", (t) => {
   const data = fixture(t);
   const first = data.review(0);

@@ -5,6 +5,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import { dashScope, looksLikeMp3, phoneticRequest, phoneticTranscript, recognitionRequest, runAudioJobs } from "./build-sentence-audio-review.mjs";
+import { verifyApprovedKanaRecording } from "./n4-approved-kana.mjs";
 
 const shaPattern = /^[0-9a-f]{64}$/u;
 const acousticModel = "shrippen/kaiwa-kana-ctc";
@@ -160,23 +161,26 @@ const escape = (value) => String(value ?? "").replace(/[&<>"']/gu, (char) => ({
 export function reviewPage(batch, rows, models) {
   const ordered = Object.keys(queueLabels).flatMap((queue) => rows.filter((row) => row.queue === queue));
   const counts = Object.fromEntries(Object.keys(queueLabels).map((queue) => [queue, rows.filter((row) => row.queue === queue).length]));
-  const cards = ordered.map((row) => `
+  const cards = ordered.map((row) => {
+    const kanaReuse = row.reusedFrom?.kind === "kana";
+    return `
 <article id="clip-${escape(row.number)}" data-number="${escape(row.number)}" data-id="${escape(row.id)}" data-sha="${escape(row.sha256)}" data-queue="${row.queue}"${isDoubt(row.queue) ? "" : " hidden"}>
   <h2>#${escape(row.number)} · ${escape(row.id)}</h2>
   <p class="tag">${queueLabels[row.queue]}${row.reasons.length ? ` · ${escape(row.reasons.join("、"))}` : ""}</p>
   <p lang="ja" class="jp">${escape(row.source)}</p><p>${escape(row.zh)}</p>
   <dl><dt>假名正写</dt><dd lang="ja">${escape(row.reading)}</dd><dt>朗读实音</dt><dd lang="ja">${escape(row.expected ?? "待确认")}</dd>
-  <dt>本地声学假名</dt><dd lang="ja">${escape(row.spokenTranscript || "无有效输出")}</dd><dt>模型文字听写</dt><dd lang="ja">${escape(row.writtenTranscript || row.writtenError || "无有效输出")}</dd>
+  ${kanaReuse ? "" : `<dt>本地声学假名</dt><dd lang="ja">${escape(row.spokenTranscript || "无有效输出")}</dd><dt>模型文字听写</dt><dd lang="ja">${escape(row.writtenTranscript || row.writtenError || "无有效输出")}</dd>`}
   ${row.omniTranscript !== null || row.omniError ? `<dt>云端盲听假名</dt><dd lang="ja">${escape(row.omniTranscript || row.omniError || "无有效输出")}</dd>` : ""}</dl>
   ${row.playable ? `<audio controls preload="none" src="${escape(row.audio)}"></audio>` : "<p>录音待验证</p>"}
   ${row.playable && row.queue !== "reused" ? reviewControls(row.number) : ""}
-  <details><summary>录音记录</summary><p>合成输入 <span lang="ja">${escape(row.synthesisText)}</span></p>
+  <details><summary>录音记录</summary>${kanaReuse ? "" : `<p>合成输入 <span lang="ja">${escape(row.synthesisText)}</span></p>`}
   ${row.spokenEvidence === "omni" ? "<p>独立云端实音与文字听写相符。保留本地声学差异，供抽检时比对。</p>" : ""}
   ${row.writtenVariantConfirmed ? "<p>本地和云端的直接假名听写均对上实音。保留文字听写的表记差异，供抽检时比对。</p>" : ""}
   ${row.multiReadingConfirmed ? "<p>本地直接假名与预期实音逐字相符，独立文字听写也与原文一致。</p>" : ""}
-  ${row.reusedFrom ? `<p>复用 N5 #${escape(row.reusedFrom.number)}</p>` : ""}
+  ${kanaReuse ? `<p>复用已审五十音录音 <code>${escape(row.reusedFrom.id)}</code></p>` : row.reusedFrom ? `<p>复用 N5 #${escape(row.reusedFrom.number)}</p>` : ""}
   <p>引用 ${escape(row.references.map(({ id }) => id).join("、"))}</p><p>SHA-256 <code>${escape(row.sha256)}</code></p></details>
-</article>`).join("");
+</article>`;
+  }).join("");
   const options = Object.entries(queueLabels).map(([queue, label]) => `<option value="${queue}">${label}（${counts[queue]}）</option>`).join("");
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>N4 配音试听</title><style>
@@ -299,7 +303,8 @@ function restoreRevisions(output, batch, reviewPath, rows, models) {
       throw new Error(`#${row.number} 的现用重录编号、正文或读音与本次清单不符。`);
     }
     const path = row.audio.match(/^revision-[a-f0-9]{12}(?:-\d+)?\/(\d{3,4})\.mp3$/u);
-    if (path?.[1] !== String(Number(row.number)).padStart(3, "0") || !row.playable || !isDoubt(row.queue)) {
+    const kanaReuse = row.queue === "reused" && row.reusedFrom?.kind === "kana";
+    if (path?.[1] !== String(Number(row.number)).padStart(3, "0") || !row.playable || (!kanaReuse && !isDoubt(row.queue))) {
       throw new Error(`#${row.number} 的现用重录路径或复听状态无效。`);
     }
     const file = resolve(root, row.audio);
@@ -311,6 +316,9 @@ function restoreRevisions(output, batch, reviewPath, rows, models) {
     const bytes = readFileSync(physical);
     if (!looksLikeMp3(bytes) || !shaPattern.test(row.sha256) || createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
       throw new Error(`#${row.number} 的现用重录文件不是有效 MP3 或 SHA-256 不符。`);
+    }
+    if (kanaReuse && (row.sha256 !== row.reusedFrom.sha256 || !verifyApprovedKanaRecording(process.cwd(), row))) {
+      throw new Error(`#${row.number} 的已审五十音录音来源无法核验。`);
     }
     revisions.set(row.number, { ...row, references: original.references });
   }

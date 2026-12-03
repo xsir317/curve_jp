@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { buildReviewRows, recognize, reviewPage, screenRecording } from "../tools/build-n4-audio-review.mjs";
 import { phoneticRequest } from "../tools/build-sentence-audio-review.mjs";
+import { findApprovedKanaRecording } from "../tools/n4-approved-kana.mjs";
 
 const entry = {
   id: "n4-sample", number: 21, original: "0021", source: "母は学校へ行きます。",
@@ -211,4 +212,52 @@ test("a complete offline rebuild preserves applied revisions and rejects conflic
     assert.match(failed.stderr, message);
     assert.equal(readFileSync(path, "utf8"), inconsistent);
   }
+});
+
+test("an offline rebuild preserves an approved kana recording and shows its source without review buttons", (context) => {
+  const root = mkdtempSync(join(tmpdir(), "n4-kana-audio-review-rebuild-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const output = join(root, ".local", "rebuild");
+  const revision = "revision-123456abcdef/021.mp3";
+  const word = { ...entry, id: "n4.word.fixture", source: "毛", reading: "け", expected: "け" };
+  const audio = "audio/kana/cosyvoice-u3051.mp3", path = `content/${audio}`;
+  const id = "k.け";
+  mkdirSync(join(root, "content/audio/kana"), { recursive: true });
+  mkdirSync(join(output, "revision-123456abcdef"), { recursive: true });
+  writeFileSync(join(root, "content/kana.json"), JSON.stringify([{ id, type: "kana", form: "け", audio }]));
+  writeFileSync(join(output, "plan.json"), JSON.stringify({ model: "tts", voice: "voice", entries: [word] }));
+  const script = fileURLToPath(new URL("../tools/build-n4-audio-review.mjs", import.meta.url));
+  const rebuild = () => spawnSync(process.execPath, [script, join(output, "plan.json"), output], { cwd: root, encoding: "utf8" });
+  assert.equal(rebuild().status, 0);
+  const reportPath = join(output, "review.json");
+  const report = JSON.parse(readFileSync(reportPath, "utf8"));
+  const bytes = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 2)]);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  writeFileSync(join(root, path), bytes);
+  writeFileSync(join(output, revision), bytes);
+  const reused = { ...report.rows[0], audio: revision, sha256, queue: "reused", reasons: [], playable: true,
+    synthesisText: null, seconds: null,
+    reusedFrom: { kind: "kana", id, sha256, path } };
+  writeFileSync(reportPath, JSON.stringify({ ...report, rows: [reused] }));
+  const refreshed = rebuild();
+  assert.equal(refreshed.status, 0, refreshed.stderr);
+  const replayed = JSON.parse(readFileSync(reportPath, "utf8"));
+  assert.deepEqual(replayed.rows, [reused]);
+  assert.equal(replayed.counts.reused, 1);
+  const page = readFileSync(join(output, "index.html"), "utf8");
+  assert.match(page, /data-queue="reused" hidden/u);
+  assert.match(page, /复用已审五十音录音.*k\.け/u);
+  assert.doesNotMatch(page, /data-status="通过"/u);
+
+  rmSync(join(root, path));
+  const invalid = rebuild();
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /#0021.*五十音录音/u);
+});
+
+test("the lexical interjection あ keeps its intonation instead of inheriting the chart sound", () => {
+  const repository = fileURLToPath(new URL("../", import.meta.url));
+  const interjection = { id: "n4.word.interjection", source: "あ", reading: "あ", expected: "あ" };
+  assert.ok(findApprovedKanaRecording(repository, { ...interjection, source: "亜" }));
+  assert.equal(findApprovedKanaRecording(repository, interjection)?.reusedFrom.id, undefined);
 });
