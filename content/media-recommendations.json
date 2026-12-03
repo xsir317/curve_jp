@@ -239,9 +239,12 @@
     "format": "series",
     "medium": "animation",
     "tags": ["体育", "青春"],
-    "description": "一群大学生为了箱根驿传组队练长跑。看着看着就像自己也加入了跑队，是我心里的满分体育番。",
+    "description": "一群大学生为了箱根驿传组队练长跑。看着看着就像自己也加入了跑队，是我心里的满分体育番。看完想追实况，可以在每年 1 月 2 日和 3 日关注箱根驿传的往程和返程。TVer 直播仅限日本地区。",
     "viewingStatus": "watched",
-    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/media/md139352/" }],
+    "watchLinks": [
+      { "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/media/md139352/" },
+      { "label": "箱根驿传 · 官方直播安排", "url": "https://www.hakone-ekiden.jp/spectators/index.php" }
+    ],
     "sources": [{ "label": "Production I.G", "url": "https://www.production-ig.co.jp/hotnews/2018/060101.html" }]
   },
   {
@@ -398,5 +401,17 @@
     "viewingStatus": "watched",
     "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md28339735" }],
     "sources": [{ "label": "Aniplex 作品介绍", "url": "https://www.aniplex.co.jp/lineup/bocchi/" }]
+  },
+  {
+    "id": "hikaru-no-go",
+    "titleZh": "棋魂（2001 年动画）",
+    "titleJa": "ヒカルの碁",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["青春"],
+    "description": "进藤光遇到古代棋士藤原佐为，从围棋门外汉一步步走进棋手的世界。人物和对局都写得很扎实，是一部让许多孩子想学围棋的杰作。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "万代频道 · 日本", "url": "https://www.b-ch.com/titles/2188/" }],
+    "sources": [{ "label": "动画制作方 · 20 周年特设页", "url": "https://pierrot.jp/hikaru20th/" }]
   }
 ]

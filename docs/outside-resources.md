@@ -47,11 +47,12 @@
 
 ### 页面和数据
 
-- `/media` 是可直接打开的公开页面。已录入 30 条动漫和 3 条日剧，包含维护者点评或公开来源简介、日文名、题材和已核对的链接。清单为空时显示整理中，并设置 `noindex`。
+- `/media` 是可直接打开的公开页面。已录入 31 条动漫和 3 条日剧，包含维护者点评或公开来源简介、日文名、题材和已核对的链接。清单为空时显示整理中，并设置 `noindex`。
 - 清单放在 [media-recommendations.json](../content/media-recommendations.json)，由页面构建时读取，随代码发布。筛选在浏览器内完成。`npm run content:check` 会校验清单结构、作品标识及未完整观看条目的来源。
 - 每条作品填写 `id`、中文名 `titleZh`、日文名 `titleJa`、作品形式 `format`（`series` / `film`）、制作形式 `medium`（`live-action` / `animation`）、题材 `tags`、一句话简介或点评 `description` 和观看状态 `viewingStatus`（`watched` / `unwatched`）。
 - 听力难度 `listeningDifficulty` 可选（`easy` / `medium` / `hard`），评估时参考语速、口语化程度、专业术语和敬语。参考来源 `sources` 和正版观看链接 `watchLinks` 均用 `{ "label": "…", "url": "https://…" }` 数组记录，`unwatched` 条目必须附参考来源。豆瓣 `douban` 可选，填写 `score`、`checkedOn`（`YYYY-MM-DD`）和 `url`，评分手工核对并记录日期。
 - 首版规模建议 30 到 50 部，待首批清单确认后再看题材和难度覆盖。逐部标注适合级别，以及为学习者按级别或短板预选筛选条件，属于后续建议。
+- 《强风吹拂》的观看链接也指向箱根驿传大会的官方观赛页。该页公布当届往返程的电视与网络直播安排。TVer 视频限日本地区观看。
 
 ## 待核实
 
