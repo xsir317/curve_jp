@@ -13,6 +13,7 @@ const ExerciseSchema = z.strictObject({
   prompt: NonBlankText,
   accepted: z.array(NonBlankText).min(1),
   options: z.array(NonBlankText).min(2).optional(),
+  feedback: NonBlankText.optional(),
 }).refine(({ options, accepted }) => new Set(accepted).size === accepted.length &&
   (!options || (new Set(options).size === options.length && accepted.every((answer) => options.includes(answer)))),
 "练习答案和选项不能重复，选择题答案须出现在选项内");
@@ -30,6 +31,18 @@ export const TeachingCardSchema = z.strictObject({
     exerciseIds: References.refine((values) => values.length > 0, "考查要求须有练习"),
     requirementId: NonBlankText.optional(),
   })),
+}).superRefine(({ pointId, practice }, context) => {
+  const prefix = `req.${pointId}.`;
+  practice.forEach(({ requirementId }, index) => {
+    if (requirementId !== undefined &&
+      (!requirementId.startsWith(prefix) || !/^[a-z][a-z0-9-]*$/u.test(requirementId.slice(prefix.length)))) {
+      context.addIssue({
+        code: "custom",
+        path: ["practice", index, "requirementId"],
+        message: `考查要求编号须为 ${prefix}<能力>，能力以小写字母开头，使用小写字母、数字及连字符`,
+      });
+    }
+  });
 });
 
 export const TeachingCardBatchSchema = z.strictObject({

@@ -5,13 +5,13 @@
       "id": "w.開く.2",
       "type": "word",
       "levels": ["N4"],
-      "usage": [],
+      "usage": ["动词・五段", "他动词"],
       "corpus_freq": {},
       "form": "開く",
       "reading": "ひらく",
       "sense": "翻开、打开（如书本）",
       "zh_relation": "无对应",
-      "relations": { "prereq": [], "confusable": ["w.開く.1"] },
+      "relations": { "prereq": ["w.開く.1"], "confusable": ["w.開く.1"] },
       "explanation_id": "exp.n4.v511"
     }
   ],
@@ -24,7 +24,7 @@
     },
     {
       "id": "exp.n4.v183",
-      "body": "「くれる」表示别人把东西给我或我方的人。例句中朋友是给出礼物的人，我是收礼物的人。",
+      "body": "这句里的「友だちが」告诉我们谁送出了礼物，「私に」告诉我们礼物送给了谁。",
       "examples": ["s.n4.v183"],
       "contrasts": []
     },
@@ -36,25 +36,25 @@
     },
     {
       "id": "exp.n4.v511",
-      "body": "「本を開く（ひらく）」表示把书翻开。「を」标出翻开的东西。与「ドアが開く（あく）」对照，后者在这个例子里表示门开了。",
+      "body": "「本を開く（ひらく）」是这里要学的五段他动词用法，表示把书翻开。「を」标出书这个动作对象。回想 N5 的例子「ドアが開く（あく）」，那里用「が」标出发生变化的门。",
       "examples": ["s.n4.v511"],
       "contrasts": [{ "item": "w.開く.1", "text": "「本を開く」里的「開く」读「ひらく」。「ドアが開く」里的「開く」读「あく」。" }]
     },
     {
       "id": "exp.n4.v582",
-      "body": "「もらう」表示从别人那里得到东西。例句从收礼物的人「我」的角度说，朋友用「に」标出。",
+      "body": "把这句和「友だちが私にプレゼントをくれました」一起看，两句中给礼物的都是朋友。「もらう」这句从收礼物的人说起，给礼物的朋友标为「友だちに」。",
       "examples": ["s.n4.v582"],
       "contrasts": []
     },
     {
       "id": "exp.n4.nai-to-ikenai-nakucha",
-      "body": "「もう帰らなくちゃ」是口语，表示「我得回去了」。「帰らなくちゃ」是「帰らなくては」的缩约，这里用来表达有必要回去。",
+      "body": "「もう帰らなくちゃ」是口语，表示「我得回去了」。「帰らなくては」缩成「帰らなくちゃ」，句尾可以省去「いけない」或「ならない」。本句可以补成「もう帰らなくちゃいけない」。",
       "examples": ["s.n4.nai-to-ikenai-nakucha"],
       "contrasts": []
     },
     {
       "id": "exp.n4.te-mo-kamawanai",
-      "body": "「〜ても構いません」表示这样做也没关系。例句用这个形式给对方许可，可与「〜てもいいです」对照。",
+      "body": "「〜ても構いません」用礼貌形式说明做这件事也无妨，可以用来说明规则或给对方许可。「〜てもいいです」也可以表示许可。本句同意对方在这里坐下。",
       "examples": ["s.n4.te-mo-kamawanai"],
       "contrasts": []
     }
@@ -66,7 +66,7 @@
       "text": "明日の朝、もう一度ご連絡します。",
       "reading": "あすのあさ、もういちどごれんらくします。",
       "zh": "明天早上我再和您联系。",
-      "items": ["w.明日.1"],
+      "items": ["w.明日.1", "w.朝.1"],
       "domain": "约时间和办事",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -77,7 +77,7 @@
       "text": "友だちが私にプレゼントをくれました。",
       "reading": "ともだちがわたしにぷれぜんとをくれました。",
       "zh": "朋友给了我礼物。",
-      "items": ["w.くれる.1"],
+      "items": ["w.くれる.1", "w.友達.1", "g.が.主語", "w.私.1", "g.を.対象"],
       "domain": "授受",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -88,7 +88,7 @@
       "text": "誕生日にケーキを食べました。",
       "reading": "たんじょうびにけーきをたべました。",
       "zh": "生日时吃了蛋糕。",
-      "items": ["w.ケーキ.1"],
+      "items": ["w.ケーキ.1", "w.誕生日.1", "g.に.時間", "g.を.対象", "w.食べる.1"],
       "domain": "日常",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -99,7 +99,7 @@
       "text": "本を開いて、最初のページを見てください。",
       "reading": "ほんをひらいて、さいしょのぺーじをみてください。",
       "zh": "请翻开书，看第一页。",
-      "items": ["w.開く.2"],
+      "items": ["w.開く.2", "w.本.1", "g.を.対象", "w.ページ.1", "w.見る.1"],
       "domain": "学习",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -110,7 +110,7 @@
       "text": "友だちにプレゼントをもらいました。",
       "reading": "ともだちにぷれぜんとをもらいました。",
       "zh": "从朋友那里收到了礼物。",
-      "items": ["w.もらう.1"],
+      "items": ["w.もらう.1", "w.友達.1", "g.を.対象"],
       "domain": "授受",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -121,7 +121,7 @@
       "text": "もう帰らなくちゃ。",
       "reading": "もうかえらなくちゃ。",
       "zh": "我得回去了。",
-      "items": ["g.n5.nakereba-naranai-nakute-wa-ikenai"],
+      "items": ["g.n5.nakereba-naranai-nakute-wa-ikenai", "w.帰る.1"],
       "domain": "日常",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -132,7 +132,7 @@
       "text": "ここに座っても構いません。",
       "reading": "ここにすわってもかまいません。",
       "zh": "坐这里也可以。",
-      "items": ["g.n5.te-mo-ii"],
+      "items": ["g.n5.te-mo-ii", "w.ここ.1", "w.座る.1"],
       "domain": "日常",
       "source": "curated",
       "review": { "status": "draft", "reviewers": [] }
@@ -141,9 +141,24 @@
   "exercises": [
     {
       "id": "q.n4.v013.reading-context",
-      "prompt": "「明日」表示明天。两种常用读法中，哪一种常用于较正式的表达？",
+      "prompt": "「あした」和「あす」都是「明日」的读法。两者中，哪一种语感更郑重？",
       "accepted": ["あす"],
-      "options": ["あした", "あす"]
+      "options": ["あした", "あす"],
+      "feedback": "「あした」和「あす」都可以表示明天。日常会话常用「あした」，较郑重的表达常用「あす」。本题问的是两者的使用场合。"
+    },
+    {
+      "id": "q.n4.v183.giver",
+      "prompt": "「友だちが私にプレゼントをくれました。」这句话里，是谁送出了礼物？",
+      "accepted": ["朋友"],
+      "options": ["朋友", "说话人"],
+      "feedback": "「友だちが」标出送礼的人，「私に」标出收礼的人。"
+    },
+    {
+      "id": "q.n4.v582.receiver",
+      "prompt": "说话人在讲自己的生日。「友だちにプレゼントをもらいました。」谁收到了礼物？",
+      "accepted": ["说话人"],
+      "options": ["说话人的朋友", "说话人"],
+      "feedback": "这句省略了「私は」。说话人收到了礼物，「友だちに」交代礼物来自朋友。"
     },
     {
       "id": "q.n4.v511.reading",
@@ -151,16 +166,25 @@
       "accepted": ["ひらく"]
     },
     {
+      "id": "q.n4.v511.meaning",
+      "prompt": "对照「本を開く（ほんをひらく）」和「ドアが開く（どあがあく）」，哪一句表示有人把东西打开？",
+      "accepted": ["本を開く"],
+      "options": ["本を開く", "ドアが開く"],
+      "feedback": "「本を開く」中，书是被打开的对象。「ドアが開く」描述门开了。"
+    },
+    {
       "id": "q.n4.nai-to-ikenai-nakucha.recognition",
-      "prompt": "朋友说「もう帰らなくちゃ。」这句话在表达什么？",
-      "accepted": ["他觉得自己该回去了。"],
-      "options": ["他觉得自己该回去了。", "他想继续留在这里。"]
+      "prompt": "朋友说「もう帰らなくちゃ。」这位朋友在表达什么？",
+      "accepted": ["我得回去了。"],
+      "options": ["我得回去了。", "我想继续留在这里。"],
+      "feedback": "「帰らなくちゃ」是口语省略，表示有必要回去。"
     },
     {
       "id": "q.n4.te-mo-kamawanai.recognition",
       "prompt": "对方说「ここに座っても構いません。」你能在这里坐下吗？",
       "accepted": ["可以。"],
-      "options": ["可以。", "对方没有给出许可。"]
+      "options": ["可以。", "对方还没有同意。"],
+      "feedback": "「座っても構いません」表示坐这里无妨，说话人给出了许可。"
     }
   ],
   "cards": [
@@ -183,7 +207,7 @@
       "mode": "review",
       "explanationId": "exp.n4.v183",
       "exampleIds": ["s.n4.v183"],
-      "practice": []
+      "practice": [{ "dimension": "知义", "exerciseIds": ["q.n4.v183.giver"] }]
     },
     {
       "id": "card.n4.v190",
@@ -201,7 +225,10 @@
       "mode": "introduce",
       "explanationId": "exp.n4.v511",
       "exampleIds": ["s.n4.v511"],
-      "practice": [{ "dimension": "读音", "exerciseIds": ["q.n4.v511.reading"] }]
+      "practice": [
+        { "dimension": "读音", "exerciseIds": ["q.n4.v511.reading"] },
+        { "dimension": "知义", "exerciseIds": ["q.n4.v511.meaning"] }
+      ]
     },
     {
       "id": "card.n4.v582",
@@ -210,7 +237,7 @@
       "mode": "review",
       "explanationId": "exp.n4.v582",
       "exampleIds": ["s.n4.v582"],
-      "practice": []
+      "practice": [{ "dimension": "知义", "exerciseIds": ["q.n4.v582.receiver"] }]
     },
     {
       "id": "card.n4.nai-to-ikenai-nakucha",

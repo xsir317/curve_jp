@@ -32,6 +32,27 @@ test("N4 七张暂存卡各自标明复习、扩展或新授", () => {
   assert.deepEqual(points.map(({ id, levels }) => [id, levels]), [["w.開く.2", ["N4"]]]);
 });
 
+test("N4 样卡的复核修订区分对照先修、共享练习和题后反馈", () => {
+  const { cards, points, exercises, materials } = TeachingCardBatchSchema.parse(readDraft());
+  const opening = points.find(({ id }) => id === "w.開く.2");
+  assert.ok(opening);
+  assert.deepEqual(opening.usage, ["动词・五段", "他动词"]);
+  assert.deepEqual(opening.relations.prereq, ["w.開く.1"]);
+  const cardsById = new Map(cards.map((card) => [card.id, card]));
+  assert.ok(cardsById.get("card.n4.v511")?.practice.some(({ dimension }) => dimension === "知义"));
+  for (const id of ["card.n4.v183", "card.n4.v582"]) {
+    const practice = cardsById.get(id)?.practice;
+    assert.equal(practice?.length, 1);
+    assert.equal(practice?.[0].dimension, "知义");
+    assert.equal(practice?.[0].requirementId, undefined);
+  }
+  assert.deepEqual(cardsById.get("card.n4.v190")?.practice, []);
+  const tomorrow = exercises.find(({ id }) => id === "q.n4.v013.reading-context");
+  assert.deepEqual(tomorrow?.accepted, ["あす"]);
+  assert.match(tomorrow?.feedback ?? "", /あした.*あす/u);
+  assert.ok(materials.find(({ id }) => id === "s.n4.v511")?.items.includes("w.本.1"));
+});
+
 test("用实际 N5 r7 核对 N4 草稿引用，N5 组题继续使用原目录", {
   skip: !process.env.CURVE_N5_CURRICULUM_CHECK_DIR,
 }, () => {

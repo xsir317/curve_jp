@@ -36,7 +36,7 @@ function draft(): TeachingCardBatch {
       id: "card.n4.tomorrow", pointId: "w.明日.1", level: "N4", mode: "extend", explanationId: "exp.n4.tomorrow",
       exampleIds: ["s.n4.tomorrow"], displayReadings: ["あす"], practice: [
         { dimension: "读音", exerciseIds: ["ex.n4.tomorrow.read"] },
-        { dimension: "读音", exerciseIds: ["ex.n4.tomorrow.register"], requirementId: "requirement.tomorrow.formal" },
+        { dimension: "读音", exerciseIds: ["ex.n4.tomorrow.register"], requirementId: "req.w.明日.1.formal-reading" },
       ],
     }],
   };
@@ -48,7 +48,7 @@ test("分级教学卡引用同一义项可跨过级别，展示读法与判分�
   batch.cards.push({
     id: "card.n2.tomorrow", pointId: "w.明日.1", level: "N2", mode: "review", explanationId: "exp.n5.tomorrow",
     exampleIds: ["s.n5.tomorrow"], practice: [
-      { dimension: "读音", exerciseIds: ["ex.n4.tomorrow.register"], requirementId: "requirement.tomorrow.formal" },
+      { dimension: "读音", exerciseIds: ["ex.n4.tomorrow.register"], requirementId: "req.w.明日.1.formal-reading" },
     ],
   }, {
     id: "card.n1.tomorrow", pointId: "w.明日.1", level: "N1", mode: "review", explanationId: "exp.n4.tomorrow",
@@ -59,8 +59,48 @@ test("分级教学卡引用同一义项可跨过级别，展示读法与判分�
   assert.deepEqual(validated.cards[0].displayReadings, ["あす"]);
   assert.deepEqual(validated.exercises[0].accepted, ["あした", "あす"]);
   assert.deepEqual(validated.cards[1].exampleIds, ["s.n5.tomorrow"]);
+  assert.equal(validated.cards[1].practice[0].requirementId, validated.cards[0].practice[1].requirementId);
   assert.doesNotThrow(() => validateTeachingCards({ ...batch, cards: batch.cards.toReversed() }, base));
   assert.deepEqual(base, before);
+});
+
+test("练习可附题后解释，判分仍取决于接受答案", () => {
+  const batch = draft();
+  const feedback = "「あす」和「あした」都表示明天。这个场合用「あす」较郑重。";
+  batch.exercises[1].feedback = feedback;
+  const validated = validateTeachingCards(batch, before);
+  assert.equal(validated.exercises[1].feedback, feedback);
+  assert.deepEqual(validated.exercises[1].accepted, ["あす"]);
+  batch.exercises[1].feedback = " \t";
+  assert.throws(() => validateTeachingCards(batch, before), /feedback.*不可为空白/su);
+});
+
+test("独立考查要求编号包含所属义项和能力，跨级复习保留原身份", () => {
+  const batch = draft();
+  const [card] = batch.cards;
+  for (const requirementId of [
+    "requirement.tomorrow.formal",
+    "req.w.開く.2.formal-reading",
+    "req.w.明日.1.",
+    "req.w.明日.1.2reading",
+    "req.w.明日.1.formalReading",
+    "req.w.明日.1.formal.reading",
+    "req.w.明日.1.formal-reading\n",
+  ]) {
+    card.practice[1].requirementId = requirementId;
+    assert.throws(() => validateTeachingCards(batch, before), /考查要求.*编号/u);
+  }
+
+  card.practice[1].requirementId = "req.w.明日.1.formal-reading2";
+  const review = {
+    ...card, id: "card.n2.tomorrow", level: "N2" as const, mode: "review" as const,
+    practice: [{ ...card.practice[1], requirementId: "req.w.明日.1.different-reading" }],
+  };
+  batch.cards.push(review);
+  assert.throws(() => validateTeachingCards(batch, before), /复习.*较初级.*考查要求/u);
+  review.practice[0].requirementId = card.practice[1].requirementId;
+  const validated = validateTeachingCards(batch, before);
+  assert.equal(validated.cards[1].practice[0].requirementId, "req.w.明日.1.formal-reading2");
 });
 
 test("新增义项可只在一个级别有卡，卡须引用实际存在的知识点", () => {
@@ -130,7 +170,7 @@ test("区分共享维度与独立要求，复习沿用基础维度，练习和�
   batch.cards.push({ ...card, id: "card.n5.tomorrow", level: "N5", mode: "review", practice: [card.practice[1]] });
   assert.throws(() => validateTeachingCards(batch, before), /复习.*较初级.*考查要求/u);
   batch.cards.pop();
-  card.practice.push({ dimension: "知义", exerciseIds: ["ex.n4.tomorrow.read"], requirementId: "requirement.tomorrow.formal" });
+  card.practice.push({ dimension: "知义", exerciseIds: ["ex.n4.tomorrow.read"], requirementId: "req.w.明日.1.formal-reading" });
   assert.throws(() => validateTeachingCards(batch, before), /考查要求.*绑定.*不一致/u);
   card.practice.pop();
   card.practice.push({ ...card.practice[1] });
