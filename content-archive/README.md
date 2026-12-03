@@ -5,7 +5,7 @@
 ## 归档范围
 
 - **N5 正式教学包。** `n5/` 保存 r3 完整包和 r3 到 r7 的原始发布差量。r7 的 882 条音频绑定复用 r3 的 876 份 MP3，差量带正式教学 SQLite 和清单。两个归档一起保存，便可恢复现行 r7 和历史 r3 的录音与教学数据。
-- **N4 首批在审录音。** 两个原始录音归档保留编号 0001 至 1402。基础试听归档保存此前采用的 247 份修订 MP3、配音计划和复核记录。第十批差量加上 33 份新录音、更新后的试听清单和 1,249 条累计反馈。合并后，试听页按相对路径和 SHA-256 引用当前选定的 1,402 段。 [N4 本地制作和试听](../docs/content-staging/n4/draft/README.md#本地制作和试听)
+- **N4 首批录音与验收。** 两个原始录音归档保留编号 0001 至 1402。基础试听归档保存此前采用的 247 份修订 MP3、配音计划和复核记录。第十批差量加上 33 份新录音、更新后的试听清单和 1,249 条网页导出意见。最终验收差量单独保存会话确认、合并意见及验收报告。合并归档后可按相对路径和 SHA-256 恢复选定的 1,402 段。 [N4 本地制作和试听](../docs/content-staging/n4/draft/README.md#本地制作和试听)
 
 新增归档时将相应的清单、配音输入、审核意见和录音一并保存，并更新 `SHA256SUMS`。
 
@@ -28,11 +28,12 @@ docker compose run --rm -T tools node tools/n5-content-delta.ts stage `
   "$archiveRestore/n5-r3" "$archiveRestore/n5-r7-delta" "$archiveRestore/n5-r7"
 ```
 
-N5 差量工具会在新目录校验 r7 的教学 SQLite、录音指纹和正文绑定。恢复 N4 时按顺序将以下归档解到同一个暂存目录。最后解包的第十批差量会更新试听页、清单和汇总意见。打开 `n4-audio/index.html` 继续试听，汇总意见位于暂存目录根下的 `n4-audio-feedback.json`。
+N5 差量工具会在新目录校验 r7 的教学 SQLite、录音指纹和正文绑定。恢复 N4 时按顺序将以下归档解到同一个暂存目录。试听页和选定录音清单位于 `n4-audio/`，原始网页导出位于暂存目录根下的 `n4-audio-feedback.json`。最终验收目录 `n4-audio-human-final-record/` 中的 `conversation-confirmation.json` 记录最后 33 段的确认依据，`feedback-combined.json` 和 `acceptance-final.json` 分别为合并意见和全批验收报告。
 
 ```powershell
 tar -xzf content-archive/n4/first-batch-audio-0001-0700.tar.gz -C $archiveRestore
 tar -xzf content-archive/n4/first-batch-audio-0701-1402.tar.gz -C $archiveRestore
 tar -xzf content-archive/n4/first-batch-review.tar.gz -C $archiveRestore
 tar -xzf content-archive/n4/first-batch-review-tenth.tar.gz -C $archiveRestore
+tar -xzf content-archive/n4/first-batch-acceptance-2026-12-04.tar.gz -C $archiveRestore
 ```
