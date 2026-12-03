@@ -37,3 +37,31 @@ tar -xzf content-archive/n4/first-batch-review.tar.gz -C $archiveRestore
 tar -xzf content-archive/n4/first-batch-review-tenth.tar.gz -C $archiveRestore
 tar -xzf content-archive/n4/first-batch-acceptance-2026-12-04.tar.gz -C $archiveRestore
 ```
+
+### 重建 N4 素材暂存包
+
+`first-batch-media-sqlite-2026-12-04.tar.gz` 保存审定素材暂存库及清单。MP3 由上面的原音与修订归档重建。复用的 N5 录音取恢复后的 r7 字节，五十音录音取仓库的审定素材。
+
+```powershell
+$reuseRoot = "$archiveRestore/n4-reuse-sources"
+$n4Review = "$archiveRestore/n4-audio/review.json"
+New-Item -ItemType Directory -Path "$reuseRoot/content" -Force | Out-Null
+Copy-Item -LiteralPath content/kana.json -Destination "$reuseRoot/content/kana.json"
+(Get-Content -Raw -LiteralPath $n4Review | ConvertFrom-Json).rows | ForEach-Object {
+  $asset = $_.reusedFrom
+  if ($asset) {
+    $source = if ($asset.kind -eq 'kana') { $asset.path } else { "$archiveRestore/n5-r7/audio/$($asset.sha256).mp3" }
+    $target = Join-Path $reuseRoot $asset.path
+    New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+    Copy-Item -LiteralPath $source -Destination $target
+  }
+}
+docker compose run --rm -T tools node tools/import-reviewed-n4-media.ts `
+  "--review=$n4Review" `
+  "--feedback=$archiveRestore/n4-audio-human-final-record/feedback-combined.json" `
+  "--reuse-root=$reuseRoot" "--output=$archiveRestore/n4-media-rebuilt"
+tar -xzf content-archive/n4/first-batch-media-sqlite-2026-12-04.tar.gz -C $archiveRestore
+$snapshot = Get-Content -Raw -LiteralPath "$archiveRestore/n4-reviewed-media-2026-12-04/manifest.json"
+$rebuilt = Get-Content -Raw -LiteralPath "$archiveRestore/n4-media-rebuilt/manifest.json"
+if ($snapshot -ne $rebuilt) { throw '重建的 N4 素材清单与归档不一致' }
+```
