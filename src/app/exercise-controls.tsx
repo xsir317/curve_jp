@@ -17,10 +17,11 @@ export function useAnswerDuration(attempt: string | number | undefined) {
   }, []);
 }
 
-export function AudioControls({ src, autoPlay = false, label = "播放", activeAudio, onComplete }: {
+export function AudioControls({ src, autoPlay = false, label = "播放", preload = "auto", activeAudio, onComplete }: {
   src: string | readonly string[];
   autoPlay?: boolean;
   label?: string;
+  preload?: "none" | "auto";
   activeAudio?: RefObject<HTMLAudioElement | null>;
   onComplete?: () => void;
 }) {
@@ -66,7 +67,7 @@ export function AudioControls({ src, autoPlay = false, label = "播放", activeA
 
   return (
     <div className="audio-controls">
-      <audio ref={audioRef} src={typeof src === "string" ? src : src[0]} preload="auto"
+      <audio ref={audioRef} src={typeof src === "string" ? src : src[0]} preload={preload}
         onError={() => setMessage("这段音频暂时无法加载。")}
         onEnded={({ currentTarget }) => {
           if (typeof src !== "string" && playingIndex.current + 1 < src.length) {

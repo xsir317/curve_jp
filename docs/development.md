@@ -95,6 +95,33 @@ docker compose stop web
 
 起步期验收需使用已通过平假名出口测试的账号。从「今日」进入起步期，检查连续播放、显示假名、听写、替换、退出和重新加载。学完至少一课后，从「今日」或课程小结进入「起步课复习」，检查词汇题、限定语法产出、作答反馈、刷新后恢复和到期复习。学完「找书」课后还可验证 `ある` 的ます形接续。新建账号可单独验收邀请注册和首节平假名课。[起步期界面](ui.md#39-起步期先听)
 
+### N4 分模块本地验收
+
+先按[音频归档](../content-archive/README.md#重建-n4-素材暂存包)恢复审定录音包。以下以 `.local/n4-reviewed-media-2026-12-04` 为例，具体目录按实际恢复位置填写。
+
+```powershell
+docker compose run --rm -T tools node tools/build-n4-course.ts --media=.local/n4-reviewed-media-2026-12-04
+docker compose run --rm -T -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 tools `
+  node tools/rehearse-n4-study.ts /workspace/.local/n4-final-r7-restore/r7
+```
+
+第一条命令读取仓库的[课表](../content/n4/lessons.md)、[判分表](../content/n4/questions.md)和已复核源文，检查每个词、语法用法、辨析和场景均已编课。它逐一核对录音绑定和文件指纹，在录音包里生成 `course.json`。更新课程时提交 Markdown 或对应源文，再用命令重建本地包。
+
+进行中的会话固定题目、判分和录音文件指纹。替换挂载包时，新的 `audio/` 目录须保留进行中会话仍在用的旧指纹文件。
+
+第二条命令在内存 SQLite 依次完成 7 个模块。每个模块检验顺序、判分、错误反馈、重新读取后的断点、场景题、音频授权及跨天复习，并核对同一账号的 N5 日课可继续。末尾参数指向恢复好的正式 N5 r7 教学包。
+
+用独立容器和临时 SQLite 打开本地网页，避免验收记录混入平常使用的本地账号。
+
+```powershell
+docker compose run --rm -d --name curve-n4-preview --publish 127.0.0.1:3104:3000 `
+  -e CURVE_DB_PATH=/tmp/curve-n4-preview.sqlite `
+  -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 web
+docker exec curve-n4-preview npm run invite:create
+```
+
+在 [http://localhost:3104/](http://localhost:3104/) 注册、填写学习资料，然后从「今日」进入 N4。挂载课程包且使用 `trial` 时出现入口。逐课检查词汇和例句播放、选择与键入、错后提示、刷新续学、模块场景以及「到期复习」。完成本地验收后运行 `docker stop curve-n4-preview`。
+
 ### N5 全量日课验收
 
 在 `trial` 设置 `CURVE_REGULAR_MATERIAL=1` 并挂载 r7 正式教学包。从「今日」进入「N5 日课」，地址为 `/regular/study`。日课使用本地的已审教学内容和录音。实时阅读另用下节的百炼配置。[教学覆盖](content.md#n5-日课接入)

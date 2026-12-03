@@ -1,0 +1,225 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
+import type { N4StudyAction, N4StudyState, N4StudyStep } from "../../domain/n4-study-session.ts";
+import type { N4Card, N4Example } from "../../domain/n4-study.ts";
+import { AnswerForm, AudioControls, useAnswerDuration } from "../exercise-controls.tsx";
+import styles from "../starter-view.module.css";
+import { requestApi } from "../study-api.ts";
+
+const endpoint = "/n4-study";
+const cardLabels = { vocabulary: "词汇", grammar: "语法", contrast: "辨析", scene: "场景听读" };
+
+function ExampleText({ example }: { example: N4Example }) {
+  return <>
+    <p className={styles.sentence} lang="ja">{example.text}</p>
+    {example.reading !== example.text && <p lang="ja">{example.reading}</p>}
+    <p>{example.meaning}</p>
+  </>;
+}
+
+function Card({ card, activeAudio }: { card: N4Card; activeAudio: RefObject<HTMLAudioElement | null> }) {
+  const scene = card.kind === "scene";
+  const sceneAudio = scene ? card.examples.flatMap(({ audio }) => audio ? [audio] : []) : [];
+  return <>
+    {card.reading && card.reading !== card.title && <p lang="ja">{card.reading}</p>}
+    {card.audio && <AudioControls src={card.audio} label="播放读音" preload="none" activeAudio={activeAudio} />}
+    <p className={styles.conceptExplanation}>{card.explanation}</p>
+    {sceneAudio.length > 0 && <AudioControls src={sceneAudio} label="播放整段" preload="none" activeAudio={activeAudio} />}
+    {scene
+      ? <details>
+          <summary>查看原文、假名和译文</summary>
+          <ol className={styles.examples}>
+            {card.examples.map((example, index) => <li key={index} className="stack">
+              {example.role && <p className="muted">{example.role}</p>}
+              <ExampleText example={example} />
+            </li>)}
+          </ol>
+        </details>
+      : <ul className={styles.examples} aria-label="例句">
+          {card.examples.map((example, index) => <li key={index} className="stack">
+            <ExampleText example={example} />
+            {example.audio && <AudioControls src={example.audio} label="播放例句" preload="none" activeAudio={activeAudio} />}
+          </li>)}
+        </ul>}
+  </>;
+}
+
+function Question({ step, disabled, answer, activeAudio }: {
+  step: Extract<N4StudyStep, { kind: "question" }>;
+  disabled: boolean;
+  answer: (answer?: string) => void;
+  activeAudio: RefObject<HTMLAudioElement | null>;
+}) {
+  const { question, feedback } = step;
+  const canContinue = feedback?.correct || Boolean(feedback?.accepted);
+  return <>
+    {question.audio && <AudioControls src={question.audio} label="播放录音" preload="none" activeAudio={activeAudio} />}
+    {question.audioClips?.length
+      ? <AudioControls src={question.audioClips.map(({ audio }) => audio)} label="重听整段" preload="none" activeAudio={activeAudio} />
+      : null}
+    {question.audioClips?.length ? <details>
+      <summary>分句重听</summary>
+      <ol className={styles.examples}>
+        {question.audioClips.map(({ audio, role }, index) => <li key={audio}>
+          <AudioControls src={audio} label={`播放第 ${index + 1} 句${role ? `（${role}）` : ""}`} preload="none" activeAudio={activeAudio} />
+        </li>)}
+      </ol>
+    </details> : null}
+    {canContinue
+      ? <p className="question-prompt">{question.prompt}</p>
+      : question.kind === "choice"
+        ? <>
+            <p className="question-prompt" id="n4-study-prompt">{question.prompt}</p>
+            <div className="stack" role="group" aria-labelledby="n4-study-prompt">
+              {question.options?.map((option) => <button className="button full" key={option} type="button"
+                disabled={disabled} onClick={() => answer(option)}>{option}</button>)}
+            </div>
+            <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
+          </>
+        : <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer}
+            showInputGuide={question.kind === "reading"} />}
+    {feedback && <div role="status" className="stack">
+      <p className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>{feedback.message}</p>
+      {feedback.accepted && <p>参考答案 · {feedback.accepted.join("／")}</p>}
+    </div>}
+  </>;
+}
+
+function CourseList({ state, disabled, start }: {
+  state: N4StudyState; disabled: boolean; start: (lessonId: string) => void;
+}) {
+  const total = state.modules.reduce((sum, { lessons }) => sum + lessons.length, 0);
+  const completed = state.modules.reduce((sum, { lessons }) => sum + lessons.filter(({ status }) => status === "done").length, 0);
+  return <section className="panel stack" aria-label="课程目录">
+    <h2>课程目录</h2>
+    <p aria-live="polite">已完成 {completed} / {total} 课</p>
+    {state.modules.map(({ id, title, lessons }) => {
+      const done = lessons.filter(({ status }) => status === "done").length;
+      const active = lessons.some(({ status }) => status === "ready");
+      return <details key={id} open={active || undefined}>
+        <summary>{title} · {done} / {lessons.length} 课</summary>
+        <ol className="stack">
+          {lessons.map(({ id, title, status }) => <li key={id}>
+            {status === "ready"
+              ? <button className="button primary full" type="button" disabled={disabled}
+                  onClick={() => start(id)}>开始「{title}」</button>
+              : <p>{title} <span className="muted">· {status === "done" ? "已完成" : "待开放"}</span></p>}
+          </li>)}
+        </ol>
+      </details>;
+    })}
+  </section>;
+}
+
+export function N4StudyView() {
+  const [state, setState] = useState<N4StudyState | null>(null);
+  const [failure, setFailure] = useState<{ message: string; retry?: N4StudyAction } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [answerCount, setAnswerCount] = useState(0);
+  const request = useRef<AbortController | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const activeAudio = useRef<HTMLAudioElement>(null);
+  const session = state?.session;
+  const step = session?.step;
+  const section = step?.id ?? state?.phase;
+  const questionId = step?.kind === "question" ? step.id : undefined;
+  const elapsed = useAnswerDuration(questionId ? `${questionId}:${answerCount}` : undefined);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void requestApi<N4StudyState>(endpoint, undefined, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setState(result); })
+      .catch((error: Error) => { if (!controller.signal.aborted) setFailure({ message: error.message }); });
+    return () => controller.abort();
+  }, [reload]);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    if (section) heading.current?.focus();
+  }, [section]);
+
+  const submit = useCallback(async (action: N4StudyAction) => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const result = await requestApi<N4StudyState>(endpoint, action, controller.signal);
+      if (controller.signal.aborted) return;
+      setState(result);
+      if (action.action === "answer") setAnswerCount((count) => count + 1);
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure({ message: error instanceof Error ? error.message : "暂时无法提交。", retry: action });
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }, []);
+
+  const disabled = busy || Boolean(failure?.retry);
+  const sessionId = session?.id;
+  const answer = useCallback((value = "") => {
+    if (!disabled && sessionId && questionId) void submit({ action: "answer", sessionId, stepId: questionId,
+      attemptId: crypto.randomUUID(), answer: value, elapsedMs: elapsed() });
+  }, [disabled, elapsed, questionId, sessionId, submit]);
+
+  const retry = failure?.retry;
+  const feedback = step?.kind === "question" ? step.feedback : undefined;
+  const canContinue = step?.kind === "card" || feedback?.correct || Boolean(feedback?.accepted);
+  return <div className="app-shell">
+    <header className={`study-top ${styles.top}`}>
+      <Link className="button minimal" href="/">返回今日</Link>
+      <h1>N4 课程</h1>
+      {session && <span>第 {session.cursor + 1} / {session.total} 步</span>}
+    </header>
+    <main className={`study-main ${styles.main}`} aria-busy={busy}>
+      {!state && !failure && <p className="muted" role="status">正在加载课程…</p>}
+      {failure && <section className="panel stack">
+        <p className="error-message" role="alert">{failure.message}</p>
+        {retry && <button className="button full" type="button" disabled={busy} onClick={() => void submit(retry)}>重试提交</button>}
+        <button className="button full" type="button" disabled={busy} onClick={() => {
+          setState(null);
+          setFailure(null);
+          setReload((version) => version + 1);
+        }}>重新加载</button>
+      </section>}
+      {state?.phase === "locked" && <section className="panel stack">
+        <h2 ref={heading} tabIndex={-1}>N4 课程暂未开放</h2>
+        <Link className="button full" href="/">返回今日</Link>
+      </section>}
+      {session && step && <section className="panel stack" key={step.id}>
+        <p className="muted">{session.title}</p>
+        <h2 ref={heading} tabIndex={-1} lang={step.kind === "card" && step.card.kind === "vocabulary" ? "ja" : undefined}>
+          {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}
+        </h2>
+        {step.kind === "card" ? <>
+          <p className="muted">{cardLabels[step.card.kind]}</p>
+          <Card card={step.card} activeAudio={activeAudio} />
+        </> : <Question step={step} disabled={disabled} answer={answer} activeAudio={activeAudio} />}
+        {feedback && !feedback.correct && !feedback.accepted && <button className="button full" type="button"
+          disabled={disabled} onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>
+          查看参考答案
+        </button>}
+        {canContinue && <button className="button primary full" type="button" disabled={disabled}
+          onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
+          {step.kind === "card" ? "开始练习" : session.cursor + 1 === session.total ? "完成" : "继续"}
+        </button>}
+      </section>}
+      {state && !session && state.phase !== "locked" && <>
+        <section className="panel stack">
+          <h2 ref={heading} tabIndex={-1}>到期复习</h2>
+          {state.due ? <button className="button primary full" type="button" disabled={disabled}
+            onClick={() => void submit({ action: "review" })}>开始复习 · {state.due} 项</button>
+            : <p className="muted">当前没有到期的复习。</p>}
+        </section>
+        <CourseList state={state} disabled={disabled} start={(lessonId) => void submit({ action: "start", lessonId })} />
+      </>}
+    </main>
+  </div>;
+}

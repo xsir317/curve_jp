@@ -142,24 +142,30 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
   }
 }
 
-export function appendN5StudyAttempt(database: DatabaseSync, {
-  userId, attemptId, day, sessionId, evidence, reviewDue, submission,
-}: {
+type StudyAttemptWrite = {
   userId: string; attemptId: string; day: string; sessionId: string;
   evidence: Extract<LearnerEvent, { outcome: string }>; reviewDue: boolean; submission: Submission;
-}) {
+};
+
+export function appendStudyAttempt(database: DatabaseSync, source: "n5-study" | "n4-study", {
+  userId, attemptId, day, sessionId, evidence, reviewDue, submission, contentVersion, lessonId, audioVersions = [],
+}: StudyAttemptWrite & { contentVersion?: string; lessonId?: string; audioVersions?: string[] }) {
   const correct = evidence.outcome === "pass";
   const payload: AttemptPayload = {
     correct, responseMs: evidence.response_ms ?? null, reviewDue, strength: evidence.evidence,
     evidence: EventSchema.parse(evidence), sentence: null, sessionId, questionKind: null,
-    lessonId: null, stage: null, contentVersion: null, audioVersions: [],
+    lessonId: lessonId ?? null, stage: null, contentVersion: contentVersion ?? null, audioVersions,
     ...(submission.kind === "choice" || !correct ? { submission } : {}),
   };
   return database.prepare(`
     INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, day, payload_json)
-    VALUES (?, 'attempt', 'n5-study', ?, ?, ?, ?)
+    VALUES (?, 'attempt', ?, ?, ?, ?, ?)
     ${keepFirstWrite}
-  `).run(userId, attemptId, evidence.ts, day, JSON.stringify(payload)).changes !== 0;
+  `).run(userId, source, attemptId, evidence.ts, day, JSON.stringify(payload)).changes !== 0;
+}
+
+export function appendN5StudyAttempt(database: DatabaseSync, input: StudyAttemptWrite) {
+  return appendStudyAttempt(database, "n5-study", input);
 }
 
 export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,

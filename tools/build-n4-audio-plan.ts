@@ -60,7 +60,7 @@ function readReviewedPronunciations() {
   return reviews;
 }
 
-function tableRows(markdown: string, columns: string[]): TableRow[] {
+export function tableRows(markdown: string, columns: string[]): TableRow[] {
   let heading = "";
   let inTable = false;
   return markdown.split(/\r?\n/u).flatMap((raw, index) => {

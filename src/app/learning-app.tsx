@@ -194,7 +194,7 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
   );
 }
 
-export function Today(props: KanaPlanProps) {
+export function Today(props: KanaPlanProps & { n4Enabled?: boolean }) {
   const { study } = props;
   const { progress } = study;
   const showStarter = study.starterEnabled && progress.exitPassed;
@@ -237,6 +237,12 @@ export function Today(props: KanaPlanProps) {
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
       {!progress.kanaGraduated && <KanaPlan {...props} />}
+      {props.n4Enabled && (
+        <section className="panel learning-overview learning-entry" aria-labelledby="n4-study-entry-heading">
+          <h2 id="n4-study-entry-heading">N4 课程</h2>
+          <Link className="button full" href="/n4">进入 N4 课程</Link>
+        </section>
+      )}
     </>
   );
 }
@@ -295,7 +301,7 @@ function LearningNav({ screen, placement }: { screen: Screen; placement: "deskto
   );
 }
 
-export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?: WordPracticeDimension }) {
+export function LearningApp({ screen, wordFocus, n4Enabled }: { screen: Screen; wordFocus?: WordPracticeDimension; n4Enabled?: boolean }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [study, setStudy] = useState<DashboardStudyState | null>(null);
@@ -481,7 +487,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
           </div>
         </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
           : screen === "today" && study ? <>
-            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} />
+            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} n4Enabled={n4Enabled} />
             {showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : screen === "katakana" && study
