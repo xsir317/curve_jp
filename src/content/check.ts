@@ -5,7 +5,7 @@ import { checkRegularReadingContent } from "./regular-reading.ts";
 import { readFixedListeningPilot, readMountedFixedListening } from "./fixed-listening.ts";
 
 const { knowledgePoints, materials, starterLessons, starterTextReadings, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
-  kanaParticleNotes, kanaConcepts } = loadContent();
+  kanaParticleNotes, kanaConcepts, n5Reference } = loadContent();
 checkRegularReadingContent({ knowledgePoints });
 readFixedListeningPilot();
 const mountedDirectory = process.env.CURVE_N5_CONTENT_DIR;
@@ -14,6 +14,7 @@ const kana = knowledgePoints.filter((item) => item.type === "kana");
 const words = knowledgePoints.filter((item) => item.type === "word");
 const wordForms = new Set(words.map(({ form }) => form));
 const grammar = knowledgePoints.filter((item) => item.type === "grammar");
+const kanji = knowledgePoints.filter((item) => item.type === "kanji_reading");
 const drafts = materials.filter(({ review }) => review.status === "draft");
 const kanaAudio = new Set([
   ...kana.map(({ audio }) => audio),
@@ -34,3 +35,4 @@ console.log(`语料 ${materials.length} 条（待审核 ${drafts.length} 条）�
 console.log(`起步期固定课程 ${starterLessons.length} 节`);
 console.log(`起步手册文字阅读 ${starterTextReadings.length} 份`);
 if (mountedListening) console.log(`挂载的已审固定听力 ${mountedListening.length} 份`);
+if (n5Reference) console.log(`正式 N5 教学库含 ${kanji.length} 项汉字读音，${n5Reference.concepts.length} 张已审概念和 ${n5Reference.quantities.length} 条数量与时间语料`);

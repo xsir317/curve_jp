@@ -61,3 +61,21 @@ test("拒绝注音已变化的录音，且文件指纹不符时整包校验失�
   writeFileSync(join(input.directory, "audio", `${input.sha256}.mp3`), "changed audio");
   assert.throws(() => verifyN5AudioPackage(input.directory), /不符合 SHA-256/u);
 });
+
+test("重算数据库摘要后仍能发现正文记录偏离已审指纹", (context) => {
+  const input = fixture(context);
+  const manifest = writeN5AudioPackage(input);
+  const path = join(input.directory, manifest.database.file);
+  const database = new DatabaseSync(path);
+  try {
+    database.prepare(`
+      UPDATE reviewed_content_records SET payload = json_set(payload, '$.content.meaning', '改动的释义')
+      WHERE kind = 'vocabulary'
+    `).run();
+  } finally {
+    database.close();
+  }
+  manifest.database.sha256 = createHash("sha256").update(readFileSync(path)).digest("hex");
+  writeFileSync(join(input.directory, "manifest.json"), JSON.stringify(manifest));
+  assert.throws(() => verifyN5AudioPackage(input.directory), /已审文字条目或指纹不匹配/u);
+});

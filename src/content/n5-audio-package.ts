@@ -113,6 +113,12 @@ export function verifyN5AudioPackage(directory: string) {
     const text = select.all(manifest.textBatch.id, manifest.textBatch.version);
     const audio = select.all(manifest.audioBatch.id, manifest.audioBatch.version);
     if (text.length !== manifest.textBatch.records || audio.length !== manifest.audioBatch.records) throw new Error("内容库批次或条数不匹配");
+    for (const { id, version, payload } of text) {
+      const value = JSON.parse(String(payload));
+      if (value?.review?.status !== "approved" || version !== reviewedContentDigest(value)) {
+        throw new Error(`已审文字条目或指纹不匹配 ${id}`);
+      }
+    }
     const versions = new Map(text.map(({ kind, id, version }) => [targetKey(String(kind), String(id)), version]));
     for (const { kind, id, version, payload } of audio) {
       const value = audioPayload.parse(JSON.parse(String(payload)));

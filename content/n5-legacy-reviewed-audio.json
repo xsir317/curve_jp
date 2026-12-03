@@ -1,0 +1,649 @@
+{
+  "review": {
+    "source": "docs/content-review.md#2026-12-01-邀请试用音频定稿",
+    "scope": "2026-12-01 邀请试用全量试听",
+    "cards": 852
+  },
+  "recordings": [
+    {
+      "number": 771,
+      "id": "s.n5.w.002",
+      "text": "あなたは学生ですか。",
+      "reading": "あなたはがくせいですか。",
+      "audio": "audio/n5/s.n5.w.002.mp3",
+      "sha256": "0b97bf9a2a5bae864ed1e9f21bc6778d1d5b19d360b6289e46d08cd789421d94"
+    },
+    {
+      "number": 772,
+      "id": "s.n5.w.003",
+      "text": "人がいます。",
+      "reading": "ひとがいます。",
+      "audio": "audio/n5/s.n5.w.003.mp3",
+      "sha256": "485421aab701c31923ff9b59d241815e80c1515a4705d51a994448d08b3a5650"
+    },
+    {
+      "number": 773,
+      "id": "s.n5.w.004",
+      "text": "家に子供がいます。",
+      "reading": "いえにこどもがいます。",
+      "audio": "audio/n5/s.n5.w.004.mp3",
+      "sha256": "63f0817beb0331f5c5ce9a31079f9353f81f29a6c1b4d8cc7395c1d4f72a8618"
+    },
+    {
+      "number": 775,
+      "id": "s.n5.w.006",
+      "text": "これが先生の本です。",
+      "reading": "これがせんせいのほんです。",
+      "audio": "audio/n5/s.n5.w.006.mp3",
+      "sha256": "f7e5e0b482389629ecc6ad068df5a3fbe9260b5ddebc0b3ab4995ddb1c0c8fbc"
+    },
+    {
+      "number": 776,
+      "id": "s.n5.w.007",
+      "text": "学生が本を読みます。",
+      "reading": "がくせいがほんをよみます。",
+      "audio": "audio/n5/s.n5.w.007.mp3",
+      "sha256": "7a636fafa79c588196f7b247cc652f8a8e4ee7a8a68a09be566bb4473b1c9023"
+    },
+    {
+      "number": 777,
+      "id": "s.n5.w.009",
+      "text": "毎日、家で本を読みます。",
+      "reading": "まいにち、いえでほんをよみます。",
+      "audio": "audio/n5/s.n5.w.009.mp3",
+      "sha256": "2702cb42d0e325936b8ebca92313d9c35dfc68be8ba12f4c92d9db958a890ab0"
+    },
+    {
+      "number": 778,
+      "id": "s.n5.w.010",
+      "text": "子供は部屋にいます。",
+      "reading": "こどもはへやにいます。",
+      "audio": "audio/n5/s.n5.w.010.mp3",
+      "sha256": "15e13beec3a0e8aea8191060ad08b4780877192b889551fca1f5fa3149eaa245"
+    },
+    {
+      "number": 779,
+      "id": "s.n5.w.011",
+      "text": "本は家にあります。",
+      "reading": "ほんはいえにあります。",
+      "audio": "audio/n5/s.n5.w.011.mp3",
+      "sha256": "b08c5e1be5243fe3ff5e36d3a5ce06a4c8193225ee937bfe272ed435c5e5a079"
+    },
+    {
+      "number": 780,
+      "id": "s.n5.w.012",
+      "text": "朝、水を飲みます。",
+      "reading": "あさ、みずをのみます。",
+      "audio": "audio/n5/s.n5.w.012.mp3",
+      "sha256": "cd1172c9dd09606b1cc0136d013ca4acf6ccb6cb12d3e336a107aa1c2b54d31d"
+    },
+    {
+      "number": 781,
+      "id": "s.n5.w.013",
+      "text": "友達とお茶を飲みます。",
+      "reading": "ともだちとおちゃをのみます。",
+      "audio": "audio/n5/s.n5.w.013.mp3",
+      "sha256": "6edd728c702d48b735b986957337b5fd6e34d577fc4d071405097c6d70104d8b"
+    },
+    {
+      "number": 782,
+      "id": "s.n5.w.014",
+      "text": "ご飯と魚を食べます。",
+      "reading": "ごはんとさかなをたべます。",
+      "audio": "audio/n5/s.n5.w.014.mp3",
+      "sha256": "a9bcdf1d9c6b9bcaa39d356aefc9f7aeff182e4d9e04cfa70065dfd2f87f64ff"
+    },
+    {
+      "number": 783,
+      "id": "s.n5.w.015",
+      "text": "朝はパンを食べます。",
+      "reading": "あさはぱんをたべます。",
+      "audio": "audio/n5/s.n5.w.015.mp3",
+      "sha256": "21d981ab1015131acf87c8ca1288b936e4fec6563a6d755d43e5f49f31cf6c1a"
+    },
+    {
+      "number": 784,
+      "id": "s.n5.w.016",
+      "text": "魚を買います。",
+      "reading": "さかなをかいます。",
+      "audio": "audio/n5/s.n5.w.016.mp3",
+      "sha256": "df724c54b9da32c05cdf021e4a006e9a4396f16e612db36ec4a1f6a0798e40f5"
+    },
+    {
+      "number": 785,
+      "id": "s.n5.w.017",
+      "text": "昼は肉を食べます。",
+      "reading": "ひるはにくをたべます。",
+      "audio": "audio/n5/s.n5.w.017.mp3",
+      "sha256": "344ce53a805ad8f9e477ff91e25656be8861feebc34126a90d8014ba4511fb97"
+    },
+    {
+      "number": 786,
+      "id": "s.n5.w.018",
+      "text": "店で卵を買います。",
+      "reading": "みせでたまごをかいます。",
+      "audio": "audio/n5/s.n5.w.018.mp3",
+      "sha256": "8fa5ac6597616ad7cc24bbbff09f903f04b32ef4d15044d49ff94e28bc446ba8"
+    },
+    {
+      "number": 787,
+      "id": "s.n5.w.019",
+      "text": "毎日、野菜を食べます。",
+      "reading": "まいにち、やさいをたべます。",
+      "audio": "audio/n5/s.n5.w.019.mp3",
+      "sha256": "96330acd96eca491437fcaa0652b45b212d8919228b176d636e74c8ccd6ee920"
+    },
+    {
+      "number": 788,
+      "id": "s.n5.w.020",
+      "text": "友達は日本語を勉強します。",
+      "reading": "ともだちはにほんごをべんきょうします。",
+      "audio": "audio/n5/s.n5.w.020.mp3",
+      "sha256": "cd4b46d09acee4d1036ac40e070b8181dc26d748ca95b357b63893f17f0a8152"
+    },
+    {
+      "number": 789,
+      "id": "s.n5.w.021",
+      "text": "電車が来ます。",
+      "reading": "でんしゃがきます。",
+      "audio": "audio/n5/s.n5.w.021.mp3",
+      "sha256": "12659f88d38edeb2ebf0b2d52839302133bf7893ca8c3f0bb2733338be4bbfde"
+    },
+    {
+      "number": 790,
+      "id": "s.n5.w.022",
+      "text": "駅で友達に会います。",
+      "reading": "えきでともだちにあいます。",
+      "audio": "audio/n5/s.n5.w.022.mp3",
+      "sha256": "1735df52311e7593b2ca13771efcb98867e90d5dee6acced4960d99722bae55a"
+    },
+    {
+      "number": 791,
+      "id": "s.n5.w.023",
+      "text": "町に学校があります。",
+      "reading": "まちにがっこうがあります。",
+      "audio": "audio/n5/s.n5.w.023.mp3",
+      "sha256": "9572c75389549cc2fa1dc319dbb895d09c8c934fb7618a7b56677184bd79a5ce"
+    },
+    {
+      "number": 792,
+      "id": "s.n5.w.024",
+      "text": "店で水を買います。",
+      "reading": "みせでみずをかいます。",
+      "audio": "audio/n5/s.n5.w.024.mp3",
+      "sha256": "bff5687204911741dbe969ce2bbc0584781c5a6e63e283d8d496060c6eb9289e"
+    },
+    {
+      "number": 793,
+      "id": "s.n5.w.025",
+      "text": "今日、学校へ行きます。",
+      "reading": "きょう、がっこうへいきます。",
+      "audio": "audio/n5/s.n5.w.025.mp3",
+      "sha256": "e7c9d8fdf4a54893f0d99aecb9a12a5d6d403acb605e7de4d3e8c27bd70c6e2d"
+    },
+    {
+      "number": 794,
+      "id": "s.n5.w.027",
+      "text": "昨日は日曜日でした。",
+      "reading": "きのうはにちようびでした。",
+      "audio": "audio/n5/s.n5.w.027.mp3",
+      "sha256": "6f04bbd94e638b4e470bdf506fe13717521ded2664458419cb93116c6d493f7b"
+    },
+    {
+      "number": 795,
+      "id": "s.n5.w.028",
+      "text": "朝、学校へ行きます。",
+      "reading": "あさ、がっこうへいきます。",
+      "audio": "audio/n5/s.n5.w.028.mp3",
+      "sha256": "8af5f63612e100bbf3c5c30c5b055ee209aa99941974fc777b1735b8f3605bdf"
+    },
+    {
+      "number": 796,
+      "id": "s.n5.w.029",
+      "text": "昼は家で食べます。",
+      "reading": "ひるはいえでたべます。",
+      "audio": "audio/n5/s.n5.w.029.mp3",
+      "sha256": "9ff1f7678991b3cec44ff30c959ad01bd6558af8d08ed47b851beaef2ce77691"
+    },
+    {
+      "number": 797,
+      "id": "s.n5.w.030",
+      "text": "夜、家で本を読みます。",
+      "reading": "よる、いえでほんをよみます。",
+      "audio": "audio/n5/s.n5.w.030.mp3",
+      "sha256": "a7ff2f4c2dab64ae869e567472b661d48ef9c17dd5d1d47022484ddd6097c268"
+    },
+    {
+      "number": 798,
+      "id": "s.n5.w.031",
+      "text": "毎日、お茶を飲みます。",
+      "reading": "まいにち、おちゃをのみます。",
+      "audio": "audio/n5/s.n5.w.031.mp3",
+      "sha256": "34d3717abe4279fb0947371699a40b7413b201879bcb07823071f121bfeeea86"
+    },
+    {
+      "number": 799,
+      "id": "s.n5.w.032",
+      "text": "日曜日に、図書館へ行きます。",
+      "reading": "にちようびに、としょかんへいきます。",
+      "audio": "audio/n5/s.n5.w.032.mp3",
+      "sha256": "07037c9075006e21beb59539fac42f8653d60b98ca1a49355f3fac17d9d62b42"
+    },
+    {
+      "number": 800,
+      "id": "s.n5.w.033",
+      "text": "駅から学校まで行きます。",
+      "reading": "えきからがっこうまでいきます。",
+      "audio": "audio/n5/s.n5.w.033.mp3",
+      "sha256": "ec091e28334489876adf0d202a474c117f589911bd009a8c564c88deb00ba837"
+    },
+    {
+      "number": 801,
+      "id": "s.n5.w.034",
+      "text": "明日、友達が家に来ます。",
+      "reading": "あした、ともだちがいえにきます。",
+      "audio": "audio/n5/s.n5.w.034.mp3",
+      "sha256": "bc03f480f69e4c3c93b3a3e6afee0526e811b2a2f34e98639eeebce24c0ecdd2"
+    },
+    {
+      "number": 802,
+      "id": "s.n5.w.036",
+      "text": "昼に魚を食べます。",
+      "reading": "ひるにさかなをたべます。",
+      "audio": "audio/n5/s.n5.w.036.mp3",
+      "sha256": "4f7d5b104fa56d424545f603a479c2de7829b32f1b4e18a059373a716d12f769"
+    },
+    {
+      "number": 803,
+      "id": "s.n5.w.037",
+      "text": "水を飲みます。",
+      "reading": "みずをのみます。",
+      "audio": "audio/n5/s.n5.w.037.mp3",
+      "sha256": "0a01885a536ca2c64bb9f5298e7a3c9173adb82640a72360cdf456374b0d1f03"
+    },
+    {
+      "number": 804,
+      "id": "s.n5.w.038",
+      "text": "これを見ます。",
+      "reading": "これをみます。",
+      "audio": "audio/n5/s.n5.w.038.mp3",
+      "sha256": "1c209ede5dd65a1b7d8a8a8364122b56b23eca519763ed8b4254c750047f2e34"
+    },
+    {
+      "number": 805,
+      "id": "s.n5.w.039",
+      "text": "駅でこれを聞きます。",
+      "reading": "えきでこれをききます。",
+      "audio": "audio/n5/s.n5.w.039.mp3",
+      "sha256": "54fcee6f0287b2ec0cb1e235b2074e2b0bb02a49c5e32e839dbf07b7a7273e92"
+    },
+    {
+      "number": 806,
+      "id": "s.n5.w.040",
+      "text": "図書館で本を読みます。",
+      "reading": "としょかんでほんをよみます。",
+      "audio": "audio/n5/s.n5.w.040.mp3",
+      "sha256": "e4c35a73a124267a6569f0520008bace92ce2962eec0b8698453d8ac8b706baf"
+    },
+    {
+      "number": 807,
+      "id": "s.n5.w.041",
+      "text": "日本語で書きます。",
+      "reading": "にほんごでかきます。",
+      "audio": "audio/n5/s.n5.w.041.mp3",
+      "sha256": "7d1cf4016f9522258214463097c17e1190a6029a566d0eaecb190420869ad8af"
+    },
+    {
+      "number": 808,
+      "id": "s.n5.w.042",
+      "text": "今日は店でパンを買います。",
+      "reading": "きょうはみせでぱんをかいます。",
+      "audio": "audio/n5/s.n5.w.042.mp3",
+      "sha256": "2528891ae8c475db62aa35b9477faf64c68816c17551b3e3edbf7e9b050841a3"
+    },
+    {
+      "number": 809,
+      "id": "s.n5.w.043",
+      "text": "日曜日に友達に会います。",
+      "reading": "にちようびにともだちにあいます。",
+      "audio": "audio/n5/s.n5.w.043.mp3",
+      "sha256": "041bb1be28335fde22912358132ba694d86f75698aa0d59a817e91e297fbc59a"
+    },
+    {
+      "number": 810,
+      "id": "s.n5.w.044",
+      "text": "学校で勉強をします。",
+      "reading": "がっこうでべんきょうをします。",
+      "audio": "audio/n5/s.n5.w.044.mp3",
+      "sha256": "019210be98f3693296d5f49865e6d29017224f17f5e0bbae0e4c93ea9829e00b"
+    },
+    {
+      "number": 811,
+      "id": "s.n5.w.046",
+      "text": "部屋に先生がいます。",
+      "reading": "へやにせんせいがいます。",
+      "audio": "audio/n5/s.n5.w.046.mp3",
+      "sha256": "66bc132a70f4a960e8f1096a1de650f206556efb182dbd42f4d6e03bec5db807"
+    },
+    {
+      "number": 812,
+      "id": "s.n5.w.047",
+      "text": "これは本です。",
+      "reading": "これはほんです。",
+      "audio": "audio/n5/s.n5.w.047.mp3",
+      "sha256": "3670f10f9cfbcefc83af186a550740ebb028201cf56d400586666c7a9457246c"
+    },
+    {
+      "number": 813,
+      "id": "s.n5.w.048",
+      "text": "それは水です。",
+      "reading": "それはみずです。",
+      "audio": "audio/n5/s.n5.w.048.mp3",
+      "sha256": "e60e95cf068cf633c09ec75a987cdc211d27aea4c6989c54cd7529f3e4103c07"
+    },
+    {
+      "number": 815,
+      "id": "s.n5.w.050",
+      "text": "毎日、日本語を勉強します。",
+      "reading": "まいにち、にほんごをべんきょうします。",
+      "audio": "audio/n5/s.n5.w.050.mp3",
+      "sha256": "8e4c8479bc4f0d95d1e6d2ce5a0207a271e316ca0983123c582c27104f605ac5"
+    },
+    {
+      "number": 816,
+      "id": "s.n5.w.051",
+      "text": "先生に聞きます。",
+      "reading": "せんせいにききます。",
+      "audio": "audio/n5/s.n5.w.051.mp3",
+      "sha256": "2ab81bfa7c14713e65cc412633b32a6b5738bd3001d708dc39a57f7e0019bab5"
+    },
+    {
+      "number": 817,
+      "id": "s.n5.g.001",
+      "text": "私は朝、水を飲みます。",
+      "reading": "わたしはあさ、みずをのみます。",
+      "audio": "audio/n5/s.n5.g.001.mp3",
+      "sha256": "ef5532a5339ecc795a249edca0e7672c4dbbd7648af1ef7604439c7eecdedb10"
+    },
+    {
+      "number": 818,
+      "id": "s.n5.g.002",
+      "text": "友達は家で本を読みます。",
+      "reading": "ともだちはいえでほんをよみます。",
+      "audio": "audio/n5/s.n5.g.002.mp3",
+      "sha256": "4086a3edf72990d24297556a9cdbeb7942d2139231f56027e0da5cb6a23e0932"
+    },
+    {
+      "number": 819,
+      "id": "s.n5.g.003",
+      "text": "先生が日曜日に来ます。",
+      "reading": "せんせいがにちようびにきます。",
+      "audio": "audio/n5/s.n5.g.003.mp3",
+      "sha256": "e7c177c259650eba4fbc5cf989c48f49cf2dd22df7429e0ecbee20b3663c563b"
+    },
+    {
+      "number": 820,
+      "id": "s.n5.g.004",
+      "text": "友達が駅に来ます。",
+      "reading": "ともだちがえきにきます。",
+      "audio": "audio/n5/s.n5.g.004.mp3",
+      "sha256": "4501ef4c2a9e984f177d234550a8aa63e09c351eaac03468d887482734bc2f7d"
+    },
+    {
+      "number": 821,
+      "id": "s.n5.g.005",
+      "text": "私は昼、魚を食べます。",
+      "reading": "わたしはひる、さかなをたべます。",
+      "audio": "audio/n5/s.n5.g.005.mp3",
+      "sha256": "c2fd4bd4e36b888e934b95490f5449f217ff0934f641e56f7e394f2f4924bcf1"
+    },
+    {
+      "number": 822,
+      "id": "s.n5.g.006",
+      "text": "家で日本語を書きます。",
+      "reading": "いえでにほんごをかきます。",
+      "audio": "audio/n5/s.n5.g.006.mp3",
+      "sha256": "0ea47978fd3aac6129aa0ef6d37a8293f494b25f350a38e0d3dcdac094a1e4ce"
+    },
+    {
+      "number": 823,
+      "id": "s.n5.g.007",
+      "text": "日曜日に日本語を勉強します。",
+      "reading": "にちようびににほんごをべんきょうします。",
+      "audio": "audio/n5/s.n5.g.007.mp3",
+      "sha256": "ff8ae74b5b136b9f7117b8b4ee2019ab09ad65e703c1b43c91f6d5eccd185766"
+    },
+    {
+      "number": 824,
+      "id": "s.n5.g.008",
+      "text": "日曜日に学校に行きます。",
+      "reading": "にちようびにがっこうにいきます。",
+      "audio": "audio/n5/s.n5.g.008.mp3",
+      "sha256": "d55b600a9817e959229f36c933dfe36938f2b5a7ec469433626e0c5fd2c39302"
+    },
+    {
+      "number": 825,
+      "id": "s.n5.g.009",
+      "text": "明日、学校に行きます。",
+      "reading": "あした、がっこうにいきます。",
+      "audio": "audio/n5/s.n5.g.009.mp3",
+      "sha256": "3f3cc5b15829a541fb719e9455f18b624e37470ce78a9c78c6481a1565be8af6"
+    },
+    {
+      "number": 826,
+      "id": "s.n5.g.010",
+      "text": "夜、家に帰ります。",
+      "reading": "よる、いえにかえります。",
+      "audio": "audio/n5/s.n5.g.010.mp3",
+      "sha256": "abcf4df64167a284dcf3d2750aa7710597942bfe79e7f76731eae9a0eb5c9ccb"
+    },
+    {
+      "number": 827,
+      "id": "s.n5.g.011",
+      "text": "店に先生がいます。",
+      "reading": "みせにせんせいがいます。",
+      "audio": "audio/n5/s.n5.g.011.mp3",
+      "sha256": "b8732758921b84fa659b6c0c9f509cc236fb7434ec3a6fec4231a959c6537ea4"
+    },
+    {
+      "number": 828,
+      "id": "s.n5.g.012",
+      "text": "部屋に本があります。",
+      "reading": "へやにほんがあります。",
+      "audio": "audio/n5/s.n5.g.012.mp3",
+      "sha256": "a8e3046326a9c6d0ff1a3701504fbb1a361a7f616a78f1e720b2b646b2f72545"
+    },
+    {
+      "number": 829,
+      "id": "s.n5.g.013",
+      "text": "家で魚を食べます。",
+      "reading": "いえでさかなをたべます。",
+      "audio": "audio/n5/s.n5.g.013.mp3",
+      "sha256": "ac58b9aaac38533fe369c6624222aa0d8a1421ff60740a14fb7be9c06e9765f7"
+    },
+    {
+      "number": 830,
+      "id": "s.n5.g.014",
+      "text": "学校で日本語を勉強します。",
+      "reading": "がっこうでにほんごをべんきょうします。",
+      "audio": "audio/n5/s.n5.g.014.mp3",
+      "sha256": "7baec0d7388f1eb7b8cacfa8a90df2c0bd64718b79b1b4a92d8299a1d140e014"
+    },
+    {
+      "number": 831,
+      "id": "s.n5.g.015",
+      "text": "明日、駅へ行きます。",
+      "reading": "あした、えきへいきます。",
+      "audio": "audio/n5/s.n5.g.015.mp3",
+      "sha256": "02816f2ac32b6ac46301efd3d28f12781b07148ac77d5bf77d34d7f18dfc9971"
+    },
+    {
+      "number": 832,
+      "id": "s.n5.g.016",
+      "text": "日曜日に町へ行きます。",
+      "reading": "にちようびにまちへいきます。",
+      "audio": "audio/n5/s.n5.g.016.mp3",
+      "sha256": "89f3a494bfa7c352597f48fcacb1b36d7e5ec080bf401bf80e8abfe468e1b1a7"
+    },
+    {
+      "number": 833,
+      "id": "s.n5.g.017",
+      "text": "友達と店に行きます。",
+      "reading": "ともだちとみせにいきます。",
+      "audio": "audio/n5/s.n5.g.017.mp3",
+      "sha256": "e5266bf5b954404c11c6838866c289fe01e18f507be315d9c90f37a01eb2284d"
+    },
+    {
+      "number": 834,
+      "id": "s.n5.g.018",
+      "text": "友達と家で野菜を食べます。",
+      "reading": "ともだちといえでやさいをたべます。",
+      "audio": "audio/n5/s.n5.g.018.mp3",
+      "sha256": "bcb4f4c3559933bd60ca8318e483c4161cc19d522c3152e2ec6468465a46a4db"
+    },
+    {
+      "number": 835,
+      "id": "s.n5.g.019",
+      "text": "それは友達の本です。",
+      "reading": "それはともだちのほんです。",
+      "audio": "audio/n5/s.n5.g.019.mp3",
+      "sha256": "c30ba3dcce04ba060582ac05bfd1050ebc10cb8646255435c692426aba214e6a"
+    },
+    {
+      "number": 836,
+      "id": "s.n5.g.020",
+      "text": "これは先生の水です。",
+      "reading": "これはせんせいのみずです。",
+      "audio": "audio/n5/s.n5.g.020.mp3",
+      "sha256": "d14aeffa919d6e536575278ebdd53f66b99a9ee5e019f7d1ca1731b8a993712e"
+    },
+    {
+      "number": 837,
+      "id": "s.n5.g.021",
+      "text": "私も駅へ行きます。",
+      "reading": "わたしもえきへいきます。",
+      "audio": "audio/n5/s.n5.g.021.mp3",
+      "sha256": "39b6402a1814de1a36f344d33c864a0cb931dccb5a4f7716082ab70324101876"
+    },
+    {
+      "number": 838,
+      "id": "s.n5.g.022",
+      "text": "水も飲みます。",
+      "reading": "みずものみます。",
+      "audio": "audio/n5/s.n5.g.022.mp3",
+      "sha256": "1a9f24765ec9e480176f2aec5e7d3f57d0ce993cf229acb44f8c232075337c39"
+    },
+    {
+      "number": 839,
+      "id": "s.n5.g.023",
+      "text": "学校から家に帰ります。",
+      "reading": "がっこうからいえにかえります。",
+      "audio": "audio/n5/s.n5.g.023.mp3",
+      "sha256": "4fb5ba2bc419c9f9e13a13a77b9f43e0bd1b4e408e95511bd1b583fc06ed1011"
+    },
+    {
+      "number": 840,
+      "id": "s.n5.g.024",
+      "text": "駅から図書館まで行きます。",
+      "reading": "えきからとしょかんまでいきます。",
+      "audio": "audio/n5/s.n5.g.024.mp3",
+      "sha256": "d108a337ec1b0702b880003447ca2b198283b61d1b846097e4fb0921de75073a"
+    },
+    {
+      "number": 841,
+      "id": "s.n5.g.025",
+      "text": "今日、駅まで行きます。",
+      "reading": "きょう、えきまでいきます。",
+      "audio": "audio/n5/s.n5.g.025.mp3",
+      "sha256": "8737fe97a99f3af0156492e914bdfcf4515c080d90c19c79d12d36b46165c869"
+    },
+    {
+      "number": 842,
+      "id": "s.n5.g.026",
+      "text": "家から店まで行きます。",
+      "reading": "いえからみせまでいきます。",
+      "audio": "audio/n5/s.n5.g.026.mp3",
+      "sha256": "2278ac5641fc13dd9b96f33eb9f980995f1b65aabc86fc16c4c67840b164b81b"
+    },
+    {
+      "number": 843,
+      "id": "s.n5.g.027",
+      "text": "毎日、家で日本語を勉強します。",
+      "reading": "まいにち、いえでにほんごをべんきょうします。",
+      "audio": "audio/n5/s.n5.g.027.mp3",
+      "sha256": "82b4c34ac2980d52be5186408bb8104df4bf60d0ec220e094d94b3b071a14459"
+    },
+    {
+      "number": 844,
+      "id": "s.n5.g.028",
+      "text": "明日、本を買います。",
+      "reading": "あした、ほんをかいます。",
+      "audio": "audio/n5/s.n5.g.028.mp3",
+      "sha256": "7d9625494654abe0a4a419463b3092a8cdb408f28be2ac1151b2f09a0f563c6c"
+    },
+    {
+      "number": 845,
+      "id": "s.n5.g.029",
+      "text": "これは水です。",
+      "reading": "これはみずです。",
+      "audio": "audio/n5/s.n5.g.029.mp3",
+      "sha256": "671b47ab9047ad6f3ec7838fb9b96c63f0f85075dcaa8f898044c43464d0d4be"
+    },
+    {
+      "number": 846,
+      "id": "s.n5.g.030",
+      "text": "友達は学生です。",
+      "reading": "ともだちはがくせいです。",
+      "audio": "audio/n5/s.n5.g.030.mp3",
+      "sha256": "065354f3564c13ca9bc0f0f750ffc2ba61e3430c1b6667df40393f7c2ca6f905"
+    },
+    {
+      "number": 847,
+      "id": "s.n5.g.031",
+      "text": "明日、図書館で本を読みますか。",
+      "reading": "あした、としょかんでほんをよみますか。",
+      "audio": "audio/n5/s.n5.g.031.mp3",
+      "sha256": "9abeb8763b166091caedc0b63a2cc64858f885bbe6c2ad9c781c9588f1298210"
+    },
+    {
+      "number": 848,
+      "id": "s.n5.g.032",
+      "text": "それは先生の本ですか。",
+      "reading": "それはせんせいのほんですか。",
+      "audio": "audio/n5/s.n5.g.032.mp3",
+      "sha256": "88ca71b236db0bae246a67c4110e63ed42b97ea2cfdcc41c68929bfb693002a4"
+    },
+    {
+      "number": 849,
+      "id": "s.n5.g.033",
+      "text": "学校で先生に聞きます。",
+      "reading": "がっこうでせんせいにききます。",
+      "audio": "audio/n5/s.n5.g.033.mp3",
+      "sha256": "b528ee175d26076198ea4f4d55ba0310523e274998ce382e73d5aba8c791eea2"
+    },
+    {
+      "number": 850,
+      "id": "s.n5.g.034",
+      "text": "明日、友達に会います。",
+      "reading": "あした、ともだちにあいます。",
+      "audio": "audio/n5/s.n5.g.034.mp3",
+      "sha256": "d81cf020b0e5f1b6fbbe920b31fd115514198ed0086823fdb037ae2018be06b1"
+    },
+    {
+      "number": 851,
+      "id": "s.n5.g.035",
+      "text": "朝はパンと卵を食べます。",
+      "reading": "あさはぱんとたまごをたべます。",
+      "audio": "audio/n5/s.n5.g.035.mp3",
+      "sha256": "6cc139cff9f15b918fbfc147af1a393b997f4f12ecb39dd3d3ee41a489dee5d0"
+    },
+    {
+      "number": 852,
+      "id": "s.n5.g.037",
+      "text": "電車で学校へ行きます。",
+      "reading": "でんしゃでがっこうへいきます。",
+      "audio": "audio/n5/s.n5.g.037.mp3",
+      "sha256": "8cb4ce3b87c6724983da9e97e0f2dff1a20323b6c781ba3644b01c149e871986"
+    }
+  ]
+}

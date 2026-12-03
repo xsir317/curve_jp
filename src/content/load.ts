@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import {
   ExplanationSchema,
@@ -27,14 +28,19 @@ import {
 } from "../domain/content.ts";
 import { NonBlankText } from "../domain/fields.ts";
 import { bindMountedListeningPreparation } from "./fixed-listening-preparation.ts";
-import { bindMountedStarterContent } from "./n5-mounted-content.ts";
-import { resolveContentScope } from "./release-scope.ts";
+import { bindMountedStarterContent, mountedN5Manifest, readMountedN5Text, type N5ReviewedTextKind } from "./n5-mounted-content.ts";
+import { checkReviewedLegacyAudioBindings } from "./n5-reviewed-examples.ts";
+import { bindMountedReviewedGrammar } from "./n5-reviewed-grammar.ts";
+import { bindReviewedN5Reference, ReviewedN5ReferenceSchema, type ReviewedN5Reference } from "./n5-reviewed-reference.ts";
+import { bindMountedN5Vocabulary } from "./n5-reviewed-vocabulary.ts";
+import { readN5TeachingSnapshot } from "./n5-teaching-db.ts";
+import { resolveContentScope, studyContentForScope } from "./release-scope.ts";
 
 const VocabularyAudioSchema = z.strictObject({
   form: NonBlankText,
   reading: NonBlankText,
   items: z.array(NonBlankText),
-  audio: z.string().regex(/^audio\/n5\/w-[a-z0-9][a-z0-9._-]*\.mp3$/u),
+  audio: z.string().regex(/^audio\/(?:n5\/w-[a-z0-9][a-z0-9._-]*|n5review\/[a-f0-9]{64})\.mp3$/u),
 });
 
 export interface ContentCatalog {
@@ -50,7 +56,24 @@ export interface ContentCatalog {
   kanaDiscrimination: KanaDiscrimination[];
   kanaParticleNotes: KanaParticleNote[];
   kanaConcepts: KanaConceptLesson[];
+  n5Reference?: ReviewedN5Reference;
 }
+
+const teachingCatalogSchema = z.strictObject({
+  knowledgePoints: z.array(KnowledgePointSchema),
+  materials: z.array(MaterialSchema),
+  starterLessons: z.array(StarterLessonSchema),
+  starterConcepts: z.array(StarterConceptLessonSchema),
+  starterTextReadings: z.array(StarterTextReadingSchema),
+  explanations: z.array(ExplanationSchema),
+  vocabularyAudio: z.array(VocabularyAudioSchema),
+  vocabularySkeleton: z.array(VocabularySkeletonSchema),
+  grammarSkeleton: z.array(GrammarSkeletonSchema),
+  kanaDiscrimination: z.array(KanaDiscriminationSchema),
+  kanaParticleNotes: z.array(KanaParticleNoteSchema),
+  kanaConcepts: z.array(KanaConceptLessonSchema),
+  n5Reference: ReviewedN5ReferenceSchema.optional(),
+});
 
 function readContentList<Schema extends z.ZodType>(file: string, schema: Schema): z.output<Schema>[] {
   try {
@@ -313,8 +336,8 @@ export function checkContentReferences(catalog: ContentCatalog): void {
   }
 }
 
-export function loadContent(): ContentCatalog {
-  let catalog: ContentCatalog = {
+function baseCatalog(): ContentCatalog {
+  return {
     knowledgePoints: [
       ...readContentList("kana.json", KnowledgePointSchema),
       ...readContentList("n5-words.json", KnowledgePointSchema),
@@ -339,13 +362,69 @@ export function loadContent(): ContentCatalog {
     kanaParticleNotes: readContentList("kana-particle-notes.json", KanaParticleNoteSchema),
     kanaConcepts: readContentList("kana-concepts.json", KanaConceptLessonSchema),
   };
+}
+
+function mountedStarterCatalog(directory: string) {
+  const continuation: unknown = JSON.parse(readFileSync(resolve("content", "n5-starter-continuation.json"), "utf8"));
+  const catalog = bindMountedListeningPreparation(bindMountedStarterContent(baseCatalog(), continuation, directory), directory);
+  catalog.starterConcepts.push(...readContentList("n5-starter-concepts.json", StarterConceptLessonSchema));
+  return catalog;
+}
+
+export function readN5TeachingCatalog(directory: string): ContentCatalog | null {
+  const manifest = mountedN5Manifest(directory);
+  const database = new DatabaseSync(join(directory, manifest.database.file), { readOnly: true });
+  try {
+    const saved = readN5TeachingSnapshot(database, { text: manifest.textBatch.version, audio: manifest.audioBatch.version });
+    if (!saved) return null;
+    const catalog = teachingCatalogSchema.parse(saved);
+    checkContentReferences(catalog);
+    checkReviewedLegacyAudioBindings(catalog.materials);
+    return catalog;
+  } finally {
+    database.close();
+  }
+}
+
+export function buildN5TeachingCatalog(directory: string) {
+  const vocabulary = bindMountedN5Vocabulary(mountedStarterCatalog(directory), directory);
+  const grammar = bindMountedReviewedGrammar(vocabulary, directory);
+  const catalog = teachingCatalogSchema.parse(studyContentForScope(bindReviewedN5Reference(grammar, directory), "trial"));
+  checkContentReferences(catalog);
+
+  const ids = (rows: readonly { id: string }[]) => new Set(rows.map(({ id }) => id));
+  const { knowledgePoints, n5Reference } = catalog;
+  if (!n5Reference) throw new Error("正式 N5 教学目录缺少已审参考内容");
+  const byKind = {
+    vocabulary: ids(knowledgePoints.filter(({ type }) => type === "word")),
+    grammar: ids(knowledgePoints.filter(({ type }) => type === "grammar")),
+    kanji: ids(knowledgePoints.filter(({ type }) => type === "kanji_reading")),
+    concept: ids(n5Reference.concepts),
+    material: ids(n5Reference.materials),
+    quantity: ids(n5Reference.quantities),
+    starter: ids(catalog.starterLessons),
+  } satisfies Record<N5ReviewedTextKind, ReadonlySet<string>>;
+  const coverage: Record<string, number> = {};
+  for (const kind of Object.keys(byKind) as N5ReviewedTextKind[]) {
+    const source = readMountedN5Text(directory, kind);
+    const missing = [...source.keys()].filter((id) => !byKind[kind].has(id));
+    if (missing.length) throw new Error(`正式 N5 教学目录未收录 ${kind} ${missing.join("、")}`);
+    coverage[kind] = source.size;
+  }
+  const { textBatch } = mountedN5Manifest(directory);
+  if (Object.values(coverage).reduce((sum, count) => sum + count, 0) !== textBatch.records) {
+    throw new Error("正式 N5 教学目录的覆盖数与已审批次不符");
+  }
+  return { catalog, coverage };
+}
+
+export function loadContent(): ContentCatalog {
   const directory = process.env.CURVE_N5_CONTENT_DIR;
   if (directory && resolveContentScope() === "trial") {
-    const continuation: unknown = JSON.parse(readFileSync(resolve("content", "n5-starter-continuation.json"), "utf8"));
-    catalog = bindMountedStarterContent(catalog, continuation, directory);
-    catalog = bindMountedListeningPreparation(catalog, directory);
-    catalog.starterConcepts.push(...readContentList("n5-starter-concepts.json", StarterConceptLessonSchema));
+    const prepared = readN5TeachingCatalog(directory);
+    if (prepared) return prepared;
   }
+  const catalog = directory && resolveContentScope() === "trial" ? mountedStarterCatalog(directory) : baseCatalog();
   checkContentReferences(catalog);
   return catalog;
 }

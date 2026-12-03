@@ -57,17 +57,31 @@ function readMountedPackage(directory: string): MountedPackage {
   return mounted;
 }
 
-export function readMountedN5Text(directory: string, kind: "material" | "vocabulary") {
+export type N5ReviewedTextKind = "concept" | "grammar" | "kanji" | "material" | "quantity" | "starter" | "vocabulary";
+
+export function mountedN5Manifest(directory: string) {
+  return readMountedPackage(directory).manifest;
+}
+
+export function readMountedN5Text(directory: string, kind: N5ReviewedTextKind) {
   const { manifest } = readMountedPackage(directory);
   const db = new DatabaseSync(join(directory, manifest.database.file), { readOnly: true });
   try {
     const rows = db.prepare(`SELECT id, version, payload FROM reviewed_content_records
-      WHERE batch_id = ? AND batch_version = ? AND kind = ?`).all(manifest.textBatch.id, manifest.textBatch.version, kind);
+      WHERE batch_id = ? AND batch_version = ? AND kind = ? ORDER BY id`).all(manifest.textBatch.id, manifest.textBatch.version, kind);
     return new Map(rows.map(({ id, version, payload }) =>
       [String(id), { version: String(version), payload: JSON.parse(String(payload)) as unknown }]));
   } finally {
     db.close();
   }
+}
+
+export type MountedN5Audio = Pick<Binding, "asset" | "targets"> & { audio: string; audioSha256: string };
+
+export function readMountedN5Audio(directory: string): Map<string, MountedN5Audio> {
+  const { byId } = readMountedPackage(directory);
+  return new Map([...byId].map(([id, { asset, targets, recording }]) =>
+    [id, { asset, targets, audio: `audio/${mountedN5AudioCategory}/${recording.sha256}.mp3`, audioSha256: recording.sha256 }]));
 }
 
 export function readMountedN5Materials(directory: string) {
