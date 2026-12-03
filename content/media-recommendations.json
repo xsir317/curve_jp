@@ -101,5 +101,32 @@
     "viewingStatus": "watched",
     "watchLinks": [{ "label": "哔哩哔哩 · 第 1 话", "url": "https://www.bilibili.com/bangumi/play/ep685602" }],
     "sources": [{ "label": "京都动画", "url": "https://www.kyotoanimation.co.jp/works/violet/" }]
+  },
+  {
+    "id": "the-promised-neverland-season-1",
+    "titleZh": "约定的梦幻岛（第一季）",
+    "titleJa": "約束のネバーランド",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["奇幻"],
+    "description": "一群孩子在极其残酷的世界里靠彼此配合和一场场智斗创造了奇迹。只推荐第一季，第二季建议跳过。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md5267750" }],
+    "sources": [{ "label": "第一季动画官网", "url": "https://neverland-anime.com/1st/" }]
+  },
+  {
+    "id": "hinomaru-sumo",
+    "titleZh": "火之丸相扑",
+    "titleJa": "火ノ丸相撲",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["体育"],
+    "description": "很喜欢这部少见的高中相扑番。作画有些粗糙，跟着看能学到「土俵」「立ち合い」等相扑术语。看完之后我就开始追日本相扑协会每年举办的六次正式赛事（本場所），发现这项传统竞技很有意思。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/play/ss25730" }],
+    "sources": [
+      { "label": "动画官网", "url": "https://hinomaru-zumou.com/" },
+      { "label": "日本相扑协会 · 大相扑赛程", "url": "https://www.sumo.or.jp/Admission/schedule/" }
+    ]
   }
 ]
