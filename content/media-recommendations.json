@@ -679,5 +679,34 @@
     "viewingStatus": "unwatched",
     "watchLinks": [{ "label": "爱奇艺", "url": "https://www.iqiyi.com/v_21btnihman0.html" }],
     "sources": [{ "label": "电影官网", "url": "https://hana-koi.jp/" }]
+  },
+  {
+    "id": "shokusai-no-oukoku",
+    "titleZh": "食彩之国",
+    "titleJa": "食彩の王国",
+    "format": "other",
+    "medium": "live-action",
+    "tags": ["美食"],
+    "description": "一档有纪录片风格的饮食节目，每集围绕一种食材展开，讲它怎么种、怎么做，以及和它有关的人。药师丸博子的旁白很值得听，可以挑一小段跟读，留意她介绍食材时的语调和停顿。",
+    "viewingStatus": "watched",
+    "sources": [
+      { "label": "朝日电视台 · 往期主题", "url": "https://www.tv-asahi.co.jp/syokusai/backnumber/" },
+      { "label": "朝日电视台 · 旁白介绍", "url": "https://www.tv-asahi.co.jp/syokusai/song/" }
+    ]
+  },
+  {
+    "id": "tokyo-gas-commercials",
+    "titleZh": "东京燃气广告合集",
+    "titleJa": "東京ガスのCM",
+    "format": "other",
+    "medium": "live-action",
+    "tags": ["日常"],
+    "description": "《食彩之国》里插播的东京燃气广告做得很棒，短短一段就能讲完一个生活小故事。可以从「家族の絆」系列看起，重听饭桌和家里的对话，留意家人怎么接话，以及不同句尾的语气。",
+    "viewingStatus": "watched",
+    "watchLinks": [
+      { "label": "东京燃气 ·「家族の絆」", "url": "https://www.tokyo-gas.co.jp/lp/familybonds/index.html" },
+      { "label": "东京燃气官方频道 · YouTube", "url": "https://www.youtube.com/channel/UC3rDMTgRg_EeXdl1b9KVhsg" }
+    ],
+    "sources": [{ "label": "东京燃气 · 广告与赞助节目", "url": "https://www.tokyo-gas.co.jp/ad_sponsor/index.html" }]
   }
 ]

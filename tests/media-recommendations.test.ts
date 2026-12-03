@@ -63,6 +63,32 @@ test("影视入口允许动画电影同时归入电影和动漫", () => {
   assert.deepEqual(ids("anime"), ["fantasy-anime", "fantasy-anime-film"]);
 });
 
+test("其他可独立筛选并与题材组合，动画形式的其他内容也归入其他", () => {
+  const works = parseMediaRecommendations([
+    ...catalog,
+    { ...base, id: "food-program", format: "other", medium: "live-action", tags: ["美食"] },
+    { ...base, id: "animated-ad", format: "other", medium: "animation", tags: ["日常"] },
+  ]);
+  const ids = (category: "all" | "drama" | "film" | "anime" | "other", tags: ("美食" | "日常")[] = []) =>
+    filterMediaRecommendations(works, { category, tags, listeningDifficulty: "all" }).map(({ id }) => id);
+
+  assert.deepEqual(ids("other"), ["food-program", "animated-ad"]);
+  assert.deepEqual(ids("other", ["美食"]), ["food-program"]);
+  assert.deepEqual(ids("drama"), ["food-drama"]);
+  assert.deepEqual(ids("film"), ["fantasy-anime-film", "food-film"]);
+  assert.deepEqual(ids("anime"), ["fantasy-anime", "fantasy-anime-film"]);
+  assert.equal(ids("all").length, 6);
+});
+
+test("《食彩之国》和东京燃气广告合集作为两条已看内容收录", () => {
+  const works = filterMediaRecommendations(loadMediaRecommendations(), {
+    category: "other", tags: [], listeningDifficulty: "all",
+  });
+  const byId = new Map(works.map((work) => [work.id, work]));
+  assert.equal(byId.get("shokusai-no-oukoku")?.viewingStatus, "watched");
+  assert.equal(byId.get("tokyo-gas-commercials")?.viewingStatus, "watched");
+});
+
 test("影视筛选同时满足入口、全部所选题材和听力难度", () => {
   const works = parseMediaRecommendations(catalog);
   assert.deepEqual(filterMediaRecommendations(works, {

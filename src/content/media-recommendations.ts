@@ -14,7 +14,7 @@ const recommendation = z.strictObject({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   titleZh: requiredText,
   titleJa: requiredText,
-  format: z.enum(["series", "film"]),
+  format: z.enum(["series", "film", "other"]),
   medium: z.enum(["live-action", "animation"]),
   tags: z.array(z.enum(mediaTags)).min(1).refine((tags) => new Set(tags).size === tags.length, "题材重复"),
   listeningDifficulty: z.enum(listeningDifficulties).optional(),

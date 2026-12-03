@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const readCatalog = cache(loadMediaRecommendations);
 const title = "日语影视推荐 · Curve";
-const description = "按类型、题材和日语听力难度找想看的日剧、电影和动漫。";
+const description = "按类型、题材和日语听力难度挑选日剧、电影、动漫和其他日语视频。";
 
 export function generateMetadata(): Metadata {
   return {
@@ -27,7 +27,7 @@ export default function MediaRecommendationsPage() {
       <header className={styles.header}>
         <Link className={`brand ${styles.home}`} href="/" aria-label="Curve 首页" prefetch={false}>Curve</Link>
         <h1>日语影视推荐</h1>
-        <p>按类型、题材和日语听力难度找想看的日剧、电影和动漫。</p>
+        <p>{description}</p>
       </header>
       <MediaCatalog works={works} />
     </main>

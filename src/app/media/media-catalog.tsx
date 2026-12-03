@@ -16,7 +16,7 @@ const defaultFilters: MediaFilters = { category: "all", tags: [], listeningDiffi
 const categories = Object.keys(mediaCategories) as MediaFilters["category"][];
 
 function WorkCard({ work }: { work: MediaRecommendation }) {
-  const category = work.medium === "animation"
+  const category = work.format === "other" ? mediaCategories.other : work.medium === "animation"
     ? (work.format === "film" ? "动画电影" : "动漫")
     : (work.format === "film" ? "电影" : "日剧");
 

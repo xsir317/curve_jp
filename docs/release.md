@@ -62,7 +62,7 @@ node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目
 
 首次接入时，以候选镜像的校验器把初始 `media-recommendations.json` 写入发布目录，再将 [Compose 影视挂载配置](../deploy/compose.media.yaml)合入生产 Compose。宿主机的 `CURVE_MEDIA_CONTENT_SOURCE` 指向已存在的发布目录，`web` 以只读方式挂载整个目录。目录及文件须可由容器用户读取。此后 `/media` 每次访问读同一路径。独立更新影视清单沿用现有镜像和运行中的容器。
 
-当线上版本到候选版本之间只增补或编辑影视条目，在开发机运行有关的影视测试：
+当线上版本到候选版本之间只增补或编辑影视条目，且现网程序能读取新清单时，在开发机运行有关的影视测试。扩展清单格式时，先切换程序，再发布新清单。回退到旧程序前，将清单恢复到旧程序能读取的版本。
 
 ```powershell
 docker compose run --rm -T tools node --test tests/media-recommendations.test.ts tests/media-catalog-publication.test.ts

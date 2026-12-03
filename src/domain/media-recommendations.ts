@@ -5,6 +5,7 @@ export const mediaCategories = {
   drama: "日剧",
   film: "电影",
   anime: "动漫",
+  other: "其他",
 } as const;
 
 export const mediaTags = [
@@ -30,7 +31,8 @@ const matchesCategory = {
   all: () => true,
   drama: ({ format, medium }) => format === "series" && medium === "live-action",
   film: ({ format }) => format === "film",
-  anime: ({ medium }) => medium === "animation",
+  anime: ({ format, medium }) => format !== "other" && medium === "animation",
+  other: ({ format }) => format === "other",
 } satisfies Record<MediaFilters["category"], (work: MediaRecommendation) => boolean>;
 
 export function filterMediaRecommendations(works: readonly MediaRecommendation[], filters: MediaFilters) {
