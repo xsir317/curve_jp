@@ -350,5 +350,53 @@
     "viewingStatus": "watched",
     "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md21214905" }],
     "sources": [{ "label": "动画制作方 · Shin-Ei 动画", "url": "https://shin-ei-animation.jp/works/takagi/" }]
+  },
+  {
+    "id": "the-heike-story",
+    "titleZh": "平家物语",
+    "titleJa": "平家物語",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["历史"],
+    "description": "从平安末期的平家兴衰写起。衣饰、庭院和四季风物都有很浓的日本古典味，画面尤其精美。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/media/md28235039/" }],
+    "sources": [{ "label": "Asmik Ace 作品介绍", "url": "https://www.asmik-ace.co.jp/works/lineup/7351/" }]
+  },
+  {
+    "id": "summer-time-rendering",
+    "titleZh": "夏日重现",
+    "titleJa": "サマータイムレンダ",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["科幻", "悬疑"],
+    "description": "一座夏日小岛上，主角在不同时间线里反复经历生死关头。每一次重来都多一点线索，也多一层算计，最过瘾的是轮回里的智斗。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/media/md28237126/" }],
+    "sources": [{ "label": "小学馆集英社制作 · 作品介绍", "url": "https://www.shopro.co.jp/license/title/743/" }]
+  },
+  {
+    "id": "k-on",
+    "titleZh": "轻音少女",
+    "titleJa": "けいおん！",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["音乐", "青春", "日常"],
+    "description": "几位女孩在轻音部一起排练、演出，也一起度过放学后的日常。这部音乐番尤其打动我的是主角团，每个人都塑造得很鲜活。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md28220978" }],
+    "sources": [{ "label": "京都动画", "url": "https://www.kyotoanimation.co.jp/works/k-on/" }]
+  },
+  {
+    "id": "bocchi-the-rock",
+    "titleZh": "孤独摇滚！",
+    "titleJa": "ぼっち・ざ・ろっく！",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["音乐", "青春"],
+    "description": "怕生的后藤一里抱着吉他加入了乐队。她特别可爱，想和人亲近又不敢开口时的紧张，作为 i 人的我很有共鸣。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md28339735" }],
+    "sources": [{ "label": "Aniplex 作品介绍", "url": "https://www.aniplex.co.jp/lineup/bocchi/" }]
   }
 ]

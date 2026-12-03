@@ -79,6 +79,24 @@ test("科普作品可用独立题材筛选", () => {
   }).map(({ id }) => id), ["science-education"]);
 });
 
+test("历史和音乐可单独筛选，音乐可与青春组合", () => {
+  const works = parseMediaRecommendations([
+    { ...catalog[1], id: "historical-series", tags: ["历史"] },
+    { ...catalog[1], id: "music-series", tags: ["音乐"] },
+    { ...catalog[1], id: "school-band-series", tags: ["音乐", "青春"] },
+  ]);
+
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["历史"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["historical-series"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["音乐"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["music-series", "school-band-series"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["音乐", "青春"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["school-band-series"]);
+});
+
 test("未完整观看的作品需附公开来源，链接使用 HTTPS", () => {
   const unwatched = { ...catalog[0], viewingStatus: "unwatched" };
   assert.throws(() => parseMediaRecommendations([unwatched]), /sources/);
