@@ -97,6 +97,28 @@ test("历史和音乐可单独筛选，音乐可与青春组合", () => {
   }).map(({ id }) => id), ["school-band-series"]);
 });
 
+test("医疗、律政和爱情可按不同媒介筛选", () => {
+  const works = parseMediaRecommendations([
+    { ...catalog[0], id: "medical-drama", tags: ["医疗", "职场"] },
+    { ...catalog[0], id: "legal-drama", tags: ["律政"] },
+    { ...catalog[2], id: "animated-romance", tags: ["爱情", "奇幻"] },
+    { ...catalog[3], id: "live-action-romance", tags: ["爱情"] },
+  ]);
+
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "drama", tags: ["医疗", "职场"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["medical-drama"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "drama", tags: ["律政"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["legal-drama"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "film", tags: ["爱情"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["animated-romance", "live-action-romance"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["爱情"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["animated-romance"]);
+});
+
 test("未完整观看的作品需附公开来源，链接使用 HTTPS", () => {
   const unwatched = { ...catalog[0], viewingStatus: "unwatched" };
   assert.throws(() => parseMediaRecommendations([unwatched]), /sources/);

@@ -413,5 +413,126 @@
     "viewingStatus": "watched",
     "watchLinks": [{ "label": "万代频道 · 日本", "url": "https://www.b-ch.com/titles/2188/" }],
     "sources": [{ "label": "动画制作方 · 20 周年特设页", "url": "https://pierrot.jp/hikaru20th/" }]
+  },
+  {
+    "id": "the-great-white-tower-2003",
+    "titleZh": "白色巨塔（2003）",
+    "titleJa": "白い巨塔",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["医疗", "职场"],
+    "description": "唐泽寿明版。大学医院里的权力角逐和医生面对病人时的抉择都写得很扎实，是我心里的医疗剧第一名。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "FOD · 日本 · 2003 年版", "url": "https://fod.fujitv.co.jp/title/4164/" }],
+    "sources": [{ "label": "富士电视台", "url": "https://www.fujitv.co.jp/b_hp/shiroikyoto/" }]
+  },
+  {
+    "id": "hirugao",
+    "titleZh": "昼颜",
+    "titleJa": "昼顔～平日午後3時の恋人たち～",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["爱情"],
+    "description": "学日语时老师推荐我们看这部剧。词汇很丰富，台词值得停下来反复听，认真琢磨说法和语气。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/jp/title/81947266" }],
+    "sources": [{ "label": "富士电视台", "url": "https://www.fujitv.co.jp/b_hp/hirugao/index.html" }]
+  },
+  {
+    "id": "legal-high",
+    "titleZh": "Legal High（胜者即是正义）",
+    "titleJa": "リーガル・ハイ",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["律政"],
+    "description": "律政剧里的搞笑担当。古美门和黛在法庭上合作，平时又常常拌嘴。大段台词写得很精彩，值得细听。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "FOD · 日本 · 第一季", "url": "https://fod.fujitv.co.jp/title/4367" }],
+    "sources": [{ "label": "富士电视台", "url": "https://www.fujitv.co.jp/b_hp/legal-high/index.html" }]
+  },
+  {
+    "id": "hanzawa-naoki",
+    "titleZh": "半泽直树",
+    "titleJa": "半沢直樹",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["职场"],
+    "description": "从银行职员半泽直树接下一笔棘手的贷款讲起，银行里的上下级关系和一层层博弈看得很过瘾，是职场剧的巅峰之一。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "U-NEXT · 日本 · 2013 年版", "url": "https://www.video.unext.jp/title/SID0003574" }],
+    "sources": [{ "label": "TBS · 2013 年版", "url": "https://www.tbs.co.jp/hanzawa_naoki/2013/" }]
+  },
+  {
+    "id": "liar-game",
+    "titleZh": "诈欺游戏",
+    "titleJa": "ライアーゲーム",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["悬疑"],
+    "description": "一轮轮诈欺游戏是这部智斗剧的看点，有些游戏的规则设计得很有意思。表演有点浮夸，内容整体还算充实。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "FOD · 日本 · 第一季", "url": "https://fod.fujitv.co.jp/title/4113/" }],
+    "sources": [{ "label": "富士电视台", "url": "https://www.fujitv.co.jp/b_hp/liargame/" }]
+  },
+  {
+    "id": "brush-up-life",
+    "titleZh": "重启人生",
+    "titleJa": "ブラッシュアップライフ",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["日常", "奇幻"],
+    "description": "近藤麻美从头再过一遍自己的人生。朋友之间的聊天和生活细节都很自然，故事也好看，是近年的日剧佳作。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Hulu · 日本", "url": "https://www.hulu.jp/rebooting/assets" }],
+    "sources": [{ "label": "日本电视台", "url": "https://www.ntv.co.jp/brushup-life/" }]
+  },
+  {
+    "id": "your-name",
+    "titleZh": "你的名字。",
+    "titleJa": "君の名は。",
+    "format": "film",
+    "medium": "animation",
+    "tags": ["奇幻", "爱情"],
+    "description": "新海诚执导。一位住在东京的少年和一位住在小镇的少女在梦中互换身份。画风精美，从街景到天光都做得很细。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "电影官网", "url": "https://www.kiminona.com/" }]
+  },
+  {
+    "id": "weathering-with-you",
+    "titleZh": "天气之子",
+    "titleJa": "天気の子",
+    "format": "film",
+    "medium": "animation",
+    "tags": ["奇幻", "爱情"],
+    "description": "同样是新海诚执导的奇幻动画电影。雨中的东京和放晴时的光都很漂亮，画面精美，制作也很扎实。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/play/ep687186" }],
+    "sources": [{ "label": "CoMix Wave Films", "url": "https://www.cwfilms.jp/products/article/tenkinoko.html" }]
+  },
+  {
+    "id": "departures",
+    "titleZh": "入殓师",
+    "titleJa": "おくりびと",
+    "format": "film",
+    "medium": "live-action",
+    "tags": ["职场"],
+    "description": "一位大提琴手失业后意外入行，成了入殓师的学徒。题材小众，人物和告别的场面都写得很细腻，久石让的配乐也很出色。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "U-NEXT · 日本", "url": "https://www.video.unext.jp/title/SID0003739" }],
+    "sources": [{ "label": "松竹电影资料", "url": "https://www.shochiku.co.jp/cinema/database/04689/" }]
+  },
+  {
+    "id": "love-letter-1995",
+    "titleZh": "情书（1995）",
+    "titleJa": "Love Letter",
+    "format": "film",
+    "medium": "live-action",
+    "tags": ["爱情"],
+    "description": "岩井俊二执导，多次收到推荐。渡边博子给已故未婚夫的旧址寄出一封信，意外收到回信。1905 电影网的导赏谈到，影片用书信和雪景把回忆和思念慢慢串起来。",
+    "viewingStatus": "unwatched",
+    "sources": [
+      { "label": "电影修复版官网", "url": "https://www.loveletter4k.jp/" },
+      { "label": "1905 电影网 · 影片导赏", "url": "https://www.1905.com/mdb/film/58906/guided/" }
+    ]
   }
 ]

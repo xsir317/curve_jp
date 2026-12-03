@@ -7,7 +7,9 @@ export const mediaCategories = {
   anime: "动漫",
 } as const;
 
-export const mediaTags = ["日常", "体育", "职场", "美食", "奇幻", "科幻", "青春", "悬疑", "科普", "历史", "音乐"] as const;
+export const mediaTags = [
+  "日常", "体育", "职场", "美食", "奇幻", "科幻", "青春", "悬疑", "科普", "历史", "音乐", "医疗", "律政", "爱情",
+] as const;
 
 export const listeningDifficulties = ["easy", "medium", "hard"] as const;
 export type ListeningDifficulty = (typeof listeningDifficulties)[number];
