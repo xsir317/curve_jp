@@ -126,7 +126,7 @@ journalctl -u caddy -n 50 --no-pager
 
 ## Curve
 
-Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) 上线。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
+Curve 邀请试用环境可通过 [curve.ku10.com](https://curve.ku10.com/) 和 [curve.pbpacer.com](https://curve.pbpacer.com/) 访问。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
 
 | 项目 | 线上配置 |
 | --- | --- |
@@ -262,6 +262,12 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。固定回源后的更新和回滚见[常规发布](release.md#切换验收与回滚)。
 
 共享 Caddy 重载可能让其他站点的 WebSocket 断开并重连。Curve 的接入使用独立站点文件，资产和数据库由 Curve 自己的容器管理。[Caddy 重载与 WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
+
+### 2026-12-03 Curve 双域名接入
+
+- 北京时间 17:24，生产 Caddy 的 Curve 站点增加 `curve.ku10.com`，与 `curve.pbpacer.com` 共用 `127.0.0.1:18082`。公共 DNS 的 A 记录指向 `154.21.200.170`，无 AAAA 记录。登录 Cookie 按域名生效，切换域名时使用原账号重新登录。
+- 完整 Caddy 配置校验后平滑重载。两个域名均通过公网 TLS、HTTP 308 跳转、首页和健康检查。服务器侧两个域名的影视页均返回 200。Caddy 主进程、Curve 及邻站容器标识和邻站配置摘要与基线一致。PB Pacer 和 Suica 公网首页均返回 200，PB Pacer API 根路径前后均为 503。
+- 回退文件为 `/opt/curve/rollbacks/20261203T172424-domains.on4ZuFqG/curve.caddy`。恢复到站点目录后，按共享 Caddy 流程校验完整配置、重载并复查旧域名及邻站。
 
 ### 操作 Curve 的 Compose
 
