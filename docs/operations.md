@@ -134,6 +134,7 @@ Curve 邀请试用环境可通过 [curve.ku10.com](https://curve.ku10.com/) 和 
 | 容器及端口 | `curve-production-web-1`，仅绑定 `127.0.0.1:18082` |
 | 数据卷与数据库 | `curve-production_curve_data`，`/app-data/curve.sqlite` |
 | 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-03-r7` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
+| 只读 N4 课程 | `/opt/curve/content-releases/n4-2026-12-04-r1` 挂载到 `/app-n4-content`，由 `CURVE_N4_CONTENT_SOURCE` 选择课程版本。目录包含课程、审定素材 SQLite 和定稿录音。 |
 | 只读影视清单 | `/opt/curve/media-content` 挂载到 `/app-media-content`，由 `CURVE_MEDIA_CONTENT_SOURCE` 配置。正式清单及按摘要保存的版本按[影视清单独立发布](release.md#影视清单独立发布)更新。 |
 | Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
 | 共享入口切换快照 | `/opt/curve/rollbacks/20261130T215909-db5f973` |
@@ -236,6 +237,16 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 切换前的学习库快照为 `/opt/curve/backups/curve-20261203T160120+0800-ipgiEvpW.sqlite`，SHA-256 为 `e8f6f243119e07f1574a8d7e638dfb96525415f8901a5790a8008ff18b0adf1e`。回退参数保存在 `/opt/curve/rollbacks/20261203T160117-16f5d5278922.xRB8HFkz`。只重建 Curve 的 `web`。学习库仍为 v10，完整性和外键校验通过。切换及验收用时 17 秒。
 - 生产程序从挂载目录读取原 54 条，再原子发布 56 条，同一容器的 ID 和启动时间一致。新清单 SHA-256 为 `6c4336fda84709744f4cd2f9418badcb8c75419230eda0d81db8dfdfc1a0786d`，保留的上一版为 `ac6c26d617b2fdb05888f18a132f959879d7d42d7fb526a554a8dee61b210700`。
 - 隔离环境验收了两版《舞伎家的料理人》的分类和观看状态、非法清单拒绝、按摘要回退及假名预览与判分。生产核对公开页面、健康检查、原录音的 GET、HEAD 与 Range，以及匿名学习权限。共享 Caddy 和邻站容器前后一致，PB Pacer 和 Suica 首页均为 200。
+
+### 2026-12-04 N4 首批课程上线
+
+北京时间 01:32 启动 `curve-web:90614dc911eb`。OCI manifest 为 `sha256:0e8d9842e549993178f83075123dd4c5a6709eb4f2c719a4f1c52be11e7bb130`，镜像配置摘要为 `sha256:191a5c3091417cf40bdb8f5cabac21b99ff850ddcecd7d808987e0d187d8c347`。沿用邀请试用范围，完成学习设置的账号可从「今日」进入 N4，按顺序开放首批 7 个模块、49 课。N5 使用原 r7 教学包及历史录音挂载，公开影视目录为 56 条。已定的[课内录音权限、学习接口限流及每日新学上限](api/client-guide.md#访问频率与每日学习上限)随本版启用。
+
+- N4 首次只读挂载 `n4-2026-12-04-r1`。课程版本为 `d9bb43bba05327aa1a740595f68dec1f7f4c2e6f602413a415ef79702de021e4`，`course.json` SHA-256 为 `39b26a314d9f61e073e8218245462b2416688d80d19ffbd72863ecf26dcf10ce`，素材清单为 `ed74b2235c7fe1da4b2f9caca79abaf3e5740b85072c5718ec1aca286ed6f6ab`，审定素材 SQLite 为 `a329fc381596037ba6174dd5f8cbb6dcaf865e6c823d4fdd3bb15b88736c47bd`。完整性检查通过，1,406 处引用的 1,401 份 MP3 在候选容器内均可读取。
+- 教学差量压缩包 48,228,750 字节，上传约 78 秒。上传 1,397 份 MP3，服务器从 N5 r7 复用 4 份指纹相同的 MP3。镜像差量 42,646,910 字节，另有 8,650 字节重建工具，上传约 73 秒。复用旧镜像层 759,466,482 字节，重建归档 SHA-256 为 `102636d0ff2ae3a17ac76b54b4ecbe7fddeb75a6ee6d7ba8b1dff730002b54cc`。
+- 切换前快照为 `/opt/curve/backups/curve-20261204T013223+0800-NJjqdij5.sqlite`，SHA-256 为 `fea8f40adc2bec881733bbd337f7b38db4adeaff32b36f335d4e58866ac120bb`。快照副本在隔离容器通过 v11 迁移和完整性检查。回退参数保存在 `/opt/curve/rollbacks/20261204T013221-90614dc911eb.i9X6mo9C`。只重建 Curve 的 `web`，学习库沿用原卷并升至 v11，完整性检查通过，外键问题为 0。切换及服务器侧验收用时 16 秒，Curve 自动备份定时器保持活动。
+- 实际旧版镜像与候选镜像在隔离数据卷上完成升级、回退、旧版 N5 作答和再次升级。回退期间的 N5 作答、新版 N4 判分与断点均能恢复。用重建后的 N4 发布包复演了全部 49 课和 280 道到期复习。[逐模块本地验收](kanban-archive.md#n4-分模块本地验收)
+- 公网一次性验收账号通过邀请码注册、N4 课程顺序、错答反馈、续学、正确判分和 N5 假名学习。N4 与 N5 抽验录音的完整 GET、HEAD 和 Range 均通过。两个 Curve 域名 HTTPS 首页及健康接口返回 200，HTTP 返回 308。Caddy 进程、配置摘要与邻站容器标识前后一致，PB Pacer 和 Suica 公网首页均返回 200。生产使用候选版本，回退在隔离环境完成。
 
 ### 生产包与演练
 

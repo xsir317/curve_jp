@@ -1,0 +1,11 @@
+services:
+  web:
+    environment:
+      CURVE_N4_CONTENT_DIR: /app-n4-content
+    volumes:
+      - type: bind
+        source: ${CURVE_N4_CONTENT_SOURCE:?specify the approved N4 course version directory}
+        target: /app-n4-content
+        read_only: true
+        bind:
+          create_host_path: false

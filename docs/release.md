@@ -58,6 +58,12 @@ node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目
 
 传输目录中的 `delta.json`、目标 `manifest.json`、教学 SQLite 和新增指纹的 MP3。按[文件传输](operations.md#curve-文件传输)核对归档。重建后仍需跑完整目录校验和应用验收。在首次差量切换前，叠加 [历史内容挂载配置](../deploy/compose.content-history.yaml)，令 `CURVE_N5_HISTORY_SOURCE` 指向保留已验收版本的目录。旧复习题按保存的指纹查阅留存录音，历史查询只服务本人的有效复习题。先验收旧题，再从另一账号或公开音频地址核对访问条件。
 
+### N4 课程包
+
+按[本地构建流程](development.md#n4-分模块本地验收)从已提交的课表、判分表和审定录音包生成 `course.json`。发布目录包含该文件、素材清单、审定素材 SQLite 和按 SHA-256 命名的 `audio/`。传输时随包提供完整文件摘要清单。可以先确认现有 N5 或 N4 挂载有同一指纹的实际 MP3，在服务器的 N4 暂存目录复用对应文件。全部文件校验后再启用新目录。
+
+将 [N4 只读挂载](../deploy/compose.n4-content.yaml)合入线上 Compose，选择 `CURVE_N4_CONTENT_SOURCE` 对应的已校验版本。安装前确认候选容器的 `node` 用户能遍历目录和读取全部录音。保留进行中会话所需的旧指纹文件。演练和切换还需验证 N4 课程目录、课内点播、作答与续学，以及 N5 原有账户路径。应用健康接口和 N4 已挂载内容分开验收。
+
 ### 影视清单独立发布
 
 首次接入时，以候选镜像的校验器把初始 `media-recommendations.json` 写入发布目录，再将 [Compose 影视挂载配置](../deploy/compose.media.yaml)合入生产 Compose。宿主机的 `CURVE_MEDIA_CONTENT_SOURCE` 指向已存在的发布目录，`web` 以只读方式挂载整个目录。目录及文件须可由容器用户读取。此后 `/media` 每次访问读同一路径。独立更新影视清单沿用现有镜像和运行中的容器。
