@@ -5,14 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { POST as starterCourse } from "../src/app/api/starter/route.ts";
 import { GET } from "../src/app/audio/[category]/[file]/route.ts";
 import { loadContent } from "../src/content/load.ts";
 import { writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
 import { bindReviewedN5Reference, ReviewedN5ReferenceSchema } from "../src/content/n5-reviewed-reference.ts";
 import { writeN5TeachingSnapshot } from "../src/content/n5-teaching-db.ts";
+import { Accounts } from "../src/server/accounts.ts";
+import { getDatabase } from "../src/server/database.ts";
+import { appendLearnerMilestone } from "../src/server/learner-events.ts";
 
-test("已审 N5 参考数据库保留原内容，试用可播概念例句而固定听力受独立门控", async (context) => {
-  const environment = { CURVE_CONTENT_SCOPE: process.env.CURVE_CONTENT_SCOPE, CURVE_N5_CONTENT_DIR: process.env.CURVE_N5_CONTENT_DIR };
+test("已审 N5 概念示例录音只有学习内容已解锁时才可播放，固定听力仍受独立门控", async (context) => {
+  const environment = { CURVE_CONTENT_SCOPE: process.env.CURVE_CONTENT_SCOPE, CURVE_N5_CONTENT_DIR: process.env.CURVE_N5_CONTENT_DIR,
+    CURVE_DB_PATH: process.env.CURVE_DB_PATH };
   context.after(() => {
     for (const [key, value] of Object.entries(environment)) {
       if (value === undefined) delete process.env[key];
@@ -20,6 +25,7 @@ test("已审 N5 参考数据库保留原内容，试用可播概念例句而固�
     }
   });
   process.env.CURVE_CONTENT_SCOPE = "trial";
+  process.env.CURVE_DB_PATH = ":memory:";
   delete process.env.CURVE_N5_CONTENT_DIR;
   const root = mkdtempSync(join(tmpdir(), "curve-n5-reference-"));
   context.after(() => rmSync(root, { recursive: true, force: true }));
@@ -88,17 +94,37 @@ test("已审 N5 参考数据库保留原内容，试用可播概念例句而固�
   cpSync(directory, teaching, { recursive: true });
   const databasePath = join(teaching, manifest.database.file);
   const database = new DatabaseSync(databasePath);
+  // Bind the mounted recording to a dialogue available in this small course fixture.
+  const unlockedDialogue = resolved.materials.find(({ id }) => id === resolved.starterLessons[0].dialogue[0]);
+  assert.ok(unlockedDialogue);
+  unlockedDialogue.audio = reference.concepts[0].recordings[0].audio;
   writeN5TeachingSnapshot(database, { text: manifest.textBatch.version, audio: manifest.audioBatch.version }, resolved);
   database.close();
   const sha256 = createHash("sha256").update(readFileSync(databasePath)).digest("hex");
   writeFileSync(join(teaching, "manifest.json"), JSON.stringify({ ...manifest, database: { ...manifest.database, sha256 } }));
   process.env.CURVE_N5_CONTENT_DIR = teaching;
-  const fetchAudio = async (digest: string) => {
+  const fetchAudio = async (digest: string, cookie?: string) => {
     const file = `${digest}.mp3`;
-    return GET(new Request(`http://curve.test/audio/n5review/${file}`), { params: Promise.resolve({ category: "n5review", file }) });
+    const request = new Request(`http://curve.test/audio/n5review/${file}`, { headers: cookie ? { cookie } : undefined });
+    return GET(request, { params: Promise.resolve({ category: "n5review", file }) });
   };
-  const publicConcept = await fetchAudio(recordings[3].sha256);
-  assert.equal(publicConcept.status, 200);
-  assert.equal(await publicConcept.text(), "reviewed test bytes 3");
+  const digest = recordings[3].sha256;
+  assert.equal((await fetchAudio(digest)).status, 401);
   assert.equal((await fetchAudio(recordings[1].sha256)).status, 404);
+  const learners = getDatabase();
+  const accounts = new Accounts(learners);
+  const learner = accounts.register({ username: "reference-audio-learner", password: "reference-audio-secret", inviteCode: accounts.createInvite() });
+  accounts.saveProfile(learner.userId, { goals: ["jlpt"], minutes: 20, domains: [] });
+  const cookie = `curve_session=${learner.token}`;
+  assert.equal((await fetchAudio(digest, cookie)).status, 404);
+  appendLearnerMilestone(learners, { userId: learner.userId, kind: "exit_passed", targetId: "fixture-exit", occurredAt: new Date().toISOString() });
+  const started = await starterCourse(new Request("http://curve.test/api/starter", {
+    method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ action: "start" }),
+  }));
+  assert.equal(started.status, 200);
+  const conceptAudio = await fetchAudio(digest, cookie);
+  assert.equal(conceptAudio.status, 200);
+  assert.equal(conceptAudio.headers.get("cache-control"), "private, no-store");
+  assert.equal(await conceptAudio.text(), "reviewed test bytes 3");
+  assert.equal((await fetchAudio(recordings[1].sha256, cookie)).status, 404);
 });

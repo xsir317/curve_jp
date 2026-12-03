@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { checkAudioAccessRate } from "../../../../../server/access-limits.ts";
+import { audioAssetId } from "../../../../../server/audio-asset.ts";
 import { requireSession, RequestError, route } from "../../../../../server/http.ts";
 import { getLearningCycle } from "../../../../../server/learning.ts";
 import { mp3Response } from "../../../../../web/mp3-response.ts";
@@ -8,7 +10,7 @@ export const runtime = "nodejs";
 type AudioContext = { params: Promise<{ question: string }> };
 
 const sendAudio = route(async (request: Request, { params }: AudioContext) => {
-  const { userId } = requireSession(request);
+  const { userId } = requireSession(request, "audio");
   const { question } = await params;
   const paramsFromUrl = new URL(request.url).searchParams;
   const example = paramsFromUrl.get("example");
@@ -22,6 +24,7 @@ const sendAudio = route(async (request: Request, { params }: AudioContext) => {
     throw new RequestError(404, "音频未找到。");
   }
 
+  checkAudioAccessRate(userId, audioAssetId(asset), request.method);
   const body = new Uint8Array(readFileSync(resolve("content", asset)));
   const response = mp3Response(request, body, "private, no-store");
   if (request.method === "GET" && response.ok && !example) cycle.recordAudioDelivery(userId, question, body);

@@ -1,7 +1,6 @@
 import type { ContentCatalog } from "./load.ts";
 
-// The first release exposed these filenames. They now serve the approved audio
-// and remain the public allowlist when the trial catalog is disabled.
+// These compatibility filenames serve the approved audio in the published scope.
 const legacySingleAudioFiles = new Set(Array.from(
   "あいうえおかがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもやゆよらりるれろわをん",
   (kana) => `u${kana.codePointAt(0)!.toString(16)}.mp3`,

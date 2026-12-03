@@ -126,12 +126,13 @@ export class FixedListening {
     return { text, reading, zh, ...(exercises ? { exercises } : {}) };
   }
 
-  async audio(user: string, materialId: string, version: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  async audio(user: string, materialId: string, version: string, beforeRead?: (asset: string) => void): Promise<Uint8Array<ArrayBuffer> | null> {
     const material = this.#available(user).materials.find((entry) => entry.id === materialId && recordingVersion(entry) === version);
     if (!material) return null;
     try {
       const path = contentAudioFile(material.audio, this.#contentDirectory);
       if (!path) return null;
+      beforeRead?.(material.audio);
       const bytes = new Uint8Array(await readFile(path));
       return matchesFixedRecording(bytes, material) ? bytes : null;
     } catch (error) {

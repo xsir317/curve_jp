@@ -7,7 +7,9 @@ import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone } from "../src/server/learner-events.ts";
 
-test("起步期要求完成引导和出口测试，实作题计入本人的学习活动", async () => {
+test("起步期要求完成引导和出口测试，实作题计入本人的学习活动", async (t) => {
+  let requestTime = 0;
+  t.mock.method(performance, "now", () => requestTime += 1000);
   process.env.CURVE_DB_PATH = ":memory:";
   process.env.CURVE_CONTENT_SCOPE = "trial";
   const database = getDatabase();

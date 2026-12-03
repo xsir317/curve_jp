@@ -10,12 +10,17 @@ import type {
   ChineseUsageNote, LessonInfo, SentenceResult, StarterDialogueLine, StarterPattern, StarterStudyAction, StarterStudyState, StarterStudyStep,
   StarterWord,
 } from "../domain/study.ts";
+import { RateLimitError } from "./access-limits.ts";
+import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, appendStarterEvidenceEvent, readLearnerEvidence,
   readLearnerMilestoneTargets, starterAttemptId } from "./learner-events.ts";
+import { studyDay } from "./learning-activity.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
+
+const starterLessonsPerDay = 5;
 
 type SentencePlan = { result: SentenceResult; materialId: string; materialVersion: string; itemIds: string[] };
 type WordPlan = StarterWord & { id: string; prompt: string; text: string; contentVersion: string };
@@ -204,6 +209,7 @@ export class StarterStudy {
       (!plan.optional || extensions.length > 0) && completed && progress?.stage === "complete");
     return {
       current: current ?? lastComplete,
+      course,
       next: current ? undefined : unfinishedCore[0],
       completed: this.#coreTotal - unfinishedCore.length,
       optional: extensions.length ? {
@@ -296,6 +302,17 @@ export class StarterStudy {
         total: optional.total, completed: optional.completed, nextLesson: optional.next ? getLessonInfo(optional.next.plan) : null,
       } }),
     };
+  }
+
+  canPlayCourseAudio(user: string, asset: string): boolean {
+    const { course, current } = this.#course(user);
+    const matches = ({ audio }: { audio?: string }) => audio !== undefined && audioAssetId(audio) === asset;
+    return course.some(({ plan, progress, completed }) => {
+      if (!completed && plan !== current?.plan) return false;
+      if (plan.dialogue.some(matches)) return true;
+      if ((completed || progress?.stage !== "listen") && plan.words.some(matches)) return true;
+      return (completed || progress?.stage === "substitution-result") && matches(plan.substitution.result);
+    });
   }
 
   currentReportTarget(user: string, lessonId: string, version: number) {
@@ -400,6 +417,22 @@ export class StarterStudy {
     return "read";
   }
 
+  #checkDailyLessonLimit(user: string) {
+    const now = this.#clock();
+    const start = new Date(`${studyDay(now)}T00:00:00+08:00`);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
+    const { completed } = this.#database.prepare(`
+      SELECT count(*) AS completed FROM learner_event_log_v2
+      WHERE user_id = ? AND kind = 'starter_completed' AND source = 'starter'
+        AND occurred_at >= ? AND occurred_at < ?
+    `).get(user, start.toISOString(), end.toISOString()) as { completed: number };
+    if (completed >= starterLessonsPerDay) {
+      const retryAfter = Math.ceil((end.getTime() - now.getTime()) / 1000);
+      throw new RateLimitError("今天的起步课已达上限，明天可以开始新课。", retryAfter);
+    }
+  }
+
   act(user: string, eligible: boolean, input: StarterStudyAction): StarterStudyState {
     if (!eligible) throw new StarterStudyError("完成平假名学习后可以学习起步课程。");
     this.#database.exec("BEGIN IMMEDIATE");
@@ -412,6 +445,7 @@ export class StarterStudy {
         }
         const next = input.action === "start" ? course.next : course.optional?.next;
         if (next) {
+          this.#checkDailyLessonLimit(user);
           const { version } = this.#database.prepare(`
             INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'listen', 0)
             ON CONFLICT (user_id, lesson_id) DO UPDATE SET stage = 'listen', version = starter_study_progress.version + 1

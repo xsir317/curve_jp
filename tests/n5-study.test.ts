@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { N5StudyUnit } from "../src/content/n5-study-curriculum.ts";
 import { loadContent } from "../src/content/load.ts";
+import type { N5StudyState } from "../src/domain/n5-study.ts";
+import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
 import { N5StudyError, N5StudyService } from "../src/server/n5-study.ts";
@@ -77,6 +79,88 @@ test("片假名和知识点先修达成前，后续内容不会进日课", () =>
   } finally {
     db.close();
   }
+});
+
+test("N5 日课录音跟随当前和已展示步骤，参考例句跟随资料的知识点前置", (context) => {
+  const db = openDatabase(":memory:");
+  context.after(() => db.close());
+  const user = "audio-learner";
+  const word = unit("w.温かい.1");
+  const wordAudio = `audio/n5review/${"b".repeat(64)}.mp3`;
+  const referenceAudio = "audio/n5/s.n5.w.001.mp3";
+  const example = { text: "温かいお茶", reading: "あたたかいおちゃ", translation: "温热的茶" };
+  const service = new N5StudyService(db, loadContent(), {
+    units: [{ ...word, audio: wordAudio }],
+    resources: [{ id: "reference", type: "concept", title: "参考说明", body: "参考正文", checks: [],
+      prerequisites: [word.id], minimumPrerequisites: 1, examples: [{ ...example, audio: referenceAudio }] }],
+  }, { eligible: (candidate) => candidate === user });
+  assert.equal(service.canPlayCourseAudio(user, wordAudio), false);
+  assert.equal(service.canPlayCourseAudio(user, referenceAudio), false);
+
+  const started = service.start(user).session!;
+  assert.equal(started.step.audio, wordAudio);
+  assert.equal(service.canPlayCourseAudio(user, wordAudio), true);
+  assert.equal(service.canPlayCourseAudio("another-learner", wordAudio), false);
+  const practice = service.next(user, { sessionId: started.id, stepId: started.step.id }).session!;
+  assert.equal(service.canPlayCourseAudio(user, wordAudio), true);
+  assert.equal(service.canPlayCourseAudio(user, referenceAudio), false);
+  service.answer(user, { sessionId: practice.id, questionId: practice.step.question!.id, attemptId: "first", answer: "あたたかい", elapsedMs: 800 });
+  const done = service.next(user, { sessionId: practice.id, stepId: practice.step.id });
+  assert.equal(done.resources?.[0]?.examples?.[0]?.audio, referenceAudio);
+  assert.equal(service.canPlayCourseAudio(user, referenceAudio), true);
+});
+
+test("N5 日课每天最多安排 40 个新知识点，复习、跨日续做和原日课断点照常", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const accounts = new Accounts(database);
+  const { userId } = accounts.register({ username: "daily-learner", password: "daily-learner-password", inviteCode: accounts.createInvite() });
+  const units = Array.from({ length: 45 }, (_, index) => unit(`new-topic.${index + 1}`));
+  const catalog = loadContent();
+  let now = new Date("2026-12-02T04:00:00Z");
+  const course = () => new N5StudyService(database, catalog, { units, resources: [] }, {
+    clock: () => now, eligible: (user) => user === userId,
+  });
+  function finishDay(service: N5StudyService, state: N5StudyState) {
+    const steps = { learn: 0, practice: 0, review: 0 };
+    while (state.session) {
+      const { id, step } = state.session;
+      steps[step.kind]++;
+      if (step.question) service.answer(userId, {
+        sessionId: id, questionId: step.question.id, attemptId: step.id, answer: "あたたかい", elapsedMs: 600,
+      });
+      state = service.next(userId, { sessionId: id, stepId: step.id });
+    }
+    return { state, steps };
+  }
+
+  accounts.saveProfile(userId, { minutes: 1, goals: ["jlpt"], domains: [] });
+  const first = course();
+  assert.deepEqual(finishDay(first, first.start(userId)).steps, { learn: 2, practice: 2, review: 0 });
+
+  accounts.saveProfile(userId, { minutes: 1440, goals: ["jlpt"], domains: [] });
+  now = new Date("2026-12-04T15:59:59Z");
+  const second = course();
+  const started = second.start(userId);
+  assert.equal(started.session?.total, 82);
+  assert.equal(started.session?.step.kind, "review");
+  assert.equal(started.budgetMinutes, 1440);
+  assert.equal(started.day, "2026-12-04");
+
+  now = new Date("2026-12-04T16:00:00Z");
+  const reopened = course();
+  const continued = reopened.start(userId);
+  assert.equal(continued.session?.id, started.session?.id);
+  assert.equal(continued.session?.step.id, started.session?.step.id);
+  const finished = finishDay(reopened, continued);
+  assert.deepEqual(finished.steps, { learn: 40, practice: 40, review: 2 });
+  assert.equal(finished.state.progress?.covered, 42);
+  assert.equal(finished.state.day, "2026-12-05");
+  assert.equal(course().start(userId).phase, "done");
+
+  now = new Date("2026-12-05T16:00:00Z");
+  const third = course();
+  assert.equal(finishDay(third, third.start(userId)).steps.learn, 3);
 });
 
 test("查看参考答案只在本人答错后开放，不增加掌握证据", () => {

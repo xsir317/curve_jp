@@ -1,4 +1,6 @@
+import { isIP } from "node:net";
 import { z } from "zod";
+import { accessLimits, isRateLimitError } from "./access-limits.ts";
 import { AccountError, Accounts } from "./accounts.ts";
 import { getDatabase } from "./database.ts";
 import { StudyError } from "./learning.ts";
@@ -32,9 +34,11 @@ export function sessionView(request: Request) {
   return { account: session ? { username: session.username, profile: session.profile } : null };
 }
 
-export function requireSession(request: Request) {
+export function requireSession(request: Request, kind: "api" | "audio" = "api") {
   const session = accounts().getSession(sessionToken(request));
   if (!session) throw new RequestError(401, "请先登录。");
+  if (kind === "audio") accessLimits.checkAudioRequest(session.userId);
+  else accessLimits.checkApi(session.userId);
   return session;
 }
 
@@ -76,9 +80,22 @@ export function json(data: unknown, status = 200, cookie?: string) {
 
 export function route<T extends unknown[]>(handler: (...args: T) => Response | Promise<Response>) {
   return async (...args: T) => {
+    const request = args[0];
     try {
+      if (request instanceof Request && process.env.NODE_ENV === "production") {
+        // Curve's loopback-only upstream receives this header from Caddy.
+        const source = request.headers.get("x-curve-client");
+        if (source && isIP(source)) accessLimits.checkSource(source);
+      }
       return await handler(...args);
     } catch (error) {
+      if (isRateLimitError(error)) {
+        const response = request instanceof Request && request.method === "HEAD"
+          ? new Response(null, { status: 429, headers: { "Cache-Control": "no-store" } })
+          : json({ error: error.message }, 429);
+        response.headers.set("Retry-After", String(error.retryAfter));
+        return response;
+      }
       if (error instanceof RequestError) return json({ error: error.message }, error.status);
       if (error instanceof StudyError) return json({ error: error.message }, 409);
       if (error instanceof AccountError) {

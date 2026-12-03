@@ -40,10 +40,10 @@ try {
 
   let reviewed = 0;
   let today = 0;
-  while (today < 12 && service.view(user).progress?.covered !== course.units.length) {
+  while (today < 60 && service.view(user).progress?.covered !== course.units.length) {
     if (today === 1) {
       katakanaPassed = true;
-      // Speed up the exhaustive pass. The first day still verifies a typical daily budget.
+      // Keep the daily new-topic limit while giving the exhaustive pass time for due reviews.
       accounts.saveProfile(user, { minutes: 1440, goals: ["jlpt"], domains: [] });
     }
     let state = service.start(user);

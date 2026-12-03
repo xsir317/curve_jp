@@ -39,6 +39,7 @@ paths:
               schema: {$ref: "#/components/schemas/Session"}
               example:
                 account: null
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateSession
@@ -90,17 +91,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
-        "429":
-          description: "认证请求过多，按 Retry-After 指示等待。退出请求不受此限。"
-          headers:
-            Retry-After:
-              description: "等待秒数。"
-              schema: {type: integer, minimum: 1}
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Error"}
-              example:
-                error: "请求过多，请稍后再试。"
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
         "503": {$ref: "#/components/responses/TemporarilyUnavailable"}
 
@@ -131,6 +122,7 @@ paths:
         "403": {$ref: "#/components/responses/ForbiddenOrigin"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/kana:
@@ -145,6 +137,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/KanaChart"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/study:
@@ -160,6 +153,7 @@ paths:
               schema: {$ref: "#/components/schemas/KanaStudyView"}
         "401": {$ref: "#/components/responses/AuthRequired"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateHiraganaStudy
@@ -186,6 +180,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/katakana:
@@ -201,6 +196,7 @@ paths:
               schema: {$ref: "#/components/schemas/KanaStudyView"}
         "401": {$ref: "#/components/responses/AuthRequired"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateKatakanaStudy
@@ -227,6 +223,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/progress:
@@ -260,6 +257,7 @@ paths:
                   intensity: 0
         "401": {$ref: "#/components/responses/AuthRequired"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/starter:
@@ -276,6 +274,7 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "404": {$ref: "#/components/responses/Unavailable"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateStarter
@@ -302,6 +301,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/starter-concepts:
@@ -318,6 +318,7 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "404": {$ref: "#/components/responses/Unavailable"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateStarterConcept
@@ -341,6 +342,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/starter-replay:
@@ -359,6 +361,7 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "404": {$ref: "#/components/responses/Unavailable"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: recordStarterReplay
@@ -389,6 +392,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/starter-review:
@@ -409,6 +413,7 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "404": {$ref: "#/components/responses/Unavailable"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateStarterReview
@@ -435,6 +440,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/n5-study:
@@ -452,6 +458,7 @@ paths:
                 phase: locked
         "401": {$ref: "#/components/responses/AuthRequired"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateN5Study
@@ -478,6 +485,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/regular-material:
@@ -496,6 +504,7 @@ paths:
                 lesson: null
         "401": {$ref: "#/components/responses/AuthRequired"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateRegularReading
@@ -529,6 +538,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/regular-practice:
@@ -554,6 +564,7 @@ paths:
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/AuthRequired"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: submitRegularPractice
@@ -577,6 +588,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/regular-listening/catalog:
@@ -596,6 +608,7 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "404": {$ref: "#/components/responses/Unavailable"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/regular-listening:
@@ -624,6 +637,7 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "404": {$ref: "#/components/responses/Unavailable"}
         "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: recordFixedListening
@@ -654,6 +668,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/regular-listening/preparation:
@@ -683,6 +698,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/content-issues:
@@ -731,6 +747,7 @@ paths:
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /audio/{category}/{file}:
@@ -754,10 +771,12 @@ paths:
         schema: {type: string}
     get:
       operationId: getPublishedAudio
-      summary: "公开媒资 GET"
+      summary: "获取五十音图或课内录音"
       tags: ["音频"]
-      description: "仅使用公开接口返回的音频地址，具体内容由部署的发布范围决定。"
-      security: []
+      description: "只使用服务端返回的资源地址。五十音图录音公开，其他录音需携带登录会话并已达到所需学习进度。"
+      security:
+        - {}
+        - CurveSession: []
       responses:
         "200":
           description: "返回完整 MP3。"
@@ -790,6 +809,7 @@ paths:
           content:
             audio/mpeg:
               schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/AuthRequired"}
         "404":
           description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
         "416":
@@ -798,14 +818,17 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500":
           description: "媒资服务暂不可用。"
     head:
       operationId: headPublishedAudio
-      summary: "公开媒资 HEAD"
+      summary: "探测五十音图或课内录音"
       tags: ["音频"]
-      description: "仅获取响应头，HEAD 不记录实际播放。"
-      security: []
+      description: "仅获取响应头，访问资格与 GET 一致，HEAD 不记录实际播放。"
+      security:
+        - {}
+        - CurveSession: []
       responses:
         "200":
           description: "返回 MP3 响应头。"
@@ -832,6 +855,8 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "401":
+          description: "课内录音需要有效会话，HEAD 无响应体。"
         "404":
           description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
         "416":
@@ -840,6 +865,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimitedHead"}
         "500":
           description: "媒资服务暂不可用。"
 
@@ -914,6 +940,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     head:
       operationId: headKanaQuestionAudio
@@ -956,6 +983,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimitedHead"}
         "500":
           description: "媒资服务暂不可用。"
 
@@ -1017,6 +1045,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     head:
       operationId: headN5QuestionAudio
@@ -1061,6 +1090,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimitedHead"}
         "500":
           description: "媒资服务暂不可用。"
 
@@ -1122,6 +1152,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     head:
       operationId: headStarterReviewAudio
@@ -1166,6 +1197,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimitedHead"}
         "500":
           description: "媒资服务暂不可用。"
 
@@ -1233,6 +1265,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
     head:
       operationId: headFixedListeningAudio
@@ -1277,6 +1310,7 @@ paths:
             Content-Range:
               description: "当前分段及录音总长度。416 返回 bytes */总长度。"
               schema: {type: string}
+        "429": {$ref: "#/components/responses/RateLimitedHead"}
         "500":
           description: "媒资服务暂不可用。"
 
@@ -1289,6 +1323,21 @@ components:
       description: "通过 /api/v1/session 注册或登录后，由服务器设置的会话 Cookie。受保护的音频请求使用同一 Cookie。"
 
   responses:
+    RateLimited:
+      description: "请求频率、课程录音数量或起步课每日开课上限已达到。"
+      headers:
+        Retry-After:
+          description: "重试前至少等待的秒数。"
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    RateLimitedHead:
+      description: "音频请求过于频繁，HEAD 无响应体。"
+      headers:
+        Retry-After:
+          description: "重试前至少等待的秒数。"
+          schema: {type: integer, minimum: 1}
     BadRequest:
       description: "JSON、字段、查询参数、注册信息或业务入参无效。"
       content:

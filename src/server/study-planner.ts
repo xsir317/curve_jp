@@ -32,6 +32,7 @@ type PlanInput<D extends MasteryDimension> = {
   isNewEligible?: (target: StudyTarget<D>) => boolean;
   reviewOnly?: boolean;
   oneReviewPerItem?: boolean;
+  maxNewTargets?: number;
 };
 
 function answerDuration<D extends MasteryDimension>(target: StudyTarget<D>, dim: D): number {
@@ -41,7 +42,7 @@ function answerDuration<D extends MasteryDimension>(target: StudyTarget<D>, dim:
 
 export function planStudyDay<D extends MasteryDimension>({
   date, now, budgetMinutes, targets, mastery, prerequisiteTargets = [], isNewEligible, reviewOnly = false,
-  oneReviewPerItem = false,
+  oneReviewPerItem = false, maxNewTargets = Infinity,
 }: PlanInput<D>): StudyDailyPlan<D> {
   const requestedSeconds = Math.floor(budgetMinutes * 60);
   const budgetSeconds = Number.isFinite(requestedSeconds) ? Math.max(0, requestedSeconds) : 0;
@@ -75,7 +76,9 @@ export function planStudyDay<D extends MasteryDimension>({
     return Boolean(dimensions?.length && dimensions.every((dim) => isMastered(cardFor(id, dim))));
   };
 
+  let newTargets = 0;
   for (const target of targets) {
+    if (newTargets >= maxNewTargets) break;
     if (started.has(target.id) || !target.dimensions.length || isNewEligible?.(target) === false) continue;
     if (!target.prerequisites.every(hasMasteredPrerequisite)) continue;
     if (!Number.isFinite(target.introductionSeconds) || target.introductionSeconds < 0) continue;
@@ -85,6 +88,7 @@ export function planStudyDay<D extends MasteryDimension>({
     plan.steps.push({ kind: "learn", item: target.id });
     for (const dim of target.dimensions) plan.steps.push({ kind: "practice", item: target.id, dim });
     plan.estimatedSeconds += seconds;
+    newTargets++;
   }
 
   return plan;

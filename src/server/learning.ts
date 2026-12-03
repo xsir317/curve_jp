@@ -4,6 +4,7 @@ import { type ContentCatalog, loadContent } from "../content/load.ts";
 import { resolveContentScope, studyContentForScope, type ContentScope } from "../content/release-scope.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
 import type { StudyFeedback } from "../domain/study.ts";
+import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
 import { KanaAudio } from "./kana-audio.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
@@ -296,6 +297,12 @@ export class LearningCycle {
     if (!session || index < 0 || index > session.cursor) return null;
     const step = session.steps[index];
     return this.#kanaLesson.audioFile(step, example);
+  }
+
+  canPlayCourseAudio(user: string, asset: string): boolean {
+    const session = this.#session(user, studyDay(this.#clock()));
+    return session?.steps.slice(0, session.cursor + 1).some((step) => step.kind === "learn" && step.sokuonPair &&
+      this.#kanaLesson.publicQuestion(step).sokuon?.examples.some(({ audio }) => audioAssetId(audio) === asset)) ?? false;
   }
 
   recordAudioDelivery(user: string, questionId: string, bytes: Uint8Array) {

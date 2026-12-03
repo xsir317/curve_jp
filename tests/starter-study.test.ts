@@ -92,6 +92,55 @@ test("选修课在核心课全部完成后手动开始，续做和完成均不�
   assert.equal(complete.total, graduated.total);
 });
 
+test("起步核心课和选修课共享北京时间的每日五课上限，续学不受影响", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const starterLessons = Array.from({ length: 8 }, (_, index) => ({
+    ...catalog.starterLessons[0], id: `quota.${index + 1}`, optional: index >= 6 ? true as const : undefined,
+  }));
+  const course = { ...catalog, starterLessons };
+  let date = new Date("2026-12-01T15:59:59.250Z");
+  const yesterday = "2026-11-30T15:59:59.999Z";
+  const todayStart = "2026-11-30T16:00:00.000Z";
+  let study = new StarterStudy(database, course, () => date);
+  for (const [index, { id }] of starterLessons.slice(0, 6).entries()) {
+    appendLearnerMilestone(database, {
+      userId: user, kind: "starter_completed", targetId: id, occurredAt: index < 2 ? yesterday : todayStart,
+    });
+    if (index < 5) appendLearnerMilestone(database, {
+      userId: "core-only", kind: "starter_completed", targetId: id, occurredAt: todayStart,
+    });
+  }
+
+  const startOptional = { action: "start-optional" } as const;
+  let state = study.act(user, true, startOptional);
+  assert.equal(state.lesson?.id, "quota.7");
+  assert.deepEqual(study.act(user, true, startOptional), state);
+  assert.deepEqual(study.act(user, true, { action: "start" }), state);
+  const advance = () => { state = study.act(user, true, { action: "advance", ...current(state) }); };
+  const answer = (value: string) => {
+    state = study.act(user, true, { action: "answer", answer: value, ...current(state) });
+  };
+  advance();
+  advance();
+  answer("それはみずですか");
+  advance();
+  answer("それはおちゃですか");
+  advance();
+  assert.equal(state.lesson?.step.kind, "complete");
+  assert.equal(state.optional?.nextLesson?.id, "quota.8");
+
+  study = new StarterStudy(database, course, () => date);
+  assert.throws(() => study.act(user, true, startOptional), { retryAfter: 1 });
+  assert.deepEqual(study.view(user, true), state);
+  assert.throws(() => study.act("core-only", true, { action: "start" }), { retryAfter: 1 });
+  assert.equal(study.act("another-learner", true, { action: "start" }).lesson?.id, "quota.1");
+
+  date = new Date("2026-12-01T16:00:00.000Z");
+  assert.equal(study.act(user, true, startOptional).lesson?.id, "quota.8");
+  assert.equal(study.act("core-only", true, { action: "start" }).lesson?.id, "quota.6");
+});
+
 test("句型替换显示审定的练习提示并接受另一个正确写法", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());

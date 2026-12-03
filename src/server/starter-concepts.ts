@@ -5,6 +5,7 @@ import type { StarterConceptLesson } from "../domain/content.ts";
 import type {
   DialogueLine, StarterConceptAction, StarterConceptCard, StarterConceptResult, StarterConceptState, StarterReferenceItem,
 } from "../domain/study.ts";
+import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
 import { appendStarterConceptEvent, readLearnerEvents, type LearnerAttemptEvent } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
@@ -112,6 +113,12 @@ export class StarterConcepts {
 
   view(user: string): StarterConceptState {
     return this.#view(user, this.#clock());
+  }
+
+  canPlayCourseAudio(user: string, asset: string): boolean {
+    const matches = ({ audio }: DialogueLine) => audioAssetId(audio) === asset;
+    if (!this.#plans.some(({ examples }) => examples.some(matches))) return false;
+    return this.#project(user, this.#clock()).entries.some(({ card }) => card.examples.some(matches));
   }
 
   act(user: string, input: StarterConceptAction): StarterConceptResult {

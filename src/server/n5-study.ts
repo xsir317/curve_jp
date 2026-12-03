@@ -3,9 +3,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/content.ts";
 import type { N5StudyAnswer, N5StudyNext, N5StudyState, N5StudyStep } from "../domain/n5-study.ts";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
-import { retainedContentAudioFile } from "../content/n5-mounted-content.ts";
 import { loadN5StudyCurriculum, type N5StudyUnit } from "../content/n5-study-curriculum.ts";
 import { trialContentEnabled } from "../content/release-scope.ts";
+import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { katakanaEligible } from "./katakana-content.ts";
@@ -30,6 +30,8 @@ type SessionRow = Omit<Session, "plan" | "feedback"> & { plan: string; feedback:
 type Options = { clock?: () => Date; eligible?: (user: string) => boolean; katakanaPassed?: (user: string) => boolean };
 
 export class N5StudyError extends Error {}
+
+const n5NewTargetsPerDay = 40;
 
 const practiceTitles: Record<MasteryDimension, string> = {
   认读: "认读练习", 知义: "词义理解", 读音: "读音练习", 听辨: "听辨练习",
@@ -130,6 +132,14 @@ export class N5StudyService {
     return replayMastery(readLearnerEvidence(this.#database, user), user, now);
   }
 
+  #availableResources(user: string, mastery: ReturnType<typeof replayMastery>, resources = this.#course.resources) {
+    const completed = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
+    const known = new Set(this.#catalog.starterLessons.filter(({ id }) => completed.has(id)).flatMap(({ targets }) => targets));
+    for (const card of mastery) if (card.hasPassed) known.add(card.item);
+    return resources.filter(({ prerequisites, minimumPrerequisites }) =>
+      prerequisites.filter((id) => known.has(id)).length >= minimumPrerequisites);
+  }
+
   #state(user: string, now: Date, session = this.#session(user), savedMastery?: ReturnType<typeof replayMastery>): N5StudyState {
     const day = studyDay(now);
     const budgetMinutes = this.#budget(user);
@@ -151,11 +161,7 @@ export class N5StudyService {
         byKey.get(`${id}:${dim}`)?.hasPassed)).length,
       mastered: this.#targets.filter(({ id, dimensions }) => dimensions.every((dim) => isMastered(byKey.get(`${id}:${dim}`)))).length,
     };
-    const completed = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
-    const known = new Set(this.#catalog.starterLessons.filter(({ id }) => completed.has(id)).flatMap(({ targets }) => targets));
-    for (const card of mastery) if (card.hasPassed) known.add(card.item);
-    const resources = this.#course.resources.filter(({ prerequisites, minimumPrerequisites }) =>
-      prerequisites.filter((id) => known.has(id)).length >= minimumPrerequisites).map(({ id, title, body, examples, checks }) =>
+    const resources = this.#availableResources(user, mastery).map(({ id, title, body, examples, checks }) =>
       ({ id, title, body, examples, checks: checks.map(({ prompt, options, accepted }) => ({ prompt, options, accepted })) }));
     return { phase: session?.day === day ? "done" : "ready", day, budgetMinutes, progress, resources,
       katakanaPending: !this.#katakanaPassed(user) && this.#course.units.some(({ requiresKatakana }) => requiresKatakana) };
@@ -187,6 +193,7 @@ export class N5StudyService {
         date: day, now, budgetMinutes: this.#budget(user), mastery,
         targets: this.#targets.filter(({ id }) => !declarations.has(id) && (katakanaPassed || !this.#units.get(id)?.requiresKatakana)),
         prerequisiteTargets: this.#prerequisiteTargets,
+        maxNewTargets: n5NewTargetsPerDay,
       });
       if (!steps.length) return { ...this.#state(user, now, previous, mastery), phase: "done" };
       const plan: SavedPlan = {
@@ -211,14 +218,23 @@ export class N5StudyService {
     });
   }
 
-  audioFile(user: string, questionId: string): string | null {
+  canPlayCourseAudio(user: string, asset: string): boolean {
+    if (!this.#eligible(user)) return false;
+    const matches = ({ audio }: { audio?: string }) => audio !== undefined && audioAssetId(audio) === asset;
+    const session = this.#session(user);
+    if (session?.plan.steps.slice(0, session.cursor + 1).some(({ step }) => matches(step) || step.examples?.some(matches))) return true;
+    const resources = this.#course.resources.filter(({ examples }) => examples?.some(matches));
+    return resources.length > 0 && this.#availableResources(user, this.#mastery(user, this.#clock()), resources).length > 0;
+  }
+
+  questionAudioReference(user: string, questionId: string): string | null {
     if (!this.#eligible(user)) return null;
     const session = this.#session(user);
     const question = session?.plan.steps[session.cursor]?.step.question;
     if (question?.id !== questionId || !question.audio) return null;
     const reference = question.audio.slice(1);
     if (!/^audio\/(n5|n5review|kana)\/[a-z0-9][a-z0-9._-]*\.mp3$/u.test(reference)) return null;
-    return retainedContentAudioFile(reference);
+    return reference;
   }
 
   answer(user: string, answer: N5StudyAnswer): N5StudyState {

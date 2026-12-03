@@ -46,7 +46,7 @@ test("五十音图的 71 个单音和 15 组辨音在两种范围都有对应文
   assert.equal(entries.length, 71);
   assert.equal(kanaDiscrimination.length, 15);
   for (const scope of ["published", "trial"]) {
-    await inScope(scope, () => {
+    await inScope(scope, async () => {
       const expected = (path: string) => scope === "trial" ? path :
         path.replace(/cosyvoice-(.+?)(?:-r[1-9]\d*)?\.mp3$/u, "$1.mp3");
       for (const { hiragana, audio } of entries) {
@@ -57,6 +57,10 @@ test("五十音图的 71 个单音和 15 组辨音在两种范围都有对应文
           assert.ok(isLegacyKanaAudioFilename(path.split("/").at(-1)!));
         }
         assert.ok(existsSync(new URL(`../content${path}`, import.meta.url)), path);
+        const file = path.split("/").at(-1)!;
+        const head = await HEAD(new Request(`http://localhost${path}`, { method: "HEAD" }),
+          { params: Promise.resolve({ category: "kana", file }) });
+        assert.equal(head.status, 200, path);
       }
       for (const { options } of kanaDiscrimination) {
         for (const { audio } of options) {
@@ -71,28 +75,28 @@ test("五十音图的 71 个单音和 15 组辨音在两种范围都有对应文
   }
 });
 
-test("公开播放地址遵守发布范围，限制的录音用 HEAD 请求也不可读", async () => {
+test("匿名播放只开放对应发布范围的五十音图录音", async () => {
   for (const scope of [undefined, "published", "trial", "invalid"] as const) {
     await inScope(scope, async () => {
-      for (const [category, file, visibleDuringRelease] of [
-        ["kana", "u3078.mp3", true],
-        ["kana", "kd.vowel_length.01.1.mp3", true],
-        ["kana", "cosyvoice-u3078.mp3", false],
-        ["kana", "cosyvoice-u3078-r2.mp3", false],
-        ["kana", "cosyvoice-u3078-r3.mp3", false],
-        ["kana", "cosyvoice-u3048-r2.mp3", false],
-        ["kana", "cosyvoice-u304a-r2.mp3", false],
-        ["kana", "cosyvoice-kd.vowel_length.01.1.mp3", false],
-        ["n5", "s.n5.w.005.mp3", false],
+      for (const [category, file, releasedStatus, trialStatus] of [
+        ["kana", "u3078.mp3", 200, 200],
+        ["kana", "kd.vowel_length.01.1.mp3", 404, 401],
+        ["kana", "cosyvoice-u3078.mp3", 404, 200],
+        ["kana", "cosyvoice-u3078-r2.mp3", 404, 200],
+        ["kana", "cosyvoice-u3078-r3.mp3", 404, 200],
+        ["kana", "cosyvoice-u3048-r2.mp3", 404, 200],
+        ["kana", "cosyvoice-u304a-r2.mp3", 404, 200],
+        ["kana", "cosyvoice-kd.vowel_length.01.1.mp3", 404, 401],
+        ["n5", "s.n5.w.005.mp3", 404, 401],
       ] as const) {
         const context = { params: Promise.resolve({ category, file }) };
         const url = `http://localhost/audio/${category}/${file}`;
-        const visible = scope === "trial" || visibleDuringRelease;
+        const status = scope === "trial" ? trialStatus : releasedStatus;
         const head = await HEAD(new Request(url, { method: "HEAD" }), context);
         const part = await GET(new Request(url, { headers: { Range: "bytes=0-15" } }), context);
-        assert.equal(head.status, visible ? 200 : 404, `${scope} HEAD ${file}`);
-        assert.equal(part.status, visible ? 206 : 404, `${scope} GET ${file}`);
-        if (visible) {
+        assert.equal(head.status, status, `${scope} HEAD ${file}`);
+        assert.equal(part.status, status === 200 ? 206 : status, `${scope} GET ${file}`);
+        if (status === 200) {
           const expected = readFileSync(new URL(`../content/audio/${category}/${file}`, import.meta.url)).subarray(0, 16);
           assert.deepEqual(Buffer.from(await part.arrayBuffer()), expected);
         }
@@ -130,10 +134,10 @@ test("学习范围采用已审语料，已确认的起步课和假名助词例�
   assert.deepEqual(textAvailable.starterLessons.map(({ id }) => id), ["starter.01"]);
 });
 
-test("试用保留既有词汇和已审句子录音，草稿音频即使有文件也不可播放", async () => {
+test("试用要求登录才能播放受保护录音，草稿音频即使有文件也不可播放", async () => {
   await inScope("trial", async () => {
     for (const [file, expected] of [
-      ["s.n5.w.049.mp3", 200], ["w-28ddfdc9290cd67d.mp3", 200], ["s.n5.w.002.mp3", 404],
+      ["s.n5.w.049.mp3", 401], ["w-28ddfdc9290cd67d.mp3", 401], ["s.n5.w.002.mp3", 404],
     ] as const) {
       assert.ok(existsSync(new URL(`../content/audio/n5/${file}`, import.meta.url)));
       const context = { params: Promise.resolve({ category: "n5", file }) };

@@ -113,6 +113,28 @@ test("v1 五十音图公开返回网页版的数据结构和当前范围的录�
   }
 });
 
+test("同一学员的多个会话和新旧 JSON 路径共享限流额度", async (t) => {
+  let now = performance.now();
+  t.mock.method(performance, "now", () => now);
+  const accounts = new Accounts(getDatabase());
+  const credentials = { username: "rate-limited-learner", password: "isolated-test-password" };
+  const first = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
+  const second = accounts.login(credentials);
+  accounts.saveProfile(first.userId, { goals: ["jlpt"], minutes: 20, domains: [] });
+  const web = request("/api/study", { cookie: `curve_session=${first.token}` });
+  const client = request("/api/v1/study", { cookie: `curve_session=${second.token}` });
+
+  for (let i = 0; i < 6; i++) {
+    assert.equal((await readWebStudy(web)).status, 200);
+    assert.equal((await readClientStudy(client)).status, 200);
+  }
+  const refused = await readClientStudy(client);
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers.get("Retry-After"), "1");
+  now += 1000;
+  assert.equal((await readWebStudy(web)).status, 200);
+});
+
 test("v1 固定听读目录沿用登录、设置与资格门槛，并直接返回原有目录视图", async (t) => {
   restoreEnvironment(t, "CURVE_CONTENT_SCOPE", "CURVE_REGULAR_MATERIAL");
   const path = "/api/v1/regular-listening/catalog";
