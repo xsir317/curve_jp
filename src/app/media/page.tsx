@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { loadMediaRecommendations } from "../../content/media-recommendations.ts";
+import { MediaCatalog } from "./media-catalog.tsx";
+import styles from "./media.module.css";
+
+const works = loadMediaRecommendations();
+const title = "日语影视推荐 · Curve";
+const description = "按类型、题材和日语听力难度找想看的日剧、电影和动漫。";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  openGraph: { title, description, type: "website", siteName: "Curve" },
+  robots: works.length === 0 ? { index: false, follow: true } : undefined,
+};
+
+export default function MediaRecommendationsPage() {
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <Link className={`brand ${styles.home}`} href="/" aria-label="Curve 首页" prefetch={false}>Curve</Link>
+        <h1>日语影视推荐</h1>
+        <p>按类型、题材和日语听力难度找想看的日剧、电影和动漫。</p>
+      </header>
+      <MediaCatalog works={works} />
+    </main>
+  );
+}

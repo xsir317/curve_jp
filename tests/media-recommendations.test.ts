@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseMediaRecommendations } from "../src/content/media-recommendations.ts";
+import { filterMediaRecommendations } from "../src/domain/media-recommendations.ts";
+
+const base = {
+  titleZh: "测试作品",
+  titleJa: "テスト作品",
+  description: "筛选测试用作品。",
+  viewingStatus: "watched",
+};
+
+const catalog = [
+  { ...base, id: "food-drama", format: "series", medium: "live-action", tags: ["职场", "美食"], listeningDifficulty: "easy" },
+  { ...base, id: "fantasy-anime", format: "series", medium: "animation", tags: ["奇幻"], listeningDifficulty: "medium" },
+  { ...base, id: "fantasy-anime-film", format: "film", medium: "animation", tags: ["奇幻", "日常"], listeningDifficulty: "medium" },
+  { ...base, id: "food-film", format: "film", medium: "live-action", tags: ["美食"] },
+];
+
+test("影视入口允许动画电影同时归入电影和动漫", () => {
+  const works = parseMediaRecommendations(catalog);
+  const ids = (category: "all" | "drama" | "film" | "anime") =>
+    filterMediaRecommendations(works, { category, tags: [], listeningDifficulty: "all" }).map(({ id }) => id);
+
+  assert.deepEqual(ids("all"), catalog.map(({ id }) => id));
+  assert.deepEqual(ids("drama"), ["food-drama"]);
+  assert.deepEqual(ids("film"), ["fantasy-anime-film", "food-film"]);
+  assert.deepEqual(ids("anime"), ["fantasy-anime", "fantasy-anime-film"]);
+});
+
+test("影视筛选同时满足入口、全部所选题材和听力难度", () => {
+  const works = parseMediaRecommendations(catalog);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["奇幻", "日常"], listeningDifficulty: "medium",
+  }).map(({ id }) => id), ["fantasy-anime-film"]);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "film", tags: ["美食"], listeningDifficulty: "easy",
+  }), []);
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "all", tags: ["美食", "职场"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["food-drama"]);
+});
+
+test("静态作品清单接受空列表，拒绝重复标识和无效题材", () => {
+  assert.deepEqual(parseMediaRecommendations([]), []);
+  assert.throws(() => parseMediaRecommendations([catalog[0], catalog[0]]), /id/);
+  assert.throws(() => parseMediaRecommendations([{ ...catalog[0], tags: ["未知"] }]), /tags/);
+  assert.throws(() => parseMediaRecommendations([{ ...catalog[0], tags: ["职场", "职场"] }]), /tags/);
+});
+
+test("未完整观看的作品需附公开来源，链接使用 HTTPS", () => {
+  const unwatched = { ...catalog[0], viewingStatus: "unwatched" };
+  assert.throws(() => parseMediaRecommendations([unwatched]), /sources/);
+  assert.throws(() => parseMediaRecommendations([{
+    ...unwatched, sources: [{ label: "测试来源", url: "javascript:alert(1)" }],
+  }]), /url/);
+
+  const sources = [{ label: "测试来源", url: "https://example.com/review" }];
+  const [work] = parseMediaRecommendations([{ ...unwatched, sources }]);
+  assert.equal(work.viewingStatus, "unwatched");
+  assert.deepEqual(work.sources, sources);
+});

@@ -3,11 +3,13 @@ import { loadContent } from "./load.ts";
 import { contentAudioFile } from "./n5-mounted-content.ts";
 import { checkRegularReadingContent } from "./regular-reading.ts";
 import { readFixedListeningPilot, readMountedFixedListening } from "./fixed-listening.ts";
+import { loadMediaRecommendations } from "./media-recommendations.ts";
 
 const { knowledgePoints, materials, starterLessons, starterTextReadings, explanations, vocabularyAudio, vocabularySkeleton, grammarSkeleton, kanaDiscrimination,
   kanaParticleNotes, kanaConcepts, n5Reference } = loadContent();
 checkRegularReadingContent({ knowledgePoints });
 readFixedListeningPilot();
+const mediaRecommendations = loadMediaRecommendations();
 const mountedDirectory = process.env.CURVE_N5_CONTENT_DIR;
 const mountedListening = mountedDirectory && readMountedFixedListening(mountedDirectory);
 const kana = knowledgePoints.filter((item) => item.type === "kana");
@@ -34,5 +36,6 @@ console.log(`教学样例 ${wordForms.size} 个词形（${words.length} 个义�
 console.log(`语料 ${materials.length} 条（待审核 ${drafts.length} 条），讲解 ${explanations.length} 份`);
 console.log(`起步期固定课程 ${starterLessons.length} 节`);
 console.log(`起步手册文字阅读 ${starterTextReadings.length} 份`);
+console.log(`日语影视推荐 ${mediaRecommendations.length} 部`);
 if (mountedListening) console.log(`挂载的已审固定听力 ${mountedListening.length} 份`);
 if (n5Reference) console.log(`正式 N5 教学库含 ${kanji.length} 项汉字读音，${n5Reference.concepts.length} 张已审概念和 ${n5Reference.quantities.length} 条数量与时间语料`);
