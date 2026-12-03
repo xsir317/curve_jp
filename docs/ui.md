@@ -177,6 +177,8 @@ docker compose run --rm tools node tools/fonts/generate-kana-css.mjs
    今日        进度        手册
 ```
 
+假名日课的学习小结在返回按钮下提供「看看日语影视推荐」。回到「今日」后，显示「今天这一节已完成」的卡片也提供该入口。点开后进入[影视推荐单页](outside-resources.md#内容推荐单页)。
+
 ### 3.2 文字阶段:新字
 
 ```

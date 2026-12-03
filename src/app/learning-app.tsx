@@ -180,7 +180,10 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
       </dl>
       {canBegin
         ? <button className={primary ? "button full primary" : "button full"} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
-        : <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
+        : <>
+          <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>
+          {dailyCompleted && !katakana && <Link className="button full" href="/media">看看日语影视推荐</Link>}
+        </>}
       {progress.levelReady && !progress.exitPassed && !active && (
         <>
           <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>{exitLabel}</button>
@@ -191,7 +194,7 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
   );
 }
 
-function Today(props: KanaPlanProps) {
+export function Today(props: KanaPlanProps) {
   const { study } = props;
   const { progress } = study;
   const showStarter = study.starterEnabled && progress.exitPassed;

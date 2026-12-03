@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { KanaReadingFocus, Question, SokuonFocus, StudyFeedback, StudyResult, StudyState } from "../domain/study.ts";
@@ -300,6 +301,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
             <h2>这一节已完成</h2>
             <p className="muted">作答已保存。可以在进度页查看认读和听辨的掌握量。</p>
             <button className="button primary full" type="button" onClick={onExit}>{katakana ? "返回片假名" : "返回今日"}</button>
+            <Link className="button full" href="/media">看看日语影视推荐</Link>
           </section>
         )}
       </main>

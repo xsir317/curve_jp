@@ -13,7 +13,10 @@ const hooks = registerHooks({
     if (specifier.endsWith(".module.css")) {
       return { url: "data:text/javascript,export default {};", shortCircuit: true };
     }
-    return nextResolve(specifier === "next/link" ? "next/link.js" : specifier, context);
+    if (specifier === "next/link" || specifier === "next/navigation") {
+      return nextResolve(`${specifier}.js`, context);
+    }
+    return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
     if (!url.endsWith(".tsx")) return nextLoad(url, context);
@@ -24,6 +27,7 @@ const hooks = registerHooks({
   },
 });
 const { LearningProgressOverview } = await import("../src/app/learning-overview.tsx");
+const { Today } = await import("../src/app/learning-app.tsx");
 const { StudyView } = await import("../src/app/study-view.tsx");
 hooks.deregister();
 
@@ -41,12 +45,19 @@ function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["k
   }));
 }
 
-function studyPage(kind: "listen" | "exit") {
-  const state: StudyState = {
+function studyState(overrides: Partial<StudyState> = {}): StudyState {
+  return {
     day, due: 0, newItems: 0, dailyCompleted: false, starterEnabled: true, katakanaEligible: false, exitResult: null,
-    lesson: { id: "lesson", mode: kind === "exit" ? "exit" : "daily", position: 1, total: 20, question: { id: "q", kind } },
+    lesson: null,
     progress: { ...startingPhase, recognition: 1, listening: 0, nextDue: null, reviewed: 0, learned: 0 },
+    ...overrides,
   };
+}
+
+function studyPage(kind: "listen" | "exit") {
+  const state = studyState({
+    lesson: { id: "lesson", mode: kind === "exit" ? "exit" : "daily", position: 1, total: 20, question: { id: "q", kind } },
+  });
   return renderToStaticMarkup(createElement(StudyView, { state, onUpdate() {}, onExit() {} }));
 }
 
@@ -68,4 +79,34 @@ test("输入帮助跟随答题提示，答题按钮紧邻输入区", () => {
   const page = studyPage("listen");
   assert.match(page, /键入听到的假名<\/label>.*<summary>小假名怎么输入？<\/summary>.*<input[^>]+id="lesson-answer".*<div class="study-actions">.*不知道.*确认/u);
   assert.doesNotMatch(studyPage("exit"), /小假名怎么输入/u);
+});
+
+test("课后小结保留返回操作，并提供影视推荐链接", () => {
+  const page = renderToStaticMarkup(createElement(StudyView, {
+    state: studyState({ dailyCompleted: true }),
+    onUpdate() {},
+    onExit() {},
+  }));
+  assert.match(page, /这一节已完成.*<button[^>]*>返回今日<\/button>/u);
+  assert.match(page, /<a[^>]*href="\/media"[^>]*>看看日语影视推荐<\/a>/u);
+  assert.doesNotMatch(studyPage("listen"), /href="\/media"/u);
+  assert.doesNotMatch(studyPage("exit"), /href="\/media"/u);
+});
+
+test("今日只在日课卡显示完成时提供影视推荐链接", () => {
+  const renderToday = (overrides: Partial<StudyState>) => renderToStaticMarkup(createElement(Today, {
+    study: studyState(overrides),
+    minutes: 10,
+    busy: false,
+    onStart() {},
+  }));
+
+  const completed = renderToday({ dailyCompleted: true });
+  assert.match(completed, /今天这一节已完成。.*<a[^>]*href="\/media"[^>]*>看看日语影视推荐<\/a>/u);
+  const noItems = renderToday({});
+  assert.match(noItems, /今天暂时没有要练的字。/u);
+  assert.doesNotMatch(noItems, /href="\/media"/u);
+  const dueForReview = renderToday({ dailyCompleted: true, due: 1 });
+  assert.match(dueForReview, /开始复习/u);
+  assert.doesNotMatch(dueForReview, /href="\/media"/u);
 });
