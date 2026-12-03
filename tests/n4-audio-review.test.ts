@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { buildReviewRows, recognize, reviewPage, screenRecording } from "../tools/build-n4-audio-review.mjs";
-import { phoneticRequest } from "../tools/build-sentence-audio-review.mjs";
+import { phoneticRequest, recognitionRequest } from "../tools/build-sentence-audio-review.mjs";
 import { findApprovedKanaRecording } from "../tools/n4-approved-kana.mjs";
 
 const entry = {
@@ -174,6 +174,66 @@ test("pins numbers and audio fingerprints, puts only doubts in the default queue
   assert.match(page, /导出复核结论/u);
   assert.match(page, /朗读实音/u);
   assert.match(page, /模型文字听写/u);
+});
+
+test("offline rebuilds keep unapproved words of up to four kana in the doubts queue", (context) => {
+  const root = mkdtempSync(join(tmpdir(), "n4-short-word-review-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const output = join(root, ".local", "rebuild");
+  const feedbackPath = join(root, ".local", "feedback.json");
+  const reportPath = join(output, "review.json"), pagePath = join(output, "index.html");
+  mkdirSync(join(output, "audio"), { recursive: true });
+  mkdirSync(join(output, "recognition-cache"));
+  const writtenModel = recognitionRequest(Buffer.alloc(0)).model;
+  const entries = [
+    { source: "会釈", reading: "えしゃく", kind: "word" },
+    { source: "テーブル", reading: "テーブル", kind: "word" },
+    { source: "泊まる", reading: "とまる", kind: "word" },
+    { source: "授業", reading: "じゅぎょう", kind: "word" },
+    { source: "行く。", reading: "いく。", kind: "sentence" },
+  ].map(({ source, reading, kind }, index) => {
+    const number = index + 1, original = String(number).padStart(4, "0");
+    const bytes = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, number)]);
+    const sha256 = createHash("sha256").update(bytes).digest("hex"), audio = `audio/${original}.mp3`;
+    writeFileSync(join(output, audio), bytes);
+    writeFileSync(join(output, "recognition-cache", `${writtenModel}-${sha256}.json`),
+      JSON.stringify({ model: writtenModel, sha256, transcript: source }));
+    return { id: `n4.${kind}.${original}`, number, original, source, reading, expected: reading, audio, sha256,
+      text: source, zh: "试用", ids: [{ id: "n4-ref", number: original }] };
+  });
+  writeFileSync(join(output, "plan.json"), JSON.stringify({ model: "tts", voice: "voice", entries }));
+  writeFileSync(join(output, "kana-recognition.json"), JSON.stringify({ model: "shrippen/kaiwa-kana-ctc",
+    revision: "99dd836ea672ee18abc88c7d6bb54fbbd187835b",
+    rows: entries.map(({ sha256, reading }) => ({ sha256, transcript: reading, seconds: 1 })) }));
+  const decision = ({ original: number, id, sha256 }: typeof entries[number]) => ({ number, id, sha256, status: "通过", note: "" });
+  const reviews = [{ ...decision(entries[0]), sha256: "a".repeat(64) }, { ...decision(entries[1]), id: "n4.word.previous" },
+    decision(entries[2])];
+  writeFileSync(feedbackPath, JSON.stringify({ batch: "rebuild", reviews }));
+  const script = fileURLToPath(new URL("../tools/build-n4-audio-review.mjs", import.meta.url));
+  const rebuild = (...flags: string[]) => spawnSync(process.execPath,
+    [script, join(output, "plan.json"), output, ...flags], { cwd: root, encoding: "utf8" });
+  const first = rebuild(`--short-word-feedback=${feedbackPath}`);
+  assert.equal(first.status, 0, first.stderr);
+  const saved = JSON.parse(readFileSync(reportPath, "utf8"));
+  assert.equal(saved.shortWordFeedback, ".local/feedback.json");
+  assert.deepEqual(saved.rows.map(({ queue }: { queue: string }) => queue), ["focus", "focus", "regular", "regular", "regular"]);
+  assert.match(readFileSync(pagePath, "utf8"), /疑问（2）/u);
+
+  writeFileSync(feedbackPath, JSON.stringify({ batch: "rebuild", reviews: [...reviews, decision(entries[0])] }));
+  const second = rebuild();
+  assert.equal(second.status, 0, second.stderr);
+  const refreshed = JSON.parse(readFileSync(reportPath, "utf8"));
+  assert.equal(refreshed.shortWordFeedback, saved.shortWordFeedback);
+  assert.deepEqual(refreshed.rows.map(({ queue }: { queue: string }) => queue), ["regular", "focus", "regular", "regular", "regular"]);
+  assert.match(readFileSync(pagePath, "utf8"), /疑问（1）/u);
+
+  const previousReport = readFileSync(reportPath, "utf8"), previousPage = readFileSync(pagePath, "utf8");
+  writeFileSync(feedbackPath, JSON.stringify({ batch: "different-batch", reviews }));
+  const invalid = rebuild();
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /批次/u);
+  assert.equal(readFileSync(reportPath, "utf8"), previousReport);
+  assert.equal(readFileSync(pagePath, "utf8"), previousPage);
 });
 
 test("a complete offline rebuild preserves applied revisions and rejects conflicts", (context) => {

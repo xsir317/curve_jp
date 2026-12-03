@@ -230,6 +230,41 @@ window.onhashchange=openAnchor;update();openAnchor();
 
 const isDoubt = (queue) => queue === "priority" || queue === "focus";
 
+const feedbackIdentity = ({ number, id, sha256 }) => JSON.stringify([number, id, sha256]);
+
+function readShortWordPolicy(path, batch) {
+  if (path === undefined) return null;
+  if (typeof path !== "string" || !path) throw new Error("短词复核需指定本批导出的反馈文件。");
+  const local = realpathSync(".local"), file = realpathSync(resolve(path));
+  const location = relative(local, file);
+  if (!location || isAbsolute(location) || location === ".." || location.startsWith(`..${sep}`)) {
+    throw new Error("短词复核反馈文件应位于 .local 目录内。");
+  }
+  const feedback = readJson(file);
+  if (feedback?.batch !== batch || !Array.isArray(feedback.reviews)) throw new Error("短词复核反馈的试听批次或格式不符。");
+  const approvals = new Set(), seen = new Set();
+  for (const decision of feedback.reviews) {
+    if (!decision || typeof decision.number !== "string" || !/^\d{4}$/u.test(decision.number) ||
+        typeof decision.id !== "string" || !decision.id || typeof decision.sha256 !== "string" || !shaPattern.test(decision.sha256) ||
+        !["通过", "需修正", "待确认", ""].includes(decision.status)) throw new Error("短词复核反馈条目格式无效。");
+    const key = `${decision.number}:${decision.sha256}`;
+    if (seen.has(key)) throw new Error(`#${decision.number} 的短词复核反馈指纹重复。`);
+    seen.add(key);
+    if (decision.status === "通过") approvals.add(feedbackIdentity(decision));
+  }
+  return { path: `.local/${location.split(sep).join("/")}`, approvals };
+}
+
+function applyShortWordPolicy(rows, policy) {
+  if (!policy) return rows;
+  return rows.map((row) => {
+    if (row.queue !== "regular" || !row.id.startsWith("n4.word.") || policy.approvals.has(feedbackIdentity(row))) return row;
+    const reading = normalizeKana(row.reading);
+    if (!kanaPattern.test(reading) || reading.length > 4) return row;
+    return { ...row, queue: "focus", reasons: [...row.reasons, "四个假名及以下，待人工复听"] };
+  });
+}
+
 function reviewControls(number) {
   return `<label for="note-${escape(number)}">试听意见</label><textarea rows="2" id="note-${escape(number)}"></textarea>
   <div class="actions">${["通过", "需修正", "待确认"].map((status) => `<button type="button" aria-pressed="false" data-status="${status}">${status}</button>`).join("")}<button type="button" data-status="">清除意见</button></div>`;
@@ -378,8 +413,8 @@ export async function recognize(unique, output, recognizer, {
 
 async function main() {
   const [input, directory, ...flags] = process.argv.slice(2);
-  if (!input || !directory || flags.some((flag) => !["--written", "--omni"].includes(flag) && !/^--(?:acoustic|audio-dir|jobs|watch-count)=.+$/u.test(flag))) {
-    throw new Error("用法 node --env-file=.env tools/build-n4-audio-review.mjs PLAN .local/OUTPUT [--written] [--omni] [--acoustic=REPORT] [--audio-dir=cosy-pilot] [--jobs=8] [--watch-count=录音件数]");
+  if (!input || !directory || flags.some((flag) => !["--written", "--omni"].includes(flag) && !/^--(?:acoustic|audio-dir|jobs|watch-count|short-word-feedback)=.+$/u.test(flag))) {
+    throw new Error("用法 node --env-file=.env tools/build-n4-audio-review.mjs PLAN .local/OUTPUT [--written] [--omni] [--acoustic=REPORT] [--audio-dir=cosy-pilot] [--jobs=8] [--watch-count=录音件数] [--short-word-feedback=.local/FEEDBACK]");
   }
   const value = (key) => flags.find((flag) => flag.startsWith(`--${key}=`))?.slice(key.length + 3);
   const jobs = Number(value("jobs") ?? 8);
@@ -399,6 +434,8 @@ async function main() {
   const listenWritten = flags.includes("--written"), listenOmni = flags.includes("--omni");
   const writtenPath = resolve(output, "written-batch.json"), omniPath = resolve(output, "omni-batch.json");
   const reviewPath = resolve(output, "review.json");
+  const previousPolicy = existsSync(reviewPath) ? readJson(reviewPath).shortWordFeedback : undefined;
+  const shortWordPolicy = readShortWordPolicy(value("short-word-feedback") ?? previousPolicy, batch);
   const writtenFailures = listenWritten ? new Map() : previousFailures(writtenPath, writtenModel);
   const omniFailures = listenOmni ? new Map() : previousFailures(omniPath, omniModel);
   let lastProgressAt = Date.now(), lastAudioCount = -1, lastAcousticCount = -1;
@@ -417,11 +454,13 @@ async function main() {
         { run: listenOmni && !writtenFatal, jobs, failures: omniFailures });
       const freshModels = { acoustic: acousticModel, acousticRevision, written: writtenModel, ...(omni.size && { omni: omniModel }) };
       const freshRows = buildReviewRows(entries, clips, acoustic, written, omni);
-      const { rows, models } = restoreRevisions(output, batch, reviewPath, freshRows, freshModels);
+      const { rows: restoredRows, models } = restoreRevisions(output, batch, reviewPath, freshRows, freshModels);
+      const rows = applyShortWordPolicy(restoredRows, shortWordPolicy);
       const counts = Object.fromEntries(Object.keys(queueLabels).map((queue) => [queue, rows.filter((row) => row.queue === queue).length]));
       writeAtomic(writtenPath, JSON.stringify({ model: writtenModel, results: [...written.values()] }, null, 2) + "\n");
       if (omni.size) writeAtomic(omniPath, JSON.stringify({ model: omniModel, results: [...omni.values()] }, null, 2) + "\n");
-      writeAtomic(reviewPath, JSON.stringify({ batch, model: plan.model, voice: plan.voice, models, counts, rows }, null, 2) + "\n");
+      writeAtomic(reviewPath, JSON.stringify({ batch, model: plan.model, voice: plan.voice, models, counts,
+        ...(shortWordPolicy && { shortWordFeedback: shortWordPolicy.path }), rows }, null, 2) + "\n");
       writeAtomic(resolve(output, "index.html"), reviewPage(batch, rows, models));
       console.log(JSON.stringify({ batch, clips: clips.size, acoustic: acoustic.size, counts, output }));
       if (writtenFatal || omniFatal) {
