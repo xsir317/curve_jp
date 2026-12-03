@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseMediaRecommendations } from "../src/content/media-recommendations.ts";
+import { loadMediaRecommendations, parseMediaRecommendations } from "../src/content/media-recommendations.ts";
 import { filterMediaRecommendations } from "../src/domain/media-recommendations.ts";
 
 const base = {
@@ -130,4 +130,33 @@ test("未完整观看的作品需附公开来源，链接使用 HTTPS", () => {
   const [work] = parseMediaRecommendations([{ ...unwatched, sources }]);
   assert.equal(work.viewingStatus, "unwatched");
   assert.deepEqual(work.sources, sources);
+});
+
+test("本批影视作品按原版归类，并保留维护者的观看状态", () => {
+  const works = loadMediaRecommendations();
+  const additions = {
+    drama: [
+      ["what-did-you-eat-yesterday", "unwatched"],
+      ["quartet-2017", "unwatched"],
+      ["the-hot-spot", "unwatched"],
+      ["unnatural", "watched"],
+      ["nagis-long-vacation", "unwatched"],
+    ],
+    film: [
+      ["our-little-sister", "unwatched"],
+      ["little-forest-summer-autumn", "unwatched"],
+      ["the-great-passage-2013", "unwatched"],
+      ["we-made-a-beautiful-bouquet", "unwatched"],
+    ],
+    anime: [["smoking-behind-the-supermarket-with-you", "watched"]],
+  } as const;
+
+  for (const category of ["drama", "film", "anime"] as const) {
+    const filtered = filterMediaRecommendations(works, { category, tags: [], listeningDifficulty: "all" });
+    for (const [id, viewingStatus] of additions[category]) {
+      const work = filtered.find((entry) => entry.id === id);
+      assert.ok(work, `${id} 应出现在 ${category} 分类中`);
+      assert.equal(work.viewingStatus, viewingStatus, id);
+    }
+  }
 });

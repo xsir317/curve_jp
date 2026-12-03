@@ -415,6 +415,18 @@
     "sources": [{ "label": "动画制作方 · 20 周年特设页", "url": "https://pierrot.jp/hikaru20th/" }]
   },
   {
+    "id": "smoking-behind-the-supermarket-with-you",
+    "titleZh": "躲在超市后门抽烟的两人",
+    "titleJa": "スーパーの裏でヤニ吸うふたり",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["日常", "爱情"],
+    "description": "下班后的佐佐木在超市后门遇见店员田山，两人聊着聊着熟悉起来。人设很有意思，台词也写得不错。可以留意他们怎么用几句玩笑拉近距离。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/tw/title/82757039" }],
+    "sources": [{ "label": "Asmik Ace · 2026 年动画版", "url": "https://www.asmik-ace.co.jp/works/lineup/18339/" }]
+  },
+  {
     "id": "the-great-white-tower-2003",
     "titleZh": "白色巨塔（2003）",
     "titleJa": "白い巨塔",
@@ -487,6 +499,68 @@
     "sources": [{ "label": "日本电视台", "url": "https://www.ntv.co.jp/brushup-life/" }]
   },
   {
+    "id": "what-did-you-eat-yesterday",
+    "titleZh": "昨日的美食",
+    "titleJa": "きのう何食べた？",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["日常", "美食"],
+    "description": "同住的两个人用一顿顿晚饭串起生活里的小事。第一季第一集的超市场景适合听食材、价格和分量，餐桌上则能听到他们怎么聊各自的一天。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "U-NEXT · 日本 · 第一季", "url": "https://www.video.unext.jp/title/SID0041289" }],
+    "sources": [{ "label": "东京电视台 · 第一季", "url": "https://www.tv-tokyo.co.jp/kinounanitabeta/" }]
+  },
+  {
+    "id": "quartet-2017",
+    "titleZh": "四重奏",
+    "titleJa": "カルテット",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["日常", "音乐"],
+    "description": "四位弦乐手在轻井泽合住。第一集围绕炸鸡要不要挤柠檬的一段对话，适合反复听几个人怎么试探、委婉反对，又怎么从对方的语气里听出话外音。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/jp/title/81642940" }],
+    "sources": [
+      { "label": "TBS · 第一集", "url": "https://www.tbs.co.jp/quartet2017/story/vol1.html" },
+      { "label": "TBS · 演员访谈", "url": "https://www.tbs.co.jp/quartet2017/interview/" }
+    ]
+  },
+  {
+    "id": "the-hot-spot",
+    "titleZh": "热点",
+    "titleJa": "ホットスポット",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["日常", "职场", "科幻"],
+    "description": "《重启人生》的编剧把故事搬到了富士山脚下的小旅馆。前台接待、同事间吐槽和朋友闲聊都能听到，可以留意角色怎么接话，以及他们面对客人时怎么换语气。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/jp/title/81985186" }],
+    "sources": [{ "label": "日本电视台", "url": "https://www.ntv.co.jp/hotspot/" }]
+  },
+  {
+    "id": "unnatural",
+    "titleZh": "非自然死亡",
+    "titleJa": "アンナチュラル",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["医疗", "悬疑", "职场"],
+    "description": "看过，确实是部好作品。法医团队追查一件件非正常死亡案件，除了专业词汇，也可以留意他们怎么陈述发现、提出推测，再拿证据反驳。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/jp/title/81714729" }],
+    "sources": [{ "label": "TBS · 节目介绍", "url": "https://www.tbs.co.jp/tbs-ch/item/d2973/" }]
+  },
+  {
+    "id": "nagis-long-vacation",
+    "titleZh": "凪的新生活",
+    "titleJa": "凪のお暇",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["日常", "职场", "爱情"],
+    "description": "总是顾虑别人感受的大岛凪决定辞职搬家。可以对照听她面对同事、邻居和朋友时怎么换语气，尤其是想拒绝又不知怎么开口的时候。剧集也出版过正式剧本书。",
+    "viewingStatus": "unwatched",
+    "sources": [{ "label": "TBS · 剧集官网与剧本书资讯", "url": "https://www.tbs.co.jp/NAGI_NO_OITOMA/" }]
+  },
+  {
     "id": "your-name",
     "titleZh": "你的名字。",
     "titleJa": "君の名は。",
@@ -534,5 +608,52 @@
       { "label": "电影修复版官网", "url": "https://www.loveletter4k.jp/" },
       { "label": "1905 电影网 · 影片导赏", "url": "https://www.1905.com/mdb/film/58906/guided/" }
     ]
+  },
+  {
+    "id": "our-little-sister",
+    "titleZh": "海街日记",
+    "titleJa": "海街diary",
+    "format": "film",
+    "medium": "live-action",
+    "tags": ["日常"],
+    "description": "是枝裕和执导，四姐妹开始在镰仓同住。家里和饭桌上的短对话适合拿来听家人之间怎么招呼、关心对方，又怎么用很短的话回应。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/play/ss28985" }],
+    "sources": [{ "label": "日本电影数据库", "url": "https://jfdb.jp/title/5678" }]
+  },
+  {
+    "id": "little-forest-summer-autumn",
+    "titleZh": "小森林 夏秋篇",
+    "titleJa": "リトル・フォレスト 夏・秋",
+    "format": "film",
+    "medium": "live-action",
+    "tags": ["日常", "美食"],
+    "description": "2014 年日本电影。市子回到东北乡间生活，照着季节种地、做饭。可以边看手上的动作边听旁白，把食材名和切、煮、腌、晒这些动词对起来。",
+    "viewingStatus": "unwatched",
+    "sources": [{ "label": "松竹 · 夏秋篇", "url": "https://www.shochiku.co.jp/cinema/lineup/littleforest-summer/" }]
+  },
+  {
+    "id": "the-great-passage-2013",
+    "titleZh": "编舟记（2013 年电影）",
+    "titleJa": "舟を編む",
+    "format": "film",
+    "medium": "live-action",
+    "tags": ["职场"],
+    "description": "编辑部要从头编一部国语辞典。喜欢《重版出来！》里的出版细节，可以接着看这部。适合听编辑怎么举例、解释近义词的细微差别，以及如何用日语给日语词下定义。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "U-NEXT · 日本 · 2013 年电影", "url": "https://www.video.unext.jp/title/SID0016633" }],
+    "sources": [{ "label": "Asmik Ace · 电影介绍", "url": "https://www.asmik-ace.co.jp/works/lineup/1302/" }]
+  },
+  {
+    "id": "we-made-a-beautiful-bouquet",
+    "titleZh": "花束般的恋爱",
+    "titleJa": "花束みたいな恋をした",
+    "format": "film",
+    "medium": "live-action",
+    "tags": ["日常", "爱情"],
+    "description": "坂元裕二编剧。两个年轻人因错过末班车相识，聊起共同喜欢的书和电影。可以对照听刚认识时怎么聊兴趣，后来同居、工作后又怎么商量生活安排。",
+    "viewingStatus": "unwatched",
+    "watchLinks": [{ "label": "爱奇艺", "url": "https://www.iqiyi.com/v_21btnihman0.html" }],
+    "sources": [{ "label": "电影官网", "url": "https://hana-koi.jp/" }]
   }
 ]
