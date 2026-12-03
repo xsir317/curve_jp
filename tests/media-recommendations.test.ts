@@ -68,6 +68,17 @@ test("科幻、青春和悬疑可独立筛选，科幻悬疑可取交集", () =>
   }).map(({ id }) => id), ["sf-mystery"]);
 });
 
+test("科普作品可用独立题材筛选", () => {
+  const works = parseMediaRecommendations([
+    catalog[1],
+    { ...catalog[1], id: "science-education", tags: ["科普"] },
+  ]);
+
+  assert.deepEqual(filterMediaRecommendations(works, {
+    category: "anime", tags: ["科普"], listeningDifficulty: "all",
+  }).map(({ id }) => id), ["science-education"]);
+});
+
 test("未完整观看的作品需附公开来源，链接使用 HTTPS", () => {
   const unwatched = { ...catalog[0], viewingStatus: "unwatched" };
   assert.throws(() => parseMediaRecommendations([unwatched]), /sources/);
