@@ -186,6 +186,8 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio --reuse-kana --only=0371
 
 离线重建时通过 `--short-word-feedback` 载入本批归档的意见，筛选规则随试听报告保留。收到新一轮导出后，可用同一参数指定新的反馈文件。试听时选择「疑问」并勾选「只看未记录意见」可继续复听。
 
+2026-12-04 第十批覆盖上一轮待复听的全部 261 段，228 段获人工通过，33 个退回短词按自然日语写法重录。重录保留编号、教材原文与指定读音。离线重建继续使用第六批锁定的配音清单，并用 `--short-word-feedback=.local/n4-audio-human-tenth-record/feedback-original.json` 更新本批意见。
+
 ## 教学顺序
 
 按模块使用相应语法表中的编排，课程内先看例句、再归纳和做题。综合材料用于回看及巩固。
