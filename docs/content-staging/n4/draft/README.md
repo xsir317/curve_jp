@@ -162,7 +162,9 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-human-fi
 node tools/apply-n4-audio-revisions.mjs .local/n4-audio --reuse-kana --only=0371,0519,0521 --feedback=.local/n4-audio-feedback.json --dry-run
 ```
 
-本批离线重建改用 `.local/n4-audio-human-third-record/plan-corrected.json`，其中 #0434 已绑定本轮校正的实音参照。原始配音清单和按指纹记录的旧意见可用于追溯。
+第三批校正了 #0434 的实音参照。第四批离线重建改用 `.local/n4-audio-human-fourth-record/plan-current-source.json`，保留该参照并重新核验 4 段 N5 复用的本地来源。来源路径变更，录音指纹保持一致。原始配音清单和按指纹记录的旧意见可用于追溯。
+
+第四批新增 129 段通过和 29 段退回，累计 244 段人工通过。上轮的 #0456 停顿版已通过。29 段退回录音均已按原编号换上新候选，其中 25 段列为优先复听。#0262 用「彼わ格好がいいです。」合成，#0417 改用「高校生。」，两段都选用日语女声 `loongyuuna_v2`，音调继续按新版试听。
 
 ## 教学顺序
 
