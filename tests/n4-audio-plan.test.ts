@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { buildN4AudioPlan, readN4AudioReferences } from "../tools/build-n4-audio-plan.ts";
+
+const draft = "docs/content-staging/n4/draft";
+const realDraft = {
+  vocabulary: readFileSync(`${draft}/vocabulary.md`, "utf8"),
+  grammar: readFileSync(`${draft}/grammar.md`, "utf8"),
+  materials: readFileSync(`${draft}/materials.md`, "utf8"),
+};
+
+test("covers reviewed N4 audio with one stable recording for exact duplicate sentences", async () => {
+  const references = readN4AudioReferences(realDraft);
+  const { entries, scope } = await buildN4AudioPlan(references);
+  assert.deepEqual(scope, { references: 1406, recordings: 1402, reused: 0, synthesis: 1402 });
+  const humanChecked = entries.filter(({ riskFlags }) => riskFlags.includes("reviewed-pronunciation-reference"));
+  assert.equal(humanChecked.length, 35);
+  assert.ok(humanChecked.every(({ expected, readingNeedsReview, sensitive }) => expected && !readingNeedsReview && sensitive));
+  assert.equal(entries.filter(({ references }) => references[0].kind === "word").length, 630);
+  assert.equal(new Set(entries.map(({ id }) => id)).size, 1402);
+  assert.equal(entries[0].number, 1);
+  assert.equal(entries[0].original, "0001");
+  assert.equal(entries[0].audio, "audio/0001.mp3");
+  const reusedSentence = entries.find(({ source }) => source === "先生はもう帰られました。");
+  assert.deepEqual(reusedSentence?.references.map(({ rowId, part }) => [rowId, part]), [
+    ["sonkeigo", 1], ["N4-GC05", 1], ["N4-M04", 2],
+  ]);
+  assert.equal(reusedSentence?.references[2].role, "学生");
+  assert.ok(reusedSentence?.references.every(({ sourceFile, sourceLine }) =>
+    sourceFile.startsWith(draft) && sourceLine > 1));
+  const reversed = await buildN4AudioPlan([...references].reverse());
+  assert.deepEqual(new Map(reversed.entries.map(({ id, source }) => [id, source])),
+    new Map(entries.map(({ id, source }) => [id, source])));
+});
+
+test("binds a reviewed reading to the sentence and exact kana regardless of its displayed number", async () => {
+  const references = readN4AudioReferences(realDraft);
+  const actual = references.find(({ rowId, kind }) => rowId === "V484" && kind === "vocabulary-example")!;
+  const checkFlag = "reviewed-pronunciation-reference";
+  const [changedWriting, changedReading, matching] = (await buildN4AudioPlan([
+    { ...actual, id: "changed-writing", source: actual.source.replace("大勢", "沢山") },
+    { ...actual, id: "changed-reading", reading: actual.reading.replace("おおぜい", "たくさん") },
+    actual,
+  ])).entries;
+  assert.equal(matching.original, "0003");
+  assert.equal(matching.expected, "おおぜいのひとのまえではなすのわはずかしいです。");
+  assert.equal(matching.method, "approved-kana-fallback");
+  assert.equal(matching.text, actual.reading);
+  assert.ok(matching.riskFlags.includes(checkFlag));
+  for (const entry of [changedWriting, changedReading]) {
+    assert.notEqual(entry.id, matching.id);
+    assert.ok(!entry.riskFlags.includes(checkFlag));
+    assert.equal(entry.expected, null);
+  }
+});
+
+test("keeps the original spelling and curated kana separate from the audible particles", async () => {
+  const references = readN4AudioReferences(realDraft);
+  const sentence = references.find(({ source }) => source === "朝ご飯を食べないで学校へ行きました。")!;
+  const heads = references.filter(({ kind, source }) => kind === "word" && ["明日", "部屋"].includes(source));
+  assert.ok(heads.some(({ source }) => source === "明日"));
+  const plan = await buildN4AudioPlan([{
+    ...sentence, source: "母は部屋へ本を運びました。", reading: "はははへやへほんをはこびました。",
+  }, ...heads]);
+  const first = plan.entries[0];
+  assert.equal(first.source, "母は部屋へ本を運びました。");
+  assert.equal(first.reading, "はははへやへほんをはこびました。");
+  assert.equal(first.expected, "ははわへやえほんおはこびました。");
+  assert.equal(first.readingNeedsReview, false);
+  assert.ok(first.riskFlags.includes("lexical-ha-he"));
+  const tomorrow = plan.entries.find(({ source }) => source === "明日");
+  assert.equal(tomorrow?.text, "あす");
+  assert.equal(tomorrow?.expected, "あす");
+});
+
+test("forces reviewed counter and time readings into synthesis while retaining sentence context when it aligns", async () => {
+  const references = readN4AudioReferences(realDraft);
+  const plan = await buildN4AudioPlan(references.filter(({ rowId }) => ["V013", "V068", "V416"].includes(rowId)));
+  const tomorrow = plan.entries.find(({ source }) => source === "明日の朝、もう一度ご連絡します。");
+  assert.match(tomorrow!.text, /^あすの/u);
+  for (const target of [{ rowId: "V068", literal: "一つ", kana: "ひとつ" },
+    { rowId: "V416", literal: "百点", kana: "ひゃくてん" }]) {
+    const entry = plan.entries.find(({ references }) => references[0].rowId === target.rowId && references[0].kind === "vocabulary-example");
+    assert.ok(entry?.text.includes(target.kana));
+    assert.ok(!entry?.text.includes(target.literal));
+    assert.ok(entry?.riskFlags.includes("numeric-or-time"));
+  }
+});
+
+test("does not merge homographs, different spellings or repeated ids; marks an unverified spoken reference", async () => {
+  const original = readN4AudioReferences(realDraft).find(({ source }) => source === "朝ご飯を食べないで学校へ行きました。")!;
+  const contrast = [
+    { ...original, id: "1", source: "開く。", reading: "ひらく。" },
+    { ...original, id: "2", source: "開く。", reading: "あく。" },
+    { ...original, id: "3", source: "空く。", reading: "あく。" },
+    { ...original, id: "4", source: "母は本を読む。", reading: "はははもじをよむ。" },
+  ];
+  const { entries } = await buildN4AudioPlan(contrast);
+  assert.equal(entries.length, 4);
+  assert.equal(entries[3].readingNeedsReview, true);
+  assert.equal(entries[3].expected, null);
+  await assert.rejects(buildN4AudioPlan([original, original]), /引用编号重复/u);
+});
+
+test("refuses unreviewed rows, incomplete scenario reviews and mismatched example pairs", () => {
+  assert.throws(() => readN4AudioReferences({ ...realDraft,
+    vocabulary: realDraft.vocabulary.replace("| 已修订 |", "| 待审 |"),
+  }), /V000.*待审/u);
+  assert.throws(() => readN4AudioReferences({ ...realDraft,
+    grammar: realDraft.grammar.replace("。／だいじなかみをすててしまいました。", "。"),
+  }), /te-shimau-chau.*段数/u);
+  assert.throws(() => readN4AudioReferences({ ...realDraft,
+    materials: realDraft.materials.replace("| N4-M01 | 正确 |", "| N4-M01 | 待审 |"),
+  }), /N4-M01.*待审/u);
+});

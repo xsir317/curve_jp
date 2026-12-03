@@ -102,7 +102,7 @@ export function checkTranscript(plan, transcript, source = "asr") {
   return { priority: plan.sensitive || status !== "matches", status };
 }
 
-function dashScope() {
+export function dashScope({ requestGapMs = 0 } = {}) {
   const { DASHSCOPE_API_KEY: key, DASHSCOPE_HOST: host, DASHSCOPE_SPACE_ID: space } = process.env;
   const domain = host || (space && `${space}.cn-beijing.maas.aliyuncs.com`) || "dashscope.aliyuncs.com";
   const api = new URL(domain.includes("://") ? domain : `https://${domain}`);
@@ -110,13 +110,14 @@ function dashScope() {
       !/^(?:[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com|dashscope\.aliyuncs\.com)$/u.test(api.hostname)) {
     throw new Error("DashScope 密钥或阿里云服务地址未配置。");
   }
-  let nextSynthesis = 0;
+  let nextRequest = 0;
   return async (path, body) => {
     for (let attempt = 0; ; attempt++) {
-      if (path === ttsPath) {
+      const gap = path === ttsPath ? Math.max(ttsRequestGapMs, requestGapMs) : requestGapMs;
+      if (gap) {
         const now = performance.now();
-        const start = Math.max(nextSynthesis, now);
-        nextSynthesis = start + ttsRequestGapMs;
+        const start = Math.max(nextRequest, now);
+        nextRequest = start + gap;
         if (start > now) await new Promise((done) => setTimeout(done, start - now));
       }
       const response = await fetch(new URL(path, api.origin), {
@@ -135,7 +136,7 @@ function dashScope() {
 }
 
 /** @param {Buffer} clip */
-function looksLikeMp3(clip) {
+export function looksLikeMp3(clip) {
   const size = clip.subarray(6, 10);
   const tag = clip.subarray(0, 3).toString() === "ID3" && size.length === 4 && size.every((byte) => byte < 128);
   const start = tag ? 10 + size.reduce((offset, byte) => (offset << 7) + byte, 0) : 0;
