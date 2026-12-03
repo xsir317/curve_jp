@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { loadContent } from "../../content/load.ts";
-import { releasedKanaAudioPath, resolveContentScope } from "../../content/release-scope.ts";
-import { buildKanaChart } from "./chart-data.ts";
+import { getKanaChart } from "../../server/kana-chart.ts";
 import { KanaChart } from "./kana-chart.tsx";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function KanaChartPage() {
-  const scope = resolveContentScope();
-  const knowledgePoints = loadContent().knowledgePoints.map((item) =>
-    item.type === "kana" && item.audio ? { ...item, audio: releasedKanaAudioPath(item.audio, scope) } : item);
-  return <KanaChart {...buildKanaChart(knowledgePoints)} />;
+  return <KanaChart {...getKanaChart()} />;
 }

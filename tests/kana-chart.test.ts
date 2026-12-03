@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildKanaChart } from "../src/app/kana/chart-data.ts";
+import { buildKanaChart } from "../src/domain/kana-chart.ts";
 import { loadContent } from "../src/content/load.ts";
 
 test("五十音图有 46 个清音和拨音、20 个浊音及 5 个半浊音", () => {

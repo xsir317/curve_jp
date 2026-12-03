@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { json, requestJson, RequestError, requireSession, route } from "../../../server/http.ts";
-import { getLearningCycle } from "../../../server/learning.ts";
-import { getN5StudyService } from "../../../server/n5-study.ts";
-import type { KanaScript } from "../../../server/kana-study.ts";
-import { configuredRegularMaterial } from "../../../server/regular-material.ts";
+import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
+import { getLearningCycle } from "../../../../server/learning.ts";
+import { getN5StudyService } from "../../../../server/n5-study.ts";
+import type { KanaScript } from "../../../../server/kana-study.ts";
+import { configuredRegularMaterial } from "../../../../server/regular-material.ts";
 
 const StudyRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start"), mode: z.enum(["daily", "exit"]).optional() }),

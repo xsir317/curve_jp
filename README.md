@@ -17,6 +17,9 @@
 | [docs/kanban.md](docs/kanban.md) | 工作看板:进行中、待办、待决策、延后事项 |
 | [AGENTS.md](AGENTS.md) | 项目开发约定 |
 | [docs/development.md](docs/development.md) | 本地环境状态、配置和运行说明 |
+| [客户端接入与交互](docs/api/client-guide.md) | 第三方联调、学习流程、音频与错误处理 |
+| [客户端 OpenAPI](docs/api/openapi.yaml) | `/api/v1` 请求、响应与共享音频的机器可读规范 |
+| [客户端外观约定](docs/api/client-appearance.md) | 移动端布局、字体、颜色、无障碍和五十音图打印 |
 | [docs/content.md](docs/content.md) | 已整理的内容、数据文件、来源和审核状态 |
 | [docs/content-production-guide.md](docs/content-production-guide.md) | N5、N4 内容制作复盘与后续起草、审阅、配音和接入指南 |
 | [docs/content-staging/README.md](docs/content-staging/README.md) | N5、N4 待入库文稿和逐条复核记录 |

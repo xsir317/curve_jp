@@ -1,4 +1,3 @@
-import { kanaStudyHandlers } from "./handler.ts";
+export { GET, POST } from "../v1/study/route.ts";
 
 export const runtime = "nodejs";
-export const { GET, POST } = kanaStudyHandlers("hiragana");

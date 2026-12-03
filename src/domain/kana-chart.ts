@@ -1,4 +1,4 @@
-import type { KnowledgePoint } from "../../domain/content.ts";
+import type { KnowledgePoint } from "./content.ts";
 
 export const VOWELS = ["a", "i", "u", "e", "o"];
 

@@ -84,6 +84,8 @@ SQLite 保存在 `curve_data` 卷，`CURVE_DB_PATH` 在应用容器内默认为 
 
 学习接口的数据类型和日文转写位于 `src/domain/`，供服务端判分及各网页共用。浏览器侧输入绑定位于 `src/web/`。
 
+外部客户端通过 `/api/v1` 使用同一学习服务，本地接口地址、验证示例和交互要求见[客户端接入指南](api/client-guide.md)。该指南也说明如何为联调使用独立的 Docker Compose 项目和学习库。
+
 ```powershell
 docker compose logs --tail 60 web
 docker compose stop web

@@ -1,0 +1,2701 @@
+openapi: "3.1.1"
+
+info:
+  title: "Curve 学习客户端 API"
+  version: "1.0.0"
+  description: "Curve 第一版学员 HTTP 接口。JSON 使用 /api/v1，媒体 URL 由服务端返回并与网页共用。客户端依据 HTTP 状态和响应状态字段控制流程，error 文本用于展示。文档中的服务地址仅指本地开发环境。"
+
+servers:
+  - url: "http://127.0.0.1:3000"
+    description: "本地开发环境。合作团队的 HTTPS 联调地址由 Curve 单独提供。"
+
+security:
+  - CurveSession: []
+
+tags:
+  - name: "账号"
+  - name: "假名"
+  - name: "进度"
+  - name: "起步课"
+  - name: "N5 日课"
+  - name: "常规阅读"
+  - name: "固定听读"
+  - name: "音频"
+
+paths:
+  /api/v1/session:
+    get:
+      operationId: getSession
+      summary: "读取当前登录状态"
+      tags: ["账号"]
+      security:
+        - {}
+        - CurveSession: []
+      responses:
+        "200":
+          description: "匿名、过期或注销后 account 为 null。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Session"}
+              example:
+                account: null
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateSession
+      summary: "使用邀请码注册、登录或注销"
+      tags: ["账号"]
+      description: "注册需要一次性邀请码，用户名规范化后为 2 到 32 个字母、数字、下划线或短横线，密码长度为 8 到 128。客户端保存响应的 Cookie，并在同源的 API 与受限媒资请求上带回。注销时携带当前 Cookie。"
+      security:
+        - {}
+        - CurveSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SessionCommand"}
+            example:
+              action: login
+              username: curve-demo
+              password: example-password
+      responses:
+        "200":
+          description: "登录成功或注销成功。"
+          headers:
+            Set-Cookie:
+              description: "会话或注销 Cookie。生产 HTTPS 下设置 Secure 标记。"
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Session"}
+              example:
+                account:
+                  username: curve-demo
+                  profile: null
+        "201":
+          description: "创建账号并登录。"
+          headers:
+            Set-Cookie:
+              description: "会话或注销 Cookie。生产 HTTPS 下设置 Secure 标记。"
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Session"}
+              example:
+                account:
+                  username: new-student
+                  profile: null
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429":
+          description: "认证请求过多，按 Retry-After 指示等待。退出请求不受此限。"
+          headers:
+            Retry-After:
+              description: "等待秒数。"
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example:
+                error: "请求过多，请稍后再试。"
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+        "503": {$ref: "#/components/responses/TemporarilyUnavailable"}
+
+  /api/v1/profile:
+    post:
+      operationId: saveProfile
+      summary: "保存学习设置"
+      tags: ["账号"]
+      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 会保留既有选择。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProfileUpdate"}
+            example:
+              goals: [jlpt]
+              minutes: 20
+              domains: ["旅行"]
+              showLearningActivity: true
+      responses:
+        "200":
+          description: "返回含最新学习设置的账号。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Session"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/kana:
+    get:
+      operationId: getKanaChart
+      summary: "查看五十音图"
+      tags: ["假名"]
+      security: []
+      responses:
+        "200":
+          description: "basic 为清音行，marked 为浊音和半浊音行，nasal 为拨音。行内空位为 null。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KanaChart"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/study:
+    get:
+      operationId: getHiraganaStudy
+      summary: "查看平假名学习状态"
+      tags: ["假名"]
+      responses:
+        "200":
+          description: "返回开课、续学、资格和学习进度。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KanaStudyView"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateHiraganaStudy
+      summary: "执行平假名学习动作"
+      tags: ["假名"]
+      description: "mode 省略时开始日课。answer 和 responseMs 省略时分别按空字符串和 0 处理。先播放题目给出的受保护录音再作答。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/KanaStudyCommand"}
+            example:
+              action: start
+              mode: daily
+      responses:
+        "200":
+          description: "返回新状态和可能的作答反馈。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KanaStudyResult"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/katakana:
+    get:
+      operationId: getKatakanaStudy
+      summary: "查看片假名学习状态"
+      tags: ["假名"]
+      responses:
+        "200":
+          description: "返回开课、续学、资格和学习进度。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KanaStudyView"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateKatakanaStudy
+      summary: "执行片假名学习动作"
+      tags: ["假名"]
+      description: "mode 省略时开始日课。answer 和 responseMs 省略时分别按空字符串和 0 处理。先播放题目给出的受保护录音再作答。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/KanaStudyCommand"}
+            example:
+              action: start
+              mode: daily
+      responses:
+        "200":
+          description: "返回新状态和可能的作答反馈。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KanaStudyResult"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/progress:
+    get:
+      operationId: getProgress
+      summary: "查看学习进度或今日活动"
+      tags: ["进度"]
+      parameters:
+        - name: view
+          in: query
+          description: "省略时返回完整总览。"
+          required: false
+          schema:
+            type: string
+            enum: [today]
+      responses:
+        "200":
+          description: "默认返回总览。view=today 返回今日活动。"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: "#/components/schemas/LearningOverview"}
+                  - {$ref: "#/components/schemas/TodayActivity"}
+              example:
+                today:
+                  date: "2026-12-03"
+                  newItems: 0
+                  answers: 0
+                  reviews: 0
+                  intensity: 0
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/starter:
+    get:
+      operationId: getStarter
+      summary: "查看起步课和选修状态"
+      tags: ["起步课"]
+      responses:
+        "200":
+          description: "包括资格、当前课次和下一课。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateStarter
+      summary: "开始、推进或回答起步课"
+      tags: ["起步课"]
+      description: "对已开课操作时传入最近一次响应的 lesson.id 和 lesson.version。初次完整播放对话后，用回放接口报告原样音频数组。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StarterCommand"}
+            example:
+              action: start
+      responses:
+        "200":
+          description: "返回新的课程步骤和步骤版本。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/starter-concepts:
+    get:
+      operationId: getStarterConcepts
+      summary: "查看概念、手册和补充阅读"
+      tags: ["起步课"]
+      responses:
+        "200":
+          description: "按已学课程返回内容。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterConceptState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateStarterConcept
+      summary: "完成、重看或回答概念题"
+      tags: ["起步课"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StarterConceptCommand"}
+      responses:
+        "200":
+          description: "返回更新后的概念状态。答题时包括 correct。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterConceptResult"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/starter-replay:
+    get:
+      operationId: getStarterReplays
+      summary: "列出可回放的已听对话"
+      tags: ["起步课"]
+      responses:
+        "200":
+          description: "返回已经按原音频版本完成播放的对话。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterReplayState"}
+              example:
+                replays: []
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: recordStarterReplay
+      summary: "记录已完整播放的起步对话"
+      tags: ["起步课"]
+      description: "应在完整播放后调用，并按课程状态返回的顺序原样提交 audio 数组。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StarterReplayCommand"}
+      responses:
+        "200":
+          description: "记录已保存。"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recorded]
+                properties:
+                  recorded: {type: boolean, const: true}
+              example:
+                recorded: true
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/starter-review:
+    get:
+      operationId: getStarterReview
+      summary: "查看起步复习队列"
+      tags: ["起步课"]
+      responses:
+        "200":
+          description: "读取待复习数量、下次到期时间和当前会话。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterReviewState"}
+              example:
+                due: 0
+                nextDue: null
+                session: null
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateStarterReview
+      summary: "开始复习、作答或声明掌握"
+      tags: ["起步课"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StarterReviewCommand"}
+            example:
+              action: start
+              focus: "听辨"
+      responses:
+        "200":
+          description: "start/answer 返回 state、feedback。declare 返回 state、nextDue。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StarterReviewResult"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/n5-study:
+    get:
+      operationId: getN5Study
+      summary: "查看 N5 日课"
+      tags: ["N5 日课"]
+      responses:
+        "200":
+          description: "未开放时返回 phase=locked。活动课返回当前步骤。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N5State"}
+              example:
+                phase: locked
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateN5Study
+      summary: "开始、继续、揭示或作答 N5 日课"
+      tags: ["N5 日课"]
+      description: "一次作答生成一个 UUID attemptId，网络结果不明时用同一个 ID 和请求体重试。next/reveal 使用当前 session.id 和 session.step.id。已过期课次返回冲突时重新获取 GET。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/N5Command"}
+            example:
+              action: start
+      responses:
+        "200":
+          description: "返回按最新服务端状态可安全展示的步骤或反馈。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N5State"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/regular-material:
+    get:
+      operationId: getRegularReading
+      summary: "查看当日常规阅读"
+      tags: ["常规阅读"]
+      responses:
+        "200":
+          description: "返回阅读准备、学习或完成状态。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RegularReadingState"}
+              example:
+                phase: locked
+                lesson: null
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateRegularReading
+      summary: "准备、开始、答题或完成常规阅读"
+      tags: ["常规阅读"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RegularReadingCommand"}
+            example:
+              action: prepare
+      responses:
+        "200":
+          description: "立即完成动作，返回服务端最新状态。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RegularReadingState"}
+        "202":
+          description: "已安排生成任务。间隔轮询 GET，并按返回 phase 展示。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RegularReadingState"}
+              example:
+                phase: preparing
+                lesson: null
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/regular-practice:
+    get:
+      operationId: getRegularPractice
+      summary: "查看阅读附加练习"
+      tags: ["常规阅读"]
+      parameters:
+        - name: lesson
+          in: query
+          description: "当前常规阅读的 lesson.id。"
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: "功能不适用时相应部分可为 null。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RegularPracticeState"}
+              example:
+                production: null
+                followup: null
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: submitRegularPractice
+      summary: "提交初稿、修改稿或追问"
+      tags: ["常规阅读"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RegularPracticeCommand"}
+      responses:
+        "200":
+          description: "返回可展示的练习提示、审核讲解或追问结果。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RegularPracticeState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/regular-listening/catalog:
+    get:
+      operationId: getFixedListeningCatalog
+      summary: "列出固定听读材料和听前预习"
+      tags: ["固定听读"]
+      responses:
+        "200":
+          description: "只返回当前账户可用的材料、完成时间及未掌握的听前预习。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FixedListeningCatalog"}
+              example:
+                eligible: true
+                materials: []
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/regular-listening:
+    get:
+      operationId: getFixedListeningTranscript
+      summary: "读取已听完的录音正文"
+      tags: ["固定听读"]
+      parameters:
+        - name: materialId
+          in: query
+          description: "固定听读目录中的材料 id。"
+          required: true
+          schema: {type: string, pattern: "^s\\.n5\\.full\\.m\\.[0-9]{3}$"}
+        - name: version
+          in: query
+          description: "固定听读目录中的精确录音版本。"
+          required: true
+          schema: {type: string, pattern: "^[a-f0-9]{16}-[a-f0-9]{64}$"}
+      responses:
+        "200":
+          description: "返回匹配录音版本的正文、读音、中文和可选自查题。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FixedListeningTranscript"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: recordFixedListening
+      summary: "记录固定录音播放完成"
+      tags: ["固定听读"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FixedListeningReceipt"}
+            example:
+              materialId: s.n5.full.m.001
+              version: "0123456789abcdef-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      responses:
+        "200":
+          description: "同一账户和录音版本重复请求保留首次播放时间。"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [playedAt]
+                properties:
+                  playedAt: {type: string, format: date-time}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/regular-listening/preparation:
+    post:
+      operationId: answerFixedListeningPreparation
+      summary: "提交固定听读听前预习答案"
+      tags: ["固定听读"]
+      description: "optionIndex 从 0 开始，对应最新目录中该卡片 options 的顺序。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FixedListeningPreparation"}
+            example:
+              itemId: v.n5.example
+              optionIndex: 0
+      responses:
+        "200":
+          description: "返回正确与否和更新后的目录。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FixedListeningPreparationResult"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/content-issues:
+    post:
+      operationId: reportContentIssue
+      summary: "提交当前起步课内容报错"
+      tags: ["起步课"]
+      description: "提交当前课次及其最新步骤版本，从 audio、text、other 中选择类别。note 为可选说明。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ContentIssue"}
+            example:
+              lessonId: starter-lesson
+              version: 1
+              kind: audio
+              note: "例句播放异常"
+      responses:
+        "200":
+          description: "已有相同报错。"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved]
+                properties:
+                  saved: {type: boolean, const: true}
+              example:
+                saved: true
+        "201":
+          description: "新报错已保存。"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved]
+                properties:
+                  saved: {type: boolean, const: true}
+              example:
+                saved: true
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /audio/{category}/{file}:
+    parameters:
+      - name: category
+        in: path
+        description: "使用服务器返回的媒资分类。"
+        required: true
+        schema:
+          type: string
+          enum: [kana, n5, n5review]
+      - name: file
+        in: path
+        description: "使用服务器返回的原始文件名。"
+        required: true
+        schema: {type: string, pattern: "^[a-z0-9][a-z0-9._-]*\\.mp3$"}
+      - name: Range
+        in: header
+        description: "单段字节范围，例如 bytes=0-31。"
+        required: false
+        schema: {type: string}
+    get:
+      operationId: getPublishedAudio
+      summary: "公开媒资 GET"
+      tags: ["音频"]
+      description: "仅使用公开接口返回的音频地址，具体内容由部署的发布范围决定。"
+      security: []
+      responses:
+        "200":
+          description: "返回完整 MP3。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "206":
+          description: "返回本次请求的 MP3 字节范围。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500":
+          description: "媒资服务暂不可用。"
+    head:
+      operationId: headPublishedAudio
+      summary: "公开媒资 HEAD"
+      tags: ["音频"]
+      description: "仅获取响应头，HEAD 不记录实际播放。"
+      security: []
+      responses:
+        "200":
+          description: "返回 MP3 响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+        "206":
+          description: "返回 MP3 分段响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500":
+          description: "媒资服务暂不可用。"
+
+  /api/study/audio/{question}:
+    parameters:
+      - name: question
+        in: path
+        description: "当前假名题目的 id。"
+        required: true
+        schema: {type: string}
+      - name: script
+        in: query
+        description: "片假名由返回的音频 URL 传参。省略时为平假名。"
+        required: false
+        schema:
+          type: string
+          enum: [katakana]
+      - name: example
+        in: query
+        description: "指定助词用法例句。不能和 script 同时使用。"
+        required: false
+        schema:
+          type: string
+          enum: [particle]
+      - name: Range
+        in: header
+        description: "单段字节范围，例如 bytes=0-31。"
+        required: false
+        schema: {type: string}
+    get:
+      operationId: getKanaQuestionAudio
+      summary: "假名题目录音 GET"
+      tags: ["音频"]
+      description: "按题目返回的 URL 取音。同一会话的成功 GET 同步记录相应题目的录音交付证据。"
+      responses:
+        "200":
+          description: "返回完整 MP3。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "206":
+          description: "返回本次请求的 MP3 字节范围。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    head:
+      operationId: headKanaQuestionAudio
+      summary: "假名题目录音 HEAD"
+      tags: ["音频"]
+      description: "仅获取响应头，HEAD 不记录实际播放。"
+      responses:
+        "200":
+          description: "返回 MP3 响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+        "206":
+          description: "返回 MP3 分段响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "401":
+          description: "需要有效会话。"
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500":
+          description: "媒资服务暂不可用。"
+
+  /api/n5-study/audio/{question}:
+    parameters:
+      - name: question
+        in: path
+        description: "当前 N5 题目的 id。"
+        required: true
+        schema: {type: string}
+      - name: Range
+        in: header
+        description: "单段字节范围，例如 bytes=0-31。"
+        required: false
+        schema: {type: string}
+    get:
+      operationId: getN5QuestionAudio
+      summary: "N5 题目录音 GET"
+      tags: ["音频"]
+      description: "按日课题目返回的 URL 请求。需要有效会话和有效学习设置。"
+      responses:
+        "200":
+          description: "返回完整 MP3。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "206":
+          description: "返回本次请求的 MP3 字节范围。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    head:
+      operationId: headN5QuestionAudio
+      summary: "N5 题目录音 HEAD"
+      tags: ["音频"]
+      description: "仅获取响应头，HEAD 不记录实际播放。"
+      responses:
+        "200":
+          description: "返回 MP3 响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+        "206":
+          description: "返回 MP3 分段响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "401":
+          description: "需要有效会话。"
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "409":
+          description: "学习设置或学习资格不满足。"
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500":
+          description: "媒资服务暂不可用。"
+
+  /api/starter-review/audio/{question}:
+    parameters:
+      - name: question
+        in: path
+        description: "当前起步复习题目的 id。"
+        required: true
+        schema: {type: string}
+      - name: Range
+        in: header
+        description: "单段字节范围，例如 bytes=0-31。"
+        required: false
+        schema: {type: string}
+    get:
+      operationId: getStarterReviewAudio
+      summary: "起步复习录音 GET"
+      tags: ["音频"]
+      description: "使用复习题目给出的地址。权限与原起步复习接口一致。"
+      responses:
+        "200":
+          description: "返回完整 MP3。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "206":
+          description: "返回本次请求的 MP3 字节范围。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    head:
+      operationId: headStarterReviewAudio
+      summary: "起步复习录音 HEAD"
+      tags: ["音频"]
+      description: "仅获取响应头，HEAD 不记录实际播放。"
+      responses:
+        "200":
+          description: "返回 MP3 响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+        "206":
+          description: "返回 MP3 分段响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "401":
+          description: "需要有效会话。"
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "409":
+          description: "学习设置或学习资格不满足。"
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500":
+          description: "媒资服务暂不可用。"
+
+  /api/regular-listening/audio/{material}/{version}:
+    parameters:
+      - name: material
+        in: path
+        description: "目录中的材料 id。"
+        required: true
+        schema: {type: string, pattern: "^s\\.n5\\.full\\.m\\.[0-9]{3}$"}
+      - name: version
+        in: path
+        description: "目录中的录音精确版本。"
+        required: true
+        schema: {type: string, pattern: "^[a-f0-9]{16}-[a-f0-9]{64}$"}
+      - name: Range
+        in: header
+        description: "单段字节范围，例如 bytes=0-31。"
+        required: false
+        schema: {type: string}
+    get:
+      operationId: getFixedListeningAudio
+      summary: "固定听读录音 GET"
+      tags: ["音频"]
+      description: "使用目录返回的地址。录音完整播放后再调用固定听读 POST 保存。"
+      responses:
+        "200":
+          description: "返回完整 MP3。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "206":
+          description: "返回本次请求的 MP3 字节范围。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    head:
+      operationId: headFixedListeningAudio
+      summary: "固定听读录音 HEAD"
+      tags: ["音频"]
+      description: "仅获取响应头，HEAD 不记录实际播放。"
+      responses:
+        "200":
+          description: "返回 MP3 响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+        "206":
+          description: "返回 MP3 分段响应头。"
+          headers:
+            Accept-Ranges:
+              description: "支持按字节请求。"
+              schema: {type: string, const: bytes}
+            Content-Length:
+              description: "完整或分段响应表示的字节数。"
+              schema: {type: integer, minimum: 0}
+            Cache-Control:
+              schema: {type: string}
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "401":
+          description: "需要有效会话。"
+        "404":
+          description: "音频不存在、不可访问，或指定版本不在当前发布范围。"
+        "409":
+          description: "学习设置或学习资格不满足。"
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range:
+              description: "当前分段及录音总长度。416 返回 bytes */总长度。"
+              schema: {type: string}
+        "500":
+          description: "媒资服务暂不可用。"
+
+components:
+  securitySchemes:
+    CurveSession:
+      type: apiKey
+      in: cookie
+      name: curve_session
+      description: "通过 /api/v1/session 注册或登录后，由服务器设置的会话 Cookie。受保护的音频请求使用同一 Cookie。"
+
+  responses:
+    BadRequest:
+      description: "JSON、字段、查询参数、注册信息或业务入参无效。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "请检查填写的内容。"
+    AuthRequired:
+      description: "会话缺失、已过期或登录凭据错误。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "请先登录。"
+    ForbiddenOrigin:
+      description: "请求发送了与服务不匹配的 Origin。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "请从学习页面提交。"
+    Unavailable:
+      description: "功能、资源或指定版本在当前账户状态下不可用。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    StateConflict:
+      description: "学习设置未保存、学习门槛未满足、课次版本过期，或当前状态禁止此操作。刷新对应的 GET 状态。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "请先完成学习设置。"
+    TooLarge:
+      description: "JSON 请求体超过 16 000 字节。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "提交内容过长。"
+    UnsupportedType:
+      description: "请求体需要 Content-Type application/json。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "请使用 JSON 提交。"
+    UnexpectedError:
+      description: "服务器暂时无法处理请求。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "暂时无法完成，请稍后重试。"
+    TemporarilyUnavailable:
+      description: "认证服务暂不可用。"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error: "暂时无法完成，请稍后重试。"
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+
+    Session:
+      type: object
+      required: [account]
+      properties:
+        account:
+          oneOf:
+            - {$ref: "#/components/schemas/Account"}
+            - {type: "null"}
+
+    Account:
+      type: object
+      required: [username, profile]
+      properties:
+        username: {type: string}
+        profile:
+          oneOf:
+            - {$ref: "#/components/schemas/Profile"}
+            - {type: "null"}
+
+    Profile:
+      type: object
+      required: [goals, minutes, domains, showLearningActivity]
+      properties:
+        goals:
+          type: array
+          items:
+            type: string
+            enum: [jlpt, gaokao, career, life, hobby]
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+        minutes: {type: integer, minimum: 1, maximum: 1440}
+        domains:
+          type: array
+          items: {type: string, pattern: "\\S", maxLength: 80}
+          maxItems: 12
+        showLearningActivity: {type: boolean}
+
+    SessionCommand:
+      oneOf:
+        - type: object
+          required: [action, username, password, inviteCode]
+          properties:
+            action: {type: string, const: register}
+            username: {type: string, maxLength: 128}
+            password: {type: string, maxLength: 128}
+            inviteCode: {type: string, maxLength: 128}
+          additionalProperties: false
+        - type: object
+          required: [action, username, password]
+          properties:
+            action: {type: string, const: login}
+            username: {type: string, maxLength: 128}
+            password: {type: string, maxLength: 128}
+          additionalProperties: false
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: logout}
+          additionalProperties: false
+
+    ProfileUpdate:
+      type: object
+      required: [goals, minutes, domains]
+      properties:
+        goals:
+          type: array
+          items:
+            type: string
+            enum: [jlpt, gaokao, career, life, hobby]
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+        minutes: {type: integer, minimum: 1, maximum: 1440}
+        domains:
+          type: array
+          items: {type: string, pattern: "\\S", maxLength: 80}
+          maxItems: 12
+        showLearningActivity: {type: boolean}
+      additionalProperties: false
+
+    KanaChart:
+      type: object
+      required: [basic, marked, nasal]
+      properties:
+        basic:
+          type: array
+          items: {$ref: "#/components/schemas/KanaChartRow"}
+        marked:
+          type: array
+          items: {$ref: "#/components/schemas/KanaChartRow"}
+        nasal: {$ref: "#/components/schemas/KanaChartEntry"}
+
+    KanaChartRow:
+      type: object
+      required: [heading, cells]
+      properties:
+        heading: {type: string}
+        cells:
+          type: array
+          items:
+            oneOf:
+              - {$ref: "#/components/schemas/KanaChartEntry"}
+              - {type: "null"}
+          minItems: 5
+          maxItems: 5
+
+    KanaChartEntry:
+      type: object
+      required: [hiragana, katakana, reading, hiraganaOrigin, katakanaOrigin, audio]
+      properties:
+        hiragana: {type: string}
+        katakana: {type: string}
+        reading: {type: string}
+        hiraganaOrigin: {type: string}
+        katakanaOrigin: {type: string}
+        audio:
+          type: string
+          format: uri-reference
+          description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+
+    KanaStudyCommand:
+      oneOf:
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: start}
+            mode:
+              type: string
+              enum: [daily, exit]
+          additionalProperties: false
+        - type: object
+          required: [action, questionId]
+          properties:
+            action: {type: string, const: answer}
+            questionId: {type: string, format: uuid}
+            answer: {type: string, maxLength: 200}
+            responseMs: {type: integer, minimum: 0, maximum: 86400000}
+          additionalProperties: false
+
+    KanaStudyState:
+      type: object
+      required: [day, starterEnabled, katakanaEligible, due, newItems, dailyCompleted, exitResult, lesson, progress]
+      properties:
+        day: {type: string, format: date}
+        starterEnabled: {type: boolean}
+        katakanaEligible: {type: boolean}
+        due: {type: integer, minimum: 0}
+        newItems: {type: integer, minimum: 0}
+        dailyCompleted: {type: boolean}
+        exitResult:
+          oneOf:
+            - type: object
+              required: [correct, total, averageMs, passed]
+              properties:
+                correct: {type: integer, minimum: 0}
+                total: {type: integer, minimum: 0}
+                averageMs: {type: number, minimum: 0}
+                passed: {type: boolean}
+            - {type: "null"}
+        lesson:
+          oneOf:
+            - type: object
+              required: [id, mode, position, total, question]
+              properties:
+                id: {type: string}
+                mode:
+                  type: string
+                  enum: [daily, exit]
+                position: {type: integer, minimum: 0}
+                total: {type: integer, minimum: 0}
+                question:
+                  oneOf:
+                    - {$ref: "#/components/schemas/KanaQuestion"}
+                    - {type: "null"}
+            - {type: "null"}
+        progress:
+          type: object
+          required: [recognition, listening, recognitionVerified, listeningVerified, total, nextDue, reviewed, learned, levelReady, exitPassed, kanaGraduated]
+          properties:
+            recognition: {type: integer, minimum: 0}
+            listening: {type: integer, minimum: 0}
+            recognitionVerified: {type: integer, minimum: 0}
+            listeningVerified: {type: integer, minimum: 0}
+            total: {type: integer, minimum: 0}
+            nextDue:
+              oneOf:
+                - {type: string, format: date-time}
+                - {type: "null"}
+            reviewed: {type: integer, minimum: 0}
+            learned: {type: integer, minimum: 0}
+            levelReady: {type: boolean}
+            exitPassed: {type: boolean}
+            kanaGraduated: {type: boolean}
+
+    KanaStudyView:
+      allOf:
+        - {$ref: "#/components/schemas/KanaStudyState"}
+        - type: object
+          required: [n5StudyEnabled, regularMaterialEnabled]
+          properties:
+            n5StudyEnabled: {type: boolean}
+            regularMaterialEnabled: {type: boolean}
+
+    KanaQuestion:
+      type: object
+      required: [id, kind]
+      properties:
+        id: {type: string}
+        kind:
+          type: string
+          enum: [learn, read, listen, contrast, word, exit]
+        prompt: {type: string}
+        reading: {type: string}
+        audio:
+          type: string
+          format: uri-reference
+          description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        options:
+          type: array
+          items: {type: string}
+        origin: {type: string}
+        hint: {type: string}
+        pairedKana: {type: string}
+        meaning: {type: string}
+        readingFocus: {$ref: "#/components/schemas/KanaReadingFocus"}
+        sokuon:
+          type: object
+          required: [id, title, paragraphs, examples]
+          properties:
+            id: {type: string}
+            title: {type: string}
+            paragraphs:
+              type: array
+              items: {type: string}
+            examples:
+              type: array
+              items:
+                type: object
+                required: [kana, text, meaning, audio]
+                properties:
+                  kana: {type: string}
+                  text: {type: string}
+                  meaning: {type: string}
+                  audio:
+                    type: string
+                    format: uri-reference
+                    description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+
+    KanaReadingFocus:
+      type: object
+      required: [kana, isolatedReading, particleReading, role, word]
+      properties:
+        kana: {type: string}
+        isolatedReading: {type: string}
+        particleReading: {type: string}
+        role: {type: string}
+        word:
+          type: object
+          required: [kana, romaji, meaning]
+          properties:
+            kana: {type: string}
+            romaji: {type: string}
+            meaning: {type: string}
+        example:
+          type: object
+          required: [kana, text, meaning]
+          properties:
+            kana: {type: string}
+            text: {type: string}
+            meaning: {type: string}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        reminder: {type: string}
+
+    KanaStudyResult:
+      type: object
+      required: [state, feedback]
+      properties:
+        state: {$ref: "#/components/schemas/KanaStudyState"}
+        feedback:
+          oneOf:
+            - type: object
+              required: [correct, answer]
+              properties:
+                correct: {type: boolean}
+                answer: {type: string}
+                hint: {type: string}
+                audio:
+                  type: string
+                  format: uri-reference
+                  description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+                readingFocus: {$ref: "#/components/schemas/KanaReadingFocus"}
+            - {type: "null"}
+
+    ActivityDay:
+      type: object
+      required: [date, newItems, answers, reviews, intensity]
+      properties:
+        date: {type: string, format: date}
+        newItems: {type: integer, minimum: 0}
+        answers: {type: integer, minimum: 0}
+        reviews: {type: integer, minimum: 0}
+        intensity: {type: integer, minimum: 0, maximum: 4}
+
+    TodayActivity:
+      type: object
+      required: [today]
+      properties:
+        today: {$ref: "#/components/schemas/ActivityDay"}
+
+    LearningOverview:
+      type: object
+      required: [activity, phases, n5]
+      properties:
+        activity:
+          type: object
+          required: [today, days]
+          properties:
+            today: {$ref: "#/components/schemas/ActivityDay"}
+            days:
+              type: array
+              items: {$ref: "#/components/schemas/ActivityDay"}
+        phases:
+          type: object
+          required: [kana, starter]
+          properties:
+            kana:
+              type: object
+              required: [total, recognitionVerified, listeningVerified, levelReady, exitPassed, kanaGraduated]
+              properties:
+                total: {type: integer, minimum: 0}
+                recognitionVerified: {type: integer, minimum: 0}
+                listeningVerified: {type: integer, minimum: 0}
+                levelReady: {type: boolean}
+                exitPassed: {type: boolean}
+                kanaGraduated: {type: boolean}
+            starter:
+              oneOf:
+                - type: object
+                  required: [eligible, completed, total]
+                  properties:
+                    eligible: {type: boolean}
+                    completed: {type: integer, minimum: 0}
+                    total: {type: integer, minimum: 0}
+                - {type: "null"}
+            katakana:
+              oneOf:
+                - type: object
+                  required: [total, recognitionVerified, listeningVerified, levelReady, exitPassed, kanaGraduated]
+                  properties:
+                    total: {type: integer, minimum: 0}
+                    recognitionVerified: {type: integer, minimum: 0}
+                    listeningVerified: {type: integer, minimum: 0}
+                    levelReady: {type: boolean}
+                    exitPassed: {type: boolean}
+                    kanaGraduated: {type: boolean}
+                - {type: "null"}
+        n5:
+          type: object
+          required: [mastered, learning, unlearned, unavailable, total, percent, nextDue, groups]
+          properties:
+            mastered: {type: integer, minimum: 0}
+            learning: {type: integer, minimum: 0}
+            unlearned: {type: integer, minimum: 0}
+            unavailable: {type: integer, minimum: 0}
+            total: {type: integer, minimum: 0}
+            percent: {type: number, minimum: 0, maximum: 100}
+            nextDue:
+              oneOf:
+                - {type: string, format: date-time}
+                - {type: "null"}
+            groups:
+              type: array
+              items: {$ref: "#/components/schemas/ProgressGroup"}
+
+    ProgressGroup:
+      type: object
+      required: [mastered, learning, unlearned, unavailable, total, id, label, dimensions, items]
+      properties:
+        mastered: {type: integer, minimum: 0}
+        learning: {type: integer, minimum: 0}
+        unlearned: {type: integer, minimum: 0}
+        unavailable: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        id:
+          type: string
+          enum: [hiragana, katakana, words, grammar, kanji]
+        label: {type: string}
+        dimensions:
+          type: array
+          items:
+            type: object
+            required: [label, mastered, total]
+            properties:
+              label:
+                type: string
+                enum: ["认读", "听辨", "知义", "读音", "产出", "理解", "接续"]
+              mastered: {type: integer, minimum: 0}
+              total: {type: integer, minimum: 0}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, state]
+            properties:
+              id: {type: string}
+              label: {type: string}
+              state:
+                type: string
+                enum: [mastered, learning, unlearned, unavailable]
+              detail: {type: string}
+        wordPractice:
+          type: object
+          required: [dimension, comparedWith, fewer]
+          properties:
+            dimension:
+              type: string
+              enum: ["读音", "听辨", "产出"]
+            comparedWith:
+              type: string
+              enum: ["读音", "听辨", "产出"]
+            fewer: {type: integer, minimum: 0}
+
+    StarterCommand:
+      oneOf:
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: start}
+          additionalProperties: false
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: start-optional}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId, version]
+          properties:
+            action: {type: string, const: advance}
+            lessonId: {type: string, maxLength: 64}
+            version: {type: integer, minimum: 0}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId, version]
+          properties:
+            action: {type: string, const: reread}
+            lessonId: {type: string, maxLength: 64}
+            version: {type: integer, minimum: 0}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId, version, itemId]
+          properties:
+            action: {type: string, const: lookup}
+            lessonId: {type: string, maxLength: 64}
+            version: {type: integer, minimum: 0}
+            itemId: {type: string, minLength: 1, maxLength: 128}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId, version, answer]
+          properties:
+            action: {type: string, const: answer}
+            lessonId: {type: string, maxLength: 64}
+            version: {type: integer, minimum: 0}
+            answer: {type: string, maxLength: 200}
+            responseMs: {type: integer, minimum: 0, maximum: 86400000}
+          additionalProperties: false
+
+    StarterState:
+      type: object
+      required: [eligible, total, completed, lesson, nextLesson]
+      properties:
+        eligible: {type: boolean}
+        total: {type: integer, minimum: 0}
+        completed: {type: integer, minimum: 0}
+        lesson:
+          oneOf:
+            - type: object
+              required: [id, title, number, version, step]
+              properties:
+                id: {type: string}
+                title: {type: string}
+                number: {type: integer, minimum: 1}
+                version: {type: integer, minimum: 0}
+                step: {$ref: "#/components/schemas/StarterStep"}
+                optional: {type: boolean, const: true}
+            - {type: "null"}
+        nextLesson:
+          oneOf:
+            - {$ref: "#/components/schemas/StarterLessonSummary"}
+            - {type: "null"}
+        optional:
+          type: object
+          required: [total, completed, nextLesson]
+          properties:
+            total: {type: integer, minimum: 0}
+            completed: {type: integer, minimum: 0}
+            nextLesson:
+              oneOf:
+                - {$ref: "#/components/schemas/StarterLessonSummary"}
+                - {type: "null"}
+
+    StarterLessonSummary:
+      type: object
+      required: [id, title, number]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        number: {type: integer, minimum: 1}
+        optional: {type: boolean, const: true}
+
+    StarterStep:
+      oneOf:
+        - type: object
+          required: [kind, audio]
+          properties:
+            kind: {type: string, const: listen}
+            audio:
+              type: array
+              items:
+                type: string
+                format: uri-reference
+                description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        - type: object
+          required: [kind, dialogue, words, patterns, resumeAt]
+          properties:
+            kind: {type: string, const: read}
+            dialogue:
+              type: array
+              items: {$ref: "#/components/schemas/StarterDialogueLine"}
+            words:
+              type: array
+              items: {$ref: "#/components/schemas/StarterWord"}
+            patterns:
+              type: array
+              items:
+                type: object
+                required: [pattern, meaning]
+                properties:
+                  pattern: {type: string}
+                  meaning: {type: string}
+            resumeAt:
+              type: string
+              enum: [word, dictation, substitution]
+            showLookupNotice: {type: boolean}
+        - type: object
+          required: [kind, prompt, incorrect]
+          properties:
+            kind: {type: string, const: word}
+            prompt: {type: string}
+            incorrect: {type: boolean}
+        - type: object
+          required: [kind, text, next, reading, meaning]
+          properties:
+            kind: {type: string, const: word-result}
+            text: {type: string}
+            next:
+              type: string
+              enum: [word, dictation]
+            reading: {type: string}
+            meaning: {type: string}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+            alternateReadings:
+              type: array
+              items: {type: string}
+        - type: object
+          required: [kind, audio, incorrect]
+          properties:
+            kind: {type: string, const: dictation}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+            incorrect: {type: boolean}
+        - type: object
+          required: [kind, reading, zh, audio, text]
+          properties:
+            kind: {type: string, const: dictation-result}
+            reading: {type: string}
+            zh: {type: string}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+            text: {type: string}
+        - type: object
+          required: [kind, reading, zh, audio, text]
+          properties:
+            kind: {type: string, const: substitution-result}
+            reading: {type: string}
+            zh: {type: string}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+            text: {type: string}
+        - type: object
+          required: [kind, zh, incorrect]
+          properties:
+            kind: {type: string, const: substitution}
+            zh: {type: string}
+            incorrect: {type: boolean}
+        - type: object
+          required: [kind]
+          properties:
+            kind: {type: string, const: complete}
+            chineseUsageNotes:
+              type: array
+              items:
+                type: object
+                required: [id, form, reading, meaning, hint]
+                properties:
+                  id: {type: string}
+                  form: {type: string}
+                  reading: {type: string}
+                  meaning: {type: string}
+                  hint: {type: string}
+            lessonNotes:
+              type: array
+              items: {type: string}
+
+    StarterDialogueLine:
+      type: object
+      required: [reading, zh, audio]
+      properties:
+        reading: {type: string}
+        zh: {type: string}
+        audio:
+          type: string
+          format: uri-reference
+          description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        lookups:
+          type: array
+          items:
+            type: object
+            required: [id, text, readingMastered]
+            properties:
+              id: {type: string}
+              text: {type: string}
+              readingMastered: {type: boolean}
+              details:
+                type: object
+                required: [reading, meaning]
+                properties:
+                  reading: {type: string}
+                  meaning: {type: string}
+                  declaredUntil: {type: string, format: date-time}
+        parts:
+          type: array
+          items:
+            oneOf:
+              - {type: string}
+              - type: object
+                required: [itemId]
+                properties:
+                  itemId: {type: string}
+
+    StarterWord:
+      type: object
+      required: [reading, meaning]
+      properties:
+        reading: {type: string}
+        meaning: {type: string}
+        audio:
+          type: string
+          format: uri-reference
+          description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        alternateReadings:
+          type: array
+          items: {type: string}
+
+    StarterConceptState:
+      type: object
+      required: [concepts]
+      properties:
+        concepts:
+          type: array
+          items:
+            type: object
+            required: [id, title, body, examples, check, state, suggested, lessonIds]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              body: {type: string}
+              examples:
+                type: array
+                items:
+                  type: object
+                  required: [reading, zh, audio]
+                  properties:
+                    reading: {type: string}
+                    zh: {type: string}
+                    audio:
+                      type: string
+                      format: uri-reference
+                      description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+              check:
+                oneOf:
+                  - type: object
+                    required: [id, prompt, options]
+                    properties:
+                      id: {type: string}
+                      prompt: {type: string}
+                      options:
+                        type: array
+                        items: {type: string}
+                  - {type: "null"}
+              state:
+                type: string
+                enum: [unread, read]
+              suggested:
+                oneOf:
+                  - type: string
+                    enum: [learn, revisit]
+                  - {type: "null"}
+              lessonIds:
+                type: array
+                items: {type: string}
+        explanations:
+          type: array
+          items:
+            type: object
+            required: [id, kind, label, meaning]
+            properties:
+              id: {type: string}
+              kind:
+                type: string
+                enum: [word, grammar]
+              label: {type: string}
+              meaning: {type: string}
+        readings:
+          type: array
+          items:
+            type: object
+            required: [id, title, lines]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              lines:
+                type: array
+                items:
+                  type: object
+                  required: [id, speaker, text, reading, zh]
+                  properties:
+                    id: {type: string}
+                    speaker: {type: string}
+                    text: {type: string}
+                    reading: {type: string}
+                    zh: {type: string}
+
+    StarterConceptCommand:
+      oneOf:
+        - type: object
+          required: [action, id]
+          properties:
+            action: {type: string, const: complete}
+            id: {type: string, pattern: "\\S", maxLength: 128}
+          additionalProperties: false
+        - type: object
+          required: [action, id]
+          properties:
+            action: {type: string, const: revisit}
+            id: {type: string, pattern: "\\S", maxLength: 128}
+          additionalProperties: false
+        - type: object
+          required: [action, id, checkId, option]
+          properties:
+            action: {type: string, const: answer}
+            id: {type: string, pattern: "\\S", maxLength: 128}
+            checkId: {type: string, pattern: "\\S", maxLength: 128}
+            option: {type: integer, minimum: 0}
+          additionalProperties: false
+
+    StarterConceptResult:
+      type: object
+      required: [state]
+      properties:
+        state: {$ref: "#/components/schemas/StarterConceptState"}
+        correct: {type: boolean}
+
+    StarterReplayState:
+      type: object
+      required: [replays]
+      properties:
+        replays:
+          type: array
+          items:
+            type: object
+            required: [lessonId, title, playedAt, audio]
+            properties:
+              lessonId: {type: string}
+              title: {type: string}
+              playedAt: {type: string, format: date-time}
+              audio:
+                type: array
+                items:
+                  type: string
+                  format: uri-reference
+                  description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+
+    StarterReplayCommand:
+      type: object
+      required: [lessonId, audio]
+      properties:
+        lessonId: {type: string, pattern: "\\S", maxLength: 64}
+        audio:
+          type: array
+          items: {type: string, pattern: "\\S", maxLength: 256}
+          minItems: 2
+          maxItems: 3
+      additionalProperties: false
+
+    StarterReviewState:
+      type: object
+      required: [due, nextDue, session]
+      properties:
+        due: {type: integer, minimum: 0}
+        nextDue:
+          oneOf:
+            - {type: string, format: date-time}
+            - {type: "null"}
+        session:
+          oneOf:
+            - type: object
+              required: [id, position, total, question]
+              properties:
+                id: {type: string}
+                position: {type: integer, minimum: 0}
+                total: {type: integer, minimum: 0}
+                question:
+                  oneOf:
+                    - {$ref: "#/components/schemas/StarterReviewQuestion"}
+                    - {type: "null"}
+            - {type: "null"}
+
+    StarterReviewQuestion:
+      oneOf:
+        - type: object
+          required: [kind, id, audio, options]
+          properties:
+            kind: {type: string, const: listen}
+            id: {type: string}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+            options:
+              type: array
+              items:
+                type: object
+                required: [id, label]
+                properties:
+                  id: {type: string}
+                  label: {type: string}
+        - type: object
+          required: [kind, id, prompt]
+          properties:
+            kind: {type: string, const: produce}
+            id: {type: string}
+            prompt: {type: string}
+            hint: {type: string}
+        - type: object
+          required: [kind, id, prompt]
+          properties:
+            kind: {type: string, const: read}
+            id: {type: string}
+            prompt: {type: string}
+            hint: {type: string}
+        - type: object
+          required: [kind, id, prompt, hint]
+          properties:
+            kind: {type: string, const: grammar-connection}
+            id: {type: string}
+            prompt: {type: string}
+            hint: {type: string}
+        - type: object
+          required: [kind, id, prompt, hint]
+          properties:
+            kind: {type: string, const: grammar-production}
+            id: {type: string}
+            prompt: {type: string}
+            hint: {type: string}
+
+    StarterReviewCommand:
+      oneOf:
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: start}
+            focus:
+              type: string
+              enum: ["读音", "听辨", "产出"]
+          additionalProperties: false
+        - type: object
+          required: [action, itemId]
+          properties:
+            action: {type: string, const: declare}
+            itemId: {type: string, minLength: 1, maxLength: 128}
+          additionalProperties: false
+        - type: object
+          required: [action, questionId, answer]
+          properties:
+            action: {type: string, const: answer}
+            questionId: {type: string, format: uuid}
+            answer: {type: string, maxLength: 200}
+            responseMs: {type: integer, minimum: 0, maximum: 86400000}
+          additionalProperties: false
+
+    StarterReviewResult:
+      oneOf:
+        - type: object
+          required: [state, feedback]
+          properties:
+            state: {$ref: "#/components/schemas/StarterReviewState"}
+            feedback:
+              oneOf:
+                - type: object
+                  required: [correct, text, reading, meaning, nextDue]
+                  properties:
+                    correct: {type: boolean}
+                    text: {type: string}
+                    reading: {type: string}
+                    meaning: {type: string}
+                    nextDue:
+                      oneOf:
+                        - {type: string, format: date-time}
+                        - {type: "null"}
+                    kind: {type: string, const: grammar}
+                    wordId: {type: string}
+                    declaredUntil: {type: string, format: date-time}
+                    alternateReadings:
+                      type: array
+                      items: {type: string}
+                - {type: "null"}
+        - type: object
+          required: [state, nextDue]
+          properties:
+            state: {$ref: "#/components/schemas/StarterReviewState"}
+            nextDue: {type: string, format: date-time}
+
+    N5Command:
+      oneOf:
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: start}
+          additionalProperties: false
+        - type: object
+          required: [action, sessionId, stepId]
+          properties:
+            action: {type: string, const: next}
+            sessionId: {type: string, minLength: 1, maxLength: 160}
+            stepId: {type: string, minLength: 1, maxLength: 160}
+          additionalProperties: false
+        - type: object
+          required: [action, sessionId, stepId]
+          properties:
+            action: {type: string, const: reveal}
+            sessionId: {type: string, minLength: 1, maxLength: 160}
+            stepId: {type: string, minLength: 1, maxLength: 160}
+          additionalProperties: false
+        - type: object
+          required: [action, sessionId, questionId, attemptId, answer, elapsedMs]
+          properties:
+            action: {type: string, const: answer}
+            sessionId: {type: string, minLength: 1, maxLength: 160}
+            questionId: {type: string, minLength: 1, maxLength: 160}
+            attemptId: {type: string, format: uuid}
+            answer: {type: string, maxLength: 240}
+            elapsedMs: {type: integer, minimum: 0, maximum: 86400000}
+          additionalProperties: false
+
+    N5State:
+      type: object
+      required: [phase]
+      properties:
+        phase:
+          type: string
+          enum: [locked, ready, active, done]
+        day: {type: string, format: date}
+        budgetMinutes: {type: integer, minimum: 0}
+        katakanaPending: {type: boolean}
+        progress:
+          type: object
+          required: [covered, mastered, total]
+          properties:
+            covered: {type: integer, minimum: 0}
+            mastered: {type: integer, minimum: 0}
+            total: {type: integer, minimum: 0}
+        session:
+          type: object
+          required: [id, completed, total, estimatedSeconds, step]
+          properties:
+            id: {type: string}
+            completed: {type: integer, minimum: 0}
+            total: {type: integer, minimum: 0}
+            estimatedSeconds: {type: integer, minimum: 0}
+            step: {$ref: "#/components/schemas/N5Step"}
+        resources:
+          type: array
+          items:
+            type: object
+            required: [id, title, body]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              body: {type: string}
+              examples:
+                type: array
+                items: {$ref: "#/components/schemas/N5Example"}
+              checks:
+                type: array
+                items:
+                  type: object
+                  required: [prompt, accepted]
+                  properties:
+                    prompt: {type: string}
+                    accepted:
+                      type: array
+                      items: {type: string}
+                    options:
+                      type: array
+                      items: {type: string}
+
+    N5Step:
+      type: object
+      required: [id, kind, title]
+      properties:
+        id: {type: string}
+        kind:
+          type: string
+          enum: [learn, practice, review]
+        title: {type: string}
+        reading: {type: string}
+        meaning: {type: string}
+        audio:
+          type: string
+          format: uri-reference
+          description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        explanation: {type: string}
+        examples:
+          type: array
+          items: {$ref: "#/components/schemas/N5Example"}
+        question:
+          type: object
+          required: [id, prompt, kind]
+          properties:
+            id: {type: string}
+            prompt: {type: string}
+            kind:
+              type: string
+              enum: [choice, input]
+            hint: {type: string}
+            options:
+              type: array
+              items:
+                type: object
+                required: [id, label]
+                properties:
+                  id: {type: string}
+                  label: {type: string}
+            audio:
+              type: string
+              format: uri-reference
+              description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+        feedback:
+          type: object
+          required: [correct, message]
+          properties:
+            correct: {type: boolean}
+            message: {type: string}
+            answer: {type: string}
+
+    N5Example:
+      type: object
+      required: [text, reading, translation]
+      properties:
+        text: {type: string}
+        reading: {type: string}
+        translation: {type: string}
+        audio:
+          type: string
+          format: uri-reference
+          description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+
+    RegularReadingCommand:
+      oneOf:
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: prepare}
+          additionalProperties: false
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, const: start}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId]
+          properties:
+            action: {type: string, const: show-text}
+            lessonId: {type: string, format: uuid}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId]
+          properties:
+            action: {type: string, const: complete}
+            lessonId: {type: string, format: uuid}
+          additionalProperties: false
+        - type: object
+          required: [action, lessonId, index, optionId]
+          properties:
+            action: {type: string, const: answer}
+            lessonId: {type: string, format: uuid}
+            index: {type: integer, minimum: 0, maximum: 2}
+            optionId: {type: string, minLength: 1, maxLength: 160}
+          additionalProperties: false
+
+    RegularReadingState:
+      type: object
+      required: [phase, lesson]
+      properties:
+        phase:
+          type: string
+          enum: [locked, unavailable, idle, preparing, failed, ready, active, done]
+        lesson:
+          oneOf:
+            - {$ref: "#/components/schemas/RegularReadingLesson"}
+            - {type: "null"}
+        summary:
+          type: object
+          required: [day, comprehension, introduced, verified, missedReviews, help]
+          properties:
+            day: {type: string, format: date}
+            comprehension:
+              type: object
+              required: [correct, answered]
+              properties:
+                correct: {type: integer, minimum: 0}
+                answered: {type: integer, minimum: 0}
+            introduced:
+              type: array
+              items: {type: string}
+            verified:
+              type: array
+              items: {type: string}
+            missedReviews:
+              type: array
+              items: {type: string}
+            help:
+              type: array
+              items: {type: string}
+
+    RegularReadingLesson:
+      type: object
+      required: [id, step, kind, lines, comprehension]
+      properties:
+        id: {type: string}
+        step:
+          type: string
+          enum: [read, practice]
+        kind:
+          type: string
+          enum: [sentence, dialogue, passage]
+        lines:
+          type: array
+          items:
+            type: object
+            required: [text, reading]
+            properties:
+              text: {type: string}
+              reading: {type: string}
+        comprehension:
+          type: array
+          items:
+            type: object
+            required: [prompt, options]
+            properties:
+              prompt: {type: string}
+              options:
+                type: array
+                items:
+                  type: object
+                  required: [id, label]
+                  properties:
+                    id: {type: string}
+                    label: {type: string}
+              selected: {type: string}
+              correct: {type: boolean}
+              correctOption: {type: string}
+        productionPrompt: {type: string}
+
+    RegularPracticeCommand:
+      type: object
+      required: [action, lessonId, input]
+      properties:
+        action:
+          type: string
+          enum: [draft, revision, followup]
+        lessonId: {type: string, format: uuid}
+        input: {type: string, pattern: "\\S", maxLength: 240}
+      additionalProperties: false
+
+    RegularPracticeState:
+      type: object
+      required: [production, followup]
+      properties:
+        production:
+          oneOf:
+            - oneOf:
+                - type: object
+                  required: [step]
+                  properties:
+                    step: {type: string, const: draft}
+                - type: object
+                  required: [step, hint]
+                  properties:
+                    step: {type: string, const: revision}
+                    hint: {type: string}
+                - type: object
+                  required: [step, hint, correct, reference, explanation]
+                  properties:
+                    step: {type: string, const: reviewed}
+                    hint: {type: string}
+                    correct: {type: boolean}
+                    reference:
+                      type: object
+                      required: [text, reading]
+                      properties:
+                        text: {type: string}
+                        reading: {type: string}
+                    explanation: {type: string}
+            - {type: "null"}
+        followup:
+          oneOf:
+            - type: object
+              required: [topic]
+              properties:
+                topic: {type: string}
+                answer: {type: string}
+            - {type: "null"}
+
+    FixedListeningCatalog:
+      type: object
+      required: [eligible, materials]
+      properties:
+        eligible: {type: boolean}
+        materials:
+          type: array
+          items:
+            type: object
+            required: [id, title, version, audio, playedAt]
+            properties:
+              id: {type: string, pattern: "^s\\.n5\\.full\\.m\\.[0-9]{3}$"}
+              title: {type: string}
+              version: {type: string, pattern: "^[a-f0-9]{16}-[a-f0-9]{64}$"}
+              audio:
+                type: string
+                format: uri-reference
+                description: "相对于 Curve 服务源地址的 MP3 URL。保留服务器返回的路径和查询参数。"
+              playedAt:
+                oneOf:
+                  - {type: string, format: date-time}
+                  - {type: "null"}
+              hasExercises: {type: boolean, const: true}
+        preparation:
+          type: array
+          items:
+            type: object
+            required: [id, form, reading, meaning, usage, prompt, options]
+            properties:
+              id: {type: string}
+              form: {type: string}
+              reading: {type: string}
+              meaning: {type: string}
+              usage: {type: string}
+              prompt: {type: string}
+              options:
+                type: array
+                items: {type: string}
+
+    FixedListeningReceipt:
+      type: object
+      required: [materialId, version]
+      properties:
+        materialId: {type: string, pattern: "^s\\.n5\\.full\\.m\\.[0-9]{3}$"}
+        version: {type: string, pattern: "^[a-f0-9]{16}-[a-f0-9]{64}$"}
+      additionalProperties: false
+
+    FixedListeningTranscript:
+      type: object
+      required: [text, reading, zh]
+      properties:
+        text: {type: string}
+        reading: {type: string}
+        zh: {type: string}
+        exercises:
+          type: array
+          items:
+            type: object
+            required: [prompt, accepted]
+            properties:
+              prompt: {type: string}
+              accepted:
+                type: array
+                items: {type: string}
+              options:
+                type: array
+                items: {type: string}
+
+    FixedListeningPreparation:
+      type: object
+      required: [itemId, optionIndex]
+      properties:
+        itemId: {type: string, minLength: 1, maxLength: 128}
+        optionIndex: {type: integer, minimum: 0}
+      additionalProperties: false
+
+    FixedListeningPreparationResult:
+      type: object
+      required: [correct, state]
+      properties:
+        correct: {type: boolean}
+        state: {$ref: "#/components/schemas/FixedListeningCatalog"}
+
+    ContentIssue:
+      type: object
+      required: [lessonId, version, kind]
+      properties:
+        lessonId: {type: string, minLength: 1, maxLength: 64}
+        version: {type: integer, minimum: 0}
+        kind:
+          type: string
+          enum: [audio, text, other]
+        note: {type: string, maxLength: 200}
+      additionalProperties: false

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { POST } from "../src/app/api/session/route.ts";
+import { POST as postV1 } from "../src/app/api/v1/session/route.ts";
 
 test("生产认证拒绝缺失或无效的代理来源，不占用正常的来源及全局限流名额", async (t) => {
   const originalMode = process.env.NODE_ENV;
@@ -14,11 +15,15 @@ test("生产认证拒绝缺失或无效的代理来源，不占用正常的来�
   });
   const warn = t.mock.method(console, "warn", () => {});
   const login = { action: "login", username: "?", password: "incorrect-password" };
-  const request = (source?: string, input: object = login) => POST(new Request("http://curve.test/api/session", {
-    method: "POST",
-    headers: { "content-type": "application/json", ...(source === undefined ? {} : { "x-curve-client": source }) },
-    body: JSON.stringify(input),
-  }));
+  function request(source?: string, input: object = login, versioned = false) {
+    const path = versioned ? "/api/v1/session" : "/api/session";
+    const handler = versioned ? postV1 : POST;
+    return handler(new Request(new URL(path, "http://curve.test"), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(source === undefined ? {} : { "x-curve-client": source }) },
+      body: JSON.stringify(input),
+    }));
+  }
 
   const missing = await request();
   assert.equal(missing.status, 503);
@@ -39,8 +44,8 @@ test("生产认证拒绝缺失或无效的代理来源，不占用正常的来�
   ]);
 
   for (const source of ["192.0.2.1", "2001:db8::1", "192.0.2.3"]) {
-    for (let attempt = 0; attempt < 20; attempt++) assert.equal((await request(source)).status, 401);
-    const limited = await request(source);
+    for (let attempt = 0; attempt < 20; attempt++) assert.equal((await request(source, login, attempt % 2 === 0)).status, 401);
+    const limited = await request(source, login, true);
     assert.equal(limited.status, 429);
     assert.ok(limited.headers.has("retry-after"));
   }

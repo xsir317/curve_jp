@@ -1,0 +1,110 @@
+# Curve 客户端接入与交互
+
+本文面向受邀开发 Curve 原生客户端的团队。Curve 服务端负责学习资格、判分、调度、进度和内容权限。网页版和原生客户端使用同一账号，从同一课次续学。示例使用本地 v1，线上部署状态见发布记录。 [OpenAPI 规范](openapi.yaml) · [外观约定](client-appearance.md) · [发布记录](../operations.md#curve)
+
+## 联调环境与会话
+
+- 学习请求使用同一服务地址下的 `/api/v1`。健康检查使用 `/api/health`。播放地址由数据响应提供，使用服务地址解析返回值，保留路径和查询参数。
+- 使用维护者提供的联调地址与测试邀请码，或按照[本地开发文档](../development.md#启动学习应用)自建。已有本地开发库时，为开发文档中的各条 Compose 命令加上 `-p curve-client-dev`，使依赖、服务和数据卷属于独立项目。默认端口 `3000` 绑定环回地址，同时运行两套时需在本机选择不同的测试端口。
+- `GET /api/v1/session` 返回当前 `account`，未登录时为 `200` 和 `{"account":null}`。`POST` 支持 `register`、`login`、`logout`。注册成功为 `201`，登录和登出成功为 `200`。接受服务端的 `Set-Cookie`，用原生 HTTP 客户端的 Cookie 管理器保管 `curve_session`。受限录音请求也使用该会话。正式 HTTPS 部署会设置 `Secure`，Cookie 还带有 `HttpOnly` 和 `SameSite=Lax`。
+- JSON 写操作使用 `Content-Type: application/json`，单次请求体上限 16,000 字节。客户端按规范构造对应操作的字段，并接受兼容更新新增的可选响应字段。需要破坏兼容的变更通过新接口版本发布。原生客户端按普通 HTTP 会话访问。如请求自带 `Origin`，其主机和端口需与接口一致。
+- 测试账号仅用于联调。文档描述的会话用于受邀合作测试，真实用户接入方式由 Curve 维护者另行确认。日志和报错反馈中省略密码、邀请码和 Cookie。
+
+## 快速验收
+
+以下示例使用本机 PowerShell。先按[安装说明](../development.md#安装与校验)安装依赖，再让网页和客户端指向同一测试库。
+
+```powershell
+docker compose up -d web
+docker compose exec web npm run invite:create
+```
+
+录入上一步生成的测试邀请码，并设置一个仅供验收的密码。
+
+```powershell
+$base = 'http://127.0.0.1:3000'
+$cookieJar = [System.IO.Path]::GetTempFileName()
+$credentials = @{
+  action = 'register'
+  inviteCode = Read-Host '测试邀请码'
+  username = Read-Host '新测试用户名'
+  password = Read-Host '测试密码'
+}
+
+function Invoke-CurvePost($path, $body) {
+  $result = $body | ConvertTo-Json -Compress -Depth 8 |
+    curl.exe -fsS -b $cookieJar -c $cookieJar -H 'Content-Type: application/json' --data-binary '@-' "$base$path"
+  if ($LASTEXITCODE -ne 0) { throw "Curve request failed: $path" }
+  $result | ConvertFrom-Json
+}
+
+try {
+  Invoke-CurvePost '/api/v1/session' $credentials
+  Invoke-CurvePost '/api/v1/profile' @{ goals = @('hobby'); minutes = 20; domains = @() }
+  $started = Invoke-CurvePost '/api/v1/study' @{ action = 'start'; mode = 'daily' }
+  $question = $started.state.lesson.question
+  if ($question.audio) {
+    $audioUrl = [Uri]::new([Uri]$base, $question.audio).AbsoluteUri
+    curl.exe -fsS -b $cookieJar -H 'Range: bytes=0-15' -o NUL -w "audio HTTP %{http_code}`n" $audioUrl
+    if ($LASTEXITCODE -ne 0) { throw 'Curve audio request failed' }
+  }
+  # 新账号的首个 learn 步骤用无答案的操作确认已看。
+  if ($question.kind -eq 'learn') {
+    Invoke-CurvePost '/api/v1/study' @{
+      action = 'answer'
+      questionId = $question.id
+      responseMs = 1500
+    }
+  }
+  curl.exe -fsS -b $cookieJar "$base/api/v1/study"
+} finally {
+  Remove-Item -LiteralPath $cookieJar
+}
+```
+
+使用相同用户名和密码在网页版另行登录。确认「今日」显示同一个学习断点，在网页完成下一题，再由客户端读取 `GET /api/v1/study` 和 `GET /api/v1/progress`。客户端播放器验收还需实际听完音频，并在受保护资源上确认分段播放和会话传递。
+
+## 学习入口与状态
+
+接口中的 ID、步骤版本、正确项和解锁条件以当前响应为准。重新打开页面、切换设备或恢复网络时先读取状态，更新后再操作。
+
+| 入口 | 接口与呈现 |
+| --- | --- |
+| 今日与设置 | `GET /session` 读取账号及资料，`POST /profile` 写学习目的、时间和兴趣。使用 `GET /study` 读取待复习与待新学量、当前课次、出口及阶段能力。只有开启学习活动时才展示活动数据，今日活动可由 `GET /progress?view=today` 读取。 |
+| 学习总览 | `GET /progress` 读取各阶段、掌握量、活动以及可复习信息。按返回的分类和状态渲染，区分已学、掌握和暂不可用。 |
+| 平假名与片假名 | `GET /study`、`GET /katakana` 读取各自状态。`start` 创建或恢复日课或出口测试，`answer` 使用当前题目 ID。复习与新学顺序、片假名资格、能否参加测试和测试结果均由服务端返回。 |
+| 五十音图 | `GET /kana` 无需登录。按 `basic`、`marked`、`nasal` 展示清音、浊音及半浊音、拨音。保留 `cells` 的空格位置，每格展示平假名、片假名、字源和读音并播放 `audio`。 |
+| 起步课 | `GET /starter` 读取资格、进度与当前课次，按步骤类型呈现先听、对照、练习、讲解和小结。推进、重读、查阅和作答使用最新的 `lessonId`、`version`。当前课内的内容问题通过 `POST /content-issues` 举报，带当前课次和版本。 |
+| 起步课手册、复习、回放 | `/starter-concepts` 读取讲解与自查并保存阅读记录。`/starter-review` 恢复到期复习、呈现作答或掌握声明。`/starter-replay` 读取已开放的回放，完整听完起步课对话后提交原样的录音列表。 |
+| N5 日课 | `GET /n5-study` 按 `phase` 显示从锁定、可开始、进行中到已完成的状态。答题使用当前 `sessionId`、`questionId`，揭晓和继续使用当前 `stepId`。提示与参考答案按返回的反馈展示。 |
+| 常规期阅读与练习 | `/regular-material` 读取准备、可读、进行中和完成状态。`prepare` 与 `complete` 可能返回 `202`，材料准备时轮询 GET，状态改变后停止。`/regular-practice` 为当前材料提供可用的产出、修改和追问入口。 |
+| 固定听读 | `GET /regular-listening/catalog` 读取已开放录音、听前预习和已播状态。预习通过 `POST /regular-listening/preparation` 提交选项。播放完整后向 `POST /regular-listening` 提交原 `materialId` 和 `version`，取得 `playedAt` 后由用户选择查看文字或自查题，再用相同标识 GET。已听完材料可以回放。 |
+
+表中简写路径均从 `/api/v1` 开始。试用范围、学习记录和内容包共同决定当日开放项。日期和进度使用服务端返回的记录，保留原始时间戳。
+
+## 作答、播放和反馈
+
+- 文字阶段支持英文罗马字输入与假名预览。起步课以后也支持系统日文输入法，保留用户确认后的假名和汉字。候选词确认与回车提交是两个动作，输入法处于组字或候选确认时不提交。预览可将 `xa`、`xya`、`xtu` 显示为「ぁ」「ゃ」「っ」，片假名长音可用 `-` 输入。提交原始作答，由服务端做转写、答案匹配和判分。
+- 前台只显示学习环节与必要进度，反应时间在后台从题目显示到提交计为整数毫秒，按各接口字段使用 `responseMs` 或 `elapsedMs`。发送期间禁止重复操作。用户返回今日、重新登录或切换设备后，根据最新状态继续。
+- 区分提交失败和答错。答错是成功响应中的反馈，在题面保留原作答供对照，呈现服务端给出的参考和提示，再提供继续或重试。假名日课答对时短暂展示结果，网页版约一秒后进入下一题。N5 错答后保留题面与提示，学员可重答或主动查看答案，随后点「继续」。参考答案的显示时机随步骤变化。
+- 用可见的「播放」发起音频。课程内的可控录音通常提供重听和慢速 `0.75×`，重听从头开始，同屏只保留一段正在播放。播放被系统阻止、网络中断或资源失效时应有可见的重试入口。播放序列以最后一段真正结束为完成。
+- 音频 URL 从接口读取，可能是 `/audio/…`、不带前导斜杠的 `audio/…`，或既有的受保护 `/api/…/audio/…`。统一相对服务根地址解析并保留参数，播放器使用同一个登录会话。服务支持 `GET`、`HEAD` 和单范围 `Range`，部分响应为 `206`。部分学习环节对成功的音频 GET 记录服务端交付凭据，开始播放或仅探测 HEAD 也不能代替固定听读和起步课的实际播完提交。
+- N5 新作答使用新 UUID `attemptId`。网络失败且需要重发同一次作答时，保留原 `attemptId`、题目、答案与耗时。其它写请求结果不明时优先重新 GET，确认状态后继续。常规阅读准备期间显示可返回的等待状态，前台可参考网页每三秒查询一次，离开页面时停止轮询。
+
+## 错误呈现
+
+服务端业务错误使用 JSON `{"error":"…"}`。按 HTTP 状态、当前接口和重新读取的业务状态选交互分支，`error` 用于展示给学员。代理错误、连接中断和请求取消可能没有 JSON，界面应保留通用恢复提示。
+
+| 状态 | 客户端处理 |
+| --- | --- |
+| `400` | 参数、请求体或注册资料无法通过校验。保留用户输入，核对本操作的字段并提示修正。 |
+| `401` | 登录失败时保留登录表单，受保护请求遇到该状态时请学员重新登录。会话检查也可能用 `200` 的 `account: null` 表示当前未登录。 |
+| `403` | 检查发起请求的环境和来源，提示从支持的入口重新打开。 |
+| `404` | 对具体接口表示功能、材料、当前版本或访问资格不可用。刷新目录或退回当前可访问入口。 |
+| `409` | 结合接口检查当前状态。起始设置未完成时引导补齐，课次或题目已有变化时重新读取，保留服务端提供的状态说明。注册用户名冲突时提示修改用户名。 |
+| `413` / `415` | 修正请求体大小或媒体类型。 |
+| `416` | 仅用于音频范围不满足。重新加载录音地址或按服务器返回的长度重试。 |
+| `429` | 登录或注册触发限流时，按 `Retry-After` 等待并提示稍后重试。 |
+| `500` / `503` | 显示可重试的服务故障提示。确认写操作是否已保存以后再重试。 |
+
+有关学习阶段和原网页控件的细节见[核心交互](../interaction.md)、[界面线框](../ui.md)和[日文输入与音频实测](../mobile-verification.md)。

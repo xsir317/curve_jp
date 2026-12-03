@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { GET, HEAD } from "../src/app/audio/[category]/[file]/route.ts";
-import { buildKanaChart } from "../src/app/kana/chart-data.ts";
+import { buildKanaChart } from "../src/domain/kana-chart.ts";
 import { loadContent } from "../src/content/load.ts";
 import {
   isLegacyKanaAudioFilename, legacyKanaAudioPath, releasedKanaAudioPath, studyContentForScope, trialContentEnabled,

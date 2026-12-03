@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { VOWELS, type KanaChartEntry, type KanaChartRow } from "./chart-data.ts";
+import { VOWELS, type KanaChartEntry, type KanaChartRow } from "../../domain/kana-chart.ts";
 import styles from "./kana-chart.module.css";
 
 type Playback = { active: string | null; play: (entry: KanaChartEntry) => void };
