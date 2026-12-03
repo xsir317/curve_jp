@@ -1,0 +1,9 @@
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM
+*.xcuserstate
+xcuserdata/
+ExportOptions.plist
+.DS_Store
