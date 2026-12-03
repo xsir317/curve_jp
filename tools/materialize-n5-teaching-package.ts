@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync,
+  chmodSync, closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync,
   readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -61,12 +61,26 @@ export function materializeN5TeachingPackage(baseline: string, outputDirectory: 
         database: { ...manifest.database, sha256 } }, null, 2) + "\n", { flag: "wx" });
       const saved = readN5TeachingCatalog(staging);
       if (!saved || !isDeepStrictEqual(saved, JSON.parse(JSON.stringify(catalog)))) throw new Error("正式教学目录回读与写入内容不符");
+      if (process.platform !== "win32") {
+        for (const filename of readdirSync(audio)) chmodSync(join(audio, filename), 0o444);
+        chmodSync(databasePath, 0o444);
+        chmodSync(join(staging, "manifest.json"), 0o444);
+        chmodSync(audio, 0o555);
+        chmodSync(staging, 0o555);
+      }
       ensureNew(output);
       renameSync(staging, output);
       return { output, database: manifest.database.file, sha256, reviewed: coverage, audio: manifest.audioBatch.records,
         recordings: manifest.recordings, catalog: counts };
     } finally {
-      if (existsSync(staging)) rmSync(staging, { recursive: true });
+      if (existsSync(staging)) {
+        if (process.platform !== "win32") {
+          chmodSync(staging, 0o700);
+          const audio = join(staging, "audio");
+          if (existsSync(audio)) chmodSync(audio, 0o700);
+        }
+        rmSync(staging, { recursive: true });
+      }
     }
   } finally {
     closeSync(fd);
