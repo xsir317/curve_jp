@@ -1,1 +1,105 @@
-[]
+[
+  {
+    "id": "attack-on-titan",
+    "titleZh": "进击的巨人",
+    "titleJa": "進撃の巨人",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["奇幻"],
+    "description": "从城墙内的人类与巨人的战争讲起，故事越往后铺得越大。宏大、残酷、深刻，是少见的杰作。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "动画官网", "url": "https://aot-portal.com/animation/" }]
+  },
+  {
+    "id": "nichijou",
+    "titleZh": "日常",
+    "titleJa": "日常",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["日常"],
+    "description": "这部番就叫《日常》。上课、放学、闲聊，转眼就能变成一本正经的胡闹。轻松又无厘头，是部喜剧杰作。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第 1 话", "url": "https://www.bilibili.com/bangumi/play/ep15189" }],
+    "sources": [{ "label": "京都动画", "url": "https://www.kyotoanimation.co.jp/works/nichijou/" }]
+  },
+  {
+    "id": "wasteful-days-of-high-school-girls",
+    "titleZh": "女高中生的虚度日常",
+    "titleJa": "女子高生の無駄づかい",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["日常"],
+    "description": "几个性格迥异的女高中生把校园生活过得荒唐又好笑。很喜欢这部一本正经胡闹的劲儿。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩", "url": "https://www.bilibili.com/bangumi/play/ss28016" }]
+  },
+  {
+    "id": "juhan-shuttai",
+    "titleZh": "重版出来！",
+    "titleJa": "重版出来！",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["职场"],
+    "description": "跟着新人漫画编辑走进出版业，看一本漫画怎样从稿件走到读者手里。演员阵容扎实，行业细节也很充实。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "TBS 剧集官网", "url": "https://www.tbs.co.jp/juhan-shuttai/" }]
+  },
+  {
+    "id": "solitary-gourmet",
+    "titleZh": "孤独的美食家",
+    "titleJa": "孤独のグルメ",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["美食"],
+    "description": "跟着井之头五郎找家店、认真吃一顿饭。每集就围着这一顿展开，店和菜都有新鲜感，轻松又下饭。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md27608173" }],
+    "sources": [{ "label": "东京电视台", "url": "https://www.tv-tokyo.co.jp/kodokunogurume1/index.html" }]
+  },
+  {
+    "id": "midnight-diner",
+    "titleZh": "深夜食堂",
+    "titleJa": "深夜食堂",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["美食", "日常"],
+    "description": "同一家深夜小店，陆续坐进不同的食客。每道家常菜都牵出一段人生，看的既是饭，也是来吃饭的人。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第一季", "url": "https://www.bilibili.com/bangumi/media/md28222719/" }],
+    "sources": [{ "label": "MBS 剧集介绍", "url": "https://www.mbs.jp/meshiya1/info/" }]
+  },
+  {
+    "id": "fate-stay-night",
+    "titleZh": "Fate/stay night（Fate 系列）",
+    "titleJa": "Fate/stay night",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["奇幻"],
+    "description": "Fate 的分支很多，圣杯战争的设定和角色都很有吸引力。《Fate/stay night》值得一看，后续有些作品格局很大，也有几部主要看战斗和特效。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "TYPE-MOON 动画目录", "url": "https://typemoon.com/anime/" }]
+  },
+  {
+    "id": "todays-menu-for-the-emiya-family",
+    "titleZh": "卫宫家今天的饭",
+    "titleJa": "衛宮さんちの今日のごはん",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["美食", "日常"],
+    "description": "Fate 的美食衍生短篇。看卫宫士郎做饭、熟悉的角色围坐一桌，每集很短，也很温馨。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "Aniplex 作品介绍", "url": "https://www.aniplex.co.jp/lineup/emiya-gohan/" }]
+  },
+  {
+    "id": "violet-evergarden",
+    "titleZh": "紫罗兰永恒花园",
+    "titleJa": "ヴァイオレット・エヴァーガーデン",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["奇幻"],
+    "description": "薇尔莉特在战争结束后接下替人写信的工作。画面和制作都很精细，人物塑造略显单薄。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 第 1 话", "url": "https://www.bilibili.com/bangumi/play/ep685602" }],
+    "sources": [{ "label": "京都动画", "url": "https://www.kyotoanimation.co.jp/works/violet/" }]
+  }
+]
