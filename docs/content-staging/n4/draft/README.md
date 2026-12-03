@@ -140,7 +140,7 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirme
 
 `--needs-listen` 可为 `--only` 中的指定候选记录模型分歧。工具仍校验正文、稳定编号、可播放文件和 SHA-256。离线重建主试听页会保留已选中的版本。
 
-配音筛查还发现 #1104 的助词实音参照需改为「わ」，#1156「もし雨なら」的文稿假名需改为「もしあめなら」。这两处先更正文稿或实音参照，关联到正确版本后再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
+配音筛查还发现 #1104 的助词实音参照需改为「わ」。先更正参照，再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
 
 ### 首批人工复核
 
@@ -165,6 +165,8 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio --reuse-kana --only=0371
 第三批校正了 #0434 的实音参照。第四批离线重建改用 `.local/n4-audio-human-fourth-record/plan-current-source.json`，保留该参照并重新核验 4 段 N5 复用的本地来源。来源路径变更，录音指纹保持一致。原始配音清单和按指纹记录的旧意见可用于追溯。
 
 第四批新增 129 段通过和 29 段退回，累计 244 段人工通过。上轮的 #0456 停顿版已通过。29 段退回录音均已按原编号换上新候选，其中 25 段列为优先复听。#0262 用「彼わ格好がいいです。」合成，#0417 改用「高校生。」，两段都选用日语女声 `loongyuuna_v2`，音调继续按新版试听。
+
+#1156「もし雨なら、行きません。」的「雨」读「あめ」，文稿假名已校正为「もしあめなら、いきません。」。合成使用原文，重录保留编号和教学引用。此后离线重建使用 `.local/n4-audio-1156-fix-record/plan-corrected.json`。
 
 ## 教学顺序
 
