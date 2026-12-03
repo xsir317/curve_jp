@@ -7,7 +7,7 @@ import { AudioControls } from "./exercise-controls.tsx";
 import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
-const endpoint = "/api/starter-concepts";
+const endpoint = "/starter-concepts";
 export const starterConceptsHref = "/starter/concepts";
 
 type ConceptMessage = { text: string; kind: "success" | "incorrect" | "error" };

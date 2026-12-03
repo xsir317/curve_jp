@@ -253,7 +253,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
     submitting.current = true;
     setPending(true);
     setError("");
-    void requestApi<StudyResult>(katakana ? "/api/katakana" : "/api/study", {
+    void requestApi<StudyResult>(katakana ? "/katakana" : "/study", {
       action: "answer",
       questionId: question.id,
       answer,

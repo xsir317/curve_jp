@@ -7,7 +7,7 @@ import { AnswerForm, AudioControls, useAnswerDuration } from "../../exercise-con
 import styles from "../../starter-view.module.css";
 import { requestApi } from "../../study-api.ts";
 
-const endpoint = "/api/n5-study";
+const endpoint = "/n5-study";
 const stepLabels = { learn: "新学", review: "复习", practice: "新学练习" };
 const audioPath = (source: string) => `/${source.replace(/^\/+/, "")}`;
 

@@ -5,7 +5,7 @@ import type { RegularPracticeAction, RegularPracticeState } from "../domain/regu
 import type { RegularInputLesson } from "../domain/regular-study.ts";
 import { requestApi } from "./study-api.ts";
 
-const endpoint = "/api/regular-practice";
+const endpoint = "/regular-practice";
 
 export function RegularPracticeView({ lesson, busy, onComplete }: {
   lesson: RegularInputLesson;

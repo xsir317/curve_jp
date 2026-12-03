@@ -309,12 +309,12 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   const hasProfile = Boolean(account?.profile);
   const showLearningActivity = account?.profile?.showLearningActivity === true;
   const loadOverview = screen === "progress" || (screen === "today" && showLearningActivity);
-  const studyEndpoint = screen === "today" ? "/api/study" : screen === "katakana" ? "/api/katakana" : null;
+  const studyEndpoint = screen === "today" ? "/study" : screen === "katakana" ? "/katakana" : null;
   const refreshDashboard = Boolean(studyEndpoint) || screen === "progress";
 
   useEffect(() => {
     const controller = new AbortController();
-    void requestApi<AccountResult>("/api/session", undefined, controller.signal)
+    void requestApi<AccountResult>("/session", undefined, controller.signal)
       .then(({ account }) => { if (!controller.signal.aborted) setAccount(account); })
       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
@@ -336,7 +336,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   useEffect(() => {
     if (!username || !hasProfile || !loadOverview || inLesson) return;
     const controller = new AbortController();
-    const path = screen === "today" ? "/api/progress?view=today" : "/api/progress";
+    const path = screen === "today" ? "/progress?view=today" : "/progress";
     void requestApi<TodayActivityResult | LearningOverviewResult>(path, undefined, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -387,7 +387,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
 
   function access(data: AccessDetails | { action: "logout" }) {
     void run(async () => {
-      const result = await requestApi<AccountResult>("/api/session", data);
+      const result = await requestApi<AccountResult>("/session", data);
       setStudy(null);
       setOverview(null);
       setStudyError("");
@@ -399,7 +399,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
 
   function saveProfile(data: Profile) {
     void run(async () => {
-      const result = await requestApi<AccountResult>("/api/profile", data);
+      const result = await requestApi<AccountResult>("/profile", data);
       setAccount(result.account);
       reloadData();
       if (screen === "settings") router.replace("/");

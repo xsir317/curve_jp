@@ -1,11 +1,11 @@
 export async function requestApi<Result>(
-  path: string,
+  path: `/${string}`,
   data?: object,
   signal?: AbortSignal,
 ): Promise<Result> {
   let response: Response;
   try {
-    response = await fetch(path, data === undefined
+    response = await fetch(`/api/v1${path}`, data === undefined
       ? { cache: "no-store", signal }
       : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data), signal });
   } catch (cause) {

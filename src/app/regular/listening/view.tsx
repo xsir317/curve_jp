@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { FixedListeningCard, FixedListeningPreparation, FixedListeningTranscript, FixedListeningView } from "../../../domain/fixed-listening.ts";
 import { requestApi } from "../../study-api.ts";
 
-const endpoint = "/api/regular-listening";
+const endpoint = "/regular-listening";
 const localDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeZone: "Asia/Shanghai" });
 
 function Transcript({ text, reading, zh }: FixedListeningTranscript) {
@@ -66,7 +66,7 @@ function Recording({ card, onPlayed }: { card: FixedListeningCard; onPlayed: (id
     setError("");
     const query = new URLSearchParams({ materialId: card.id, version: card.version });
     try {
-      setTranscript(await requestApi<FixedListeningTranscript>(endpoint + "?" + query.toString()));
+      setTranscript(await requestApi<FixedListeningTranscript>(`${endpoint}?${query}`));
     } catch {
       setError("暂时无法打开文字，请稍后再试。");
     } finally {
@@ -124,7 +124,7 @@ export function FixedListeningLibrary({ initial }: { initial: FixedListeningView
     setAnswering(true);
     try {
       const { correct, state } = await requestApi<{ correct: boolean; state: FixedListeningView }>(
-        endpoint + "/preparation", { itemId, optionIndex });
+        `${endpoint}/preparation`, { itemId, optionIndex });
       if (correct) {
         setPreparation(state.preparation ?? []);
         setCards((current) => state.materials.map((card) => ({

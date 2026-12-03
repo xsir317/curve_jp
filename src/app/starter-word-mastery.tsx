@@ -27,7 +27,7 @@ export function StarterWordMastery({ wordId, declaredUntil, onDeclared }: {
     setSaving(true);
     setError("");
     try {
-      const result = await requestApi<StarterMasteryResult>("/api/starter-review", { action: "declare", itemId: wordId });
+      const result = await requestApi<StarterMasteryResult>("/starter-review", { action: "declare", itemId: wordId });
       setNextDue(result.nextDue);
       setConfirm(false);
       onDeclared?.(result);

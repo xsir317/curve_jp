@@ -15,7 +15,7 @@ export function StarterReplayView() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void requestApi<StarterReplayState>("/api/starter-replay", undefined, controller.signal)
+    void requestApi<StarterReplayState>("/starter-replay", undefined, controller.signal)
       .then((result) => { if (!controller.signal.aborted) setState(result); })
       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();

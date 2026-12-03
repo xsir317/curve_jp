@@ -7,7 +7,7 @@ import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 import { RegularPracticeView } from "./regular-practice-view.tsx";
 
-const endpoint = "/api/regular-material";
+const endpoint = "/regular-material";
 const requestTimeoutMs = 12_000;
 const pollDelayMs = 3_000;
 const maxPolls = 90;

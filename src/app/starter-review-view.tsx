@@ -9,7 +9,7 @@ import { StarterWordMastery } from "./starter-word-mastery.tsx";
 import { requestApi } from "./study-api.ts";
 import styles from "./starter-view.module.css";
 
-const endpoint = "/api/starter-review";
+const endpoint = "/starter-review";
 const questionLabels = {
   listen: "听音辨义",
   produce: "看中文写日语",

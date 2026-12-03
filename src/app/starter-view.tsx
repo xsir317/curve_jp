@@ -13,7 +13,7 @@ import styles from "./starter-view.module.css";
 type Lesson = NonNullable<StarterStudyState["lesson"]>;
 type Step = Lesson["step"];
 
-const endpoint = "/api/starter";
+const endpoint = "/starter";
 const stages = [
   { stage: "listen", label: "先听" },
   { stage: "read", label: "看对话" },
@@ -140,7 +140,7 @@ function StarterExercise({ lesson, busy, submit }: {
         <section className={`panel stack ${styles.centered}`} aria-label="先听对话">
           <h2>先听一遍对话</h2>
           <AudioControls src={step.audio} label="播放对话" onComplete={() => {
-            void requestApi("/api/starter-replay", { lessonId, audio: step.audio }).catch(() => {
+            void requestApi("/starter-replay", { lessonId, audio: step.audio }).catch(() => {
               // A missing replay record must not interrupt the lesson.
             });
           }} />
@@ -232,7 +232,7 @@ function ReportContentIssue({ lesson, busy }: { lesson: Lesson; busy: boolean })
     setStatus("saving");
     setError("");
     try {
-      await requestApi<{ saved: true }>("/api/content-issues", {
+      await requestApi<{ saved: true }>("/content-issues", {
         lessonId: lesson.id, version: lesson.version, kind, ...(note ? { note } : {}),
       });
       setStatus("saved");
