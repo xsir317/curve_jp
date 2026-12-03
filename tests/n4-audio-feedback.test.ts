@@ -71,6 +71,34 @@ test("重生成后历史通过失效，人工退回的普通项须重听", (t) =
   assert.equal(evaluate(review(0, "需修正", older), review(0)).rows[0].approval?.method, "individual");
 });
 
+test("正文更正后按旧素材身份和录音指纹归档反馈", (t) => {
+  const { root, rows, manifest, review, feedback } = fixture(t);
+  const [current] = rows;
+  const previous = { source: "古い書き方", reading: current.reading, sha256: "0".repeat(64) };
+  const id = "n4.word." + createHash("sha256").update(JSON.stringify(["word", previous.source, previous.reading])).digest("hex").slice(0, 20);
+  const oldReject = { ...review(0, "需修正", previous.sha256), id, note: "更正文稿" };
+  const evaluate = (reviews: ReturnType<typeof review>[], previousAssets = [previous]) => evaluateN4AudioFeedback({
+    root, reuseRoot: root, manifest: { ...manifest, rows: [{ ...current, previousAssets }, ...rows.slice(1)] }, feedback: feedback(...reviews),
+  });
+
+  const result = evaluate([oldReject]);
+  assert.deepEqual(result.obsolete, [{ ...oldReject, reason: "replaced" }]);
+  assert.equal(result.rows[0].id, current.id);
+  assert.equal(result.rows[0].status, "pending");
+  assert.equal(result.rows[0].needsNewListen, true);
+  assert.equal(result.rows[0].decision, null);
+  assert.equal(evaluate([oldReject, review(0)]).rows[0].approval?.method, "individual");
+  const oldPass = evaluate([{ ...oldReject, status: "通过" }]);
+  assert.equal(oldPass.rows[0].approval?.method, "dual-model");
+  assert.equal(oldPass.rows[0].decision, null);
+
+  assert.throws(() => evaluate([oldReject], []), /编号或素材 ID 不符/);
+  assert.throws(() => evaluate([oldReject, oldReject]), /反馈重复/);
+  assert.throws(() => evaluate([{ ...oldReject, sha256: "1".repeat(64) }]), /编号或素材 ID 不符/);
+  assert.throws(() => evaluate([{ ...oldReject, id: rows[1].id }]), /编号或素材 ID 不符/);
+  assert.throws(() => evaluate([{ ...oldReject, sha256: current.sha256 }], [{ ...previous, sha256: current.sha256 }]), /指纹属于其他素材/);
+});
+
 test("单假名复用只接受五十音素材表中读音一致的录音", (t) => {
   const { root, manifest, rows } = fixture(t);
   const previous = rows[2];

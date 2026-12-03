@@ -200,3 +200,38 @@ test("accepts a human rejection for only the current recording in the current ba
   assert.equal(report.rows[0].queue, "priority");
   assert.equal(report.rows[0].sha256, fresh.sha256);
 });
+
+test("a source revision keeps the number and references and archives the rejected content identity", (t) => {
+  const { current, candidate, original, originalReview, fresh, saveOriginal, saveNew } = fixture(t);
+  const idOf = (source: string, reading: string) =>
+    `n4.sentence.${digest(Buffer.from(JSON.stringify(["sentence", source, reading]))).slice(0, 20)}`;
+  original.id = idOf(original.source, original.reading);
+  saveOriginal();
+  Object.assign(fresh, { source: "祖母は百歳まで暮らしました。", reading: "そぼはひゃくさいまでくらしました。",
+    expected: "そぼわひゃくさいまでくらしました。", synthesisText: "祖母は百歳まで暮らしました。",
+    spokenTranscript: "そぼわひゃくさいまでくらしました", writtenTranscript: "祖母は百歳まで暮らしました。" });
+  fresh.id = idOf(fresh.source, fresh.reading);
+  saveNew();
+  writeFileSync(join(candidate, "plan.json"), JSON.stringify({ model: "tts", voice: "voice", entries: [{
+    ...fresh, number: 62, original: "0062", ids: fresh.references, text: fresh.synthesisText,
+  }] }));
+  const feedbackPath = join(current, "feedback.json");
+  const rejected = { id: original.id, number: original.number, sha256: original.sha256, status: "需修正" };
+  const saveDecision = (decision: typeof rejected) => writeFileSync(feedbackPath,
+    JSON.stringify({ batch: originalReview.batch, reviews: [decision] }));
+  saveDecision(rejected);
+  assert.throws(() => applyRevisions(current, candidate, ["0062"], { feedbackPath }), /正文或读音/u);
+  const options = { feedbackPath, sourceRevisions: ["0062"] };
+  saveDecision({ ...rejected, sha256: "4".repeat(64) });
+  assert.throws(() => applyRevisions(current, candidate, ["0062"], options), /同一指纹的人审修正意见/u);
+  saveDecision(rejected);
+
+  assert.equal(applyRevisions(current, candidate, ["0062"], options).applied.length, 1);
+  const report = JSON.parse(readFileSync(join(current, "review.json"), "utf8"));
+  assert.equal(report.rows[0].id, fresh.id);
+  assert.equal(report.rows[0].number, original.number);
+  assert.deepEqual(report.rows[0].references, original.references);
+  assert.deepEqual(report.rows[0].previousAssets,
+    [{ source: original.source, reading: original.reading, sha256: original.sha256 }]);
+  assert.deepEqual(readFileSync(join(current, original.audio)), oldClip);
+});

@@ -84,11 +84,18 @@ function isReviewedParticleSpelling(transcript, row) {
     [...heard].every((char, index) => char === speech[index] || particleSound[char] === speech[index]);
 }
 
-function verifyCandidate(before, fresh, plan, from, models, needsListen) {
+function verifyCandidate(before, fresh, plan, from, models, needsListen, reviseSource) {
   const number = before.number;
   if (!fresh || !plan) throw new Error(`#${number} 缺少重录试听或合成清单。`);
+  if (reviseSource) {
+    const kind = before.id.split(".")[1];
+    const identity = (row) => `n4.${kind}.${digest(JSON.stringify([kind, row.source, row.reading])).slice(0, 20)}`;
+    if (!["word", "sentence"].includes(kind) || before.id !== identity(before) || fresh.id !== identity(fresh)) {
+      throw new Error(`#${number} 的新旧正文或素材 ID 不符。`);
+    }
+  }
   if (plan.number !== Number(number) || fresh.audio !== `audio/${number}.mp3` || plan.audio !== fresh.audio ||
-      contentFields.some((key) => before[key] !== fresh[key] || before[key] !== plan[key]) ||
+      contentFields.some((key) => fresh[key] !== plan[key] || (!reviseSource && before[key] !== plan[key])) ||
       plan.text !== fresh.synthesisText || JSON.stringify(before.references) !== JSON.stringify(fresh.references) ||
       JSON.stringify(before.references) !== JSON.stringify(plan.ids)) {
     throw new Error(`#${number} 正文或读音、合成输入或素材引用不符。`);
@@ -104,9 +111,9 @@ function verifyCandidate(before, fresh, plan, from, models, needsListen) {
     written: { transcript: fresh.writtenTranscript },
     ...(typeof fresh.omniTranscript === "string" && models.omni && { omni: { transcript: fresh.omniTranscript } }),
   });
-  const writtenAgrees = normalizedWriting(fresh.writtenTranscript) === normalizedWriting(before.source);
+  const writtenAgrees = normalizedWriting(fresh.writtenTranscript) === normalizedWriting(plan.source);
   const omniAgrees = heard.omniStatus === "matches" ||
-    (heard.omniStatus === "ambiguous-particle" && isReviewedParticleSpelling(fresh.omniTranscript, before));
+    (heard.omniStatus === "ambiguous-particle" && isReviewedParticleSpelling(fresh.omniTranscript, plan));
   if (!needsListen && (heard.spokenStatus !== "matches" || (heard.omniStatus !== "pending" && !omniAgrees) || !(writtenAgrees || omniAgrees))) {
     throw new Error(`#${number} 听写仍有差异，无法确认重录修正。`);
   }
@@ -120,11 +127,14 @@ function validateSelection(numbers) {
 }
 
 export function applyRevisions(currentDirectory, candidateDirectory, numbers, options = {}) {
-  const { dryRun = false, planPath = resolve(candidateDirectory, "plan.json"), needsListen = [], feedbackPath } = options;
-  const requiresListening = new Set(needsListen);
+  const { dryRun = false, planPath = resolve(candidateDirectory, "plan.json"), needsListen = [], sourceRevisions = [], feedbackPath } = options;
+  const requiresListening = new Set(needsListen), replaceSource = new Set(sourceRevisions);
   validateSelection(numbers);
   if (requiresListening.size !== needsListen.length || !needsListen.every((number) => numbers.includes(number))) {
     throw new Error("--needs-listen 必须是 --only 的子集，每个编号只写一次。");
+  }
+  if (replaceSource.size !== sourceRevisions.length || !sourceRevisions.every((number) => numbers.includes(number))) {
+    throw new Error("--source-revisions 必须是 --only 的子集，每个编号只写一次。");
   }
   const root = realpathSync(currentDirectory), from = realpathSync(candidateDirectory);
   if (root === from) throw new Error("正式试听目录和重录候选目录需分别指定。");
@@ -145,21 +155,26 @@ export function applyRevisions(currentDirectory, candidateDirectory, numbers, op
     const before = oldRows.get(number), fresh = newRows.get(number);
     if (!before) throw new Error(`#${number} 不在当前试听清单中。`);
     const pendingListen = requiresListening.has(number);
-    const verified = verifyCandidate(before, fresh, entries.get(number), from, models, pendingListen);
+    const reviseSource = replaceSource.has(number) && fresh && before.id !== fresh.id;
+    const decision = decisions.get(`${number}:${before.sha256}`);
+    const humanRejected = decision?.status === "需修正" && decision.id === before.id;
+    if (reviseSource && !humanRejected) throw new Error(`#${number} 的正文修订须有同一指纹的人审修正意见。`);
+    const verified = verifyCandidate(before, fresh, entries.get(number), from, models, pendingListen, reviseSource);
     readRecording(root, before);
     if (before.sha256 === fresh.sha256) {
       if (before.audio.startsWith("revision-") && before.synthesisText === fresh.synthesisText) continue;
       throw new Error(`#${number} 的候选与现用录音 SHA-256 相同。`);
     }
     if (current.rows.some((row) => row.sha256 === fresh.sha256)) throw new Error(`#${number} 的候选指纹属于其他素材。`);
-    const decision = decisions.get(`${number}:${before.sha256}`);
-    const humanRejected = decision?.status === "需修正" && decision.id === before.id;
     if (pendingListen && !humanRejected && (before.spokenStatus !== "differs" || before.writtenStatus !== "differs")) {
       throw new Error(`#${number} 的旧录音须有同一指纹的人审修正意见，或两路听写均有差异。`);
     }
+    const previousAssets = [...(before.previousAssets ?? [])];
+    if (reviseSource) previousAssets.push({ source: before.source, reading: before.reading, sha256: before.sha256 });
     const note = pendingListen ? "重录候选，模型听写待确认" : "重录候选，待人工确认";
     changes.set(number, { before, bytes: verified.bytes, pendingListen,
-      row: { ...verified.heard, queue: pendingListen ? "priority" : "focus", reasons: [...verified.heard.reasons, note] } });
+      row: { ...verified.heard, queue: pendingListen ? "priority" : "focus", reasons: [...verified.heard.reasons, note],
+        ...(previousAssets.length && { previousAssets }) } });
   }
   return publishRevisions(root, original, current, changes, dryRun, models, {
     candidate: candidate.batch, model: candidate.model, voice: candidate.voice, models: candidate.models,
@@ -257,17 +272,19 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     const { positionals, values } = parseArgs({ allowPositionals: true,
       options: { only: { type: "string" }, plan: { type: "string" }, feedback: { type: "string" },
-        "dry-run": { type: "boolean" }, "needs-listen": { type: "string" }, "reuse-kana": { type: "boolean" } } });
+        "dry-run": { type: "boolean" }, "needs-listen": { type: "string" }, "source-revisions": { type: "string" },
+        "reuse-kana": { type: "boolean" } } });
     if (positionals.length !== (values["reuse-kana"] ? 1 : 2) || !values.only ||
-        (values["reuse-kana"] && (!values.feedback || values.plan || values["needs-listen"]))) {
-      throw new Error("用法 node tools/apply-n4-audio-revisions.mjs .local/当前批次 [.local/候选批次 | --reuse-kana] --only=0062 [--needs-listen=0062] [--feedback=反馈文件] [--plan=PLAN] [--dry-run]");
+        (values["reuse-kana"] && (!values.feedback || values.plan || values["needs-listen"] || values["source-revisions"]))) {
+      throw new Error("用法 node tools/apply-n4-audio-revisions.mjs .local/当前批次 [.local/候选批次 | --reuse-kana] --only=0062 [--needs-listen=0062] [--source-revisions=0062] [--feedback=反馈文件] [--plan=PLAN] [--dry-run]");
     }
     const local = realpathSync(".local");
     if (!positionals.every((path) => inside(local, realpathSync(path)))) throw new Error("试听批次应位于 .local 目录内。");
     const numbers = values.only.split(","), common = { feedbackPath: values.feedback, dryRun: values["dry-run"] };
     const result = values["reuse-kana"] ? applyApprovedKana(positionals[0], numbers, common) :
       applyRevisions(positionals[0], positionals[1], numbers,
-        { ...common, planPath: values.plan, needsListen: values["needs-listen"]?.split(",") });
+        { ...common, planPath: values.plan, needsListen: values["needs-listen"]?.split(","),
+          sourceRevisions: values["source-revisions"]?.split(",") });
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error(error.message);

@@ -42,12 +42,13 @@ function audioKey(kind: "word" | "sentence", source: string, reading: string) {
 function readReviewedPronunciations() {
   const file = new URL(`../${draft}/audio-pronunciations.json`, import.meta.url);
   const schema = z.array(z.strictObject({
+    kind: z.enum(["word", "sentence"]).optional(),
     source: z.string().min(1), reading: z.string().regex(readingPattern), expected: z.string().regex(readingPattern),
   }));
   const rows = schema.parse(JSON.parse(readFileSync(file, "utf8")));
   const reviews = new Map<string, string>();
-  for (const { source, reading, expected } of rows) {
-    const key = audioKey("sentence", source, reading);
+  for (const { kind = "sentence", source, reading, expected } of rows) {
+    const key = audioKey(kind, source, reading);
     if (reviews.has(key)) throw new Error(`实音参照重复「${source}」。`);
     if (reading.length !== expected.length || reading === expected || [...reading].some((char, index) =>
       char !== expected[index] && particleSounds.get(char) !== expected[index])) {

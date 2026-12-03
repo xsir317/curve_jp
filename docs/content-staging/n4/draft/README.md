@@ -117,7 +117,7 @@ node --env-file=.env tools/build-n4-audio-review.mjs .local/n4-audio/plan.json .
 
 试听页及筛查报告分别为 `.local/n4-audio/index.html` 和 `.local/n4-audio/review.json`。离线重建时，最后一条命令可省略环境文件和 `--written --omni`，沿用本地已有听写和上次识别失败记录。打开页面可直接标注「通过」或「需修正」，按原编号导出意见。确认后按正文、教学卡和录音三方引用导入同一批次。
 
-36 段使用逐段核对的实音参照，其中 #0434 的主题助词实音为「わ」，假名正写保留「は」。参照按原文和整段正写假名匹配。修订参照后生成独立的试听清单，沿用相同的编号与已有文件。 [逐段实音参照](audio-pronunciations.json)
+38 段使用逐段核对的实音参照，其中 #0434 的主题助词实音为「わ」，#1103 和 #1104 的「または」实音为「またわ」。参照按原文和整段正写假名匹配。修订参照后生成独立的试听清单，沿用相同的编号与已有文件。 [逐段实音参照](audio-pronunciations.json)
 
 将网页导出的反馈和本批筛查报告一起汇总。汇总命令只读取文件。旧候选的反馈随摘要保留，重录按新指纹校验，已被退回的条目须重新试听。
 
@@ -139,8 +139,6 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirme
 ```
 
 `--needs-listen` 可为 `--only` 中的指定候选记录模型分歧。工具仍校验正文、稳定编号、可播放文件和 SHA-256。离线重建主试听页会保留已选中的版本。
-
-配音筛查还发现 #1104 的助词实音参照需改为「わ」。先更正参照，再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
 
 ### 首批人工复核
 
@@ -166,7 +164,11 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio --reuse-kana --only=0371
 
 第四批新增 129 段通过和 29 段退回，累计 244 段人工通过。上轮的 #0456 停顿版已通过。29 段退回录音均已按原编号换上新候选，其中 25 段列为优先复听。#0262 用「彼わ格好がいいです。」合成，#0417 改用「高校生。」，两段都选用日语女声 `loongyuuna_v2`，音调继续按新版试听。
 
-#1156「もし雨なら、行きません。」的「雨」读「あめ」，文稿假名已校正为「もしあめなら、いきません。」。合成使用原文，重录保留编号和教学引用。此后离线重建使用 `.local/n4-audio-1156-fix-record/plan-corrected.json`。
+#1156「もし雨なら、行きません。」的「雨」读「あめ」，文稿假名已校正为「もしあめなら、いきません。」。合成使用原文，重录保留编号和教学引用。该次离线重建使用 `.local/n4-audio-1156-fix-record/plan-corrected.json`。
+
+第五批新增 148 段通过，累计 392 段人工通过。#1156 已通过。#1103 和 #1104 的当前录音均已通过，只校正实音参照。32 段退回录音按原编号换上新版，其中 20 段优先复听。#1277 的合成输入恢复「電話中」的汉字，句调继续按新版试听。#0950 的例句采用「木の葉が赤くなりました。」和「このは」读法。 [光村图书《木の葉的读法》](https://www.mitsumura-tosho.co.jp/webmaga/kotoba-to-manabi/kotoba/detail11)
+
+改动正文及注音时，`--source-revisions` 指定 `--only` 中的修订编号，核对当前音频同一指纹的退回意见后保存旧素材身份。新版按原编号、教学引用和新指纹复听。历史导出原样归档。第五批离线重建使用 `.local/n4-audio-human-fifth-record/plan-corrected.json`。
 
 ## 教学顺序
 

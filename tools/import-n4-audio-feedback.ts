@@ -24,6 +24,7 @@ const Row = z.object({
   writtenTranscript: z.string().nullable().optional(),
   spokenEvidence: z.enum(["acoustic", "omni"]).nullable(), writtenVariantConfirmed: z.boolean().optional(), reasons: z.array(z.string()),
   reusedFrom: ReuseSource.optional(),
+  previousAssets: z.array(z.object({ source: NonBlank, reading: NonBlank, sha256: Digest })).optional(),
 });
 const Manifest = z.object({
   batch: NonBlank, model: NonBlank, voice: NonBlank, rows: z.array(Row).min(1),
@@ -41,6 +42,11 @@ type Approval = { method: "individual" } | { method: "reused-n5" | "reused-kana"
   { method: "dual-model"; models: [string, string]; evidence: "spoken-and-written" | "spoken-and-spoken" };
 type ReviewStatus = "approved" | "pending" | "needs-revision" | "missing";
 
+function assetId(kind: string, source: string, reading: string) {
+  const digest = createHash("sha256").update(JSON.stringify([kind, source, reading])).digest("hex");
+  return `n4.${kind}.${digest.slice(0, 20)}`;
+}
+
 function validateManifestRows(rows: Row[]) {
   const numbers = new Set<string>();
   const ids = new Set<string>();
@@ -48,8 +54,7 @@ function validateManifestRows(rows: Row[]) {
   for (const row of rows) {
     const { id, number, source, reading, references, audio, sha256, queue, playable, reusedFrom } = row;
     const kind = id.split(".")[1];
-    const digest = createHash("sha256").update(JSON.stringify([kind, source, reading])).digest("hex");
-    if (numbers.has(number) || ids.has(id) || id !== `n4.${kind}.${digest.slice(0, 20)}`) {
+    if (numbers.has(number) || ids.has(id) || id !== assetId(kind, source, reading)) {
       throw new Error(`#${number} 试听编号或素材 ID 不符，或被重复使用。`);
     }
     numbers.add(number);
@@ -84,11 +89,14 @@ function indexFeedback(rows: Row[], reviews: FeedbackEntry[]) {
   const obsolete: (FeedbackEntry & { reason: "replaced" })[] = [];
   for (const entry of reviews) {
     const row = byNumber.get(entry.number);
-    if (row?.id !== entry.id) throw new Error(`#${entry.number} 反馈编号或素材 ID 不符。`);
+    if (!row || (row.id !== entry.id && !row.previousAssets?.some(({ source, reading, sha256 }) =>
+      sha256 === entry.sha256 && assetId(row.id.split(".")[1], source, reading) === entry.id))) {
+      throw new Error(`#${entry.number} 反馈编号或素材 ID 不符。`);
+    }
     const key = `${entry.number}:${entry.sha256}`;
     if (seen.has(key)) throw new Error(`#${entry.number} 反馈重复。`);
     seen.add(key);
-    if (entry.sha256 === row.sha256) {
+    if (entry.id === row.id && entry.sha256 === row.sha256) {
       current.set(entry.number, entry);
     } else {
       if (currentDigests.has(entry.sha256)) throw new Error(`#${entry.number} 反馈指纹属于其他素材。`);

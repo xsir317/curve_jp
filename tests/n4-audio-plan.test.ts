@@ -15,13 +15,20 @@ test("covers reviewed N4 audio with one stable recording for exact duplicate sen
   const { entries, scope } = await buildN4AudioPlan(references);
   assert.deepEqual(scope, { references: 1406, recordings: 1402, reused: 0, synthesis: 1402 });
   const humanChecked = entries.filter(({ riskFlags }) => riskFlags.includes("reviewed-pronunciation-reference"));
-  assert.equal(humanChecked.length, 36);
+  assert.equal(humanChecked.length, 38);
   assert.ok(humanChecked.every(({ expected, readingNeedsReview, sensitive }) => expected && !readingNeedsReview && sensitive));
   const topic = entries.find(({ original }) => original === "0434");
   assert.equal(topic?.id, "n4.sentence.a85b3dc5911ff447287f");
   assert.equal(topic?.reading, "かのじょはこころがやさしいです。");
   assert.equal(topic?.expected, "かのじょわこころがやさしいです。");
   assert.ok(topic?.riskFlags.includes("reviewed-pronunciation-reference"));
+  const leaf = entries.find(({ original }) => original === "0950");
+  assert.equal(leaf?.source, "木の葉が赤くなりました。");
+  assert.equal(leaf?.expected, "このはがあかくなりました。");
+  const either = entries.filter(({ original }) => ["1103", "1104"].includes(original));
+  assert.deepEqual(either.map(({ reading, expected }) => [reading, expected]), [
+    ["または", "またわ"], ["でんしゃまたはばすでいきます。", "でんしゃまたわばすでいきます。"],
+  ]);
   assert.equal(entries.filter(({ references }) => references[0].kind === "word").length, 630);
   assert.equal(new Set(entries.map(({ id }) => id)).size, 1402);
   assert.equal(entries[0].number, 1);
