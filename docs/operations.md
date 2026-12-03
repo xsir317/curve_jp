@@ -134,6 +134,7 @@ Curve 邀请试用环境已在 [curve.pbpacer.com](https://curve.pbpacer.com/) �
 | 容器及端口 | `curve-production-web-1`，仅绑定 `127.0.0.1:18082` |
 | 数据卷与数据库 | `curve-production_curve_data`，`/app-data/curve.sqlite` |
 | 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-03-r7` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
+| 只读影视清单 | `/opt/curve/media-content` 挂载到 `/app-media-content`，由 `CURVE_MEDIA_CONTENT_SOURCE` 配置。正式清单及按摘要保存的版本按[影视清单独立发布](release.md#影视清单独立发布)更新。 |
 | Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
 | 共享入口切换快照 | `/opt/curve/rollbacks/20261130T215909-db5f973` |
 | 自动备份 | `curve-backup.timer` 每天北京时间 04:10，宿主机私有备份在 `/opt/curve/backups/` |
@@ -226,6 +227,15 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 切换前快照为 `/opt/curve/backups/curve-20261203T152956+0800-OQVoCgXc.sqlite`，SHA-256 为 `b2c512def4a8ee481b54682206618236ac5153eaa5820f93a6b3de458914f5c4`。回退参数保存在 `/opt/curve/rollbacks/20261203T152955-9abd35343dfb.ofQ0CEmx`。仅重建 Curve 的 `web`，切换和服务器验收用时 14 秒。原学习库仍为 v10，完整性和外键校验通过，备份定时器处于活动状态。
 - 公网实测影视页免登录返回 54 张卡片，静态资源可加载，HTTP 跳转到 HTTPS。已部署的学习页资源包含两个入口。匿名学习接口继续受限。抽检原有 MP3 的 GET、HEAD 和 Range 完整性，固定听读直接地址仍受限。共享 Caddy 进程、配置和邻站容器保持一致，PB Pacer 和 Suica 首页均返回 200。
 - 用实际上一版及候选镜像在隔离数据卷上完成升级、回退和再升级，原课次可续学，回退期间的作答可恢复。两个入口的登录后点击流程在本机 Chromium 验收。生产未创建验收账号或写入测试进度，本次未触发生产回退。
+
+### 2026-12-03 影视清单独立发布和假名修正
+
+北京时间 16:01 发布 `curve-web:16f5d5278922`，OCI manifest 为 `sha256:b2c9a24b90c1f8015108b5faf1f39c2758165a052da83cb5ec92676ff0469cc8`。假名学习卡区分「を／ヲ」的读音 `o` 与键入 `wo`，单独键入 `n` 时预览「ん／ン」。保留邀请试用范围、常规期及 r7 教学包。
+
+- 镜像差量为 36,774,495 字节，复用旧镜像层 759,466,482 字节。镜像差量、两版清单及工具共传输 36,856,518 字节，约 91 秒。重建归档 SHA-256 为 `49991ecf19a23c40d6551619ea172da52ffdc58c1460826937d4e4b3e1c9e0fc`。教学文件传输为 0。
+- 切换前的学习库快照为 `/opt/curve/backups/curve-20261203T160120+0800-ipgiEvpW.sqlite`，SHA-256 为 `e8f6f243119e07f1574a8d7e638dfb96525415f8901a5790a8008ff18b0adf1e`。回退参数保存在 `/opt/curve/rollbacks/20261203T160117-16f5d5278922.xRB8HFkz`。只重建 Curve 的 `web`。学习库仍为 v10，完整性和外键校验通过。切换及验收用时 17 秒。
+- 生产程序从挂载目录读取原 54 条，再原子发布 56 条，同一容器的 ID 和启动时间一致。新清单 SHA-256 为 `6c4336fda84709744f4cd2f9418badcb8c75419230eda0d81db8dfdfc1a0786d`，保留的上一版为 `ac6c26d617b2fdb05888f18a132f959879d7d42d7fb526a554a8dee61b210700`。
+- 隔离环境验收了两版《舞伎家的料理人》的分类和观看状态、非法清单拒绝、按摘要回退及假名预览与判分。生产核对公开页面、健康检查、原录音的 GET、HEAD 与 Range，以及匿名学习权限。共享 Caddy 和邻站容器前后一致，PB Pacer 和 Suica 首页均为 200。
 
 ### 生产包与演练
 
