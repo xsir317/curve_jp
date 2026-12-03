@@ -142,6 +142,16 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirme
 
 配音筛查还发现 #0434 和 #1104 的助词实音参照需改为「わ」，#1156「もし雨なら」的文稿假名需改为「もしあめなら」。这三处先更正文稿或实音参照，关联到正确版本后再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
 
+### 首批人工复核
+
+2026-12-03 回收 40 条与当前录音指纹一致的意见，27 条逐段通过，13 条退回后按原编号换上新候选。5 段新版通过模型读音复筛，8 段听写仍有分歧，本轮 13 段新版均待人工复听。词内读音明确的词用常用写法合成，例如「一生懸命」「以内」「運転手」。已确认读作「わ」的助词在合成输入中显式标出。单条文本按 `japanese-single-tts` 技能准备及合成。
+
+音调、停顿和尾音等问题可直接依据本批人工「需修正」意见重录。套用候选时按批次、编号、素材 ID 和旧 SHA-256 校验这条意见，录音换版后按新指纹复听。下列命令预检一条人工退回的候选。
+
+```powershell
+node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-human-first-r1 --only=0079 --needs-listen=0079 --feedback=.local/n4-audio-feedback.json --dry-run
+```
+
 ## 教学顺序
 
 按模块使用相应语法表中的编排，课程内先看例句、再归纳和做题。综合材料用于回看及巩固。

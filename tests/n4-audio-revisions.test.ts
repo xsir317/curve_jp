@@ -41,6 +41,7 @@ function fixture(t: TestContext) {
   writeFileSync(join(current, original.audio), oldClip);
   writeFileSync(join(candidate, fresh.audio), newClip);
   return { current, candidate, originalReview, original, other, fresh, freshReview,
+    saveOriginal: () => write(current, "review.json", originalReview),
     saveNew: () => write(candidate, "review.json", freshReview) };
 }
 
@@ -120,4 +121,47 @@ test("only explicit whitelisted failures may enter the priority queue for fresh 
   assert.equal(report.rows[0].spokenTranscript, fresh.spokenTranscript);
   assert.equal(report.rows[0].writtenTranscript, fresh.writtenTranscript);
   assert.ok(report.rows[0].reasons.includes("重录候选，模型听写待确认"));
+});
+
+test("accepts a human rejection for only the current recording in the current batch", (t) => {
+  const { current, candidate, original, originalReview, fresh, saveOriginal, saveNew } = fixture(t);
+  Object.assign(original, { spokenStatus: "matches", writtenStatus: "matches",
+    spokenTranscript: fresh.spokenTranscript, writtenTranscript: fresh.writtenTranscript });
+  saveOriginal();
+  fresh.spokenTranscript = "そぼわひゃくさいまでうきました";
+  saveNew();
+  const feedbackPath = join(current, "feedback.json");
+  const decision = { id: original.id, number: original.number, sha256: original.sha256, status: "需修正", note: "音调不对" };
+  const writeFeedback = (reviews: unknown[], batch = originalReview.batch) =>
+    writeFileSync(feedbackPath, JSON.stringify({ batch, reviews }));
+  const needsListen = ["0062"];
+
+  assert.throws(() => applyRevisions(current, candidate, needsListen, { needsListen }), /#0062/u);
+  for (const ignored of [
+    { ...decision, status: "通过" },
+    { ...decision, sha256: "4".repeat(64) },
+    { ...decision, id: "n4.sentence.5441efde47cd5101f3f7" },
+    { ...decision, number: "0063" },
+  ]) {
+    writeFeedback([ignored]);
+    assert.throws(() => applyRevisions(current, candidate, needsListen, { needsListen, feedbackPath }), /#0062/u);
+  }
+  writeFeedback([decision], "another-batch");
+  assert.throws(() => applyRevisions(current, candidate, needsListen, { needsListen, feedbackPath }), /反馈.*批次/u);
+  writeFeedback([decision, { ...decision, status: "通过" }]);
+  assert.throws(() => applyRevisions(current, candidate, needsListen, { needsListen, feedbackPath }), /反馈.*重复/u);
+  writeFeedback([{ ...decision, sha256: [decision.sha256] }]);
+  assert.throws(() => applyRevisions(current, candidate, needsListen, { needsListen, feedbackPath }), /反馈.*格式/u);
+
+  writeFeedback([{ ...decision, sha256: "4".repeat(64), status: "通过" }, decision]);
+  fresh.playable = false;
+  saveNew();
+  assert.throws(() => applyRevisions(current, candidate, needsListen, { needsListen, feedbackPath }), /候选缺少可播放音频或听写证据/u);
+  fresh.playable = true;
+  saveNew();
+  const applied = applyRevisions(current, candidate, needsListen, { needsListen, feedbackPath });
+  assert.equal(applied.applied.length, 1);
+  const report = JSON.parse(readFileSync(join(current, "review.json"), "utf8"));
+  assert.equal(report.rows[0].queue, "priority");
+  assert.equal(report.rows[0].sha256, fresh.sha256);
 });

@@ -39,6 +39,26 @@ function indexed(rows, keyOf) {
   return byNumber;
 }
 
+function readFeedback(path, batch) {
+  const decisions = new Map();
+  if (!path) return decisions;
+  const feedback = readJson(path);
+  if (typeof batch !== "string" || feedback?.batch !== batch || !Array.isArray(feedback.reviews)) {
+    throw new Error("反馈格式或试听批次不符。");
+  }
+  for (const decision of feedback.reviews) {
+    if (typeof decision?.number !== "string" || !numberPattern.test(decision.number) ||
+        typeof decision.sha256 !== "string" || !shaPattern.test(decision.sha256) ||
+        typeof decision.id !== "string" || !["通过", "需修正", "待确认", ""].includes(decision.status)) {
+      throw new Error("反馈条目格式无效。");
+    }
+    const key = `${decision.number}:${decision.sha256}`;
+    if (decisions.has(key)) throw new Error(`#${decision.number} 反馈指纹重复。`);
+    decisions.set(key, decision);
+  }
+  return decisions;
+}
+
 function japaneseNumber(decimal) {
   if (decimal === "0") return "〇";
   return [...decimal].map((digit, position) => {
@@ -93,7 +113,7 @@ function verifyCandidate(before, fresh, plan, from, models, needsListen) {
 }
 
 export function applyRevisions(currentDirectory, candidateDirectory, numbers, options = {}) {
-  const { dryRun = false, planPath = resolve(candidateDirectory, "plan.json"), needsListen = [] } = options;
+  const { dryRun = false, planPath = resolve(candidateDirectory, "plan.json"), needsListen = [], feedbackPath } = options;
   const selected = new Set(numbers), requiresListening = new Set(needsListen);
   if (!numbers.length || selected.size !== numbers.length || !numbers.every((number) => numberPattern.test(number))) {
     throw new Error("请用四位试听编号明确指定需要套用的重录条目，每个编号只写一次。");
@@ -105,6 +125,7 @@ export function applyRevisions(currentDirectory, candidateDirectory, numbers, op
   if (root === from) throw new Error("正式试听目录和重录候选目录需分别指定。");
   const reviewPath = join(root, "review.json"), pagePath = join(root, "index.html");
   const original = readFileSync(reviewPath, "utf8"), current = JSON.parse(original.replace(/^\uFEFF/u, ""));
+  const decisions = readFeedback(feedbackPath, current.batch);
   const candidate = readJson(join(from, "review.json")), plan = readJson(planPath);
   if (plan.model !== candidate.model || plan.voice !== candidate.voice ||
       ["acoustic", "acousticRevision", "written"].some((key) => !current.models[key] || current.models[key] !== candidate.models[key]) ||
@@ -126,8 +147,10 @@ export function applyRevisions(currentDirectory, candidateDirectory, numbers, op
       throw new Error(`#${number} 的候选与现用录音 SHA-256 相同。`);
     }
     if (current.rows.some((row) => row.sha256 === fresh.sha256)) throw new Error(`#${number} 的候选指纹属于其他素材。`);
-    if (pendingListen && (before.spokenStatus !== "differs" || before.writtenStatus !== "differs")) {
-      throw new Error(`#${number} 的旧录音缺少两路听写均有差异的证据。`);
+    const decision = decisions.get(`${number}:${before.sha256}`);
+    const humanRejected = decision?.status === "需修正" && decision.id === before.id;
+    if (pendingListen && !humanRejected && (before.spokenStatus !== "differs" || before.writtenStatus !== "differs")) {
+      throw new Error(`#${number} 的旧录音须有同一指纹的人审修正意见，或两路听写均有差异。`);
     }
     changes.set(number, { before, ...verified, pendingListen });
   }
@@ -186,14 +209,15 @@ export function applyRevisions(currentDirectory, candidateDirectory, numbers, op
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     const { positionals, values } = parseArgs({ allowPositionals: true,
-      options: { only: { type: "string" }, plan: { type: "string" }, "dry-run": { type: "boolean" }, "needs-listen": { type: "string" } } });
+      options: { only: { type: "string" }, plan: { type: "string" }, feedback: { type: "string" },
+        "dry-run": { type: "boolean" }, "needs-listen": { type: "string" } } });
     if (positionals.length !== 2 || !values.only) {
-      throw new Error("用法 node tools/apply-n4-audio-revisions.mjs .local/当前批次 .local/候选批次 --only=0062,0100 [--needs-listen=0062] [--plan=PLAN] [--dry-run]");
+      throw new Error("用法 node tools/apply-n4-audio-revisions.mjs .local/当前批次 .local/候选批次 --only=0062,0100 [--needs-listen=0062] [--feedback=反馈文件] [--plan=PLAN] [--dry-run]");
     }
     const local = realpathSync(".local");
     if (!positionals.every((path) => inside(local, realpathSync(path)))) throw new Error("两个试听批次都应位于 .local 目录内。");
     console.log(JSON.stringify(applyRevisions(positionals[0], positionals[1], values.only.split(","),
-      { planPath: values.plan, dryRun: values["dry-run"], needsListen: values["needs-listen"]?.split(",") }), null, 2));
+      { planPath: values.plan, feedbackPath: values.feedback, dryRun: values["dry-run"], needsListen: values["needs-listen"]?.split(",") }), null, 2));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
