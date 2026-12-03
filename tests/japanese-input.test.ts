@@ -116,6 +116,28 @@ test("片假名答题将罗马字预览为片假名并保留原始输入", () =>
   dispose();
 });
 
+test("单独键入拨音 n 时立即预览，继续键入时仍按完整罗马字转换", () => {
+  for (const [script, nasal, na, wo] of [
+    [undefined, "ん", "な", "を"],
+    ["katakana", "ン", "ナ", "ヲ"],
+  ] as const) {
+    const { form, input, preview, submissions, dispose } = setupInput(script);
+    input.value = "n";
+    input.dispatchEvent(new Event("input"));
+    assert.equal(preview.textContent, nasal);
+    assert.equal(input.value, "n");
+    submit(form);
+    assert.deepEqual(submissions, [{ raw: "n", kana: nasal }]);
+
+    for (const [raw, expected] of [["N", nasal], ["na", na], ["wo", wo]]) {
+      input.value = raw;
+      input.dispatchEvent(new Event("input"));
+      assert.equal(preview.textContent, expected);
+    }
+    dispose();
+  }
+});
+
 test("组字确认期间拒绝表单提交，结束后另一次回车可以提交", async () => {
   const { form, input, preview, submissions, dispose } = setupInput();
   input.dispatchEvent(new Event("compositionstart"));

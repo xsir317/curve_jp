@@ -107,6 +107,7 @@ function LearnCard({ question, busy, onNext }: {
 }) {
   const activeAudio = useRef<HTMLAudioElement>(null);
   const hint = question.readingFocus ? undefined : question.hint;
+  const showsWoInput = question.prompt === "を" || question.prompt === "ヲ";
   return (
     <>
       {question.pairedKana ? (
@@ -115,7 +116,11 @@ function LearnCard({ question, busy, onNext }: {
           <div><dt>平假名</dt><dd className="study-glyph" lang="ja">{question.pairedKana}</dd></div>
         </dl>
       ) : <p className="study-glyph" lang="ja">{question.prompt}</p>}
-      {question.reading && <p className="kana-reading">{question.reading}</p>}
+      {question.reading && (
+        <p className="kana-reading">
+          {showsWoInput ? <>读音 {question.reading} · 键入 <kbd>wo</kbd></> : question.reading}
+        </p>
+      )}
       {question.audio && <AudioControls src={question.audio} activeAudio={activeAudio} />}
       {question.readingFocus && <ReadingFocusPanel focus={question.readingFocus} activeAudio={activeAudio} />}
       {(question.origin || hint) && (

@@ -103,6 +103,10 @@ test("清音全部通过后开放浊音，新字应满足先修知识，片假�
 
 test("评判罗马字和假名，孤立同音听题接受等价回答，严格模式保留字形区别", () => {
   assert.equal(gradeKanaAnswer("ん", "n"), true);
+  assert.equal(gradeKanaAnswer("ン", "n"), true);
+  assert.equal(gradeKanaAnswer("を", "o"), true);
+  assert.equal(gradeKanaAnswer("を", "wo"), true);
+  assert.equal(gradeKanaAnswer("を", "o", false), false);
   assert.equal(gradeKanaAnswer("し", "ＳＩ"), true);
   assert.equal(gradeKanaAnswer("を", "wo", false), true);
   assert.equal(gradeKanaAnswer("ぢ", "di", false), true);

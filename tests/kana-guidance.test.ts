@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import type { LearningPhases, StudyState } from "../src/domain/study.ts";
+import type { LearningPhases, Question, StudyState } from "../src/domain/study.ts";
 
 // Render the actual components under the Node test runner, without loading Next's CSS pipeline.
 const hooks = registerHooks({
@@ -54,11 +54,11 @@ function studyState(overrides: Partial<StudyState> = {}): StudyState {
   };
 }
 
-function studyPage(kind: "listen" | "exit") {
+function studyPage(kind: Question["kind"], details: Partial<Question> = {}, katakana = false) {
   const state = studyState({
-    lesson: { id: "lesson", mode: kind === "exit" ? "exit" : "daily", position: 1, total: 20, question: { id: "q", kind } },
+    lesson: { id: "lesson", mode: kind === "exit" ? "exit" : "daily", position: 1, total: 20, question: { id: "q", kind, ...details } },
   });
-  return renderToStaticMarkup(createElement(StudyView, { state, onUpdate() {}, onExit() {} }));
+  return renderToStaticMarkup(createElement(StudyView, { state, katakana, onUpdate() {}, onExit() {} }));
 }
 
 test("假名进度在阶段测试开放前只显示学习进度", () => {
@@ -79,6 +79,15 @@ test("输入帮助跟随答题提示，答题按钮紧邻输入区", () => {
   const page = studyPage("listen");
   assert.match(page, /键入听到的假名<\/label>.*<summary>小假名怎么输入？<\/summary>.*<input[^>]+id="lesson-answer".*<div class="study-actions">.*不知道.*确认/u);
   assert.doesNotMatch(studyPage("exit"), /小假名怎么输入/u);
+});
+
+test("を和ヲ的新学字卡分开标注读音 o 与键入 wo", () => {
+  const hiragana = studyPage("learn", { prompt: "を", reading: "o" });
+  const katakana = studyPage("learn", { prompt: "ヲ", reading: "o", pairedKana: "を" }, true);
+  for (const page of [hiragana, katakana]) {
+    assert.match(page, /<p class="kana-reading">读音 o · 键入 <kbd>wo<\/kbd><\/p>/u);
+  }
+  assert.doesNotMatch(studyPage("learn", { prompt: "お", reading: "o" }), /<kbd>wo<\/kbd>/u);
 });
 
 test("课后小结保留返回操作，并提供影视推荐链接", () => {
