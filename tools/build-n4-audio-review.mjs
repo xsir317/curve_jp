@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { relative, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -283,6 +283,40 @@ function findClips(entries, output, audioDir) {
   return { clips, unique };
 }
 
+function restoreRevisions(output, batch, reviewPath, rows, models) {
+  if (!existsSync(reviewPath)) return { rows, models };
+  const previous = readJson(reviewPath);
+  const active = previous.rows?.filter((row) => typeof row?.audio === "string" && row.audio.startsWith("revision-")) ?? [];
+  if (!active.length) return { rows, models };
+  if (previous.batch !== batch || !previous.models || Object.entries(models).some(([key, value]) => previous.models[key] !== value)) {
+    throw new Error("现用重录候选的试听批次或听写模型不符，请先核对已选版本。");
+  }
+  const baseline = new Map(rows.map((row) => [row.number, row]));
+  const root = realpathSync(output), revisions = new Map();
+  for (const row of active) {
+    const original = baseline.get(row.number);
+    if (!original || revisions.has(row.number) || ["id", "source", "reading", "expected"].some((key) => original[key] !== row[key])) {
+      throw new Error(`#${row.number} 的现用重录编号、正文或读音与本次清单不符。`);
+    }
+    const path = row.audio.match(/^revision-[a-f0-9]{12}(?:-\d+)?\/(\d{3,4})\.mp3$/u);
+    if (path?.[1] !== String(Number(row.number)).padStart(3, "0") || !row.playable || !isDoubt(row.queue)) {
+      throw new Error(`#${row.number} 的现用重录路径或复听状态无效。`);
+    }
+    const file = resolve(root, row.audio);
+    if (!existsSync(file)) throw new Error(`#${row.number} 的现用重录文件不存在。`);
+    const physical = realpathSync(file), location = relative(root, physical);
+    if (!location || isAbsolute(location) || location === ".." || location.startsWith(`..${sep}`)) {
+      throw new Error(`#${row.number} 的现用重录文件不在试听目录内。`);
+    }
+    const bytes = readFileSync(physical);
+    if (!looksLikeMp3(bytes) || !shaPattern.test(row.sha256) || createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
+      throw new Error(`#${row.number} 的现用重录文件不是有效 MP3 或 SHA-256 不符。`);
+    }
+    revisions.set(row.number, { ...row, references: original.references });
+  }
+  return { rows: rows.map((row) => revisions.get(row.number) ?? row), models: { ...previous.models, ...models } };
+}
+
 function previousFailures(path, model) {
   if (!existsSync(path)) return new Map();
   const report = readJson(path);
@@ -356,6 +390,7 @@ async function main() {
   const acousticPath = value("acoustic") ?? resolve(output, "kana-recognition.json");
   const listenWritten = flags.includes("--written"), listenOmni = flags.includes("--omni");
   const writtenPath = resolve(output, "written-batch.json"), omniPath = resolve(output, "omni-batch.json");
+  const reviewPath = resolve(output, "review.json");
   const writtenFailures = listenWritten ? new Map() : previousFailures(writtenPath, writtenModel);
   const omniFailures = listenOmni ? new Map() : previousFailures(omniPath, omniModel);
   let lastProgressAt = Date.now(), lastAudioCount = -1, lastAcousticCount = -1;
@@ -372,12 +407,13 @@ async function main() {
       const omniUnique = new Map(base.filter(({ omniEligible }) => omniEligible).map(({ sha256 }) => [sha256, unique.get(sha256)]));
       const { results: omni, fatal: omniFatal } = await recognize(omniUnique, output, omniRecognizer,
         { run: listenOmni && !writtenFatal, jobs, failures: omniFailures });
-      const models = { acoustic: acousticModel, acousticRevision, written: writtenModel, ...(omni.size && { omni: omniModel }) };
-      const rows = buildReviewRows(entries, clips, acoustic, written, omni);
+      const freshModels = { acoustic: acousticModel, acousticRevision, written: writtenModel, ...(omni.size && { omni: omniModel }) };
+      const freshRows = buildReviewRows(entries, clips, acoustic, written, omni);
+      const { rows, models } = restoreRevisions(output, batch, reviewPath, freshRows, freshModels);
       const counts = Object.fromEntries(Object.keys(queueLabels).map((queue) => [queue, rows.filter((row) => row.queue === queue).length]));
       writeAtomic(writtenPath, JSON.stringify({ model: writtenModel, results: [...written.values()] }, null, 2) + "\n");
       if (omni.size) writeAtomic(omniPath, JSON.stringify({ model: omniModel, results: [...omni.values()] }, null, 2) + "\n");
-      writeAtomic(resolve(output, "review.json"), JSON.stringify({ batch, model: plan.model, voice: plan.voice, models, counts, rows }, null, 2) + "\n");
+      writeAtomic(reviewPath, JSON.stringify({ batch, model: plan.model, voice: plan.voice, models, counts, rows }, null, 2) + "\n");
       writeAtomic(resolve(output, "index.html"), reviewPage(batch, rows, models));
       console.log(JSON.stringify({ batch, clips: clips.size, acoustic: acoustic.size, counts, output }));
       if (writtenFatal || omniFatal) {

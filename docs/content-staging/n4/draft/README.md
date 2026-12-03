@@ -125,6 +125,23 @@ node --env-file=.env tools/build-n4-audio-review.mjs .local/n4-audio/plan.json .
 docker compose run --rm -T tools node tools/import-n4-audio-feedback.ts .local/n4-audio/review.json .local/n4-audio/n4-audio-feedback.json
 ```
 
+### 明确错音的批量重录
+
+从两路听写均有差异的 181 段中确认了 44 段的同一错音，并换上按原编号合成的新候选。26 段的新版通过模型核对，18 段的新版仍有听写分歧。试听页现有 498 段优先项和 177 段重点项。全批仍有 1,402 段可播放，各条的原音和重录证据按指纹追溯。
+
+直接假名与文字听写都偏离，而且能定位到同一处与课文不同的声音时，登记预期读音、实际假名和文字听写片段后直接重录。同音写法及阿拉伯数字与汉字数字的表记差异只作为参考。以 #0062 为例，两路分别听出「うきました」「浮きました」，新合成输入明确写「いきました」。
+
+单独建候选批次，沿用待修素材的编号、教材正文和正写假名，按前节流程生成录音和筛查报告。核对候选时优先比较直接假名和独立文字，可用第二路直接假名消解同音表记。将选中的候选按原编号放回主试听页，保留旧录音、原听写和旧意见的指纹。模型有分歧的新版需明确选定并保留优先复听标记。
+
+```powershell
+node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirmed-repairs-r1 --only=0062 --dry-run
+node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirmed-repairs-r1 --only=0062
+```
+
+`--needs-listen` 可为 `--only` 中的指定候选记录模型分歧。工具仍校验正文、稳定编号、可播放文件和 SHA-256。离线重建主试听页会保留已选中的版本。
+
+配音筛查还发现 #0434 和 #1104 的助词实音参照需改为「わ」，#1156「もし雨なら」的文稿假名需改为「もしあめなら」。这三处先更正文稿或实音参照，关联到正确版本后再核验录音。 [文化厅《现代假名遣》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/gendaikana/honbun_dai2.html)
+
 ## 教学顺序
 
 按模块使用相应语法表中的编排，课程内先看例句、再归纳和做题。综合材料用于回看及巩固。

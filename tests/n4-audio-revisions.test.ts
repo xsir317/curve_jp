@@ -1,0 +1,123 @@
+import test, { type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { applyRevisions } from "../tools/apply-n4-audio-revisions.mjs";
+
+const oldClip = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 1)]);
+const newClip = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 2)]);
+const digest = (clip: Buffer) => createHash("sha256").update(clip).digest("hex");
+const models = { acoustic: "local", acousticRevision: "first", written: "cloud" };
+
+function fixture(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "n4-audio-revisions-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const current = join(dir, "current"), candidate = join(dir, "candidate");
+  mkdirSync(join(current, "audio"), { recursive: true });
+  mkdirSync(join(candidate, "audio"), { recursive: true });
+  const original = {
+    id: "n4.sentence.5441efde47cd5101f3f6", number: "0062", references: [{ id: "n4.v030.vocabulary-example.1", number: "0062" }],
+    source: "祖母は百歳まで生きました。", reading: "そぼはひゃくさいまでいきました。", expected: "そぼわひゃくさいまでいきました。",
+    zh: "祖母活到一百岁。", audio: "audio/0062.mp3", sha256: digest(oldClip), playable: true, seconds: 2.5,
+    synthesisText: "そぼはひゃくさいまで生きました。", spokenTranscript: "そぼわひゃくさいまでうきました",
+    writtenTranscript: "祖母は100歳まで浮きました。", omniTranscript: null, spokenStatus: "differs", writtenStatus: "differs",
+    omniStatus: "pending", queue: "priority", reasons: ["实音听写与参考有差异"],
+  };
+  const other = { ...original, id: "n4.sentence.other", number: "0063", audio: "audio/0063.mp3", sha256: "3".repeat(64) };
+  const fresh = { ...original, sha256: digest(newClip), synthesisText: "祖母はひゃくさいまでいきました。",
+    writtenTranscript: "祖母は100歳まで生きました。", spokenTranscript: "そぼわひゃくさいまでいきました", spokenStatus: "matches",
+    omniTranscript: null as string | null };
+  const originalReview = { batch: "n4-audio", model: "tts", voice: "voice", models, rows: [original, other] };
+  const freshReview = { batch: "r1", model: "tts", voice: "voice", models, rows: [fresh] };
+  const write = (root: string, file: string, value: unknown) => writeFileSync(join(root, file), JSON.stringify(value));
+  write(current, "review.json", originalReview);
+  writeFileSync(join(current, "index.html"), "old html");
+  write(candidate, "review.json", freshReview);
+  write(candidate, "plan.json", { model: "tts", voice: "voice", entries: [{ ...fresh, number: 62, original: "0062", text: fresh.synthesisText,
+    ids: fresh.references, riskFlags: ["numeric-or-time"] }] });
+  writeFileSync(join(current, original.audio), oldClip);
+  writeFileSync(join(candidate, fresh.audio), newClip);
+  return { current, candidate, originalReview, original, other, fresh, freshReview,
+    saveNew: () => write(candidate, "review.json", freshReview) };
+}
+
+test("leaves the old URL and unrelated decisions intact while staging a verified revision for human listening", (t) => {
+  const { current, candidate, originalReview, original, other, fresh } = fixture(t);
+  const preview = applyRevisions(current, candidate, ["0062"], { dryRun: true });
+  assert.deepEqual(readdirSync(current).sort(), ["audio", "index.html", "review.json"]);
+
+  const applied = applyRevisions(current, candidate, ["0062"]);
+  assert.equal(applied.directory, preview.directory);
+  assert.ok(applied.directory);
+  const report = JSON.parse(readFileSync(join(current, "review.json"), "utf8"));
+  assert.equal(report.batch, originalReview.batch);
+  assert.deepEqual(report.rows[1], other);
+  assert.equal(report.rows[0].id, original.id);
+  assert.equal(report.rows[0].number, original.number);
+  assert.equal(report.rows[0].queue, "focus");
+  assert.match(report.rows[0].audio, /^revision-[a-f0-9]+\/062\.mp3$/u);
+  assert.equal(report.rows[0].sha256, fresh.sha256);
+  assert.deepEqual(readFileSync(join(current, original.audio)), oldClip);
+  assert.deepEqual(readFileSync(join(current, report.rows[0].audio)), newClip);
+  assert.deepEqual(JSON.parse(readFileSync(join(current, applied.directory, "review-before.json"), "utf8")), originalReview);
+  assert.match(readFileSync(join(current, "index.html"), "utf8"), new RegExp(`data-batch="n4-audio"[\\s\\S]+src="${report.rows[0].audio}"`));
+  assert.deepEqual(applyRevisions(current, candidate, ["0062"]).applied, []);
+});
+
+test("requires whitelisted numbers, matching lesson text, intact digests, and verified speech", (t) => {
+  const { current, candidate, fresh, saveNew } = fixture(t);
+  assert.throws(() => applyRevisions(current, candidate, ["0062", "0063"]), /#0063/u);
+  fresh.expected = "そぼわひゃくさいまでうきました。";
+  saveNew();
+  assert.throws(() => applyRevisions(current, candidate, ["0062"]), /#0062.*正文或读音/u);
+  fresh.expected = "そぼわひゃくさいまでいきました。";
+  fresh.sha256 = "3".repeat(64);
+  saveNew();
+  assert.throws(() => applyRevisions(current, candidate, ["0062"]), /#0062.*SHA-256/u);
+  fresh.sha256 = digest(newClip);
+  fresh.spokenTranscript = "そぼわひゃくさいまでうきました";
+  saveNew();
+  assert.throws(() => applyRevisions(current, candidate, ["0062"]), /#0062.*听写/u);
+  assert.deepEqual(readdirSync(current).sort(), ["audio", "index.html", "review.json"]);
+});
+
+test("accepts an independently heard reading with particle spelling only after local acoustic agreement", (t) => {
+  const { current, candidate, fresh, freshReview, saveNew } = fixture(t);
+  freshReview.models = { ...models, omni: "blind-phonetic" } as typeof models;
+  fresh.writtenTranscript = "祖母は100歳まで行きました。";
+  fresh.omniTranscript = "そぼはひゃくさいまでいきました。";
+  saveNew();
+  assert.equal(applyRevisions(current, candidate, ["0062"], { dryRun: true }).applied.length, 1);
+  fresh.omniTranscript = "そぼはひゃくさいまでうきました。";
+  saveNew();
+  assert.throws(() => applyRevisions(current, candidate, ["0062"], { dryRun: true }), /#0062.*听写/u);
+});
+
+test("retries alongside a partially written archive without overwriting it", (t) => {
+  const { current, candidate } = fixture(t);
+  const original = applyRevisions(current, candidate, ["0062"], { dryRun: true }).directory;
+  if (!original) assert.fail("a new revision directory should be planned");
+  mkdirSync(join(current, original));
+  const applied = applyRevisions(current, candidate, ["0062"]);
+  assert.notEqual(applied.directory, original);
+  assert.deepEqual(readdirSync(join(current, original)), []);
+});
+
+test("only explicit whitelisted failures may enter the priority queue for fresh listening", (t) => {
+  const { current, candidate, fresh, saveNew } = fixture(t);
+  fresh.spokenTranscript = "そぼわひゃくさいまでうきました";
+  saveNew();
+  assert.throws(() => applyRevisions(current, candidate, ["0062"]), /#0062.*听写/u);
+  assert.throws(() => applyRevisions(current, candidate, ["0062"], { needsListen: ["0063"] }), /子集/u);
+  const result = applyRevisions(current, candidate, ["0062"], { needsListen: ["0062"] });
+  assert.equal(result.applied.length, 1);
+  const report = JSON.parse(readFileSync(join(current, "review.json"), "utf8"));
+  assert.equal(report.rows[0].queue, "priority");
+  assert.equal(report.rows[0].spokenStatus, "differs");
+  assert.equal(report.rows[0].spokenTranscript, fresh.spokenTranscript);
+  assert.equal(report.rows[0].writtenTranscript, fresh.writtenTranscript);
+  assert.ok(report.rows[0].reasons.includes("重录候选，模型听写待确认"));
+});

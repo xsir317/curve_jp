@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { buildReviewRows, recognize, reviewPage, screenRecording } from "../tools/build-n4-audio-review.mjs";
+import { phoneticRequest } from "../tools/build-sentence-audio-review.mjs";
 
 const entry = {
   id: "n4-sample", number: 21, original: "0021", source: "母は学校へ行きます。",
@@ -169,4 +173,42 @@ test("pins numbers and audio fingerprints, puts only doubts in the default queue
   assert.match(page, /导出复核结论/u);
   assert.match(page, /朗读实音/u);
   assert.match(page, /模型文字听写/u);
+});
+
+test("a complete offline rebuild preserves applied revisions and rejects conflicts", (context) => {
+  const root = mkdtempSync(join(tmpdir(), "n4-audio-review-rebuild-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const output = join(root, ".local", "rebuild");
+  const revision = "revision-123456abcdef/021.mp3";
+  mkdirSync(join(output, "revision-123456abcdef"), { recursive: true });
+  const other = { ...entry, id: "n4-other", number: 22, original: "0022", audio: "audio/0022.mp3",
+    ids: [{ id: "n4-other-ref", number: "0022" }] };
+  writeFileSync(join(output, "plan.json"), JSON.stringify({ model: "tts", voice: "voice", entries: [entry, other] }));
+  const script = fileURLToPath(new URL("../tools/build-n4-audio-review.mjs", import.meta.url));
+  const rebuild = () => spawnSync(process.execPath, [script, join(output, "plan.json"), output], { cwd: root, encoding: "utf8" });
+  assert.equal(rebuild().status, 0);
+  const path = join(output, "review.json");
+  const report = JSON.parse(readFileSync(path, "utf8"));
+  const bytes = Buffer.concat([Buffer.from([255, 251]), Buffer.alloc(240, 2)]);
+  writeFileSync(join(output, revision), bytes);
+  const repaired = { ...screenRecording(entry, { audio: revision, sha256: createHash("sha256").update(bytes).digest("hex") }, matches),
+    synthesisText: "母はがっこうへいきます。", omniTranscript: entry.reading, reasons: ["重录候选，待人工确认"] };
+  const saved = { ...report, models: { ...report.models, omni: phoneticRequest(Buffer.alloc(0)).model }, rows: [repaired, report.rows[1]] };
+  writeFileSync(path, JSON.stringify(saved));
+  const refreshed = rebuild();
+  assert.equal(refreshed.status, 0, refreshed.stderr);
+  const replayed = JSON.parse(readFileSync(path, "utf8"));
+  assert.deepEqual(replayed.rows, saved.rows);
+  assert.deepEqual(replayed.models, saved.models);
+  assert.equal(replayed.counts.focus, 1);
+  assert.match(readFileSync(join(output, "index.html"), "utf8"), /src="revision-123456abcdef\/021\.mp3"/u);
+
+  for (const [change, message] of [[{ source: "别的正文" }, /#0021.*正文或读音/u], [{ sha256 }, /#0021.*SHA-256/u]] as const) {
+    const inconsistent = JSON.stringify({ ...saved, rows: [{ ...repaired, ...change }, saved.rows[1]] });
+    writeFileSync(path, inconsistent);
+    const failed = rebuild();
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, message);
+    assert.equal(readFileSync(path, "utf8"), inconsistent);
+  }
 });
