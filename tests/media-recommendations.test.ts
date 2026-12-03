@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { loadMediaRecommendations, parseMediaRecommendations } from "../src/content/media-recommendations.ts";
 import { filterMediaRecommendations } from "../src/domain/media-recommendations.ts";
@@ -16,6 +19,38 @@ const catalog = [
   { ...base, id: "fantasy-anime-film", format: "film", medium: "animation", tags: ["奇幻", "日常"], listeningDifficulty: "medium" },
   { ...base, id: "food-film", format: "film", medium: "live-action", tags: ["美食"] },
 ];
+
+test("挂载影视清单从配置目录读取，原子替换后会读到新版本", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-media-catalog-"));
+  const previous = process.env.CURVE_MEDIA_CONTENT_DIR;
+  process.env.CURVE_MEDIA_CONTENT_DIR = directory;
+  context.after(() => {
+    if (previous === undefined) delete process.env.CURVE_MEDIA_CONTENT_DIR;
+    else process.env.CURVE_MEDIA_CONTENT_DIR = previous;
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const file = join(directory, "media-recommendations.json");
+  writeFileSync(file, JSON.stringify([catalog[0]]));
+  assert.deepEqual(loadMediaRecommendations(), [catalog[0]]);
+
+  const staged = join(directory, "staged.json");
+  writeFileSync(staged, JSON.stringify([catalog[1]]));
+  renameSync(staged, file);
+  assert.deepEqual(loadMediaRecommendations(), [catalog[1]]);
+});
+
+test("已配置目录的清单缺失或无效时报错", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-media-invalid-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const file = join(directory, "media-recommendations.json");
+  assert.throws(() => loadMediaRecommendations(directory), { code: "ENOENT" });
+  writeFileSync(file, "{broken");
+  assert.throws(() => loadMediaRecommendations(directory), SyntaxError);
+  writeFileSync(file, JSON.stringify([catalog[0], catalog[0]]));
+  assert.throws(() => loadMediaRecommendations(directory), /作品标识重复/u);
+});
 
 test("影视入口允许动画电影同时归入电影和动漫", () => {
   const works = parseMediaRecommendations(catalog);

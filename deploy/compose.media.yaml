@@ -1,0 +1,11 @@
+services:
+  web:
+    environment:
+      CURVE_MEDIA_CONTENT_DIR: /app-media-content
+    volumes:
+      - type: bind
+        source: ${CURVE_MEDIA_CONTENT_SOURCE:?specify the media catalog release directory}
+        target: /app-media-content
+        read_only: true
+        bind:
+          create_host_path: false

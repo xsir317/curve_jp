@@ -58,6 +58,39 @@ node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目
 
 传输目录中的 `delta.json`、目标 `manifest.json`、教学 SQLite 和新增指纹的 MP3。按[文件传输](operations.md#curve-文件传输)核对归档。重建后仍需跑完整目录校验和应用验收。在首次差量切换前，叠加 [历史内容挂载配置](../deploy/compose.content-history.yaml)，令 `CURVE_N5_HISTORY_SOURCE` 指向保留已验收版本的目录。旧复习题按保存的指纹查阅留存录音，历史查询只服务本人的有效复习题。先验收旧题，再从另一账号或公开音频地址核对访问条件。
 
+### 影视清单独立发布
+
+首次接入时，以候选镜像的校验器把初始 `media-recommendations.json` 写入发布目录，再将 [Compose 影视挂载配置](../deploy/compose.media.yaml)合入生产 Compose。宿主机的 `CURVE_MEDIA_CONTENT_SOURCE` 指向已存在的发布目录，`web` 以只读方式挂载整个目录。目录及文件须可由容器用户读取。此后 `/media` 每次访问读同一路径。独立更新影视清单沿用现有镜像和运行中的容器。
+
+当线上版本到候选版本之间只增补或编辑影视条目，在开发机运行有关的影视测试：
+
+```powershell
+docker compose run --rm -T tools node --test tests/media-recommendations.test.ts tests/media-catalog-publication.test.ts
+```
+
+按[文件传输](operations.md#curve-文件传输)把已验收的 JSON 和 [发布脚本](../tools/publish-media-catalog.ts)放入本次专用收件目录并核对 SHA-256。在生产主机复用运行中的镜像来校验与发布。示例中的目录应填写本次确认的实际路径。首次接入时，将函数内的镜像查找改为已导入且确认过的候选镜像。
+
+```bash
+media_dir=/opt/curve/media-content
+media_stage=/opt/curve/incoming/media-RELEASE_ID
+publish_media() (
+  set -e
+  flock -n 9
+  image=$(docker inspect --format '{{.Image}}' curve-production-web-1)
+  docker run --rm --pull never --network none --read-only \
+    --user "$(id -u):$(id -g)" \
+    --mount "type=bind,src=$media_dir,dst=/app-media-content" \
+    --mount "type=bind,src=$media_stage,dst=/app-media-stage,readonly" \
+    --mount "type=bind,src=$media_stage/publish-media-catalog.ts,dst=/app/tools/publish-media-catalog.ts,readonly" \
+    --entrypoint node "$image" /app/tools/publish-media-catalog.ts "$1" /app-media-content "$2"
+) 9>>/opt/curve/.release.lock
+publish_media publish /app-media-stage/media-recommendations.json
+```
+
+脚本按应用当前的格式校验 JSON，先保存按 SHA-256 命名的版本，再以同目录的原子替换更新正式文件。记录输出中的 `sha256`、`previousSha256` 和 `works`。线上确认 `/media` 的作品数、改动条目的分类、观看状态及链接，并检查 `/api/health`。这项验收只涉及公开页面和健康接口。
+
+需要恢复时，用本次记录的 `previousSha256` 执行 `publish_media rollback <上一版 SHA-256>`，再检查同一组页面。发布脚本在异常中断时可能留下 `.publish-lock` 空目录，确认已无正在执行的影视发布后可用 `rmdir` 移除，再重试。
+
 ## 切换、验收与回滚
 
 1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。

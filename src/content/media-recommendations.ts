@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
-import catalog from "../../content/media-recommendations.json" with { type: "json" };
+import bundledCatalog from "../../content/media-recommendations.json" with { type: "json" };
 import { listeningDifficulties, mediaTags } from "../domain/media-recommendations.ts";
+
+export const mediaCatalogFilename = "media-recommendations.json";
 
 const requiredText = z.string().trim().min(1);
 const httpsUrl = z.url({ protocol: /^https$/ });
@@ -40,6 +44,8 @@ export function parseMediaRecommendations(data: unknown) {
   return recommendations.parse(data);
 }
 
-export function loadMediaRecommendations() {
-  return parseMediaRecommendations(catalog);
+export function loadMediaRecommendations(directory = process.env.CURVE_MEDIA_CONTENT_DIR) {
+  if (directory === undefined) return parseMediaRecommendations(bundledCatalog);
+  const content: unknown = JSON.parse(readFileSync(join(directory, mediaCatalogFilename), "utf8"));
+  return parseMediaRecommendations(content);
 }
