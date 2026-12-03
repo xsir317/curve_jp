@@ -427,6 +427,18 @@
     "sources": [{ "label": "Asmik Ace · 2026 年动画版", "url": "https://www.asmik-ace.co.jp/works/lineup/18339/" }]
   },
   {
+    "id": "kiyo-in-kyoto-2021",
+    "titleZh": "舞伎家的料理人（2021 年动画）",
+    "titleJa": "舞妓さんちのまかないさん",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["日常", "美食"],
+    "description": "季代在京都的舞伎居所给大家做饭，好友小堇继续学艺。很喜欢动画版从一顿顿饭讲起，让人看到这些女孩怎么练习、怎么生活，也看见舞伎这份特别职业的日常。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "哔哩哔哩 · 港澳台", "url": "https://www.bilibili.com/bangumi/play/ss38459" }],
+    "sources": [{ "label": "小学馆 · 作品介绍", "url": "https://adpocket.shogakukan.co.jp/mangaplanning/detail/aeba47c17ca09557808c333b49af210a0209aff6b4334fa7192aaed69c5f36dd/" }]
+  },
+  {
     "id": "the-great-white-tower-2003",
     "titleZh": "白色巨塔（2003）",
     "titleJa": "白い巨塔",
@@ -559,6 +571,18 @@
     "description": "总是顾虑别人感受的大岛凪决定辞职搬家。可以对照听她面对同事、邻居和朋友时怎么换语气，尤其是想拒绝又不知怎么开口的时候。剧集也出版过正式剧本书。",
     "viewingStatus": "unwatched",
     "sources": [{ "label": "TBS · 剧集官网与剧本书资讯", "url": "https://www.tbs.co.jp/NAGI_NO_OITOMA/" }]
+  },
+  {
+    "id": "the-makanai-2023",
+    "titleZh": "舞伎家的料理人（2023 年真人版）",
+    "titleJa": "舞妓さんちのまかないさん",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["日常", "美食"],
+    "description": "一群女孩在京都的舞伎居所共同生活。有人学艺，有人替大家料理三餐。我喜欢真人版慢慢拍她们排练、吃饭和聊天，舞伎这份职业的日常就在这些小事里。",
+    "viewingStatus": "watched",
+    "watchLinks": [{ "label": "Netflix · 部分地区", "url": "https://www.netflix.com/title/81325501" }],
+    "sources": [{ "label": "真人剧官网", "url": "https://www.story-inc.co.jp/makanai/" }]
   },
   {
     "id": "your-name",

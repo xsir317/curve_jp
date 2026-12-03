@@ -160,3 +160,19 @@ test("本批影视作品按原版归类，并保留维护者的观看状态", ()
     }
   }
 });
+
+test("《舞伎家的料理人》的日剧和动漫各有一条已观看推荐", () => {
+  const works = loadMediaRecommendations();
+  const title = "舞妓さんちのまかないさん";
+  const adaptations = works.filter(({ titleJa }) => titleJa === title);
+  assert.equal(adaptations.length, 2);
+  for (const [category, id] of [
+    ["drama", "the-makanai-2023"],
+    ["anime", "kiyo-in-kyoto-2021"],
+  ] as const) {
+    const matches = filterMediaRecommendations(adaptations, {
+      category, tags: ["日常", "美食"], listeningDifficulty: "all",
+    });
+    assert.deepEqual(matches.map((work) => [work.id, work.viewingStatus]), [[id, "watched"]]);
+  }
+});
