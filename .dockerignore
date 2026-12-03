@@ -8,6 +8,7 @@
 .next
 .local
 .release
+content-archive
 next-env.d.ts
 **/*.tsbuildinfo
 data
