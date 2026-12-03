@@ -47,7 +47,7 @@
 
 ### 页面和数据
 
-- `/media` 是无需登录的独立页面。已录入 33 条动画剧集、15 条日剧和 8 部电影，其中 2 部是动画电影。清单包含维护者点评或公开来源简介、日文名、题材和已核对的链接。部分简介还指出适合留意的场景和语言用法，例如超市购物、委婉反对和解释词义。清单为空时显示整理中，并设置 `noindex`。线上状态见[工作看板](kanban.md#发布与实机验收)。
+- `/media` 是无需登录的独立页面。已录入 33 条动画剧集、15 条日剧和 8 部电影，其中 2 部是动画电影。清单包含维护者点评或公开来源简介、日文名、题材和已核对的链接。部分简介还指出适合留意的场景和语言用法，例如超市购物、委婉反对和解释词义。清单为空时显示整理中，并设置 `noindex`。 [最新上线记录](operations.md#2026-12-03-影视清单独立发布和假名修正)
 - 清单的版本源文件为 [media-recommendations.json](../content/media-recommendations.json)。配置 `CURVE_MEDIA_CONTENT_DIR` 时，页面在请求时读取该目录中的同名 JSON。本地未配置时读取仓库自带清单。筛选在浏览器内完成。`npm run content:check` 会校验当前清单结构、作品标识及未完整观看条目的来源。[影视清单发布](release.md#影视清单独立发布)
 - 每条作品填写 `id`、中文名 `titleZh`、日文名 `titleJa`、作品形式 `format`（`series` / `film`）、制作形式 `medium`（`live-action` / `animation`）、题材 `tags`、一句话简介或点评 `description` 和观看状态 `viewingStatus`（`watched` / `unwatched`）。
 - 听力难度 `listeningDifficulty` 可选（`easy` / `medium` / `hard`），评估时参考语速、口语化程度、专业术语和敬语。参考来源 `sources` 和正版观看链接 `watchLinks` 均用 `{ "label": "…", "url": "https://…" }` 数组记录，`unwatched` 条目必须附参考来源。豆瓣 `douban` 可选，填写 `score`、`checkedOn`（`YYYY-MM-DD`）和 `url`，评分手工核对并记录日期。
