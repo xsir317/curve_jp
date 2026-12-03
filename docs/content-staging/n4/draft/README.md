@@ -152,6 +152,8 @@ node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-confirme
 node tools/apply-n4-audio-revisions.mjs .local/n4-audio .local/n4-audio-human-first-r1 --only=0079 --needs-listen=0079 --feedback=.local/n4-audio-feedback.json --dry-run
 ```
 
+第二批在原意见上新增 37 条通过和 15 条退回，累计 64 段人工通过。15 段已按原编号换上新候选，其中 8 段读音通过模型复筛，7 段仍有听写差异。#0201「思う」和 #0279「通う」均用完整词形重录，分别按「おもう」「かよう」核对词尾。#0279 的两路实音听写对末尾「う」仍有分歧，列在优先复听。 [东京大学 OJAD「思う」](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/word:%E6%80%9D%E3%81%86) · [东京大学 OJAD「通う」](https://www.gavo.t.u-tokyo.ac.jp/ojad/jpn/search/index/word%3A%E9%80%9A%E3%81%86)
+
 ## 教学顺序
 
 按模块使用相应语法表中的编排，课程内先看例句、再归纳和做题。综合材料用于回看及巩固。
