@@ -15,6 +15,7 @@ import {
 } from "./learner-events.ts";
 import { readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
 import { buildN5Progress } from "./n5-progress.ts";
+import { configuredN5StudyCourse } from "./n5-study.ts";
 
 type Mode = "daily" | "exit";
 type Session = {
@@ -85,9 +86,11 @@ export class LearningCycle {
     const katakana = kataEligible ? this.#phase(user, now, events,
       this.#catalog.knowledgePoints.filter((item) => item.type === "kana").filter(({ form }) => /^[ァ-ヶ]$/u.test(form)),
       "katakana") : null;
+    const course = kataEligible ? configuredN5StudyCourse(this.#catalog) : undefined;
     const n5 = buildN5Progress({ catalog: this.#catalog, events, user, now, scheduleHiragana: !kana.kanaGraduated,
       katakanaAvailable: kataEligible, scheduleKatakana: kataEligible && !katakana?.kanaGraduated,
-      completedStarterLessons: readLearnerMilestoneTargets(this.#database, user, "starter_completed") });
+      completedStarterLessons: readLearnerMilestoneTargets(this.#database, user, "starter_completed"),
+      units: course?.units.filter(({ requiresKatakana }) => !requiresKatakana || katakana?.exitPassed) });
     return { activity: readLearningActivity(this.#database, user, now), n5, kana, katakana };
   }
 

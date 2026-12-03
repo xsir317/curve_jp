@@ -97,7 +97,7 @@ export type ProgressItem = { id: string; label: string; detail?: string; state: 
 export type ProgressCounts = Record<ProgressItemState, number> & { total: number };
 
 export type N5ProgressGroup = ProgressCounts & {
-  id: "hiragana" | "katakana" | "words" | "grammar";
+  id: "hiragana" | "katakana" | "words" | "grammar" | "kanji";
   label: string;
   dimensions: { label: MasteryDimension; mastered: number; total: number }[];
   items: ProgressItem[];

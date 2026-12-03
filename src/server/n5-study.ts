@@ -1,0 +1,320 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/content.ts";
+import type { N5StudyAnswer, N5StudyNext, N5StudyState, N5StudyStep } from "../domain/n5-study.ts";
+import { loadContent, type ContentCatalog } from "../content/load.ts";
+import { retainedContentAudioFile } from "../content/n5-mounted-content.ts";
+import { loadN5StudyCurriculum, type N5StudyUnit } from "../content/n5-study-curriculum.ts";
+import { trialContentEnabled } from "../content/release-scope.ts";
+import { getDatabase } from "./database.ts";
+import { gradeKanaAnswer } from "./kana-study.ts";
+import { katakanaEligible } from "./katakana-content.ts";
+import { studyDay } from "./learning-activity.ts";
+import { appendN5StudyAttempt, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
+import { isMastered, replayMastery } from "./mastery.ts";
+import { planStudyDay, type StudyTarget } from "./study-planner.ts";
+import { replayDeclarations } from "./starter-mastery.ts";
+
+type Course = ReturnType<typeof loadN5StudyCurriculum>;
+type Question = N5StudyUnit["questions"][number];
+type Feedback = NonNullable<N5StudyStep["feedback"]>;
+type Grading = {
+  item: string;
+  dimension: MasteryDimension;
+  accepted: string[];
+  answerMode: Question["answerMode"];
+};
+type SavedPlan = { estimatedSeconds: number; steps: { step: N5StudyStep; grading?: Grading }[] };
+type Session = { id: string; day: string; cursor: number; plan: SavedPlan; feedback: Feedback | null };
+type SessionRow = Omit<Session, "plan" | "feedback"> & { plan: string; feedback: string | null };
+type Options = { clock?: () => Date; eligible?: (user: string) => boolean; katakanaPassed?: (user: string) => boolean };
+
+export class N5StudyError extends Error {}
+
+const practiceTitles: Record<MasteryDimension, string> = {
+  认读: "认读练习", 知义: "词义理解", 读音: "读音练习", 听辨: "听辨练习",
+  理解: "语法理解", 接续: "语法接续", 产出: "表达练习",
+};
+
+function questionStep(item: string, kind: "review" | "practice", question: Question): SavedPlan["steps"][number] {
+  const id = randomUUID();
+  const labels = question.options ?? [];
+  const options = labels.map((label) => ({ id: randomUUID(), label }));
+  const start = options.length > 1 ? randomInt(options.length) : 0;
+  const accepted = question.kind === "choice" ? options.filter(({ label }) => question.accepted.includes(label)).map((option) => option.id)
+    : question.accepted;
+  if (!accepted.length) throw new Error(`N5 练习没有可作答的答案 ${item} ${question.dimension}`);
+  const audio = question.audio && (question.audio.startsWith("/") ? question.audio : "/" + question.audio);
+  return {
+    step: { id, kind, title: practiceTitles[question.dimension], question: {
+      id, kind: question.kind, prompt: question.prompt, hint: question.hint,
+      ...(audio && { audio }), ...(options.length && { options: options.slice(start).concat(options.slice(0, start)) }),
+    } },
+    grading: { item, dimension: question.dimension, accepted, answerMode: question.answerMode },
+  };
+}
+
+function grade(input: string, question: NonNullable<N5StudyStep["question"]>, { accepted, answerMode }: Grading) {
+  if (!input.trim()) return false;
+  if (question.kind === "choice" && !question.options?.some(({ id }) => id === input)) {
+    throw new N5StudyError("请选择本题的一个选项。");
+  }
+  const normalize = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
+  return accepted.some((expected) => {
+    if (answerMode === "kana") return gradeKanaAnswer(normalize(expected), normalize(input), false);
+    if (answerMode === "japanese") return normalize(input) === normalize(expected) ||
+      gradeKanaAnswer(normalize(expected), normalize(input), false);
+    return input === expected;
+  });
+}
+
+export class N5StudyService {
+  readonly #database: DatabaseSync;
+  readonly #catalog: ContentCatalog;
+  readonly #course: Course;
+  readonly #clock: () => Date;
+  readonly #eligible: (user: string) => boolean;
+  readonly #katakanaPassed: (user: string) => boolean;
+  readonly #units: ReadonlyMap<string, N5StudyUnit>;
+  readonly #targets: StudyTarget[];
+  readonly #prerequisiteTargets: { id: string; dimensions: readonly MasteryDimension[] }[];
+  #lastPlan?: { id: string; plan: SavedPlan };
+
+  constructor(database: DatabaseSync, catalog: ContentCatalog, course: Course, options: Options = {}) {
+    this.#database = database;
+    this.#catalog = catalog;
+    this.#course = course;
+    this.#clock = options.clock ?? (() => new Date());
+    this.#eligible = options.eligible ?? ((user) => katakanaEligible(catalog, readLearnerMilestoneTargets(database, user, "starter_completed")) &&
+      readKanaExitTargets(database, user, "hiragana").size > 0);
+    this.#katakanaPassed = options.katakanaPassed ?? ((user) => readKanaExitTargets(database, user, "katakana").size > 0);
+    this.#units = new Map(course.units.map((unit) => [unit.id, unit]));
+    this.#targets = course.units.map(({ id, questions, prerequisites }) => ({
+      id, dimensions: [...new Set(questions.map(({ dimension }) => dimension))], prerequisites,
+      introductionSeconds: 12, answerSeconds: 12,
+    }));
+    this.#prerequisiteTargets = catalog.knowledgePoints.filter(({ type }) => type === "kana")
+      .map(({ id }) => ({ id, dimensions: MASTERY_DIMENSIONS_BY_TYPE.kana }));
+  }
+
+  #transaction<T>(operation: () => T): T {
+    this.#database.exec("BEGIN IMMEDIATE");
+    try {
+      const value = operation();
+      this.#database.exec("COMMIT");
+      return value;
+    } catch (error) {
+      this.#database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  #session(user: string): Session | undefined {
+    const row = this.#database.prepare("SELECT id, day, cursor, feedback FROM n5_study_sessions WHERE user_id = ?")
+      .get(user) as Omit<SessionRow, "plan"> | undefined;
+    if (!row) return;
+    if (this.#lastPlan?.id !== row.id) {
+      const stored = this.#database.prepare("SELECT plan FROM n5_study_sessions WHERE user_id = ? AND id = ?").get(user, row.id);
+      if (!stored) return;
+      this.#lastPlan = { id: row.id, plan: JSON.parse(String(stored.plan)) };
+    }
+    return { ...row, plan: this.#lastPlan.plan, feedback: row.feedback ? JSON.parse(row.feedback) : null };
+  }
+
+  #budget(user: string) {
+    const profile = this.#database.prepare("SELECT minutes FROM account_profiles WHERE user_id = ?").get(user);
+    return typeof profile?.minutes === "number" ? profile.minutes : 20;
+  }
+
+  #mastery(user: string, now: Date) {
+    return replayMastery(readLearnerEvidence(this.#database, user), user, now);
+  }
+
+  #state(user: string, now: Date, session = this.#session(user), savedMastery?: ReturnType<typeof replayMastery>): N5StudyState {
+    const day = studyDay(now);
+    const budgetMinutes = this.#budget(user);
+    const current = session?.plan.steps[session.cursor];
+    if (session && current) {
+      const question = current.step.question?.audio ? {
+        ...current.step.question, audio: `/api/n5-study/audio/${current.step.question.id}`,
+      } : current.step.question;
+      return { phase: "active", day, budgetMinutes, session: {
+        id: session.id, completed: session.cursor, total: session.plan.steps.length, estimatedSeconds: session.plan.estimatedSeconds,
+        step: { ...current.step, ...(question && { question }), ...(session.feedback && { feedback: session.feedback }) },
+      } };
+    }
+    const mastery = savedMastery ?? this.#mastery(user, now);
+    const byKey = new Map(mastery.map((card) => [`${card.item}:${card.dim}`, card]));
+    const progress = {
+      total: this.#targets.length,
+      covered: this.#targets.filter(({ id, dimensions }) => dimensions.every((dim) =>
+        byKey.get(`${id}:${dim}`)?.hasPassed)).length,
+      mastered: this.#targets.filter(({ id, dimensions }) => dimensions.every((dim) => isMastered(byKey.get(`${id}:${dim}`)))).length,
+    };
+    const completed = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
+    const known = new Set(this.#catalog.starterLessons.filter(({ id }) => completed.has(id)).flatMap(({ targets }) => targets));
+    for (const card of mastery) if (card.hasPassed) known.add(card.item);
+    const resources = this.#course.resources.filter(({ prerequisites, minimumPrerequisites }) =>
+      prerequisites.filter((id) => known.has(id)).length >= minimumPrerequisites).map(({ id, title, body, examples, checks }) =>
+      ({ id, title, body, examples, checks: checks.map(({ prompt, options, accepted }) => ({ prompt, options, accepted })) }));
+    return { phase: session?.day === day ? "done" : "ready", day, budgetMinutes, progress, resources,
+      katakanaPending: !this.#katakanaPassed(user) && this.#course.units.some(({ requiresKatakana }) => requiresKatakana) };
+  }
+
+  view(user: string): N5StudyState {
+    return this.#eligible(user) ? this.#state(user, this.#clock()) : { phase: "locked" };
+  }
+
+  #requireEligible(user: string) {
+    if (!this.#eligible(user)) throw new N5StudyError("完成平假名和核心起步课后，可以开始 N5 日课。");
+  }
+
+  start(user: string): N5StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const day = studyDay(now);
+      const previous = this.#session(user);
+      const events = readLearnerEvidence(this.#database, user);
+      const mastery = replayMastery(events, user, now);
+      if (previous && (previous.day === day || previous.cursor < previous.plan.steps.length)) {
+        return this.#state(user, now, previous, mastery);
+      }
+      const katakanaPassed = this.#katakanaPassed(user);
+      // Existing starter declarations continue to use their original long-interval spot checks.
+      const declarations = replayDeclarations(events, user, now);
+      const { estimatedSeconds, steps } = planStudyDay({
+        date: day, now, budgetMinutes: this.#budget(user), mastery,
+        targets: this.#targets.filter(({ id }) => !declarations.has(id) && (katakanaPassed || !this.#units.get(id)?.requiresKatakana)),
+        prerequisiteTargets: this.#prerequisiteTargets,
+      });
+      if (!steps.length) return { ...this.#state(user, now, previous, mastery), phase: "done" };
+      const plan: SavedPlan = {
+        estimatedSeconds,
+        steps: steps.map((step) => {
+          const unit = this.#units.get(step.item)!;
+          if (step.kind === "learn") {
+            return { step: { id: randomUUID(), kind: "learn", title: unit.title, explanation: unit.explanation,
+              examples: unit.examples, reading: unit.reading, meaning: unit.meaning, audio: unit.audio } };
+          }
+          const matching = unit.questions.filter(({ dimension }) => dimension === step.dim);
+          return questionStep(step.item, step.kind, matching[randomInt(matching.length)]);
+        }),
+      };
+      const session = { id: randomUUID(), day, plan, cursor: 0, feedback: null };
+      this.#database.prepare(`
+        INSERT INTO n5_study_sessions (user_id,id,day,plan,cursor) VALUES (?,?,?,?,0)
+        ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, day = excluded.day, plan = excluded.plan, cursor = 0, feedback = NULL
+      `).run(user, session.id, day, JSON.stringify(plan));
+      this.#lastPlan = { id: session.id, plan };
+      return this.#state(user, now, session, mastery);
+    });
+  }
+
+  audioFile(user: string, questionId: string): string | null {
+    if (!this.#eligible(user)) return null;
+    const session = this.#session(user);
+    const question = session?.plan.steps[session.cursor]?.step.question;
+    if (question?.id !== questionId || !question.audio) return null;
+    const reference = question.audio.slice(1);
+    if (!/^audio\/(n5|n5review|kana)\/[a-z0-9][a-z0-9._-]*\.mp3$/u.test(reference)) return null;
+    return retainedContentAudioFile(reference);
+  }
+
+  answer(user: string, answer: N5StudyAnswer): N5StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const day = studyDay(now);
+      const session = this.#session(user);
+      const row = session?.plan.steps[session.cursor];
+      if (!session || session.id !== answer.sessionId || !row?.step.question ||
+          row.step.question.id !== answer.questionId || !row.grading) throw new N5StudyError("题目已更新，请重新打开日课。");
+      if (session.feedback?.correct || session.feedback?.answer) return this.#state(user, now, session);
+      const correct = grade(answer.answer, row.step.question, row.grading);
+      const appended = appendN5StudyAttempt(this.#database, {
+        userId: user, attemptId: `${answer.questionId}:${answer.attemptId}`, sessionId: session.id, day,
+        reviewDue: row.step.kind === "review",
+        evidence: {
+          user, ts: now.toISOString(), item: row.grading.item, dim: row.grading.dimension,
+          outcome: correct ? "pass" : "fail", evidence: session.feedback ? "weak" : "strong",
+          modality: "typed", context: `n5-study:${session.id}`, response_ms: answer.elapsedMs,
+        },
+        submission: { kind: row.step.question.kind === "choice" ? "choice" : "typed", value: answer.answer },
+      });
+      if (appended) {
+        session.day = day;
+        session.feedback = { correct, message: correct ? "答对了。" : "再试一次。" };
+        this.#database.prepare("UPDATE n5_study_sessions SET day = ?, feedback = ? WHERE user_id = ?")
+          .run(day, JSON.stringify(session.feedback), user);
+      }
+      return this.#state(user, now, session);
+    });
+  }
+
+  reveal(user: string, { sessionId, stepId }: N5StudyNext): N5StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const session = this.#session(user);
+      const current = session?.plan.steps[session.cursor];
+      if (!session || session.id !== sessionId || !current?.grading || current.step.id !== stepId ||
+          !session.feedback || session.feedback.correct) throw new N5StudyError("先尝试作答一次，再查看参考答案。");
+      if (!session.feedback.answer) {
+        const { accepted } = current.grading;
+        const labels = current.step.question?.options;
+        const answer = labels ? labels.filter(({ id }) => accepted.includes(id)).map(({ label }) => label).join("／") : accepted.join("／");
+        session.feedback = { correct: false, message: "这道题会安排复习。", answer };
+        session.day = studyDay(now);
+        this.#database.prepare("UPDATE n5_study_sessions SET day = ?, feedback = ? WHERE user_id = ?")
+          .run(session.day, JSON.stringify(session.feedback), user);
+      }
+      return this.#state(user, now, session);
+    });
+  }
+
+  next(user: string, { sessionId, stepId }: N5StudyNext): N5StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const session = this.#session(user);
+      const current = session?.plan.steps[session.cursor];
+      if (!session || session.id !== sessionId || !current || current.step.id !== stepId) {
+        if (session?.id === sessionId && session.plan.steps[session.cursor - 1]?.step.id === stepId) return this.#state(user, now, session);
+        throw new N5StudyError("学习步骤已更新，请重新打开日课。");
+      }
+      if (current.step.kind !== "learn" && !session.feedback?.correct && !session.feedback?.answer) {
+        throw new N5StudyError("答对本题或查看参考答案后再继续。");
+      }
+      session.cursor++;
+      session.day = studyDay(now);
+      session.feedback = null;
+      this.#database.prepare("UPDATE n5_study_sessions SET day = ?, cursor = ?, feedback = NULL WHERE user_id = ?")
+        .run(session.day, session.cursor, user);
+      return this.#state(user, now, session);
+    });
+  }
+}
+
+let loaded: { directory: string; course: Course } | undefined;
+let service: N5StudyService | undefined;
+
+export function configuredN5Study() {
+  const directory = process.env.CURVE_N5_CONTENT_DIR;
+  return directory && process.env.CURVE_REGULAR_MATERIAL === "1" && trialContentEnabled() ? directory : undefined;
+}
+
+export function configuredN5StudyCourse(catalog: ContentCatalog): Course | undefined {
+  const directory = configuredN5Study();
+  if (!directory || !catalog.n5Reference) return;
+  if (loaded?.directory !== directory) loaded = { directory, course: loadN5StudyCurriculum(catalog, directory) };
+  return loaded.course;
+}
+
+export function getN5StudyService(): N5StudyService | null {
+  if (!configuredN5Study()) return null;
+  if (service) return service;
+  const catalog = loadContent();
+  const course = configuredN5StudyCourse(catalog);
+  return course ? (service = new N5StudyService(getDatabase(), catalog, course)) : null;
+}

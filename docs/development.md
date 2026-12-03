@@ -93,6 +93,18 @@ docker compose stop web
 
 起步期验收需使用已通过平假名出口测试的账号。从「今日」进入起步期，检查连续播放、显示假名、听写、替换、退出和重新加载。学完至少一课后，从「今日」或课程小结进入「起步课复习」，检查词汇题、限定语法产出、作答反馈、刷新后恢复和到期复习。学完「找书」课后还可验证 `ある` 的ます形接续。新建账号可单独验收邀请注册和首节平假名课。[起步期界面](ui.md#39-起步期先听)
 
+### N5 全量日课验收
+
+在 `trial` 设置 `CURVE_REGULAR_MATERIAL=1` 并挂载 r7 正式教学包。从「今日」进入「N5 日课」，地址为 `/regular/study`。日课使用本地的已审教学内容和录音。实时阅读另用下节的百炼配置。[教学覆盖](content.md#n5-日课接入)
+
+```powershell
+docker compose run --rm -T -e CURVE_N5_CURRICULUM_CHECK_DIR=/workspace/.local/n5-teaching-content-2026-12-03-r7 tools `
+  node --test tests/n5-study-curriculum.test.ts
+docker compose run --rm -T tools node tools/rehearse-n5-study.ts .local/n5-teaching-content-2026-12-03-r7
+```
+
+覆盖检查逐项读取教学库，核对参考词形和读法、参考句型、练习答案及 12 份听读所需的全部前置。全量日课演练只使用内存学习库，以合成学员检查平假名与核心课门槛、首日 20 分钟预算、实际判分入库、跨天复习、资料开放和 12 份听读解锁。首日后提高演练账号的预算来缩短验证时间。r7 演练写入 3,236 次独立作答，含 72 次到期复习，覆盖全部 1,327 个知识点、36 份参考资料、12 段录音和 36 道听后自查题。
+
 ### M3 常规期阅读预览
 
 运行时模型通过既有北京百炼工作空间调用。缺省模型为 `qwen4-max`，需要切换时在 `.env` 设置 `DASHSCOPE_MODEL`，选择该工作空间中支持严格 JSON Schema 的模型。本地 `trial` 需显式设置 `CURVE_REGULAR_MATERIAL=1`，并配置 `DASHSCOPE_HOST` 和 `DASHSCOPE_API_KEY`。重启 `web` 后生效。入口只向已通过平假名出口、已完成 25 节核心起步课的账号显示。本地验证这一门槛时需挂载已审 N5 内容包。[独立内容发布](release.md#独立内容发布) · [阅读与固定听力](mvp.md#阅读与固定听力)
@@ -103,7 +115,7 @@ docker compose stop web
 
 2026-12-03 使用已审 r3 内容包联调复习、阅读、两道理解题、修改式产出、当天小结和次日材料。联调用隔离学习库及固定模型回复。另用真实 Qwen4-Max 实测出行句型，1.81 秒返回两句和两道理解题，包含目标用法「手段で」，未触发重写或兜底。
 
-本地发布候选 `curve-web:7d0da226dda8` 与当前生产镜像 `curve-web:487b4a5c25de` 使用同一个 r3 只读教学包及隔离学习卷完成升级、回退和再升级。实际 HTTP 请求验证了旧课断点、第 26 课播放、第一份固定听力的学习门槛及回放权限。回退期间的作答和第 26 课断点在再升级后均保留。试用和正式内容范围各 250 项测试通过。
+本地发布候选 `curve-web:7d0da226dda8` 与当时的生产镜像 `curve-web:487b4a5c25de` 使用同一个 r3 只读教学包及隔离学习卷完成升级、回退和再升级。实际 HTTP 请求验证了旧课断点、第 26 课播放、第一份固定听力的学习门槛及回放权限。回退期间的作答和第 26 课断点在再升级后均保留。试用和正式内容范围各 250 项测试通过。
 
 理解题询问指代及人物、地点、物品间的关系。新材料采用更新后的题目，已开始的课次沿用原题和选项。SQLite 课次仍保留早期预览用的 `audio` 和 `visible` 列，供旧预览数据库兼容；阅读流程与学习事件均以正文和作答为准。[阅读事件](architecture.md#31-事件event)
 
@@ -123,7 +135,7 @@ docker compose run --rm -T tools node --test tests/regular-material-scope.test.t
 
 试用范围启用 `CURVE_REGULAR_MATERIAL=1` 后，完成常规期门槛且学过素材所需知识点的学员，可从 `/regular` 进入 `/regular/listening`。录音播放完毕后主动显示文字。首次播放按学员、复核文本版本和录音指纹记入 `fixed_listening_played`，重复播放保留首次记录。回放只提供当前仍符合条件、与原播放记录版本一致的录音。[素材审批与开放条件](content.md#n5-固定听力试点)
 
-使用 `node --test tests/regular-fixed-listening.test.ts` 在 Docker 容器里验证已映射的隔离学员样本，以及缺少前置映射、未学和旧版录音的门禁。现有真实课程仍不足以开放试点。
+使用 `node --test tests/regular-fixed-listening.test.ts` 在 Docker 容器里验证已映射的隔离学员样本，以及缺少前置映射、未学和旧版录音的门禁。r7 的 12 份正式材料由全量日课验收检查逐份解锁。[验收命令](#n5-全量日课验收)
 
 ## 手机兼容测试页
 

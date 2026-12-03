@@ -11,10 +11,11 @@ type AudioContext = { params: Promise<{ category: string; file: string }> };
 let trialN5Audio: ReadonlySet<string> | undefined;
 function availableN5Audio() {
   if (!trialN5Audio) {
-    const { materials, vocabularyAudio } = studyContentForScope(loadContent(), "trial");
+    const { materials, vocabularyAudio, n5Reference } = studyContentForScope(loadContent(), "trial");
     trialN5Audio = new Set([
       ...materials.flatMap(({ audio }) => audio ? [audio] : []),
       ...vocabularyAudio.map(({ audio }) => audio),
+      ...(n5Reference?.concepts.flatMap(({ recordings }) => recordings.map(({ audio }) => audio)) ?? []),
     ]);
   }
   return trialN5Audio;

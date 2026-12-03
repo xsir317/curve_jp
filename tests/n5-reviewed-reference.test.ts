@@ -1,14 +1,26 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { GET } from "../src/app/audio/[category]/[file]/route.ts";
 import { loadContent } from "../src/content/load.ts";
 import { writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
 import { bindReviewedN5Reference, ReviewedN5ReferenceSchema } from "../src/content/n5-reviewed-reference.ts";
+import { writeN5TeachingSnapshot } from "../src/content/n5-teaching-db.ts";
 
-test("已审 N5 参考数据库保留原内容、复核版本以及私有听力和课次的录音引用", (context) => {
+test("已审 N5 参考数据库保留原内容，试用可播概念例句而固定听力受独立门控", async (context) => {
+  const environment = { CURVE_CONTENT_SCOPE: process.env.CURVE_CONTENT_SCOPE, CURVE_N5_CONTENT_DIR: process.env.CURVE_N5_CONTENT_DIR };
+  context.after(() => {
+    for (const [key, value] of Object.entries(environment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.CURVE_CONTENT_SCOPE = "trial";
+  delete process.env.CURVE_N5_CONTENT_DIR;
   const root = mkdtempSync(join(tmpdir(), "curve-n5-reference-"));
   context.after(() => rmSync(root, { recursive: true, force: true }));
   const audioRoot = join(root, "recordings");
@@ -28,25 +40,26 @@ test("已审 N5 参考数据库保留原内容、复核版本以及私有听力�
       ({ id, text, reading, zh, speaker, ...("ref" in row && { ref: row.ref }) })),
     dictation: "s.n5.m2.04.a", practice: { ...quantity, id: "s.n5.m2.04.practice", ref: quantity.id,
       prompt: "问鸡蛋要几个", accepted: [quantity.text, quantity.reading] } };
+  const conceptExample = { id: "s.n5.c.count.01", text: "本は何冊ですか。", reading: "ほんはなんさつですか。", zh: "书有几本？" };
   const concept = { id: "c.助数词", title: "数量", kind: "pattern", body: "请先看例句。",
     covers: ["w.本.1"], trigger: { type: "after_examples", stage: "starter", min: 1 },
-    examples: [{ ref: quantity.id }], checks: [{ prompt: "多少？", accepted: ["いくつ"] }], sources: ["https://example.test"] };
+    examples: [{ ref: quantity.id }, conceptExample], checks: [{ prompt: "多少？", accepted: ["いくつ"] }], sources: ["https://example.test"] };
   const source = "review.md";
   const proof = { reviewVersion: "b".repeat(16), source, note: "通过" };
   const rows = [
     { ...proof, kind: "quantity", id: quantity.id, content: quantity, audio: [quantity] },
     { ...proof, kind: "material", id: passage.id, content: passage, audio: [passage] },
-    { ...proof, kind: "concept", id: concept.id, content: concept, audio: [] },
+    { ...proof, kind: "concept", id: concept.id, content: concept, audio: [conceptExample] },
     { ...proof, kind: "starter", id: lesson.id, content: lesson, audio: [lesson.dialogue[0], quantity] },
   ];
-  const recordings = [quantity, passage, lesson.dialogue[0]].map(({ id, text, reading }, index) => {
+  const recordings = [quantity, passage, lesson.dialogue[0], conceptExample].map(({ id, text, reading }, index) => {
     const relativePath = index + ".mp3";
     const bytes = "reviewed test bytes " + index;
     writeFileSync(join(audioRoot, relativePath), bytes);
     return { id, number: "00" + (index + 1), source: text, reading, relativePath,
       sha256: createHash("sha256").update(bytes).digest("hex"), voice: "fixture", note: "" };
   });
-  writeN5AudioPackage({ directory, audioRoot, rows, recordings });
+  const manifest = writeN5AudioPackage({ directory, audioRoot, rows, recordings });
   const catalog = loadContent();
   const needed = [{ id: "w.卵.1", form: "卵", reading: "たまご" }, { id: "w.いくつ.1", form: "いくつ", reading: "いくつ" }];
   const word = catalog.knowledgePoints.find((row) => row.type === "word");
@@ -70,4 +83,22 @@ test("已审 N5 参考数据库保留原内容、复核版本以及私有听力�
   assert.equal(example?.audio, "audio/n5review/" + recordings[0].sha256 + ".mp3");
   assert.ok(example?.items.includes("w.卵.1"));
   assert.equal(catalog.materials.some(({ id }) => id === quantity.id), false);
+
+  const teaching = join(root, "teaching");
+  cpSync(directory, teaching, { recursive: true });
+  const databasePath = join(teaching, manifest.database.file);
+  const database = new DatabaseSync(databasePath);
+  writeN5TeachingSnapshot(database, { text: manifest.textBatch.version, audio: manifest.audioBatch.version }, resolved);
+  database.close();
+  const sha256 = createHash("sha256").update(readFileSync(databasePath)).digest("hex");
+  writeFileSync(join(teaching, "manifest.json"), JSON.stringify({ ...manifest, database: { ...manifest.database, sha256 } }));
+  process.env.CURVE_N5_CONTENT_DIR = teaching;
+  const fetchAudio = async (digest: string) => {
+    const file = `${digest}.mp3`;
+    return GET(new Request(`http://curve.test/audio/n5review/${file}`), { params: Promise.resolve({ category: "n5review", file }) });
+  };
+  const publicConcept = await fetchAudio(recordings[3].sha256);
+  assert.equal(publicConcept.status, 200);
+  assert.equal(await publicConcept.text(), "reviewed test bytes 3");
+  assert.equal((await fetchAudio(recordings[1].sha256)).status, 404);
 });

@@ -1,4 +1,5 @@
 import type { ContentCatalog } from "../content/load.ts";
+import type { N5StudyUnit } from "../content/n5-study-curriculum.ts";
 import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/content.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
 import { wordPracticeDimensions, type N5Progress, type N5ProgressGroup, type ProgressCounts, type ProgressItem } from "../domain/study.ts";
@@ -44,11 +45,18 @@ function kanaGroup(id: "hiragana" | "katakana", label: string, kana: KanaItem[],
 
 type Assessed = ReturnType<typeof assessedStarterDimensions>;
 
-function wordGroup(catalog: ContentCatalog, applicable: Assessed, events: readonly LearnerEvent[], user: string, now: Date) {
+function wordGroup(catalog: ContentCatalog, applicable: Assessed, events: readonly LearnerEvent[], user: string, now: Date, fullCourse: boolean) {
   const entries = catalog.vocabularySkeleton.filter(({ levels }) => levels.includes("N5"))
     .map(({ form, readings }) => ({ id: `word:${form}`, label: form, detail: readings.join("／") }));
   const words = catalog.knowledgePoints.filter((item) => item.type === "word")
     .filter(({ id, levels }) => levels.includes("N5") && applicable.has(id));
+  if (fullCourse) {
+    const forms = new Set(entries.map(({ label }) => label.normalize("NFKC")));
+    for (const { form, reading } of words) {
+      if (!forms.has(form.normalize("NFKC"))) entries.push({ id: `word:${form}`, label: form, detail: reading });
+      forms.add(form.normalize("NFKC"));
+    }
+  }
   if (!words.length) return unavailableGroup("words", "N5 词汇", MASTERY_DIMENSIONS_BY_TYPE.word, entries);
 
   const wordIds = new Set(words.map(({ id }) => id));
@@ -69,7 +77,7 @@ function wordGroup(catalog: ContentCatalog, applicable: Assessed, events: readon
     const state = allMastered ? "mastered" : senses.some(({ id }) => attempted.has(id)) ? "learning" : "unlearned";
     return { ...entry, state };
   });
-  const dimensions = wordPracticeDimensions.map((label) => {
+  const dimensions = (fullCourse ? MASTERY_DIMENSIONS_BY_TYPE.word : wordPracticeDimensions).map((label) => {
     const eligible = words.filter(({ id }) => applicable.get(id)?.has(label));
     return { label, mastered: eligible.filter(({ id }) => mastered.has(`${id}:${label}`)).length, total: eligible.length };
   });
@@ -86,8 +94,17 @@ function wordGroup(catalog: ContentCatalog, applicable: Assessed, events: readon
   return { id: "words" as const, label: "N5 词汇", items, ...countProgress(items), dimensions, wordPractice };
 }
 
-function grammarGroup(catalog: ContentCatalog, applicable: Assessed, events: readonly LearnerEvent[], user: string, now: Date): N5ProgressGroup {
+function grammarGroup(catalog: ContentCatalog, applicable: Assessed, events: readonly LearnerEvent[], user: string, now: Date,
+  fullCourse: boolean): N5ProgressGroup {
   const entries = catalog.grammarSkeleton.filter(({ levels }) => levels.includes("N5"));
+  if (fullCourse) {
+    const linked = new Set(entries.flatMap(({ sample_ids }) => sample_ids));
+    for (const item of catalog.knowledgePoints) {
+      if (item.type === "grammar" && applicable.has(item.id) && !linked.has(item.id)) {
+        entries.push({ id: item.id, pattern: item.pattern, levels: item.levels, sample_ids: [item.id] });
+      }
+    }
+  }
   const ids = new Set(entries.flatMap(({ sample_ids }) => sample_ids.filter((id) => applicable.has(id))));
   const grammarDimensions = MASTERY_DIMENSIONS_BY_TYPE.grammar;
   if (!ids.size) return unavailableGroup("grammar", "N5 语法", grammarDimensions,
@@ -112,8 +129,21 @@ function grammarGroup(catalog: ContentCatalog, applicable: Assessed, events: rea
   return { id: "grammar", label: "N5 语法", items, ...countProgress(items), dimensions };
 }
 
+function kanjiGroup(units: readonly N5StudyUnit[], events: readonly LearnerEvent[], user: string, now: Date): N5ProgressGroup {
+  const readings = units.filter(({ type }) => type === "kanji_reading");
+  const ids = new Set(readings.map(({ id }) => id));
+  const cards = new Map(replayMastery(events.filter((event) => "item" in event && ids.has(event.item)), user, now)
+    .filter(({ dim }) => dim === "读音").map((card) => [card.item, card]));
+  const items = readings.map(({ id, title }): ProgressItem => ({
+    id, label: title, state: isMastered(cards.get(id)) ? "mastered" : cards.has(id) ? "learning" : "unlearned",
+  }));
+  const counts = countProgress(items);
+  return { id: "kanji", label: "N5 汉字读音", items, ...counts,
+    dimensions: [{ label: "读音", mastered: counts.mastered, total: counts.total }] };
+}
+
 export function buildN5Progress({ catalog, events, user, now, scheduleHiragana = true,
-  katakanaAvailable = false, scheduleKatakana = katakanaAvailable, completedStarterLessons = new Set<string>() }: {
+  katakanaAvailable = false, scheduleKatakana = katakanaAvailable, completedStarterLessons = new Set<string>(), units }: {
   catalog: ContentCatalog;
   events: readonly LearnerEvent[];
   user: string;
@@ -122,6 +152,7 @@ export function buildN5Progress({ catalog, events, user, now, scheduleHiragana =
   katakanaAvailable?: boolean;
   scheduleKatakana?: boolean;
   completedStarterLessons?: ReadonlySet<string>;
+  units?: readonly N5StudyUnit[];
 }): N5Progress {
   const kana = catalog.knowledgePoints.filter((item) => item.type === "kana");
   const hiragana = kana.filter(({ form }) => /^[ぁ-ゖ]$/u.test(form));
@@ -129,6 +160,9 @@ export function buildN5Progress({ catalog, events, user, now, scheduleHiragana =
   const hiraMastery = replayKanaEvents(events, user, now, hiragana);
   const kataMastery = katakanaAvailable ? replayKanaEvents(events, user, now, katakana) : [];
   const assessed = assessedStarterDimensions(catalog, completedStarterLessons);
+  for (const { id, questions } of units ?? []) {
+    assessed.set(id, new Set([...(assessed.get(id) ?? []), ...questions.map(({ dimension }) => dimension)]));
+  }
 
   // Words and grammar are counted at the reference-list granularity, one entry per
   // form or pattern. Draft examples and their senses do not change the course scope.
@@ -137,8 +171,9 @@ export function buildN5Progress({ catalog, events, user, now, scheduleHiragana =
     katakanaAvailable ? kanaGroup("katakana", "片假名", katakana, kataMastery)
       : unavailableGroup("katakana", "片假名", MASTERY_DIMENSIONS_BY_TYPE.kana,
         katakana.map(({ id, form, reading }) => ({ id, label: form, detail: reading }))),
-    wordGroup(catalog, assessed, events, user, now),
-    grammarGroup(catalog, assessed, events, user, now),
+    wordGroup(catalog, assessed, events, user, now, Boolean(units)),
+    grammarGroup(catalog, assessed, events, user, now, Boolean(units)),
+    ...(units ? [kanjiGroup(units, events, user, now)] : []),
   ];
   const counts = countProgress(groups.flatMap(({ items }) => items));
   return {

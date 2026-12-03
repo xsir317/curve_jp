@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { json, requestJson, RequestError, requireSession, route } from "../../../server/http.ts";
 import { getLearningCycle } from "../../../server/learning.ts";
+import { getN5StudyService } from "../../../server/n5-study.ts";
 import type { KanaScript } from "../../../server/kana-study.ts";
 import { configuredRegularMaterial } from "../../../server/regular-material.ts";
 
@@ -23,7 +24,8 @@ export function kanaStudyHandlers(script: KanaScript) {
     GET: route((request: Request) => {
       const { userId, minutes, cycle } = learner(request);
       const state = cycle.view(userId, minutes);
-      return json({ ...state, regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
+      const n5StudyEnabled = state.progress.exitPassed && state.katakanaEligible && Boolean(getN5StudyService());
+      return json({ ...state, n5StudyEnabled, regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
     POST: route(async (request: Request) => {
       const { userId, minutes, cycle } = learner(request);

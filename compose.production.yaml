@@ -11,6 +11,10 @@ services:
       CURVE_DB_PATH: "${CURVE_DB_PATH:-/app-data/curve.sqlite}"
       CURVE_SECURE_COOKIES: "1"
       CURVE_CONTENT_SCOPE: "${CURVE_CONTENT_SCOPE:-published}"
+      CURVE_REGULAR_MATERIAL: "${CURVE_REGULAR_MATERIAL:-0}"
+      DASHSCOPE_HOST: "${DASHSCOPE_HOST:-}"
+      DASHSCOPE_API_KEY: "${DASHSCOPE_API_KEY:-}"
+      DASHSCOPE_MODEL: "${DASHSCOPE_MODEL:-}"
     ports:
       - "127.0.0.1:${CURVE_HOST_PORT:-18082}:3000"
     volumes:

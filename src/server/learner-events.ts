@@ -142,6 +142,26 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
   }
 }
 
+export function appendN5StudyAttempt(database: DatabaseSync, {
+  userId, attemptId, day, sessionId, evidence, reviewDue, submission,
+}: {
+  userId: string; attemptId: string; day: string; sessionId: string;
+  evidence: Extract<LearnerEvent, { outcome: string }>; reviewDue: boolean; submission: Submission;
+}) {
+  const correct = evidence.outcome === "pass";
+  const payload: AttemptPayload = {
+    correct, responseMs: evidence.response_ms ?? null, reviewDue, strength: evidence.evidence,
+    evidence: EventSchema.parse(evidence), sentence: null, sessionId, questionKind: null,
+    lessonId: null, stage: null, contentVersion: null, audioVersions: [],
+    ...(submission.kind === "choice" || !correct ? { submission } : {}),
+  };
+  return database.prepare(`
+    INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, day, payload_json)
+    VALUES (?, 'attempt', 'n5-study', ?, ?, ?, ?)
+    ${keepFirstWrite}
+  `).run(userId, attemptId, evidence.ts, day, JSON.stringify(payload)).changes !== 0;
+}
+
 export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,
   event?: Extract<LearnerEvent, { kind: "concept_read" | "concept_reshown" }>) {
   // Concept checkpoints and reading events share the learner log. They are not graded practice attempts.

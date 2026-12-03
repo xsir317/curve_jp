@@ -21,7 +21,7 @@ const GOALS = [
 ] as const;
 
 type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
-type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean };
+type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean };
 type KanaPlanProps = {
   study: DashboardStudyState;
   minutes: number;
@@ -205,17 +205,23 @@ function Today(props: KanaPlanProps) {
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
+      {study.n5StudyEnabled && (
+        <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
+          <h2 id="n5-study-entry-heading">N5 日课</h2>
+          <Link className="button primary full" href="/regular/study">继续新学与复习</Link>
+        </section>
+      )}
       {showRegular && (
         <section className="panel learning-overview learning-entry" aria-labelledby="regular-entry-heading">
           <h2 id="regular-entry-heading">常规期阅读</h2>
-          <Link className="button primary full" href="/regular">进入阅读课</Link>
+          <Link className={study.n5StudyEnabled ? "button full" : "button primary full"} href="/regular">进入阅读课</Link>
         </section>
       )}
       {study.katakanaEligible && (
         <section className="panel learning-overview learning-entry" aria-labelledby="katakana-entry-heading">
           <h2 id="katakana-entry-heading">片假名</h2>
           <p className="muted">对照认识的平假名学习字形，再拼读外来词。</p>
-          <Link className={showRegular ? "button full" : "button primary full"} href="/katakana">进入片假名单元</Link>
+          <Link className={showRegular || study.n5StudyEnabled ? "button full" : "button primary full"} href="/katakana">进入片假名单元</Link>
         </section>
       )}
       {showStarter && (
