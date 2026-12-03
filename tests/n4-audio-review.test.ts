@@ -43,6 +43,35 @@ test("does not use written Japanese to infer speech and accepts only reviewed pa
   assert.equal(uncertain.queue, "priority");
 });
 
+test("a known alternate reading is cleared by exact blind sound and written agreement", () => {
+  for (const [source, reading, expected] of [
+    ["席が空いています。", "せきがあいています。", "せきがあいています。"],
+    ["アジアの国へ行きます。", "あじあのくにへいきます。", "あじあのくにえいきます。"],
+    ["明日", "あす", "あす"],
+  ]) {
+    const example = { ...entry, source, reading, expected, riskFlags: ["known-multi-reading", ...(reading === expected ? [] : ["particle"])] };
+    const evidence = { acoustic: { transcript: expected, seconds: 1.3 }, written: { transcript: source } };
+    const confirmed = screenRecording(example, clip, evidence);
+    assert.equal(confirmed.queue, "regular", source);
+    assert.equal(confirmed.spokenEvidence, "acoustic");
+    assert.deepEqual(confirmed.reasons, []);
+    assert.equal(screenRecording(example, clip, { ...evidence, written: { transcript: "別の文。" } }).queue, "focus");
+    assert.equal(screenRecording({ ...example, riskFlags: [...example.riskFlags, "numeric-or-time"] }, clip, evidence).queue, "focus");
+    const conflicting = screenRecording(example, clip, { ...evidence, omni: { transcript: "ちがう" } });
+    assert.equal(conflicting.queue, "priority");
+  }
+  const example = { ...entry, source: "アジアの国へ行きます。", reading: "あじあのくにへいきます。",
+    expected: "あじあのくにえいきます。", riskFlags: ["known-multi-reading", "particle"] };
+  const unresolved = screenRecording(example, clip, { acoustic: { transcript: example.reading, seconds: 1.3 }, written: { transcript: example.source } });
+  assert.equal(unresolved.spokenStatus, "ambiguous-particle");
+  assert.equal(unresolved.queue, "priority");
+
+  const answer = { ...entry, source: "上手です。", reading: "じょうずです。", expected: "じょうずです。", riskFlags: ["known-multi-reading"] };
+  const equivalent = screenRecording(answer, clip, { acoustic: { transcript: "じょーずです", seconds: 1.3 }, written: { transcript: answer.source } });
+  assert.equal(equivalent.spokenStatus, "matches");
+  assert.equal(equivalent.queue, "focus");
+});
+
 test("blind Omni may corroborate low-risk clips while preserving CTC disagreements and protected positions", () => {
   const ordinary = { ...entry, source: "白い雲。", reading: "しろいくも。", expected: "しろいくも。" };
   const recognition = { acoustic: { transcript: "しらいくも", seconds: 1.3 }, written: { transcript: ordinary.source }, omni: { transcript: "しろいくも" } };

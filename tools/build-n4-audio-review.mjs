@@ -91,14 +91,18 @@ export function screenRecording(entry, clip, transcripts) {
   const spokenStatus = playable ? compareSpoken(entry, spokenTranscript) : "pending";
   const writtenStatus = writtenError ? "error" : typeof writtenTranscript === "string" ?
     (normalizeWriting(writtenTranscript) === normalizeWriting(entry.source) ? "matches" : "differs") : "pending";
-  const reasons = Object.entries(riskLabels).flatMap(([key, label]) => entry.riskFlags?.includes(key) ? [label] : []);
+  const risks = Object.keys(riskLabels).filter((key) => entry.riskFlags?.includes(key));
   const reading = normalizeKana(entry.reading);
   const expected = normalizeKana(entry.expected ?? "");
-  if (!reasons.includes(riskLabels["lexical-ha-he"]) && reading.length === expected.length &&
+  if (!risks.includes("lexical-ha-he") && reading.length === expected.length &&
       [...expected].some((char, index) => /[はへ]/u.test(char) && reading[index] === char)) {
-    reasons.push(riskLabels["lexical-ha-he"]);
+    risks.push("lexical-ha-he");
   }
   const omniStatus = omniError ? "error" : typeof omniTranscript === "string" ? compareSpoken(entry, omniTranscript) : "pending";
+  const multiReadingConfirmed = risks.length === 1 && risks[0] === "known-multi-reading" &&
+    spokenStatus === "matches" && normalizeKana(spokenTranscript) === expected && writtenStatus === "matches" &&
+    (omniStatus === "pending" || omniStatus === "matches");
+  const reasons = multiReadingConfirmed ? [] : risks.map((key) => riskLabels[key]);
   const omniExact = omniStatus === "matches" && normalizeKana(omniTranscript) === expected;
   const lowRisk = playable && !entry.reusedFrom && !reasons.length;
   const checkSpokenDiscrepancy = lowRisk && writtenStatus === "matches" && ["differs", "unverifiable"].includes(spokenStatus);
@@ -136,7 +140,7 @@ export function screenRecording(entry, clip, transcripts) {
     reading: entry.reading, expected: entry.expected, zh: entry.zh, synthesisText: entry.text,
     audio: clip?.audio ?? null, sha256: clip?.sha256 ?? null, seconds: acoustic?.seconds ?? null, playable,
     spokenTranscript, spokenStatus, writtenTranscript, writtenStatus, writtenError, omniTranscript, omniStatus, omniError, omniEligible,
-    spokenEvidence, writtenVariantConfirmed, queue, reasons,
+    spokenEvidence, writtenVariantConfirmed, multiReadingConfirmed, queue, reasons,
     ...(entry.reusedFrom && { reusedFrom: entry.reusedFrom }),
   };
 }
@@ -169,6 +173,7 @@ export function reviewPage(batch, rows, models) {
   <details><summary>录音记录</summary><p>合成输入 <span lang="ja">${escape(row.synthesisText)}</span></p>
   ${row.spokenEvidence === "omni" ? "<p>独立云端实音与文字听写相符。保留本地声学差异，供抽检时比对。</p>" : ""}
   ${row.writtenVariantConfirmed ? "<p>本地和云端的直接假名听写均对上实音。保留文字听写的表记差异，供抽检时比对。</p>" : ""}
+  ${row.multiReadingConfirmed ? "<p>本地直接假名与预期实音逐字相符，独立文字听写也与原文一致。</p>" : ""}
   ${row.reusedFrom ? `<p>复用 N5 #${escape(row.reusedFrom.number)}</p>` : ""}
   <p>引用 ${escape(row.references.map(({ id }) => id).join("、"))}</p><p>SHA-256 <code>${escape(row.sha256)}</code></p></details>
 </article>`).join("");
@@ -278,6 +283,14 @@ function findClips(entries, output, audioDir) {
   return { clips, unique };
 }
 
+function previousFailures(path, model) {
+  if (!existsSync(path)) return new Map();
+  const report = readJson(path);
+  if (report.model !== model || !Array.isArray(report.results)) return new Map();
+  return new Map(report.results.flatMap((row) => row?.model === model && shaPattern.test(row.sha256) && typeof row.error === "string"
+    ? [[row.sha256, row]] : []));
+}
+
 export async function recognize(unique, output, recognizer, {
   run, jobs, failures, createCall = () => dashScope({ requestGapMs: 200 }),
 }) {
@@ -342,7 +355,9 @@ async function main() {
   mkdirSync(output, { recursive: true });
   const acousticPath = value("acoustic") ?? resolve(output, "kana-recognition.json");
   const listenWritten = flags.includes("--written"), listenOmni = flags.includes("--omni");
-  const writtenFailures = new Map(), omniFailures = new Map();
+  const writtenPath = resolve(output, "written-batch.json"), omniPath = resolve(output, "omni-batch.json");
+  const writtenFailures = listenWritten ? new Map() : previousFailures(writtenPath, writtenModel);
+  const omniFailures = listenOmni ? new Map() : previousFailures(omniPath, omniModel);
   let lastProgressAt = Date.now(), lastAudioCount = -1, lastAcousticCount = -1;
   while (true) {
     const { clips, unique } = findClips(entries, output, audioDir);
@@ -360,8 +375,8 @@ async function main() {
       const models = { acoustic: acousticModel, acousticRevision, written: writtenModel, ...(omni.size && { omni: omniModel }) };
       const rows = buildReviewRows(entries, clips, acoustic, written, omni);
       const counts = Object.fromEntries(Object.keys(queueLabels).map((queue) => [queue, rows.filter((row) => row.queue === queue).length]));
-      writeAtomic(resolve(output, "written-batch.json"), JSON.stringify({ model: writtenModel, results: [...written.values()] }, null, 2) + "\n");
-      if (omni.size) writeAtomic(resolve(output, "omni-batch.json"), JSON.stringify({ model: omniModel, results: [...omni.values()] }, null, 2) + "\n");
+      writeAtomic(writtenPath, JSON.stringify({ model: writtenModel, results: [...written.values()] }, null, 2) + "\n");
+      if (omni.size) writeAtomic(omniPath, JSON.stringify({ model: omniModel, results: [...omni.values()] }, null, 2) + "\n");
       writeAtomic(resolve(output, "review.json"), JSON.stringify({ batch, model: plan.model, voice: plan.voice, models, counts, rows }, null, 2) + "\n");
       writeAtomic(resolve(output, "index.html"), reviewPage(batch, rows, models));
       console.log(JSON.stringify({ batch, clips: clips.size, acoustic: acoustic.size, counts, output }));
