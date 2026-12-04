@@ -4,13 +4,15 @@ import { statSync } from "node:fs";
 import { readN5TeachingCatalog } from "../src/content/load.ts";
 import { getN4AudioPath, getN4CoursePackage } from "../src/content/n4-course.ts";
 import { loadN5StudyCurriculum } from "../src/content/n5-study-curriculum.ts";
+import type { LearningStartingLevel } from "../src/domain/learning-start.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
-import { Accounts } from "../src/server/accounts.ts";
+import { Accounts, readStartingLevel } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone, appendN5StudyAttempt, readLearnerEvents } from "../src/server/learner-events.ts";
 import { N4StudyService } from "../src/server/n4-study.ts";
 import { N5StudyService } from "../src/server/n5-study.ts";
 import { studyDay } from "../src/server/learning-activity.ts";
+import { formalStudyRemaining } from "../src/server/formal-study-quota.ts";
 
 const pkg = getN4CoursePackage();
 const n5Directory = process.argv[2];
@@ -26,15 +28,24 @@ try {
   let now = new Date("2026-12-03T04:00:00.000Z");
   const clock = () => now;
   const accounts = new Accounts(db);
-  const register = (username: string) => {
+  const register = (username: string, startingLevel?: LearningStartingLevel, minutes = 20) => {
     const { userId } = accounts.register({ username, password: randomUUID(), inviteCode: accounts.createInvite() });
-    accounts.saveProfile(userId, { minutes: 20, goals: ["jlpt"], domains: [] });
+    accounts.saveProfile(userId, { minutes, goals: ["jlpt"], domains: [], startingLevel });
     return userId;
   };
   const user = register("n4-rehearsal");
   const other = register("n4-other");
+  const advanced = register("n4-advanced", "N4", 1440);
   const n5 = new N5StudyService(db, n5Catalog, n5Course, { clock });
-  const n4 = new N4StudyService(db, course, { clock, audioVersions, eligible: (id) => n5.hasCompletedCurriculum(id) });
+  const n4 = new N4StudyService(db, course, {
+    clock, audioVersions, eligible: (id) => readStartingLevel(db, id) === "N4" || n5.hasCompletedCurriculum(id),
+  });
+  assert.equal(n5.view(advanced).phase, "ready", "确认 N4 起点后直接开放 N5。");
+  assert.equal(n4.view(advanced).phase, "ready", "确认 N4 起点后直接开放 N4。");
+  assert.ok(n4.start(advanced, course.modules[0].lessons[0].id).session);
+  assert.ok(n5.start(advanced).session);
+  assert.equal(formalStudyRemaining(db, advanced, now), 0, "两级共用当日 40 项额度。");
+  assert.deepEqual(readLearnerEvents(db, advanced), [], "自选起点和开课没有写入通过或掌握证据。");
   assert.equal(n5.view(user).phase, "locked");
   assert.equal(n4.view(user).phase, "locked", "新账号不能开始 N4。");
   appendLearnerMilestone(db, { userId: user, kind: "exit_passed", targetId: "hiragana-rehearsal", occurredAt: now.toISOString() });
@@ -139,6 +150,10 @@ try {
     const before = { attempts, reviews, sceneQuestions };
     if (module.lessons.length > 1) assert.throws(() => n4.start(user, module.lessons[1].id), /按顺序/u);
     for (const [index, lesson] of module.lessons.entries()) {
+      const newStudy = n4.view(user).newStudy;
+      if (newStudy && newStudy.nextLessonSize > newStudy.remaining) {
+        now = new Date(now.getTime() + 86_400_000);
+      }
       const started = n4.start(user, lesson.id);
       assert.deepEqual(n4.view(user).session, started.session);
       finish(started, index === 0);

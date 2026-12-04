@@ -100,7 +100,7 @@ paths:
       operationId: saveProfile
       summary: "保存学习设置"
       tags: ["账号"]
-      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 会保留既有选择。"
+      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 会保留既有选择。startingLevel 取账号首次明确提交的值。"
       requestBody:
         required: true
         content:
@@ -111,6 +111,7 @@ paths:
               minutes: 20
               domains: ["旅行"]
               showLearningActivity: true
+              startingLevel: N4
       responses:
         "200":
           description: "返回含最新学习设置的账号。"
@@ -1444,6 +1445,10 @@ components:
           items: {type: string, pattern: "\\S", maxLength: 80}
           maxItems: 12
         showLearningActivity: {type: boolean}
+        startingLevel:
+          type: string
+          enum: [beginner, N5, N4]
+          description: "学员已确认的起点。旧账号未确认时省略。"
 
     SessionCommand:
       oneOf:
@@ -1486,6 +1491,10 @@ components:
           items: {type: string, pattern: "\\S", maxLength: 80}
           maxItems: 12
         showLearningActivity: {type: boolean}
+        startingLevel:
+          type: string
+          enum: [beginner, N5, N4]
+          description: "学员确认的起点。账号第一次提交时记录，之后编辑资料时保留。"
       additionalProperties: false
 
     KanaChart:
@@ -1610,7 +1619,7 @@ components:
           required: [n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled]
           properties:
             n5StudyEnabled: {type: boolean}
-            n4StudyEnabled: {type: boolean, description: "当前学员已完成 N5 正式日课且 N4 课程已启用时为 true，由今日 GET /study 返回。"}
+            n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或已完成 N5 正式日课时为 true，由今日 GET /study 返回。"}
             regularMaterialEnabled: {type: boolean}
 
     KanaQuestion:
@@ -2396,6 +2405,7 @@ components:
         day: {type: string, format: date}
         budgetMinutes: {type: integer, minimum: 0}
         katakanaPending: {type: boolean}
+        remainingNewItems: {type: integer, minimum: 0, maximum: 40, description: "当天正式 N5 和 N4 共用的新学剩余额度。"}
         progress:
           type: object
           required: [covered, mastered, total]

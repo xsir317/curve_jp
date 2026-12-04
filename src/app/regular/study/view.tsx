@@ -175,6 +175,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
       {state && (state.phase === "ready" || state.phase === "done") && <section className="panel stack" aria-busy={busy}>
         <h2 ref={heading} tabIndex={-1}>{state.phase === "ready" ? "今天的学习计划" : "今天的日课已结束"}</h2>
         {state.budgetMinutes !== undefined && <Link href="/settings">每日学习时间 {state.budgetMinutes} 分钟</Link>}
+        {state.remainingNewItems === 0 && <p>今日新学额度已用完，可以继续做已安排的复习。</p>}
         {progress && <dl className="metric-grid">
           <div><dt>已学知识点</dt><dd>{progress.covered} / {progress.total}</dd></div>
           <div><dt>当前已掌握</dt><dd>{progress.mastered} / {progress.total}</dd></div>

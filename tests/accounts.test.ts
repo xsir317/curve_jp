@@ -118,7 +118,7 @@ test("登录成功只清理本人过期会话，失败时保留所有会话", (t
   assert.equal(accounts.getSession(latest.token)?.userId, latest.userId);
 });
 
-test("学习活动默认关闭，旧客户端保存资料不清除已开启的偏好", async (t) => {
+test("学习资料兼容旧客户端并保留已确认的学习起点", async (t) => {
   process.env.CURVE_DB_PATH = ":memory:";
   const database = getDatabase();
   t.after(() => database.close());
@@ -148,6 +148,30 @@ test("学习活动默认关闭，旧客户端保存资料不清除已开启的�
   assert.equal(accounts.getSession(registration.token)?.profile?.showLearningActivity, true);
   assert.equal((await save(registration.token, { ...profile, showLearningActivity: false })).status, 200);
   assert.equal(accounts.getSession(registration.token)?.profile?.showLearningActivity, false);
+
+  const selected = await save(registration.token, { ...profile, startingLevel: "N4" });
+  assert.equal(selected.status, 200);
+  assert.equal((await selected.json()).account.profile.startingLevel, "N4");
+  const retry = await save(registration.token, { ...profile, startingLevel: "N4" });
+  assert.equal(retry.status, 200);
+  const legacyEdit = await save(registration.token, { ...profile, minutes: 40 });
+  assert.equal(legacyEdit.status, 200);
+  assert.equal((await legacyEdit.json()).account.profile.startingLevel, "N4");
+  const conflictingEdit = await save(registration.token, { ...profile, minutes: 45, startingLevel: "N5" });
+  assert.equal(conflictingEdit.status, 200);
+  assert.equal((await conflictingEdit.json()).account.profile.startingLevel, "N4");
+  assert.equal(accounts.getSession(registration.token)?.profile?.minutes, 45);
+  assert.equal(accounts.getSession(other.token)?.profile?.startingLevel, undefined);
+  assert.equal((await save(other.token, { ...profile, startingLevel: "N3" })).status, 400);
+});
+
+test("新账号可以在首次保存学习资料时确认 N5 起点", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  const accounts = new Accounts(database);
+  const registration = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
+  accounts.saveProfile(registration.userId, { ...profile, startingLevel: "N5" });
+  assert.equal(accounts.getSession(registration.token)?.profile?.startingLevel, "N5");
 });
 
 test("引导资料及会话重开后保留，数据库不存密码或令牌明文", (t) => {

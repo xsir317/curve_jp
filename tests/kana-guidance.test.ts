@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { loadContent } from "../src/content/load.ts";
 import { buildKanaChart } from "../src/domain/kana-chart.ts";
-import type { LearningPhases, Question, StudyState } from "../src/domain/study.ts";
+import type { LearningPhases, Profile, Question, StudyState } from "../src/domain/study.ts";
 
 // Render the actual components under the Node test runner, without loading Next's CSS pipeline.
 const hooks = registerHooks({
@@ -29,7 +29,7 @@ const hooks = registerHooks({
   },
 });
 const { LearningProgressOverview } = await import("../src/app/learning-overview.tsx");
-const { Today } = await import("../src/app/learning-app.tsx");
+const { ProfileForm, Today } = await import("../src/app/learning-app.tsx");
 const { StudyView } = await import("../src/app/study-view.tsx");
 const { KanaChart } = await import("../src/app/kana/kana-chart.tsx");
 hooks.deregister();
@@ -152,4 +152,31 @@ test("今日只为已完成 N5 正式日课的学员显示 N4，仍保留 N5 日
   for (const eligible of [false, true]) {
     assert.match(page(eligible), /href="\/regular\/study"/u);
   }
+});
+
+test("初次确认学习起点时需要按自己的程度选择，保存后只展示所选起点", () => {
+  const form = (profile: Profile | null) => renderToStaticMarkup(createElement(ProfileForm, {
+    profile, busy: false, error: "", onSubmit() {},
+  }));
+  const fresh = form(null);
+  assert.match(fresh, /学习起点仅需确认一次/u);
+  assert.equal((fresh.match(/name="startingLevel"/gu) ?? []).length, 3);
+  assert.match(fresh, /type="radio" required="" name="startingLevel" value="N4"/u);
+  assert.doesNotMatch(fresh, /name="startingLevel"[^>]*checked/u);
+
+  const legacy: Profile = { goals: ["jlpt"], minutes: 10, domains: [], showLearningActivity: false };
+  assert.match(form(legacy), /name="startingLevel"/u);
+  assert.doesNotMatch(form(legacy), /type="radio" required="" name="startingLevel"/u);
+  const selected = form({ ...legacy, startingLevel: "N4" });
+  assert.match(selected, /学习起点 · 已学过 N5，从 N4 开始/u);
+  assert.doesNotMatch(selected, /name="startingLevel"/u);
+});
+
+test("自选 N4 的今日页优先展示 N4，同时保留 N5 和假名练习", () => {
+  const page = renderToStaticMarkup(createElement(Today, {
+    study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled: true },
+    minutes: 10, busy: false, onStart() {}, startingLevel: "N4",
+  }));
+  assert.match(page, /学习起点 · N4/u);
+  assert.match(page, /href="\/n4".*href="\/regular\/study".*今天这一节/u);
 });

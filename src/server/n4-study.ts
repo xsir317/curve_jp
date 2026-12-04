@@ -1,9 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getN4CoursePackage } from "../content/n4-course.ts";
-import type { N4Card, N4Course, N4Question } from "../domain/n4-study.ts";
+import type { N4Card, N4Course, N4Lesson, N4Question } from "../domain/n4-study.ts";
 import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
+import { readStartingLevel } from "./accounts.ts";
 import { getDatabase } from "./database.ts";
+import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { studyDay } from "./learning-activity.ts";
 import { appendStudyAttempt, readLearnerEvidence } from "./learner-events.ts";
@@ -78,6 +80,10 @@ function publicStep(step: SavedStep, feedback: N4StudyFeedback | null): N4StudyS
 
 function activeStep(session: Session | undefined) {
   return session?.plan.steps[session.cursor];
+}
+
+function newItemsInLesson(lesson: N4Lesson): number {
+  return lesson.cards.filter(({ kind }) => kind === "vocabulary" || kind === "grammar").length;
 }
 
 export class N4StudyService {
@@ -181,20 +187,25 @@ export class N4StudyService {
       };
     }
     const due = this.#dueQuestions(user, now).length;
-    return { phase: nextLesson || due ? "ready" : "done", modules, due };
+    return { phase: nextLesson || due ? "ready" : "done", modules, due,
+      ...(nextLesson && { newStudy: { remaining: formalStudyRemaining(this.#database, user, now),
+        nextLessonSize: newItemsInLesson(nextLesson) } }) };
   }
 
   view(user: string): N4StudyState {
     return this.isEligible(user) ? this.#view(user, this.#clock()) : lockedN4Study();
   }
 
-  #save(user: string, plan: Plan, now: Date) {
+  #save(user: string, plan: Plan, now: Date, newItems?: number) {
     const refs = plan.steps.flatMap((step) => step.kind === "card"
       ? [step.card.audio, ...step.card.examples.map(({ audio }) => audio)]
       : questionAudio(step.question));
     plan.audioVersions = Object.fromEntries(refs.flatMap((ref) =>
       ref && Object.hasOwn(this.#audioVersions, ref) ? [[ref, this.#audioVersions[ref]]] : []));
     const session: Session = { id: randomUUID(), plan, cursor: 0, feedback: null };
+    if (newItems !== undefined) {
+      reserveFormalStudy(this.#database, { user, now, level: "N4", sessionId: session.id, count: newItems });
+    }
     this.#database.prepare(`
       INSERT INTO n4_study_sessions (user_id, id, plan, cursor) VALUES (?, ?, ?, 0)
       ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, plan = excluded.plan, cursor = 0, feedback = NULL
@@ -218,7 +229,8 @@ export class N4StudyService {
       const steps: SavedStep[] = lesson.cards.flatMap((card) => [
         { id: randomUUID(), kind: "card", card }, ...(questions.get(card.id) ?? []).map(questionStep),
       ]);
-      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps }, now);
+      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps },
+        now, newItemsInLesson(lesson));
     });
   }
 
@@ -333,8 +345,10 @@ export function getN4StudyService() {
   if (!pkg) return null;
   const { course, audio } = pkg;
   if (loaded?.course !== course) {
-    loaded = { course, service: new N4StudyService(getDatabase(), course, {
-      audioVersions: audio, eligible: (user) => getN5StudyService()?.hasCompletedCurriculum(user) ?? false,
+    const database = getDatabase();
+    loaded = { course, service: new N4StudyService(database, course, {
+      audioVersions: audio, eligible: (user) =>
+        readStartingLevel(database, user) === "N4" || (getN5StudyService()?.hasCompletedCurriculum(user) ?? false),
     }) };
   }
   return loaded.service;

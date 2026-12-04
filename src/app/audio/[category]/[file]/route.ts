@@ -43,9 +43,9 @@ function courseAudioAssets() {
 function canPlayCourseAudio(userId: string, asset: string, category: string) {
   const kana = getLearningCycle();
   if (category === "kana" && kana.canPlayCourseAudio(userId, asset)) return true;
-  if (!kana.hasPassedExit(userId)) return false;
-  return getStarterStudy().canPlayCourseAudio(userId, asset) || getStarterConcepts().canPlayCourseAudio(userId, asset) ||
-    getN5StudyService()?.canPlayCourseAudio(userId, asset) === true;
+  if (kana.hasPassedExit(userId) &&
+      (getStarterStudy().canPlayCourseAudio(userId, asset) || getStarterConcepts().canPlayCourseAudio(userId, asset))) return true;
+  return getN5StudyService()?.canPlayCourseAudio(userId, asset) === true;
 }
 
 export const GET = route(async (request: Request, { params }: AudioContext) => {

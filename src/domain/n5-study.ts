@@ -34,6 +34,7 @@ export type N5StudyState = {
   phase: "locked" | "ready" | "active" | "done";
   day?: string;
   budgetMinutes?: number;
+  remainingNewItems?: number;
   katakanaPending?: boolean;
   progress?: { covered: number; mastered: number; total: number };
   session?: { id: string; completed: number; total: number; estimatedSeconds: number; step: N5StudyStep };

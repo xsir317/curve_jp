@@ -17,6 +17,7 @@ export type N4StudyState = {
     lessons: { id: string; title: string; status: "locked" | "ready" | "active" | "done" }[];
   }[];
   due: number;
+  newStudy?: { remaining: number; nextLessonSize: number };
   session?: {
     id: string;
     mode: "lesson" | "review";

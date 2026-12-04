@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import type { LearningStartingLevel } from "../domain/learning-start.ts";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { RegularMaterialView } from "./regular-material-view.tsx";
@@ -19,6 +20,12 @@ const GOALS = [
   ["life", "生活"],
   ["hobby", "爱好"],
 ] as const;
+
+const STARTING_LEVELS = {
+  beginner: "从假名入门",
+  N5: "已会假名，从 N5 开始",
+  N4: "已学过 N5，从 N4 开始",
+} satisfies Record<LearningStartingLevel, string>;
 
 type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
 type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean; n4StudyEnabled?: boolean };
@@ -63,7 +70,7 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
   return (
     <main className="app-shell access-shell">
       <p className="brand">Curve</p>
-      <h1>从平假名开始</h1>
+      <h1>开始学日语</h1>
       <p className="page-intro">登录后继续学日语，或使用邀请码注册。 <Link className="kana-nav-link" href="/kana">查看五十音图</Link></p>
       <section className="panel" aria-label="账号">
         <div className="auth-mode" role="group" aria-label="登录或注册">
@@ -97,7 +104,7 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
   );
 }
 
-function ProfileForm({ profile, busy, error, onSubmit }: {
+export function ProfileForm({ profile, busy, error, onSubmit }: {
   profile: Profile | null;
   busy: boolean;
   error: string;
@@ -110,16 +117,34 @@ function ProfileForm({ profile, busy, error, onSubmit }: {
       .split(/[,，、]/u)
       .map((domain) => domain.trim())
       .filter(Boolean);
+    const startingLevel = fields.get("startingLevel") as LearningStartingLevel | null;
     onSubmit({
       goals: fields.getAll("goals").map(String),
       minutes: Number(fields.get("minutes")),
       domains: [...new Set(domains)],
       showLearningActivity: fields.has("showLearningActivity"),
+      ...(startingLevel && { startingLevel }),
     });
   }
 
   return (
     <form className="panel stack" onSubmit={submit}>
+      {profile?.startingLevel ? (
+        <p>学习起点 · {STARTING_LEVELS[profile.startingLevel]}</p>
+      ) : (
+        <fieldset className="goals" disabled={busy} aria-describedby="learning-start-help">
+          <legend>学习起点</legend>
+          <p className="field-note" id="learning-start-help">学习起点仅需确认一次。选 N4 后，也可以学习 N5。</p>
+          <div className="goal-choices">
+            {Object.entries(STARTING_LEVELS).map(([level, label]) => (
+              <label key={level}>
+                <input type="radio" name="startingLevel" value={level} required={!profile} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <fieldset className="goals" disabled={busy}>
         <legend>学习目的 <span className="field-note">可多选</span></legend>
         <div className="goal-choices">
@@ -194,13 +219,21 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
   );
 }
 
-export function Today(props: KanaPlanProps) {
+export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingLevel }) {
   const { study } = props;
   const { progress } = study;
   const showStarter = study.starterEnabled && progress.exitPassed;
   const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
-  const phaseSummary = progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
+  const advancedStart = props.startingLevel === "N5" || props.startingLevel === "N4";
+  const prioritizeN4 = props.startingLevel === "N4" && study.n4StudyEnabled;
+  const phaseSummary = advancedStart ? `学习起点 · ${props.startingLevel}` : progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
     ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
+  const n4Entry = study.n4StudyEnabled && (
+    <section className="panel learning-overview learning-entry" aria-labelledby="n4-study-entry-heading">
+      <h2 id="n4-study-entry-heading">N4 课程</h2>
+      <Link className={prioritizeN4 ? "button primary full" : "button full"} href="/n4">进入 N4 课程</Link>
+    </section>
+  );
 
   return (
     <>
@@ -208,10 +241,11 @@ export function Today(props: KanaPlanProps) {
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
+      {prioritizeN4 && n4Entry}
       {study.n5StudyEnabled && (
         <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
           <h2 id="n5-study-entry-heading">N5 日课</h2>
-          <Link className="button primary full" href="/regular/study">继续新学与复习</Link>
+          <Link className={prioritizeN4 ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
         </section>
       )}
       {showRegular && (
@@ -237,12 +271,7 @@ export function Today(props: KanaPlanProps) {
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
       {!progress.kanaGraduated && <KanaPlan {...props} />}
-      {study.n4StudyEnabled && (
-        <section className="panel learning-overview learning-entry" aria-labelledby="n4-study-entry-heading">
-          <h2 id="n4-study-entry-heading">N4 课程</h2>
-          <Link className="button full" href="/n4">进入 N4 课程</Link>
-        </section>
-      )}
+      {!prioritizeN4 && n4Entry}
     </>
   );
 }
@@ -446,7 +475,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
       <main className="app-shell setup-shell">
         <p className="brand">Curve</p>
         <h1>学习安排</h1>
-        <p className="page-intro">告诉我们你想学什么，以及每天有多少时间。</p>
+        <p className="page-intro">选择学习起点和每天可以投入的时间。</p>
         <ProfileForm profile={null} busy={busy} error={error} onSubmit={saveProfile} />
         <div className="settings-actions">
           <button className="button minimal" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
@@ -487,7 +516,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
           </div>
         </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
           : screen === "today" && study ? <>
-            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} />
+            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} startingLevel={account.profile.startingLevel} />
             {showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : screen === "katakana" && study

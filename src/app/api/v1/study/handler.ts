@@ -27,22 +27,24 @@ export function kanaStudyHandlers(script: KanaScript) {
   function learner(request: Request) {
     const { userId, profile } = requireSession(request);
     if (!profile) throw new RequestError(409, "请先完成学习设置。");
-    return { userId, minutes: profile.minutes, cycle: getLearningCycle(script) };
+    return { userId, profile, cycle: getLearningCycle(script) };
   }
 
   return {
     GET: route((request: Request) => {
-      const { userId, minutes, cycle } = learner(request);
-      const state = cycle.view(userId, minutes);
-      const n5StudyEnabled = state.progress.exitPassed && state.katakanaEligible && Boolean(getN5StudyService());
-      const n4StudyEnabled = script === "hiragana" && n5StudyEnabled && n4Available(userId);
+      const { userId, profile, cycle } = learner(request);
+      const state = cycle.view(userId, profile.minutes);
+      const formalStart = profile.startingLevel === "N5" || profile.startingLevel === "N4";
+      const n5Available = formalStart || (state.progress.exitPassed && state.katakanaEligible);
+      const n5StudyEnabled = n5Available && (getN5StudyService()?.isEligible(userId) ?? false);
+      const n4StudyEnabled = script === "hiragana" && (profile.startingLevel === "N4" || n5StudyEnabled) && n4Available(userId);
       return json({ ...state, n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
     POST: route(async (request: Request) => {
-      const { userId, minutes, cycle } = learner(request);
+      const { userId, profile, cycle } = learner(request);
       const input = StudyRequest.parse(await requestJson(request));
-      if (input.action === "start") return json({ state: cycle.start(userId, minutes, input.mode), feedback: null });
-      return json(cycle.answer(userId, minutes, input.questionId, input.answer ?? "", input.responseMs ?? 0));
+      if (input.action === "start") return json({ state: cycle.start(userId, profile.minutes, input.mode), feedback: null });
+      return json(cycle.answer(userId, profile.minutes, input.questionId, input.answer ?? "", input.responseMs ?? 0));
     }),
   };
 }

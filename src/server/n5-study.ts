@@ -6,8 +6,10 @@ import type { N5StudyAnswer, N5StudyNext, N5StudyState, N5StudyStep } from "../d
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { loadN5StudyCurriculum, type N5StudyUnit } from "../content/n5-study-curriculum.ts";
 import { trialContentEnabled } from "../content/release-scope.ts";
+import { readStartingLevel } from "./accounts.ts";
 import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
+import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { katakanaEligible } from "./katakana-content.ts";
 import { studyDay } from "./learning-activity.ts";
@@ -33,7 +35,10 @@ type StudyEvidence = { events: LearnerEvent[]; mastery: ReturnType<typeof replay
 
 export class N5StudyError extends Error {}
 
-const n5NewTargetsPerDay = 40;
+export function startsAtFormalN5(database: DatabaseSync, user: string) {
+  const level = readStartingLevel(database, user);
+  return level === "N5" || level === "N4";
+}
 
 const practiceTitles: Record<MasteryDimension, string> = {
   认读: "认读练习", 知义: "词义理解", 读音: "读音练习", 听辨: "听辨练习",
@@ -187,17 +192,23 @@ export class N5StudyService {
     const resources = this.#availableResources(user, mastery).map(({ id, title, body, examples, checks }) =>
       ({ id, title, body, examples, checks: checks.map(({ prompt, options, accepted }) => ({ prompt, options, accepted })) }));
     return { phase: session?.day === day ? "done" : "ready", day, budgetMinutes, progress, resources,
-      katakanaPending: this.#requiresKatakana && !this.#katakanaPassed(user) };
+      remainingNewItems: formalStudyRemaining(this.#database, user, now),
+      katakanaPending: this.#requiresKatakana && !startsAtFormalN5(this.#database, user) && !this.#katakanaPassed(user) };
+  }
+
+  isEligible(user: string): boolean {
+    return startsAtFormalN5(this.#database, user) || this.#eligible(user);
   }
 
   view(user: string): N5StudyState {
-    return this.#eligible(user) ? this.#state(user, this.#clock()) : { phase: "locked" };
+    return this.isEligible(user) ? this.#state(user, this.#clock()) : { phase: "locked" };
   }
 
   hasCompletedCurriculum(user: string): boolean {
     if (!this.#targets.length || !this.#database.prepare("SELECT 1 FROM account_profiles WHERE user_id = ?").get(user)) return false;
     if (this.#lastGraduate === user) return true;
-    if (!this.#eligible(user) || (this.#requiresKatakana && !this.#katakanaPassed(user))) return false;
+    const directStart = startsAtFormalN5(this.#database, user);
+    if (!directStart && (!this.#eligible(user) || (this.#requiresKatakana && !this.#katakanaPassed(user)))) return false;
     const covered = countCoveredTargets(this.#targets, readLearnerEvidence(this.#database, user), user, this.#clock());
     if (covered !== this.#targets.length) return false;
     // This curriculum snapshot and the learner's historical coverage stay fixed through later reviews.
@@ -206,7 +217,7 @@ export class N5StudyService {
   }
 
   #requireEligible(user: string) {
-    if (!this.#eligible(user)) throw new N5StudyError("完成平假名和核心起步课后，可以开始 N5 日课。");
+    if (!this.isEligible(user)) throw new N5StudyError("完成平假名和核心起步课后，可以开始 N5 日课。");
   }
 
   start(user: string): N5StudyState {
@@ -221,14 +232,20 @@ export class N5StudyService {
       if (previous && (previous.day === day || previous.cursor < previous.plan.steps.length)) {
         return this.#state(user, now, previous, savedEvidence);
       }
-      const katakanaPassed = this.#katakanaPassed(user);
+      const directStart = startsAtFormalN5(this.#database, user);
+      const katakanaPassed = directStart || this.#katakanaPassed(user);
       // Existing starter declarations continue to use their original long-interval spot checks.
       const declarations = replayDeclarations(events, user, now);
+      const kanaPrerequisites = directStart ? new Set(this.#prerequisiteTargets.map(({ id }) => id)) : null;
+      const targets = this.#targets.filter(({ id }) => !declarations.has(id) && (katakanaPassed || !this.#units.get(id)?.requiresKatakana))
+        .map((target) => kanaPrerequisites && target.prerequisites.length
+          ? { ...target, prerequisites: target.prerequisites.filter((id) => !kanaPrerequisites.has(id)) }
+          : target);
       const { estimatedSeconds, steps } = planStudyDay({
         date: day, now, budgetMinutes: this.#budget(user), mastery,
-        targets: this.#targets.filter(({ id }) => !declarations.has(id) && (katakanaPassed || !this.#units.get(id)?.requiresKatakana)),
+        targets,
         prerequisiteTargets: this.#prerequisiteTargets,
-        maxNewTargets: n5NewTargetsPerDay,
+        maxNewTargets: formalStudyRemaining(this.#database, user, now),
       });
       if (!steps.length) return { ...this.#state(user, now, previous, savedEvidence), phase: "done" };
       const plan: SavedPlan = {
@@ -244,6 +261,8 @@ export class N5StudyService {
         }),
       };
       const session = { id: randomUUID(), day, plan, cursor: 0, feedback: null };
+      reserveFormalStudy(this.#database, { user, now, level: "N5", sessionId: session.id,
+        count: steps.filter(({ kind }) => kind === "learn").length });
       this.#database.prepare(`
         INSERT INTO n5_study_sessions (user_id,id,day,plan,cursor) VALUES (?,?,?,?,0)
         ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, day = excluded.day, plan = excluded.plan, cursor = 0, feedback = NULL
@@ -254,7 +273,7 @@ export class N5StudyService {
   }
 
   canPlayCourseAudio(user: string, asset: string): boolean {
-    if (!this.#eligible(user)) return false;
+    if (!this.isEligible(user)) return false;
     const matches = ({ audio }: { audio?: string }) => audio !== undefined && audioAssetId(audio) === asset;
     const session = this.#session(user);
     if (session?.plan.steps.slice(0, session.cursor + 1).some(({ step }) => matches(step) || step.examples?.some(matches))) return true;
@@ -263,7 +282,7 @@ export class N5StudyService {
   }
 
   questionAudioReference(user: string, questionId: string): string | null {
-    if (!this.#eligible(user)) return null;
+    if (!this.isEligible(user)) return null;
     const session = this.#session(user);
     const question = session?.plan.steps[session.cursor]?.step.question;
     if (question?.id !== questionId || !question.audio) return null;

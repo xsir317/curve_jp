@@ -2,12 +2,18 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { LearnerProfileSchema, type LearnerProfile } from "../domain/learner.ts";
+import { LearningStartingLevelSchema, type LearningStartingLevel } from "../domain/learning-start.ts";
 
-export type AccountProfile = Omit<LearnerProfile, "user"> & { minutes: number; showLearningActivity: boolean };
+export type AccountProfile = Omit<LearnerProfile, "user"> & {
+  minutes: number;
+  showLearningActivity: boolean;
+  startingLevel?: LearningStartingLevel;
+};
 
 const profileSchema = LearnerProfileSchema.extend({
   minutes: z.number().int().min(1).max(1440),
   showLearningActivity: z.boolean().optional(),
+  startingLevel: LearningStartingLevelSchema.optional(),
 });
 
 const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
@@ -42,10 +48,11 @@ interface ProfileInput {
   minutes: number;
   domains: readonly string[];
   showLearningActivity?: boolean;
+  startingLevel?: LearningStartingLevel;
 }
 
 type LoginRow = { id: string; password_salt: string; password_hash: string };
-type SessionRow = { user_id: string; username: string; expires_at: number } & (
+type SessionRow = { user_id: string; username: string; expires_at: number; starting_level: LearningStartingLevel | null } & (
   | { goals: null; minutes: null; domains: null; show_learning_activity: null }
   | { goals: string; minutes: number; domains: string; show_learning_activity: number }
 );
@@ -83,6 +90,12 @@ function passwordLengthIsValid(password: string): boolean {
 
 function sessionTokenIsValid(token: string | null | undefined): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
+}
+
+export function readStartingLevel(database: DatabaseSync, user: string): LearningStartingLevel | undefined {
+  const row = database.prepare("SELECT starting_level FROM account_profiles WHERE user_id = ?")
+    .get(user) as { starting_level: LearningStartingLevel | null } | undefined;
+  return row?.starting_level ?? undefined;
 }
 
 export class Accounts {
@@ -165,7 +178,7 @@ export class Accounts {
     if (!sessionTokenIsValid(token)) return null;
 
     const row = this.db.prepare(`
-      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity
+      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity, p.starting_level
       FROM account_sessions AS s
       JOIN account_users AS u ON u.id = s.user_id
       LEFT JOIN account_profiles AS p ON p.user_id = u.id
@@ -178,6 +191,7 @@ export class Accounts {
       minutes: row.minutes,
       domains: JSON.parse(row.domains),
       showLearningActivity: row.show_learning_activity === 1,
+      ...(row.starting_level && { startingLevel: row.starting_level }),
     };
     return { userId: row.user_id, username: row.username, expiresAt: new Date(row.expires_at), profile };
   }
@@ -190,20 +204,21 @@ export class Accounts {
   saveProfile(userId: string, profile: ProfileInput): void {
     const parsed = profileSchema.safeParse({ ...profile, user: userId });
     if (!parsed.success) {
-      throw new AccountError("invalid_input", "请检查学习目的、每日学习时间和兴趣领域");
+      throw new AccountError("invalid_input", "请检查学习目的、每日学习时间、兴趣领域和学习起点");
     }
 
-    const { user, goals, minutes, domains, showLearningActivity } = parsed.data;
+    const { user, goals, minutes, domains, showLearningActivity, startingLevel } = parsed.data;
     const activity = showLearningActivity === undefined ? null : Number(showLearningActivity);
     this.db.prepare(`
-      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity)
-      VALUES (?, ?, ?, ?, COALESCE(?, 0))
+      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity, starting_level)
+      VALUES (?, ?, ?, ?, COALESCE(?, 0), ?)
       ON CONFLICT(user_id) DO UPDATE SET
         goals = excluded.goals,
         minutes = excluded.minutes,
         domains = excluded.domains,
-        show_learning_activity = COALESCE(?, account_profiles.show_learning_activity)
-    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, activity);
+        show_learning_activity = COALESCE(?, account_profiles.show_learning_activity),
+        starting_level = COALESCE(account_profiles.starting_level, excluded.starting_level)
+    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, startingLevel ?? null, activity);
   }
 
   private inTransaction<T>(operation: () => T): T {

@@ -81,6 +81,33 @@ test("片假名和知识点先修达成前，后续内容不会进日课", () =>
   }
 });
 
+test("自选 N5 或 N4 可直接开始正式 N5，仍按课程知识点先修排课", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const accounts = new Accounts(database);
+  const rootUnit = { ...unit("word.foundation", ["k.ア"], true), title: "アプリ" };
+  const dependent = { ...unit("word.later", ["word.foundation", "k.ア"], true), title: "后来" };
+  const service = new N5StudyService(database, loadContent(), { units: [dependent, rootUnit], resources: [] });
+  const register = (startingLevel: "beginner" | "N5" | "N4") => {
+    const { userId } = accounts.register({ username: `start-${startingLevel}`, password: "test-password", inviteCode: accounts.createInvite() });
+    accounts.saveProfile(userId, { goals: ["jlpt"], minutes: 20, domains: [], startingLevel });
+    return userId;
+  };
+  assert.equal(service.view(register("beginner")).phase, "locked");
+  for (const level of ["N5", "N4"] as const) {
+    const userId = register(level);
+    const readiness = service.view(userId);
+    assert.equal(readiness.phase, "ready");
+    assert.equal(readiness.katakanaPending, false);
+    assert.equal(readiness.progress?.covered, 0);
+    assert.equal(service.hasCompletedCurriculum(userId), false);
+    const lesson = service.start(userId).session!;
+    assert.equal(lesson.step.title, rootUnit.title);
+    assert.equal(lesson.total, 2);
+    assert.deepEqual(readLearnerEvents(database, userId), []);
+  }
+});
+
 test("N5 正式日课完成使用历次独立正确作答和已接受的掌握声明", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());

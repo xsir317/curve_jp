@@ -7,7 +7,10 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { GET as GETAudio, HEAD as HEADAudio } from "../src/app/api/n4-study/audio/[asset]/route.ts";
 import { GET, POST } from "../src/app/api/v1/n4-study/route.ts";
+import { POST as POSTN5 } from "../src/app/api/v1/n5-study/route.ts";
+import { GET as GETProgress } from "../src/app/api/v1/progress/route.ts";
 import { GET as GETToday } from "../src/app/api/v1/study/route.ts";
+import { GET as GETCourseAudio } from "../src/app/audio/[category]/[file]/route.ts";
 import { loadContent, type ContentCatalog } from "../src/content/load.ts";
 import { writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
 import { buildN5FixedListeningSupplement } from "../src/content/n5-fixed-listening-supplement.ts";
@@ -39,10 +42,11 @@ function writeN5Fixture(root: string) {
     .map((item) => ({ ...item, relations: { prereq: [], confusable: [] } }));
   const sentence = { text: "本があります。", reading: "ほんがあります。", zh: "这里有书。" };
   const bytes = "test recording";
+  const starterAudio = `audio/n5review/${digest(bytes)}.mp3`;
   const materials = ["dialogue-a", "dialogue-b", "practice"].map((id) => ({
     ...sentence, id, kind: "sentence" as const, domain: "fixture", source: "curated" as const,
     items: items.map(({ id }) => id), review: { status: "approved" as const, reviewers: ["fixture"] },
-    audio: `audio/n5review/${digest(bytes)}.mp3`,
+    audio: starterAudio,
   }));
   const starterLessons: StarterLesson[] = Array.from({ length: 26 }, (_, index) => ({
     id: "starter." + String(index + 1).padStart(2, "0"), title: "测试起步课",
@@ -51,7 +55,8 @@ function writeN5Fixture(root: string) {
   }));
   const catalog: ContentCatalog = {
     knowledgePoints: [...items, { ...kataWord, relations: { prereq: [], confusable: [] } }], materials, starterLessons,
-    explanations: [explanation], starterConcepts: [], starterTextReadings: [], vocabularyAudio: [], vocabularySkeleton: [],
+    explanations: [explanation], starterConcepts: [], starterTextReadings: [],
+    vocabularyAudio: [{ form: word.form, reading: word.reading, audio: starterAudio, items: [word.id] }], vocabularySkeleton: [],
     grammarSkeleton: [], kanaDiscrimination: [], kanaParticleNotes: [], kanaConcepts: [],
     n5Reference: { concepts: [], materials: [], quantities: [], starter: [] },
   };
@@ -82,7 +87,7 @@ function writeN5Fixture(root: string) {
   }
   writeFileSync(join(directory, "manifest.json"), JSON.stringify({ ...manifest,
     database: { ...manifest.database, sha256: digest(readFileSync(databasePath)) } }));
-  return { directory, starterLessons, course: loadN5StudyCurriculum(catalog, directory) };
+  return { directory, starterLessons, starterAudio, course: loadN5StudyCurriculum(catalog, directory) };
 }
 
 test("N4 接口隔离试用范围、账号与后续课程，并支持播放当前录音的分段加载", async (context) => {
@@ -158,6 +163,43 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   process.env.CURVE_CONTENT_SCOPE = "trial";
   process.env.CURVE_REGULAR_MATERIAL = "1";
   process.env.CURVE_N5_CONTENT_DIR = n5.directory;
+
+  const selected = new Map((["N5", "N4"] as const).map((startingLevel) => {
+    const learner = accounts.register({ username: `chosen-${startingLevel}`, password: "choose-password", inviteCode: accounts.createInvite() });
+    accounts.saveProfile(learner.userId, { ...profile, startingLevel });
+    return [startingLevel, learner] as const;
+  }));
+  for (const [level, learner] of selected) {
+    const dashboard = await today(learner.token);
+    assert.equal(dashboard.n5StudyEnabled, true, level + " 开放 N5 正式日课");
+    assert.equal(dashboard.n4StudyEnabled, level === "N4", level + " 的 N4 资格");
+    assert.equal((await (await get(learner.token)).json()).phase, level === "N4" ? "ready" : "locked");
+    assert.deepEqual(readLearnerEvents(learners, learner.userId), [], "选择起点不伪造学习表现");
+  }
+  const n5Starter = selected.get("N5")!;
+  const n4Starter = selected.get("N4")!;
+  const progress = await GETProgress(new Request("http://curve.test/api/v1/progress", { headers: cookie(n4Starter.token) }));
+  assert.equal(progress.status, 200);
+  const formalProgress = await progress.json();
+  assert.equal(formalProgress.phases.kana.exitPassed, false);
+  assert.equal(formalProgress.phases.starter.eligible, false);
+  assert.equal(formalProgress.n5.groups.find(({ id }: { id: string }) => id === "words").unlearned, 151);
+  const audioFile = n5.starterAudio.split("/").at(-1)!;
+  const n5Audio = (learnerToken: string) => GETCourseAudio(new Request("http://curve.test/" + n5.starterAudio, { headers: cookie(learnerToken) }),
+    { params: Promise.resolve({ category: "n5review", file: audioFile }) });
+  assert.equal((await n5Audio(n4Starter.token)).status, 404, "确认起点后仍只能取已开放的课程录音");
+  const n5Opening = await POSTN5(new Request("http://curve.test/api/v1/n5-study", { method: "POST", body: JSON.stringify({ action: "start" }),
+    headers: { ...cookie(n4Starter.token), "content-type": "application/json" } }));
+  assert.equal(n5Opening.status, 200);
+  assert.equal((await n5Opening.json()).session.step.audio, n5.starterAudio);
+  assert.equal(await (await n5Audio(n4Starter.token)).text(), "test recording");
+  assert.equal((await n5Audio(n5Starter.token)).status, 404, "另一名学员未打开同一课程录音");
+  const n4Opening = await post({ action: "start", lessonId: "one" }, undefined, n4Starter.token);
+  assert.equal(n4Opening.status, 200, "自选 N4 后可以边保留 N5 断点边开启 N4");
+  assert.equal((await n4Opening.json()).session.lessonId, "one");
+  assert.equal((await post({ action: "start", lessonId: "one" }, undefined, n5Starter.token)).status, 409);
+  for (const requirement of requirements) pass(n5Starter.userId, requirement);
+  assert.equal((await today(n5Starter.token)).n4StudyEnabled, true, "自选 N5 后学完正式日课也可以升到 N4");
 
   const existing = new N4StudyService(learners, oldCourse, { audioVersions: { [audio]: sha } }).start(early.userId, "one").session!;
   assert.equal(existing.step.kind, "card");

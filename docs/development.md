@@ -122,7 +122,7 @@ docker compose run --rm -d --name curve-n4-preview --publish 127.0.0.1:3104:3000
 docker exec curve-n4-preview npm run invite:create
 ```
 
-在 [http://localhost:3104/](http://localhost:3104/) 注册并填写学习资料。新账号可核对「今日」上的 N5 学习流程以及直接打开 `/n4` 时的前置提示。在使用 `trial` 并挂载教材的本地库中，已完成 N5 正式日课的账号可以从「今日」进入 N4。逐模块验证在上述隔离演练命令中完成。完成网页验收后运行 `docker stop curve-n4-preview`。
+在 [http://localhost:3104/](http://localhost:3104/) 注册后选择学习起点。选「从假名入门」核对 N5 的原有引导和直接打开 `/n4` 时的前置提示。选「从 N4 开始」可从「今日」先后进入 N4 和 N5，核对两级共用当天额度并能分别续做。隔离脚本另外核对自然完成 N5 后的开放条件和 N4 全量课次。完成网页验收后运行 `docker stop curve-n4-preview`。
 
 ### N5 全量日课验收
 

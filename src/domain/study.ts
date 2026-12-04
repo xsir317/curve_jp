@@ -1,10 +1,12 @@
 import type { KanaConceptLesson, MasteryDimension, StarterTextReading } from "./content.ts";
+import type { LearningStartingLevel } from "./learning-start.ts";
 
 export type Profile = {
   goals: string[];
   minutes: number;
   domains: string[];
   showLearningActivity: boolean;
+  startingLevel?: LearningStartingLevel;
 };
 
 export type Account = {

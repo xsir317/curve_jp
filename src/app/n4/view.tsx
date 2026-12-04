@@ -93,9 +93,12 @@ function CourseList({ state, disabled, start }: {
 }) {
   const total = state.modules.reduce((sum, { lessons }) => sum + lessons.length, 0);
   const completed = state.modules.reduce((sum, { lessons }) => sum + lessons.filter(({ status }) => status === "done").length, 0);
+  const newStudy = state.newStudy;
+  const canStart = !newStudy || newStudy.nextLessonSize <= newStudy.remaining;
   return <section className="panel stack" aria-label="课程目录">
     <h2>课程目录</h2>
     <p aria-live="polite">已完成 {completed} / {total} 课</p>
+    {newStudy && !canStart && <p role="status">今日还能安排 {newStudy.remaining} 项新学，这课需要 {newStudy.nextLessonSize} 项，明天可以继续。</p>}
     {state.modules.map(({ id, title, lessons }) => {
       const done = lessons.filter(({ status }) => status === "done").length;
       const active = lessons.some(({ status }) => status === "ready");
@@ -104,7 +107,7 @@ function CourseList({ state, disabled, start }: {
         <ol className="stack">
           {lessons.map(({ id, title, status }) => <li key={id}>
             {status === "ready"
-              ? <button className="button primary full" type="button" disabled={disabled}
+              ? <button className="button primary full" type="button" disabled={disabled || !canStart}
                   onClick={() => start(id)}>开始「{title}」</button>
               : <p>{title} <span className="muted">· {status === "done" ? "已完成" : "待开放"}</span></p>}
           </li>)}
