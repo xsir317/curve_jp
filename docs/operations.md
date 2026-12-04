@@ -135,7 +135,7 @@ Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.c
 | 数据卷与数据库 | `curve-production_curve_data`，`/app-data/curve.sqlite` |
 | 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-04-r8` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
 | 只读 N4 课程 | `/opt/curve/content-releases/n4-2026-12-04-r1` 挂载到 `/app-n4-content`，由 `CURVE_N4_CONTENT_SOURCE` 选择课程版本。目录包含课程、审定素材 SQLite 和定稿录音。 |
-| 只读 N3 课程 | `/opt/curve/content-releases/n3-2026-12-05-r1` 挂载到 `/app-n3-content`，由 `CURVE_N3_CONTENT_SOURCE` 选择。邀请试用账号完成学习设置后可进入文字课程。 |
+| 只读 N3 课程 | `/opt/curve/content-releases/n3-2026-12-05-r2` 挂载到 `/app-n3-content`，由 `CURVE_N3_CONTENT_SOURCE` 选择。N3 起点、完成 N4 或已有 N3 会话的邀请试用账号可以学习。 |
 | 只读基础录音 | `/opt/curve/content-releases/legacy-audio-2026-12-05-r1` 挂载到 `/app/content/audio`，由 `CURVE_LEGACY_AUDIO_SOURCE` 选择。旧音频地址继续有效。 |
 | 只读影视清单 | `/opt/curve/media-content` 挂载到 `/app-media-content`，由 `CURVE_MEDIA_CONTENT_SOURCE` 配置。正式清单及按摘要保存的版本按[影视清单独立发布](release.md#影视清单独立发布)更新。 |
 | Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
@@ -278,6 +278,14 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 按旧归档重建镜像，上传差量 39,563,097 字节，SHA-256 为 `f8e5002234930cb299810c6c3387815cf63afeb4a5e9fe347e60f3e8378ad3ff`。重建归档 SHA-256 为 `710cd0406423e87cb84d1ad23b53d798cda5097884b1ad5931b1cae9f3e879de`。发布副本 17 项网页回归及隔离容器的首页、影视页、图标和健康检查通过。
 - 切换前私有 SQLite 快照为 `/opt/curve/backups/curve-20261204T225715+0800-x9U855PA.sqlite`，SHA-256 为 `04c32a0990a86a260214df6084eb89b3d199bcf862032f7c1586fc653e3120d3`。切换前后 SQLite 版本为 13，完整性检查通过且外键异常为 0。原镜像及配置记录在 `/opt/curve/rollbacks/20261204T225712-e002ffd588d2.kDmx3ewB`，验收通过后保留该回退点。
 - 两个生产域名的 HTTPS 图标字节、首页和影视页标识、健康检查及匿名学习接口权限均通过验证。使用干净的 Chrome 配置复核 `curve.ku10.com` 的首页和影视页，确认浏览器标签引用的图标和页面上显示的 Logo 均为新版。Caddy、PB Pacer 和 Suica 的探测和容器基线一致。 [网页品牌标识](ui.md#11-基调)
+
+### 2026-12-05 正式课程统一学习上线
+
+- 北京时间 02:22:53，生产切换和服务端检查完成。镜像 `curve-web:d980b79ed0e9` 对应提交 `d980b79ed0e9ce8e0391f58780fe05f3b4b3c070`，OCI 摘要 `sha256:f36e0e8742d150c1100f73550e154ff476c08708ec79df1dc2f41ecfb49c037d`。启用 N3 r2，课程版本 `8559d37f06c3207c36008461ba0c2f3bb41dcc67d5a477f223b0fefe6937cded`，继续使用邀请试用范围。仅重建 Curve 的 `web`，沿用学习卷、回环端口和其他内容挂载。N2、N1 占位课程仅在测试中注入。
+- 本地挂载正式内容后的全量测试 433 项通过，跳过 0 项。类型检查、内容检查、镜像构建及真实 HTTP 验收通过。10 分钟账号在实际三等级内容中完成了 9 项去重考查，计划估时 198 秒。验证了重复开课、重试、重登续学及 N5、N4 音频分段读取。
+- 生产备份副本逐表保留 v14 原记录，通过 v15 升级、旧镜像写入、再升级。切换前快照 `/opt/curve/backups/curve-20261205T022237+0800-Vi6TF1zt-pre-formal.sqlite`，SHA-256 为 `1246ded4b5b4a918ba0fc8e597d09a57235e830b75570c310ea2019270961240`。回退配置保存在 `/opt/curve/rollbacks/20261205T022222-d980b79ed0e9.Vi6TF1zt`。切换后的 v15 快照完整性检查为 `ok`，外键异常为 0。生产未执行回退。
+- 公网验收覆盖邀请码注册、N3 起点及旧客户端资料字段、N3 r2 首题判分及重登续学、统一复习入口、N4 音频 GET、HEAD、Range 及匿名门禁。旧域名 301 保留路径和查询，Caddy、PB Pacer 和 Suica 的进程、容器和探测对照通过。公网验收后快照为 `/opt/curve/backups/curve-20261205T022516+0800-XpBlgZUO.sqlite`，SHA-256 为 `e248fe3830cc8a424cfb47113aef1a64ecef6840b469188a1c2585e5f7d45340`，定时备份服务正常。
+- 本机与生产的旧镜像归档层编码不同，差量在校验阶段停下。实际限速传输完整压缩镜像 362,891,949 字节及 N3 内容包 2,076,347 字节。解压镜像归档的 SHA-256 为 `ef4937c154e8a5846a32f58fdb989a016c30d772ad1d5c17e9ad147cddab07b2`，通过本机与生产校验。当前和上一版归档已在 `/opt/curve/release-archives` 核对保留。 [外审逐项答复](reviews/2026-12-05-formal-study-response.md) · [第一阶段验收](architecture.md#26-正式课程统一学习第一阶段-已定)
 
 ### 2026-12-05 N3 正式文字课程上线
 
