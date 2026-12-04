@@ -72,31 +72,37 @@ function ReadingFocusPanel({ focus, activeAudio }: { focus: KanaReadingFocus; ac
   );
 }
 
-function FeedbackPanel({ feedback, raw, onContinue }: {
+function FeedbackPanel({ feedback, raw, answerAudio, activeAudio, onContinue }: {
   feedback: StudyFeedback;
   raw?: string;
-  onContinue: () => void;
+  answerAudio?: string;
+  activeAudio?: RefObject<HTMLAudioElement | null>;
+  onContinue?: () => void;
 }) {
   return (
-    <section className="panel feedback-panel" aria-label="作答反馈">
+    <section className={onContinue ? "panel feedback-panel" : "feedback-panel"} aria-label="作答反馈">
       <h2 className={feedback.correct ? "feedback-correct" : "feedback-incorrect"} role="status">
         {feedback.correct ? "答对了" : raw ? "读音有出入" : "来看一下答案"}
       </h2>
-      <dl className="feedback-details">
-        {!feedback.correct && raw && (
-          <div><dt>你的答案</dt><dd><AnswerDifference value={raw} comparedWith={feedback.answer} /></dd></div>
-        )}
-        <div>
-          <dt>正确答案</dt>
-          <dd>{raw && !feedback.correct
-            ? <AnswerDifference value={feedback.answer} comparedWith={raw} />
-            : <span lang="ja">{feedback.answer}</span>}</dd>
-        </div>
-      </dl>
-      {feedback.readingFocus && <ReadingFocusPanel focus={feedback.readingFocus} />}
+      {(!feedback.correct || onContinue) && (
+        <dl className="feedback-details">
+          {onContinue && !feedback.correct && raw && (
+            <div><dt>你的答案</dt><dd><AnswerDifference value={raw} comparedWith={feedback.answer} /></dd></div>
+          )}
+          <div>
+            <dt>正确答案</dt>
+            <dd>{raw && !feedback.correct
+              ? <AnswerDifference value={feedback.answer} comparedWith={raw} />
+              : <span lang="ja">{feedback.answer}</span>}</dd>
+          </div>
+        </dl>
+      )}
+      {feedback.readingFocus && <ReadingFocusPanel focus={feedback.readingFocus} activeAudio={activeAudio} />}
       {feedback.hint && !feedback.correct && !feedback.readingFocus && <p>{feedback.hint}</p>}
-      {!feedback.correct && feedback.audio && <AudioControls src={feedback.audio} autoPlay />}
-      {!feedback.correct && <button className="button primary full" type="button" onClick={onContinue}>继续</button>}
+      {!feedback.correct && feedback.audio && feedback.audio !== answerAudio &&
+        <AudioControls src={feedback.audio} activeAudio={activeAudio} autoPlay />}
+      {!feedback.correct && onContinue &&
+        <button className="button primary full" type="button" onClick={onContinue}>继续</button>}
     </section>
   );
 }
@@ -180,12 +186,16 @@ function SokuonLearnCard({ focus, busy, onNext }: { focus: SokuonFocus; busy: bo
   );
 }
 
-function QuestionBody({ question, katakana, busy, onAnswer }: {
+type AnswerFeedback = { result: StudyFeedback; raw?: string; kana?: string };
+
+export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
   question: Question;
   katakana: boolean;
   busy: boolean;
-  onAnswer: (answer?: string) => void;
+  onAnswer: (answer?: string, kana?: string) => void;
+  feedback?: AnswerFeedback & { continueLabel: string; onContinue: () => void };
 }) {
+  const activeAudio = useRef<HTMLAudioElement>(null);
   if (question.kind === "learn") {
     if (question.sokuon) {
       return <SokuonLearnCard focus={question.sokuon} busy={busy} onNext={() => onAnswer()} />;
@@ -193,6 +203,9 @@ function QuestionBody({ question, katakana, busy, onAnswer }: {
     return <LearnCard question={question} busy={busy} onNext={() => onAnswer()} />;
   }
   if (question.kind === "contrast") {
+    if (feedback) {
+      return <FeedbackPanel feedback={feedback.result} raw={feedback.raw} onContinue={feedback.onContinue} />;
+    }
     return (
       <>
         {question.audio && <AudioControls src={question.audio} autoPlay />}
@@ -207,6 +220,7 @@ function QuestionBody({ question, katakana, busy, onAnswer }: {
     );
   }
   const listening = question.kind === "listen";
+  const questionAudio = listening ? question.audio : undefined;
   const loanword = katakana && question.kind === "word" ? question.prompt ?? "" : "";
   const instructions = {
     listen: katakana ? "建议键入听到的片假名，也可键入罗马字" : "键入听到的假名",
@@ -217,14 +231,23 @@ function QuestionBody({ question, katakana, busy, onAnswer }: {
   return (
     <>
       {listening
-        ? question.audio && <AudioControls src={question.audio} autoPlay />
+        ? questionAudio && <AudioControls src={questionAudio} activeAudio={activeAudio} autoPlay />
         : <p className={`study-glyph${question.kind === "read" ? "" : " word"}`} lang="ja">{question.prompt}</p>}
       {question.kind === "word" && question.meaning && <p className="muted">{question.meaning}</p>}
       {loanword.includes("ー") && <p className="muted"><span lang="ja">「ー」</span>把前一拍的元音延长一拍。</p>}
       {loanword.includes("ッ") && <p className="muted">小<span lang="ja">「ッ」</span>占一拍。用罗马字输入时，通常把后面的辅音键按两次。</p>}
       {/[ァィゥェォャュョヮ]/u.test(loanword) && <p className="muted">小假名和前面的字合起来读，合起来占一拍。</p>}
       <AnswerForm instruction={instructions[question.kind]} busy={busy} onAnswer={onAnswer}
-        script={katakana ? "katakana" : undefined} showInputGuide={question.kind !== "exit"} />
+        script={katakana ? "katakana" : undefined} showInputGuide={question.kind !== "exit"}
+        result={feedback && {
+          correct: feedback.result.correct,
+          kana: feedback.kana,
+          details: <FeedbackPanel feedback={feedback.result}
+            raw={question.kind === "read" ? feedback.raw : feedback.kana ?? feedback.raw}
+            answerAudio={questionAudio} activeAudio={activeAudio} />,
+          continueLabel: feedback.continueLabel,
+          onContinue: feedback.onContinue,
+        }} />
     </>
   );
 }
@@ -237,7 +260,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [feedback, setFeedback] = useState<{ question: Question; position: number; result: StudyFeedback; raw?: string } | null>(null);
+  const [feedback, setFeedback] = useState<(AnswerFeedback & { question: Question; position: number }) | null>(null);
   const [mode] = useState(() => state.lesson?.mode);
   const submitting = useRef(false);
   const lesson = state.lesson;
@@ -248,14 +271,15 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
   const exitLabel = katakana ? "入门验证结果" : "阶段测试结果";
   const title = question ? (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
     : exitResult ? exitLabel : "学习小结";
+  const continueLabel = lesson?.question ? "下一题" : mode === "exit" ? "查看结果" : "查看小结";
 
   useEffect(() => {
-    if (!feedback?.result.correct) return;
+    if (feedback?.question.kind !== "contrast" || !feedback.result.correct) return;
     const timer = setTimeout(() => setFeedback(null), 1000);
     return () => clearTimeout(timer);
   }, [feedback]);
 
-  const submitAnswer = useCallback((answer?: string) => {
+  const submitAnswer = useCallback((answer?: string, kana?: string) => {
     if (submitting.current || feedback || !question) return;
     submitting.current = true;
     setPending(true);
@@ -267,7 +291,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
       responseMs: responseDuration(),
     }).then((response) => {
       if (response.feedback) {
-        setFeedback({ question, position, result: response.feedback, raw: answer?.trim() });
+        setFeedback({ question, position, result: response.feedback, raw: answer?.trim(), kana });
       }
       onUpdate(response.state);
     }).catch((cause: Error) => {
@@ -289,9 +313,8 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
         {question ? (
           <section className="exercise" key={question.id}>
             {question.kind === "exit" && position === 1 && <p className="muted">20 题答对 18 题即可通过。</p>}
-            {feedback
-              ? <FeedbackPanel feedback={feedback.result} raw={feedback.raw} onContinue={() => setFeedback(null)} />
-              : <QuestionBody question={question} katakana={katakana} busy={pending} onAnswer={submitAnswer} />}
+            <QuestionBody question={question} katakana={katakana} busy={pending} onAnswer={submitAnswer}
+              feedback={feedback ? { ...feedback, continueLabel, onContinue: () => setFeedback(null) } : undefined} />
             {error && <p className="error-message" role="alert">{error}</p>}
           </section>
         ) : exitResult ? (

@@ -19,14 +19,14 @@ export function bindJapaneseInput({ form, input, preview, script, onSubmit }: Ja
   let composing = false;
   let submissionGuard: ReturnType<typeof setTimeout> | undefined;
 
-  function kana(value: string, editing = false) {
-    const transliterated = transliterateJapaneseInput(value, editing);
+  function kana(value: string) {
+    const transliterated = transliterateJapaneseInput(value);
     return script === "katakana" ? toKatakana(transliterated, { passRomaji: true }) : transliterated;
   }
 
   function renderPreview(event?: Event) {
     const composingInput = event && "isComposing" in event && event.isComposing;
-    preview.textContent = composing || composingInput ? "" : kana(input.value, true);
+    preview.textContent = composing || composingInput ? "" : kana(input.value);
   }
 
   function blockSubmitForInteraction() {

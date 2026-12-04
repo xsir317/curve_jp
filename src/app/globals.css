@@ -566,6 +566,14 @@ h2 {
   text-align: center;
 }
 
+.answer-input[data-result="correct"] {
+  border-color: var(--correct);
+}
+
+.answer-input[data-result="incorrect"] {
+  border-color: var(--incorrect);
+}
+
 .input-preview {
   min-height: 1.2rem;
   color: var(--accent);

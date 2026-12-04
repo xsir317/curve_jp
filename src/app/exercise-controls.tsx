@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
 
 export function useAnswerDuration(attempt: string | number | undefined) {
@@ -83,27 +83,40 @@ export function AudioControls({ src, autoPlay = false, label = "播放", preload
   );
 }
 
-export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide = true }: {
+export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide = true, result }: {
   instruction: string;
   busy: boolean;
-  onAnswer: (answer?: string) => void;
+  onAnswer: (answer?: string, kana?: string) => void;
   script?: "katakana";
   showInputGuide?: boolean;
+  result?: {
+    correct: boolean;
+    kana?: string;
+    details: ReactNode;
+    continueLabel: string;
+    onContinue: () => void;
+  };
 }) {
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLSpanElement>(null);
+  const continueButton = useRef<HTMLButtonElement>(null);
+  const answered = Boolean(result);
 
   useEffect(() => {
-    if (!form.current || !input.current || !preview.current) return;
+    if (answered || !form.current || !input.current || !preview.current) return;
     return bindJapaneseInput({
       form: form.current,
       input: input.current,
       preview: preview.current,
       script,
-      onSubmit: ({ raw }) => onAnswer(raw),
+      onSubmit: ({ raw, kana }) => onAnswer(raw, kana),
     });
-  }, [onAnswer, script]);
+  }, [answered, onAnswer, script]);
+
+  useEffect(() => {
+    if (answered) continueButton.current?.focus({ preventScroll: true });
+  }, [answered]);
 
   const smallKana = script === "katakana" ? { a: "ァ", ya: "ャ", tsu: "ッ" } : { a: "ぁ", ya: "ゃ", tsu: "っ" };
 
@@ -135,13 +148,30 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
         autoCorrect="off"
         autoCapitalize="none"
         spellCheck={false}
-        readOnly={busy}
+        data-result={result ? (result.correct ? "correct" : "incorrect") : undefined}
+        aria-describedby={result ? "lesson-answer-feedback" : undefined}
+        readOnly={busy || answered}
       />
-      <span className="input-preview" ref={preview} lang="ja" aria-hidden="true" />
-      <div className="study-actions">
-        <button className="button" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
-        <button className="button primary" type="submit" disabled={busy}>{busy ? "正在确认…" : "确认"}</button>
-      </div>
+      {result ? (
+        <>
+          {result.kana && <span className="input-preview" key="submitted" lang="ja">{result.kana}</span>}
+          <div id="lesson-answer-feedback">{result.details}</div>
+          <div className="study-actions">
+            <button className="button primary" ref={continueButton} type="button" onClick={result.onContinue}
+              onKeyDown={(event) => { if (event.key === "Enter" && event.repeat) event.preventDefault(); }}>
+              {result.continueLabel}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <span className="input-preview" key="preview" ref={preview} lang="ja" aria-hidden="true" />
+          <div className="study-actions">
+            <button className="button" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
+            <button className="button primary" type="submit" disabled={busy}>{busy ? "正在确认…" : "确认"}</button>
+          </div>
+        </>
+      )}
     </form>
   );
 }

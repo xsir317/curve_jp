@@ -128,3 +128,17 @@ test("评判罗马字和假名，孤立同音听题接受等价回答，严格�
   assert.equal(gradeKanaAnswer("か", "constructor"), false);
   assert.equal(gradeKanaAnswer("か", "   "), false);
 });
+
+test("按罗马字预览判分，末尾 nn 只算一个拨音", () => {
+  assert.equal(gradeKanaAnswer("にん", "ninn", false), true);
+  assert.equal(gradeKanaAnswer("ニン", "NINN", false), true);
+  assert.equal(gradeKanaAnswer("にん", "ＮＩＮＮ", false), true);
+  assert.equal(gradeKanaAnswer("ん", "nn"), true);
+  assert.equal(gradeKanaAnswer("にんん", "ninn", false), false);
+  assert.equal(gradeKanaAnswer("にんん", "nin'n", false), true);
+  assert.equal(gradeKanaAnswer("あんない", "annai", false), true);
+  assert.equal(gradeKanaAnswer("さんにん", "sannin", false), true);
+  assert.equal(gradeKanaAnswer("さんにん", "sanninn", false), true);
+  assert.equal(gradeKanaAnswer("になう", "ninau", false), true);
+  assert.equal(gradeKanaAnswer("にんあう", "ninau", false), false);
+});

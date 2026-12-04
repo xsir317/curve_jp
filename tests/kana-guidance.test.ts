@@ -30,7 +30,7 @@ const hooks = registerHooks({
 });
 const { LearningProgressOverview } = await import("../src/app/learning-overview.tsx");
 const { ProfileForm, Today } = await import("../src/app/learning-app.tsx");
-const { StudyView } = await import("../src/app/study-view.tsx");
+const { QuestionBody, StudyView } = await import("../src/app/study-view.tsx");
 const { KanaChart } = await import("../src/app/kana/kana-chart.tsx");
 hooks.deregister();
 
@@ -82,6 +82,33 @@ test("输入帮助跟随答题提示，答题按钮紧邻输入区", () => {
   const page = studyPage("listen");
   assert.match(page, /键入听到的假名<\/label>.*<summary>小假名怎么输入？<\/summary>.*<input[^>]+id="lesson-answer".*<div class="study-actions">.*不知道.*确认/u);
   assert.doesNotMatch(studyPage("exit"), /小假名怎么输入/u);
+});
+
+test("键入判分保留原题和只读作答框，等待学员进入下一题", () => {
+  const page = renderToStaticMarkup(createElement(QuestionBody, {
+    question: { id: "q", kind: "word", prompt: "にん" },
+    katakana: false,
+    busy: false,
+    onAnswer() {},
+    feedback: { result: { correct: true, answer: "にん" }, raw: "ninn", kana: "にん", continueLabel: "下一题", onContinue() {} },
+  }));
+  assert.match(page, /study-glyph word" lang="ja">にん<\/p>.*<input[^>]+data-result="correct"[^>]+readOnly=""[^>]*>.*input-preview[^>]*>にん<\/span>.*role="status">答对了.*下一题/u);
+  assert.doesNotMatch(page, /不知道|正在确认|type="submit"/u);
+});
+
+test("听辨键入答错时保留原音频与输入区，并在下方显示参考答案", () => {
+  const page = renderToStaticMarkup(createElement(QuestionBody, {
+    question: { id: "q", kind: "listen", audio: "/audio/kana.mp3" },
+    katakana: false,
+    busy: false,
+    onAnswer() {},
+    feedback: {
+      result: { correct: false, answer: "あ", audio: "/audio/kana.mp3" },
+      raw: "i", kana: "い", continueLabel: "查看小结", onContinue() {},
+    },
+  }));
+  assert.match(page, /再听一次.*<input[^>]+data-result="incorrect"[^>]+readOnly=""[^>]*>.*input-preview[^>]*>い<\/span>.*读音有出入.*正确答案.*>あ<\/mark>.*查看小结/u);
+  assert.equal(page.match(/<audio[ >]/gu)?.length, 1);
 });
 
 test("を和ヲ的新学字卡分开标注读音 o 与键入 wo", () => {

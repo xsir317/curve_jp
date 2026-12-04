@@ -1,8 +1,9 @@
 import { toKana } from "wanakana";
 
-export function transliterateJapaneseInput(value: string, preview = false): string {
-  const keepPending = preview && !/^n$/iu.test(value.trim());
-  return value.replace(/[a-z][a-z'-]*/gi, (romaji: string, offset: number) => {
-    return toKana(romaji.toLowerCase(), { IMEMode: keepPending && offset + romaji.length === value.length });
+export function transliterateJapaneseInput(value: string): string {
+  return value.replace(/[a-z][a-z'-]*/gi, (romaji: string) => {
+    // Accept IME-style final nn as one ん, while preserving N-row syllables such as the na in annai.
+    const keys = romaji.toLowerCase().replace(/n{2,}$/u, (nasals) => "n".repeat(Math.ceil(nasals.length / 2)));
+    return toKana(keys);
   });
 }

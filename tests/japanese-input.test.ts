@@ -41,9 +41,19 @@ function submit(form: EventTarget) {
 
 test("罗马字转成平假名，保留日文输入法送来的假名、汉字和标点", () => {
   assert.equal(transliterateJapaneseInput("KANJI、カタカナと漢字。"), "かんじ、カタカナと漢字。");
-  assert.equal(transliterateJapaneseInput("nihon", true), "にほn");
   assert.equal(transliterateJapaneseInput("nihon"), "にほん");
   assert.equal(transliterateJapaneseInput("konnichiha"), "こんにちは");
+});
+
+test("罗马字末尾单 n 和双 n 在预览和提交中都表示一个拨音", () => {
+  for (const [keys, kana] of [
+    ["n", "ん"], ["nn", "ん"], ["nin", "にん"], ["ninn", "にん"], ["NINN", "にん"], [" ninn ", " にん "],
+    ["にnn", "にん"], ["ninn、さん", "にん、さん"], ["ninnnn", "にんん"],
+    ["ni", "に"], ["nina", "にな"], ["ninna", "にんな"], ["nihok", "にほk"],
+    ["annai", "あんない"], ["konnichiha", "こんにちは"], ["nin'n", "にんん"],
+  ]) {
+    assert.equal(transliterateJapaneseInput(keys), kana, keys);
+  }
 });
 
 test("小假名指导的罗马字示例同时适用于实时预览和提交转写", () => {
@@ -53,7 +63,6 @@ test("小假名指导的罗马字示例同时适用于实时预览和提交转�
     ["xya", "ゃ"], ["lya", "ゃ"], ["xyu", "ゅ"], ["lyu", "ゅ"], ["xyo", "ょ"], ["lyo", "ょ"],
     ["xtu", "っ"], ["ltu", "っ"], ["kya", "きゃ"], ["sakka", "さっか"], ["gakkou", "がっこう"],
   ]) {
-    assert.equal(transliterateJapaneseInput(keys, true), kana, keys);
     assert.equal(transliterateJapaneseInput(keys), kana, keys);
   }
 });
@@ -71,7 +80,7 @@ test("回车和按钮共用原生表单提交，预览不修改原始输入", ()
   const { form, input, preview, submissions, dispose } = setupInput();
   input.value = "nihon";
   input.dispatchEvent(new Event("input"));
-  assert.equal(preview.textContent, "にほn");
+  assert.equal(preview.textContent, "にほん");
   assert.equal(input.value, "nihon");
   assert.equal(pressEnter(form).defaultPrevented, false);
   assert.equal(submissions.length, 0);
@@ -97,7 +106,7 @@ test("片假名答题将罗马字预览为片假名并保留原始输入", () =>
   const { form, input, preview, submissions, dispose } = setupInput("katakana");
   input.value = "pan";
   input.dispatchEvent(new Event("input"));
-  assert.equal(preview.textContent, "パn");
+  assert.equal(preview.textContent, "パン");
   assert.equal(input.value, "pan");
   submit(form);
   assert.deepEqual(submissions, [{ raw: "pan", kana: "パン" }]);
@@ -136,6 +145,37 @@ test("单独键入拨音 n 时立即预览，继续键入时仍按完整罗马�
     }
     dispose();
   }
+});
+
+test("键入 nin 或 ninn 后，平假名和片假名答题框提交与预览相符", () => {
+  for (const [script, expected] of [[undefined, "にん"], ["katakana", "ニン"]] as const) {
+    const { form, input, preview, submissions, dispose } = setupInput(script);
+    for (const raw of ["nin", "ninn"]) {
+      input.value = raw;
+      input.dispatchEvent(new Event("input"));
+      assert.equal(preview.textContent, expected);
+      assert.equal(submit(form), false);
+      assert.deepEqual(submissions.at(-1), { raw, kana: expected });
+    }
+    dispose();
+  }
+});
+
+test("继续键入时重新转写完整输入，并保留词中的拨音", () => {
+  const { form, input, preview, submissions, dispose } = setupInput();
+  for (const [raw, expected] of [
+    ["ni", "に"], ["nin", "にん"], ["nina", "にな"], ["ninau", "になう"],
+    ["san", "さん"], ["sann", "さん"], ["sanni", "さんに"], ["sannin", "さんにん"], ["sanninn", "さんにん"],
+  ]) {
+    input.value = raw;
+    input.dispatchEvent(new Event("input"));
+    assert.equal(preview.textContent, expected, raw);
+    assert.equal(input.value, raw);
+  }
+  assert.equal(submissions.length, 0);
+  submit(form);
+  assert.deepEqual(submissions, [{ raw: "sanninn", kana: "さんにん" }]);
+  dispose();
 });
 
 test("组字确认期间拒绝表单提交，结束后另一次回车可以提交", async () => {
