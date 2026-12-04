@@ -336,6 +336,10 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 共享 Caddy 重载可能让其他站点的 WebSocket 断开并重连。Curve 的接入使用独立站点文件，资产和数据库由 Curve 自己的容器管理。[Caddy 重载与 WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
 
+### 2026-12-05 历史部署上传包清理
+
+北京时间 00:37，按已确认的清单删除 `/opt/curve/incoming` 下 34 个历史镜像及教学内容上传包和 `/opt/curve/releases/db5f973/curve-web-db5f973.tar.gz`，共释放 12.08 GiB。根盘可用空间从 13.27 GiB 增至 25.35 GiB，使用率从 65% 降至 33%。保留运行镜像、在线内容、回退配置和学员库备份。最新快照清理前后 SHA-256 一致，SQLite 完整性和外键检查通过。备份定时器处于活动状态，Curve 公网健康检查正常。
+
 ### 2026-12-05 Curve 旧域名 301
 
 北京时间 00:28，生产 Caddy 将旧域名的 HTTP 和 HTTPS 请求直接 301 到 `https://curve.ku10.com{uri}`。公网验证通过，保留路径、重复查询参数、百分号编码和空值，新域名健康接口返回 200。Caddy 主进程、邻站配置和各容器标识与重载前一致。旧站点配置备份为 `/opt/curve/rollbacks/20261205T002801-301.aDWJcBpH/curve.caddy`。
