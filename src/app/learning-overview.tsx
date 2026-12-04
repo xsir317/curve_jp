@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { LearningActivity, LearningActivityDay, LearningPhases, N5Progress } from "../domain/study.ts";
+import type { FormalStudyProgress, LearningActivity, LearningActivityDay, LearningPhases, N5Progress } from "../domain/study.ts";
+import { OutsideInputReminder } from "./outside-input-reminder.tsx";
 import { StarterReplayView } from "./starter-replay-view.tsx";
 import styles from "./learning-overview.module.css";
 
@@ -266,11 +267,24 @@ function StarterPhase({ phase }: { phase: LearningPhases["starter"] }) {
   );
 }
 
-export function LearningProgressOverview({ activity, progress, phases, showLearningActivity }: {
+function FormalStudyDimensions({ dimensions, comparison }: FormalStudyProgress) {
+  return <section className="panel stack" aria-labelledby="formal-dimensions-heading">
+    <h2 id="formal-dimensions-heading">正式课程能力</h2>
+    {dimensions.map(({ dimension, mastered, assessed }) => <div key={dimension}>
+      <div className="meter-label"><span>{dimension}</span><span>{mastered} / {assessed} 已掌握</span></div>
+      <progress className="meter" value={mastered} max={assessed} aria-label={`${dimension}已掌握数量`} />
+    </div>)}
+    {comparison && <p>在两项能力都独立考过的 {comparison.comparable} 项中，
+      {comparison.weakness}比{comparison.strength}少掌握 {comparison.fewer} 项。</p>}
+  </section>;
+}
+
+export function LearningProgressOverview({ activity, progress, phases, showLearningActivity, formalStudy }: {
   activity: LearningActivity;
   progress: N5Progress;
   phases: LearningPhases;
   showLearningActivity: boolean;
+  formalStudy?: FormalStudyProgress;
 }) {
   const groups = progress.groups.filter(({ id }) =>
     !(id === "hiragana" && phases.kana.kanaGraduated) && !(id === "katakana" && phases.katakana?.kanaGraduated));
@@ -279,6 +293,7 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
       <KanaPhase phase={phases.kana} />
       <StarterPhase phase={phases.starter} />
       {phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
+      {formalStudy && <FormalStudyDimensions {...formalStudy} />}
       {showLearningActivity && <ActivityCalendar activity={activity} />}
       {phases.starter?.eligible && <>
         <StarterReplayView />
@@ -288,6 +303,7 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
         <h2 id="progress-categories-heading">按内容查看</h2>
         {groups.map((group) => <ProgressCategory key={group.id} group={group} />)}
       </section>
+      <OutsideInputReminder />
     </div>
   );
 }

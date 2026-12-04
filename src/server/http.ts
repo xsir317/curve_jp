@@ -1,7 +1,8 @@
 import { isIP } from "node:net";
 import { z } from "zod";
 import { accessLimits, isRateLimitError } from "./access-limits.ts";
-import { AccountError, Accounts } from "./accounts.ts";
+import type { Account } from "../domain/study.ts";
+import { AccountError, Accounts, type AccountSession } from "./accounts.ts";
 import { getDatabase } from "./database.ts";
 import { StudyError } from "./learning.ts";
 
@@ -29,9 +30,18 @@ export function sessionCookie(token: string, expires: Date) {
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expires.toUTCString()}${secure}`;
 }
 
+export function publicAccount(session: AccountSession | null): Account | null {
+  if (!session) return null;
+  const { username, profile } = session;
+  const level = profile?.startingLevel;
+  if (profile && (level === "N3" || level === "N2" || level === "N1")) {
+    return { username, profile: { ...profile, startingLevel: "N4", formalStartingLevel: level } };
+  }
+  return { username, profile };
+}
+
 export function sessionView(request: Request) {
-  const session = accounts().getSession(sessionToken(request));
-  return { account: session ? { username: session.username, profile: session.profile } : null };
+  return { account: publicAccount(accounts().getSession(sessionToken(request))) };
 }
 
 export function requireSession(request: Request, kind: "api" | "audio" = "api") {

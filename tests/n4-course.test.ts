@@ -48,7 +48,7 @@ test("N4 所有已审教学素材与判分键在可重建课程中各有位置",
 });
 
 test("将课程绑定到定稿录音包并逐一校验录音字节", {
-  skip: !process.env.CURVE_N4_MEDIA_CHECK_DIR,
+  skip: !process.env.CURVE_N4_MEDIA_CHECK_DIR && "需恢复 N4 已审录音包并设置 CURVE_N4_MEDIA_CHECK_DIR",
 }, () => {
   const course = compileN4Course({
     lessons: source("content/n4/lessons.md"), questions: source("content/n4/questions.md"),

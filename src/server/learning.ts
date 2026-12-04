@@ -6,13 +6,14 @@ import type { LearnerEvent } from "../domain/learner.ts";
 import type { StudyFeedback } from "../domain/study.ts";
 import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
+import { buildFormalStudyProgress } from "./formal-study-progress.ts";
 import { KanaAudio } from "./kana-audio.ts";
 import { remainingKanaSeconds } from "./kana-budget.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
 import { isKanaMastered, kanaAnswerSeconds, replayKanaEvents, type KanaScript } from "./kana-study.ts";
 import { katakanaEligible } from "./katakana-content.ts";
 import {
-  appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets,
+  appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readKanaExitTargets, readLearnerEvents, readLearnerEvidence, readLearnerMilestoneTargets,
   rememberKanaAudioDelivery, takeKanaAudioVersions,
 } from "./learner-events.ts";
 import { readLearningActivity, readTodayLearningActivity, studyDay } from "./learning-activity.ts";
@@ -97,7 +98,9 @@ export class LearningCycle {
       katakanaAvailable: kataEligible, scheduleKatakana: kataEligible && !katakana?.kanaGraduated,
       completedStarterLessons,
       units: course?.units.filter(({ requiresKatakana }) => !requiresKatakana || directStart || katakana?.exitPassed) });
-    return { activity: readLearningActivity(this.#database, user, now), n5, kana, katakana };
+    const learnerLog = readLearnerEvents(this.#database, user);
+    const formalStudy = buildFormalStudyProgress(learnerLog, user, now);
+    return { activity: readLearningActivity(this.#database, user, now, learnerLog), n5, kana, katakana, ...(formalStudy && { formalStudy }) };
   }
 
   hasPassedExit(user: string, script = this.#script) {

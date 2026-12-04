@@ -21,6 +21,7 @@ tags:
   - name: "起步课"
   - name: "N5 日课"
   - name: "N3 文字课程"
+  - name: "正式课程"
   - name: "常规阅读"
   - name: "固定听读"
   - name: "音频"
@@ -468,7 +469,7 @@ paths:
       operationId: updateN5Study
       summary: "开始、继续、揭示或作答 N5 日课"
       tags: ["N5 日课"]
-      description: "一次作答生成一个 UUID attemptId，网络结果不明时用同一个 ID 和请求体重试。next/reveal 使用当前 session.id 和 session.step.id。已过期课次返回冲突时重新获取 GET。"
+      description: "新计划从正式课程的共享每日时间预算预留。一次作答生成一个 UUID attemptId，网络结果不明时用同一个 ID 和请求体重试。next/reveal 使用当前 session.id 和 session.step.id。已过期课次返回冲突时重新获取 GET。"
       requestBody:
         required: true
         content:
@@ -492,15 +493,56 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
+  /api/v1/n4-study:
+    get:
+      operationId: getN4Study
+      summary: "查看 N4 课程"
+      tags: ["正式课程"]
+      responses:
+        "200":
+          description: "返回课程目录、可安排复习数量、当前进度和新学条件。未开放时返回 phase=locked。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourseStudyState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateN4Study
+      summary: "开课、复习或完成 N4 课程步骤"
+      tags: ["正式课程"]
+      description: "新学和复习共用正式课程预算。复习动作在本接口返回 N4 题。使用 `/api/v1/formal-review` 开始跨级复习。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourseStudyCommand"}
+      responses:
+        "200":
+          description: "返回当前状态和可展示的活动步骤。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourseStudyState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
   /api/v1/n3-study:
     get:
       operationId: getN3Study
       summary: "查看 N3 文字课程"
       tags: ["N3 文字课程"]
-      description: "供启用 N3 的开发预览及挂载已审 N3 内容包的邀请试用环境使用。"
+      description: "开发预览开放给已完成设置的账号。生产配置须挂载已审 N3 内容包，学员自选 N3 或完成 N4 后可学，既有 N3 会话可续做。"
       responses:
         "200":
-          description: "返回课次目录、到期复习数量及当前活动步骤。"
+          description: "返回课次目录、可安排复习数量及当前活动步骤。已启用但学员尚未达到条件时返回 phase=locked。"
           content:
             application/json:
               schema: {$ref: "#/components/schemas/N3StudyState"}
@@ -513,7 +555,7 @@ paths:
       operationId: updateN3Study
       summary: "开课、复习或完成 N3 课程步骤"
       tags: ["N3 文字课程"]
-      description: "作答生成 UUID attemptId，重试沿用同一个 ID 和请求体。刷新后用 GET 返回的 session.id 和 session.step.id 继续。"
+      description: "新学和复习共用正式课程预算。复习动作在本接口返回 N3 题。作答生成 UUID attemptId，重试沿用同一个 ID 和请求体。刷新后用 GET 返回的 session.id 和 session.step.id 继续。"
       requestBody:
         required: true
         content:
@@ -529,6 +571,46 @@ paths:
         "401": {$ref: "#/components/responses/AuthRequired"}
         "403": {$ref: "#/components/responses/ForbiddenOrigin"}
         "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/formal-review:
+    get:
+      operationId: getFormalReview
+      summary: "查看正式课程的跨级到期复习"
+      tags: ["正式课程"]
+      responses:
+        "200":
+          description: "按共享预算返回今天可安排的题量、到期积压或正在进行的快照。没有可用正式课程时返回 phase=locked。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FormalReviewState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateFormalReview
+      summary: "开始或续做正式课程的跨级复习"
+      tags: ["正式课程"]
+      description: "review 开始复习或返回在途快照。服务端开放再练一组时，extra-review 以剩余到期题开启一次主动加练。answer、next、reveal 使用当前 session.id 和 session.step.id。作答重试沿用原 attemptId 和请求体。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FormalReviewCommand"}
+      responses:
+        "200":
+          description: "返回活动步骤、反馈或完成状态。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FormalReviewState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
         "409": {$ref: "#/components/responses/StateConflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedType"}
@@ -1141,6 +1223,79 @@ paths:
         "500":
           description: "媒资服务暂不可用。"
 
+  /api/formal-review/audio/{asset}:
+    parameters:
+      - name: asset
+        in: path
+        description: "服务端在学员当前复习步骤中给出的录音标识。"
+        required: true
+        schema: {type: string}
+      - name: Range
+        in: header
+        description: "单段字节范围，例如 bytes=0-31。"
+        schema: {type: string}
+    get:
+      operationId: getFormalReviewAudio
+      summary: "获取跨级复习的 MP3 录音"
+      tags: ["音频"]
+      description: "使用该复习响应给出的媒体 URL 与同一会话 Cookie。"
+      responses:
+        "200":
+          description: "返回完整录音。"
+          headers:
+            Accept-Ranges: {schema: {type: string, const: bytes}}
+            Content-Length: {schema: {type: integer, minimum: 0}}
+            Cache-Control: {schema: {type: string, const: "private, no-store"}}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "206":
+          description: "返回指定字节范围内的录音。"
+          headers:
+            Accept-Ranges: {schema: {type: string, const: bytes}}
+            Content-Length: {schema: {type: integer, minimum: 0}}
+            Cache-Control: {schema: {type: string, const: "private, no-store"}}
+            Content-Range: {schema: {type: string}}
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range: {schema: {type: string}, description: "值为 bytes */总长度。"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    head:
+      operationId: headFormalReviewAudio
+      summary: "读取跨级复习录音的响应头"
+      tags: ["音频"]
+      responses:
+        "200":
+          description: "返回完整 MP3 对应的响应头。"
+          headers:
+            Accept-Ranges: {schema: {type: string, const: bytes}}
+            Content-Length: {schema: {type: integer, minimum: 0}}
+            Cache-Control: {schema: {type: string, const: "private, no-store"}}
+        "206":
+          description: "返回指定范围对应的响应头。"
+          headers:
+            Accept-Ranges: {schema: {type: string, const: bytes}}
+            Content-Length: {schema: {type: integer, minimum: 0}}
+            Cache-Control: {schema: {type: string, const: "private, no-store"}}
+            Content-Range: {schema: {type: string}}
+        "401": {description: "需要有效会话。"}
+        "404": {description: "录音不存在或当前账号无法访问。"}
+        "409": {description: "学习设置未完成。"}
+        "416":
+          description: "无效或超出录音长度的 Range，无响应体。"
+          headers:
+            Content-Range: {schema: {type: string}, description: "值为 bytes */总长度。"}
+        "429": {$ref: "#/components/responses/RateLimitedHead"}
+        "500": {description: "录音暂不可用。"}
+
   /api/starter-review/audio/{question}:
     parameters:
       - name: question
@@ -1371,7 +1526,7 @@ components:
 
   responses:
     RateLimited:
-      description: "请求频率、课程录音数量、起步课每日上限或正式 N5 与 N4 共用的新学额度已达到。"
+      description: "请求频率、课程录音数量、起步课每日上限或正式课程共用的新学额度已达到。"
       headers:
         Retry-After:
           description: "重试前至少等待的秒数。"
@@ -1494,7 +1649,11 @@ components:
         startingLevel:
           type: string
           enum: [beginner, N5, N4]
-          description: "学员已确认的起点。旧账号未确认时省略。"
+          description: "学员已确认的起点，N3 起点账号在此返回 N4 供旧客户端读取。旧账号未确认时省略。"
+        formalStartingLevel:
+          type: string
+          enum: [N3, N2, N1]
+          description: "高级别学员的实际起点，若存在则优先使用。邀请试用目前开放 N3。"
 
     SessionCommand:
       oneOf:
@@ -1539,7 +1698,7 @@ components:
         showLearningActivity: {type: boolean}
         startingLevel:
           type: string
-          enum: [beginner, N5, N4]
+          enum: [beginner, N5, N4, N3]
           description: "学员确认的起点。账号第一次提交时记录，之后编辑资料时保留。"
       additionalProperties: false
 
@@ -1683,11 +1842,14 @@ components:
           required: [n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled]
           properties:
             n5StudyEnabled: {type: boolean}
-            n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或已完成 N5 正式日课时为 true，由今日 GET /study 返回。"}
-            n3StudyEnabled: {type: boolean, description: "开发预览或邀请试用启用 N3 文字课程时由今日 GET /study 返回 true。"}
+            n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或 N3，或已完成 N5 正式日课时为 true。"}
+            n3StudyEnabled: {type: boolean, description: "N3 课程启用且当前学员有资格进入时返回 true。"}
             regularMaterialEnabled: {type: boolean}
 
     N3StudyCommand:
+      $ref: "#/components/schemas/CourseStudyCommand"
+
+    CourseStudyCommand:
       oneOf:
         - type: object
           required: [action, lessonId]
@@ -1704,7 +1866,7 @@ components:
           required: [action, sessionId, stepId]
           additionalProperties: false
           properties:
-            action: {enum: [next, reveal]}
+            action: {enum: [next, reveal, declare]}
             sessionId: {type: string, format: uuid}
             stepId: {type: string, format: uuid}
         - type: object
@@ -1718,7 +1880,42 @@ components:
             answer: {type: string, maxLength: 600}
             elapsedMs: {type: integer, minimum: 0, maximum: 86400000}
 
+    FormalReviewCommand:
+      oneOf:
+        - allOf:
+            - {$ref: "#/components/schemas/CourseStudyCommand"}
+            - type: object
+              properties:
+                action: {enum: [review, answer, reveal, next]}
+        - type: object
+          required: [action]
+          additionalProperties: false
+          properties:
+            action: {const: extra-review}
+
     N3StudyState:
+      $ref: "#/components/schemas/CourseStudyState"
+
+    FormalReviewState:
+      allOf:
+        - {$ref: "#/components/schemas/CourseStudyState"}
+        - type: object
+          properties:
+            modules: {maxItems: 0, description: "跨级复习固定返回空数组。"}
+            due: {description: "当天还能安排的到期项数。正在复习时返回 0，并以 session 表示当前步骤。"}
+            outstandingDue: {type: integer, minimum: 0, description: "包含预算排不下的到期项。"}
+            lowImportanceDue: {type: integer, minimum: 1, description: "全部待安排到期项中的低优先项数。"}
+            extraReviewAvailable: {type: boolean, const: true, description: "常规预算排不下更多复习时，可主动安排一组。按北京时间每天一次，估时不超过每日时间和 5 分钟中的较小值。"}
+            session:
+              type: object
+              properties:
+                mode: {const: review}
+                step:
+                  type: object
+                  properties:
+                    kind: {const: question}
+
+    CourseStudyState:
       type: object
       required: [phase, modules, due]
       properties:
@@ -1740,13 +1937,15 @@ components:
                     id: {type: string}
                     title: {type: string}
                     status: {enum: [locked, ready, active, done]}
-        due: {type: integer, minimum: 0}
+        due: {type: integer, minimum: 0, description: "该入口在当天共享预算中还能安排的到期项数。"}
         newStudy:
           type: object
           required: [remaining, nextLessonSize]
           properties:
-            remaining: {type: integer, minimum: 0}
-            nextLessonSize: {type: integer, minimum: 0}
+            remaining: {type: integer, minimum: 0, description: "正式课程共用的当日新学剩余额度。"}
+            nextLessonSize: {type: integer, minimum: 0, description: "下一课要预留的新学项数。暂停的长课续学为 0。"}
+            continuing: {type: boolean, const: true, description: "已有暂停的长课。时间可用时按原 lessonId 提交 start 继续原课次。"}
+            timeAvailable: {type: boolean, const: false, description: "当前正式课程的剩余时间不足以开始或续做下一步。"}
         session:
           type: object
           required: [id, mode, title, cursor, total, step]
@@ -1757,15 +1956,19 @@ components:
             title: {type: string}
             cursor: {type: integer, minimum: 0}
             total: {type: integer, minimum: 1}
-            step: {$ref: "#/components/schemas/N3StudyStep"}
+            step: {$ref: "#/components/schemas/CourseStudyStep"}
 
     N3StudyStep:
+      $ref: "#/components/schemas/CourseStudyStep"
+
+    CourseStudyStep:
       oneOf:
         - type: object
           required: [id, kind, card]
           properties:
             id: {type: string, format: uuid}
             kind: {const: card}
+            canDeclareMastered: {type: boolean, const: true, description: "当前教学卡可声明已完全掌握。"}
             card:
               type: object
               required: [id, kind, title, explanation, examples]
@@ -1774,6 +1977,7 @@ components:
                 kind: {enum: [vocabulary, grammar, contrast, scene, kanji]}
                 title: {type: string}
                 reading: {type: string}
+                audio: {type: string, format: uri-reference}
                 explanation: {type: string}
                 importance: {enum: [high, normal, low]}
                 zhTrap: {type: string}
@@ -1790,6 +1994,7 @@ components:
                       reading: {type: string}
                       meaning: {type: string}
                       role: {type: string}
+                      audio: {type: string, format: uri-reference}
         - type: object
           required: [id, kind, question]
           properties:
@@ -1802,9 +2007,20 @@ components:
                 id: {type: string}
                 kind: {enum: [choice, text, reading]}
                 prompt: {type: string, description: "场景题开头包含原文段落。保留换行。"}
+                level: {type: string, enum: [N5, N4, N3], description: "跨级复习题目的来源级别。"}
+                hint: {type: string, description: "题目的可选提示。"}
                 options:
                   type: array
                   items: {type: string}
+                audio: {type: string, format: uri-reference}
+                audioClips:
+                  type: array
+                  items:
+                    type: object
+                    required: [audio]
+                    properties:
+                      role: {type: string}
+                      audio: {type: string, format: uri-reference}
             feedback:
               type: object
               required: [correct, message]
@@ -1930,6 +2146,7 @@ components:
       type: object
       required: [activity, phases, n5]
       properties:
+        formalStudy: {$ref: "#/components/schemas/FormalStudyProgress"}
         activity:
           type: object
           required: [today, days]
@@ -2558,6 +2775,33 @@ components:
             state: {$ref: "#/components/schemas/StarterReviewState"}
             nextDue: {type: string, format: date-time}
 
+    FormalStudyProgress:
+      type: object
+      required: [dimensions]
+      properties:
+        dimensions:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [dimension, assessed, mastered]
+            properties:
+              dimension: {$ref: "#/components/schemas/FormalStudyDimension"}
+              assessed: {type: integer, minimum: 1, description: "该维度已有独立作答的知识点数。"}
+              mastered: {type: integer, minimum: 0, description: "其中当前已掌握的知识点数。"}
+        comparison:
+          type: object
+          required: [strength, weakness, comparable, fewer]
+          properties:
+            strength: {$ref: "#/components/schemas/FormalStudyDimension"}
+            weakness: {$ref: "#/components/schemas/FormalStudyDimension"}
+            comparable: {type: integer, minimum: 2, description: "两种能力都已经独立考过的知识点数。"}
+            fewer: {type: integer, minimum: 2, description: "在同一批知识点上，较弱的能力少掌握的数量。"}
+
+    FormalStudyDimension:
+      type: string
+      enum: [认读, 听辨, 知义, 读音, 产出, 理解, 接续]
+
     N5Command:
       oneOf:
         - type: object
@@ -2568,7 +2812,7 @@ components:
         - type: object
           required: [action, sessionId, stepId]
           properties:
-            action: {type: string, const: next}
+            action: {type: string, enum: [next, declare]}
             sessionId: {type: string, minLength: 1, maxLength: 160}
             stepId: {type: string, minLength: 1, maxLength: 160}
           additionalProperties: false
@@ -2600,7 +2844,7 @@ components:
         day: {type: string, format: date}
         budgetMinutes: {type: integer, minimum: 0}
         katakanaPending: {type: boolean}
-        remainingNewItems: {type: integer, minimum: 0, maximum: 40, description: "当天正式 N5 和 N4 共用的新学剩余额度。"}
+        remainingNewItems: {type: integer, minimum: 0, maximum: 40, description: "正式课程共用的当日新学剩余额度。"}
         progress:
           type: object
           required: [covered, mastered, total]
@@ -2654,6 +2898,7 @@ components:
         title: {type: string}
         reading: {type: string}
         meaning: {type: string}
+        canDeclareMastered: {type: boolean, const: true, description: "当前教学步骤可声明已完全掌握。"}
         audio:
           type: string
           format: uri-reference

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { GET as health } from "../src/app/api/health/route.ts";
-import { getN3Course, loadN3Course, N3_CONTENT_BATCH_ID, N3_COURSE_RECORD_ID } from "../src/content/n3-course.ts";
+import { getN3Course, getN3FormalStudyCourse, loadN3Course, N3_CONTENT_BATCH_ID, N3_COURSE_RECORD_ID } from "../src/content/n3-course.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest } from "../src/content/reviewed-content-db.ts";
 import type { N3Course } from "../src/domain/n4-study.ts";
 
@@ -19,7 +19,7 @@ function fixture(context: TestContext, courseStatus = "approved", recordStatus =
   const notice = join(directory, noticeName);
   const modules: N3Course["modules"] = [{ id: "N3-M01", title: "文字模块", lessons: [{
     id: "n3-m01-l01", title: "文字试课",
-    cards: [{ id: "card", kind: "vocabulary", title: "覚ます", explanation: "使恢复清醒", examples: [] }],
+    cards: [{ id: "card", kind: "vocabulary", title: "覚ます", explanation: "使恢复清醒", pointIds: ["w.覚ます"], examples: [] }],
     questions: [{
       id: "question", cardId: "card", kind: "reading", item: "w.覚ます", dimension: "读音",
       prompt: "覚ます", accepted: ["さます"], feedback: "さます",
@@ -28,9 +28,15 @@ function fixture(context: TestContext, courseStatus = "approved", recordStatus =
   const course = { version: reviewedContentDigest(modules), modules };
   const coursePayload = { review: { status: courseStatus }, content: course };
   const recordPayload = { review: { status: recordStatus }, content: { text: "复核样本" } };
+  const pointPayload = { review: { status: recordStatus }, content: {
+    id: "w.覚ます", levels: ["N3"], type: "word", form: "覚ます", reading: "さます", sense: "使恢复清醒",
+    zh_relation: "无对应", zh_trap: "不要混同「醒める」。", usage: [], corpus_freq: {}, explanation_id: "ex.覚ます",
+    relations: { prereq: ["w.目"], confusable: ["w.醒める"], composed_of: ["kr.覚.さ"] },
+  } };
   const batch = createReviewedContentBatch(N3_CONTENT_BATCH_ID, [], [
     { kind: "course", id: N3_COURSE_RECORD_ID, version: reviewedContentDigest(coursePayload), payload: coursePayload },
     { kind: "material", id: "example", version: reviewedContentDigest(recordPayload), payload: recordPayload },
+    { kind: "point", id: "w.覚ます", version: reviewedContentDigest(pointPayload), payload: pointPayload },
   ]);
   const database = new DatabaseSync(file);
   try {
@@ -58,6 +64,20 @@ test("生产 N3 仅开放已挂载的邀请试用文字包", (context) => {
   assert.equal(getN3Course({ ...environment, CURVE_CONTENT_SCOPE: "published" }), null);
   assert.equal(getN3Course({ NODE_ENV: "production", CURVE_CONTENT_SCOPE: "trial", CURVE_N3_CONTENT_DB: file }), null);
   assert.throws(() => loadN3Course(file), /草稿/u);
+});
+
+test("N3 共用课程保留已审知识点的中文关系和跨级引用", (context) => {
+  const { course, environment } = fixture(context);
+  const canonical = getN3FormalStudyCourse(environment);
+  assert.ok(canonical);
+  assert.equal(canonical.version, course.version);
+  const [card] = canonical.modules[0].lessons[0].cards;
+  assert.equal(card.zhRelation, "无对应");
+  assert.equal(card.zhTrap, "不要混同「醒める」。");
+  assert.deepEqual(card.prerequisites, ["w.目"]);
+  assert.deepEqual(card.confusable, ["w.醒める"]);
+  assert.deepEqual(card.composedOf, ["kr.覚.さ"]);
+  assert.deepEqual(getN3Course(environment), course);
 });
 
 test("N3 正式内容包拒绝草稿记录、版本不一致和带 SQLite 附属文件的内容库", (context) => {

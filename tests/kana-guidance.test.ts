@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { loadContent } from "../src/content/load.ts";
 import { buildKanaChart } from "../src/domain/kana-chart.ts";
-import type { LearningPhases, Profile, Question, StudyState } from "../src/domain/study.ts";
+import type { FormalStudyProgress, LearningPhases, Profile, Question, StudyState } from "../src/domain/study.ts";
 
 // Render the actual components under the Node test runner, without loading Next's CSS pipeline.
 const hooks = registerHooks({
@@ -40,14 +40,26 @@ const startingPhase: LearningPhases["kana"] = {
   total: 71, recognitionVerified: 1, listeningVerified: 0, levelReady: false, exitPassed: false, kanaGraduated: false,
 };
 
-function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["kana"]) {
+function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["kana"], formalStudy?: FormalStudyProgress) {
   return renderToStaticMarkup(createElement(LearningProgressOverview, {
     activity: { today: { date: day, newItems: 0, answers: 0, reviews: 0, intensity: 0 }, days: [] },
     progress: { total: 0, mastered: 0, learning: 0, unlearned: 0, unavailable: 0, percent: 0, nextDue: null, groups: [] },
     phases: { kana, katakana, starter: { eligible: kana.exitPassed, completed: 0, total: 3 } },
     showLearningActivity: false,
+    formalStudy,
   }));
 }
+
+test("进度页展示正式课程强弱差异和接触真实日语的入口", () => {
+  const page = progressPage(startingPhase, undefined, {
+    dimensions: [{ dimension: "读音", assessed: 2, mastered: 2 }, { dimension: "产出", assessed: 2, mastered: 0 }],
+    comparison: { strength: "读音", weakness: "产出", comparable: 2, fewer: 2 },
+  });
+  assert.match(page, /正式课程能力/u);
+  assert.match(page, /产出比读音少掌握 2 项/u);
+  assert.match(page, /接触真实日语内容/u);
+  assert.match(page, /<a[^>]+href="\/media"[^>]*>看看日语影视推荐<\/a>/u);
+});
 
 function studyState(overrides: Partial<StudyState> = {}): StudyState {
   return {
@@ -280,8 +292,9 @@ test("初次确认学习起点时需要按自己的程度选择，保存后只�
   }));
   const fresh = form(null);
   assert.match(fresh, /学习起点仅需确认一次/u);
-  assert.equal((fresh.match(/name="startingLevel"/gu) ?? []).length, 3);
+  assert.equal((fresh.match(/name="startingLevel"/gu) ?? []).length, 4);
   assert.match(fresh, /type="radio" required="" name="startingLevel" value="N4"/u);
+  assert.match(fresh, /type="radio" required="" name="startingLevel" value="N3"/u);
   assert.doesNotMatch(fresh, /name="startingLevel"[^>]*checked/u);
 
   const legacy: Profile = { goals: ["jlpt"], minutes: 10, domains: [], showLearningActivity: false };

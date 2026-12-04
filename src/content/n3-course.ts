@@ -3,7 +3,9 @@ import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { KnowledgePointSchema } from "../domain/content.ts";
 import { N3CourseSchema, type N3Course } from "../domain/n4-study.ts";
+import { adaptLessonStudyCourse } from "./formal-study.ts";
 import { resolveContentScope } from "./release-scope.ts";
 import { reviewedContentDigest, type ReviewedRecord } from "./reviewed-content-db.ts";
 
@@ -27,6 +29,10 @@ const storedCourse = z.strictObject({
   review: z.strictObject({ status: z.enum(["draft", "approved"]) }),
   content: N3CourseSchema,
 });
+const storedPoint = z.strictObject({
+  review: z.object({ status: z.enum(["draft", "approved"]) }),
+  content: KnowledgePointSchema,
+});
 
 export function n3StudyCourseRecord(input: N3Course, status: "draft" | "approved" = "draft"): ReviewedRecord {
   const payload = storedCourse.parse({ review: { status }, content: input });
@@ -45,7 +51,7 @@ function checkApprovedBatch(database: DatabaseSync, version: string) {
   if (unapproved) throw new Error("N3 正式内容库须只包含已审核的条目。");
 }
 
-function readCourse(file: string, manifest?: N3CourseManifest): N3Course {
+function readCourse(file: string, manifest?: N3CourseManifest) {
   const database = new DatabaseSync(file, { readOnly: true });
   try {
     if (database.prepare("PRAGMA application_id").get()?.application_id !== 0x43555243) {
@@ -57,7 +63,7 @@ function readCourse(file: string, manifest?: N3CourseManifest): N3Course {
         ON record.batch_id = batch.id AND record.batch_version = batch.version AND record.kind = 'course' AND record.id = ?
       WHERE batch.id = ? ORDER BY batch.rowid DESC LIMIT 1
     `).get(N3_COURSE_RECORD_ID, N3_CONTENT_BATCH_ID);
-    if (typeof row?.payload !== "string") throw new Error("N3 内容库缺少课程条目。");
+    if (typeof row?.payload !== "string" || typeof row.batch_version !== "string") throw new Error("N3 内容库缺少课程条目。");
     const payload: unknown = JSON.parse(row.payload);
     if (reviewedContentDigest(payload) !== row.version) throw new Error("N3 课程版本校验失败。");
     const { review, content } = storedCourse.parse(payload);
@@ -69,14 +75,24 @@ function readCourse(file: string, manifest?: N3CourseManifest): N3Course {
     } else if (review.status !== "draft") {
       throw new Error("N3 开发预览须使用草稿内容库。");
     }
-    return content;
+    const knowledgePoints = database.prepare(`
+      SELECT id, version, payload FROM reviewed_content_records
+      WHERE batch_id = ? AND batch_version = ? AND kind = 'point' ORDER BY id
+    `).all(N3_CONTENT_BATCH_ID, row.batch_version).map(({ id, version, payload }) => {
+      const pointPayload: unknown = JSON.parse(String(payload));
+      if (reviewedContentDigest(pointPayload) !== version) throw new Error(`N3 知识点版本校验失败：${id}。`);
+      const point = storedPoint.parse(pointPayload);
+      if (point.content.id !== id || point.review.status !== review.status) throw new Error(`N3 知识点编号或审核状态不符：${id}。`);
+      return point.content;
+    });
+    return { course: content, formalCourse: adaptLessonStudyCourse("N3", content, {}, knowledgePoints) };
   } finally {
     database.close();
   }
 }
 
 export function loadN3Course(file: string): N3Course {
-  return readCourse(file);
+  return readCourse(file).course;
 }
 
 function fileFingerprint(file: string) {
@@ -107,7 +123,7 @@ function readPackage(files: ReturnType<typeof packageFiles>) {
   if (fileDigest(files.sqlite) !== manifest.sqlite.sha256 || fileDigest(files.notice) !== manifest.attribution.sha256) {
     throw new Error("N3 正式内容包的文件摘要与清单不一致。");
   }
-  return { manifest, course: readCourse(files.sqlite, manifest) };
+  return { manifest, ...readCourse(files.sqlite, manifest) };
 }
 
 export function loadN3CoursePackage(directory: string) {
@@ -126,17 +142,25 @@ export function getN3CoursePackage(env: NodeJS.ProcessEnv = process.env) {
   return cachedPackage.data;
 }
 
-let cachedDraft: { file: string; fingerprint: string; course: N3Course } | undefined;
+let cachedDraft: { file: string; fingerprint: string; data: ReturnType<typeof readCourse> } | undefined;
 
-export function getN3Course(env: NodeJS.ProcessEnv = process.env): N3Course | null {
+function getN3StudyContent(env: NodeJS.ProcessEnv) {
   const release = getN3CoursePackage(env);
-  if (release) return release.course;
+  if (release) return release;
   const configured = env.CURVE_N3_CONTENT_DB?.trim();
   if (env.NODE_ENV === "production" || !configured) return null;
   const file = realpathSync(resolve(configured));
   const fingerprint = fileFingerprint(file);
   if (cachedDraft?.file !== file || cachedDraft.fingerprint !== fingerprint) {
-    cachedDraft = { file, fingerprint, course: loadN3Course(file) };
+    cachedDraft = { file, fingerprint, data: readCourse(file) };
   }
-  return cachedDraft.course;
+  return cachedDraft.data;
+}
+
+export function getN3Course(env: NodeJS.ProcessEnv = process.env): N3Course | null {
+  return getN3StudyContent(env)?.course ?? null;
+}
+
+export function getN3FormalStudyCourse(env: NodeJS.ProcessEnv = process.env) {
+  return getN3StudyContent(env)?.formalCourse ?? null;
 }

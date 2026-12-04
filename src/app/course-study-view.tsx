@@ -6,6 +6,7 @@ import type { RefObject } from "react";
 import type { N4StudyAction, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
 import type { CourseCard, N4Example } from "../domain/n4-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { OutsideInputReminder } from "./outside-input-reminder.tsx";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 
@@ -57,6 +58,7 @@ function Question({ step, disabled, answer, activeAudio }: {
   const { question, feedback } = step;
   const canContinue = feedback?.correct || Boolean(feedback?.accepted);
   return <>
+    {question.hint && <p className="muted">{question.hint}</p>}
     {question.audio && <AudioControls src={question.audio} label="播放录音" preload="none" activeAudio={activeAudio} />}
     {question.audioClips?.length
       ? <AudioControls src={question.audioClips.map(({ audio }) => audio)} label="重听整段" preload="none" activeAudio={activeAudio} />
@@ -95,11 +97,13 @@ function CourseList({ state, disabled, start }: {
   const total = state.modules.reduce((sum, { lessons }) => sum + lessons.length, 0);
   const completed = state.modules.reduce((sum, { lessons }) => sum + lessons.filter(({ status }) => status === "done").length, 0);
   const newStudy = state.newStudy;
-  const canStart = !newStudy || newStudy.nextLessonSize <= newStudy.remaining;
+  const hasNewItems = !newStudy || newStudy.nextLessonSize <= newStudy.remaining;
+  const hasTime = newStudy?.timeAvailable !== false;
   return <section className="panel stack" aria-label="课程目录">
     <h2>课程目录</h2>
     <p aria-live="polite">已完成 {completed} / {total} 课</p>
-    {newStudy && !canStart && <p role="status">今日还能安排 {newStudy.remaining} 项新学，这课需要 {newStudy.nextLessonSize} 项，明天可以继续。</p>}
+    {newStudy && !hasNewItems && <p role="status">今日还能安排 {newStudy.remaining} 项新学，这课需要 {newStudy.nextLessonSize} 项，明天可以继续。</p>}
+    {!hasTime && <p role="status">今天的学习时间已安排，明天可以开始新课。</p>}
     {state.modules.map(({ id, title, lessons }) => {
       const done = lessons.filter(({ status }) => status === "done").length;
       const active = lessons.some(({ status }) => status === "ready");
@@ -108,8 +112,8 @@ function CourseList({ state, disabled, start }: {
         <ol className="stack">
           {lessons.map(({ id, title, status }) => <li key={id}>
             {status === "ready"
-              ? <button className="button primary full" type="button" disabled={disabled || !canStart}
-                  onClick={() => start(id)}>开始「{title}」</button>
+              ? <button className="button primary full" type="button" disabled={disabled || !hasNewItems || !hasTime}
+                  onClick={() => start(id)}>{newStudy?.continuing ? "继续" : "开始"}「{title}」</button>
               : <p>{title} <span className="muted">· {status === "done" ? "已完成" : "待开放"}</span></p>}
           </li>)}
         </ol>
@@ -118,14 +122,17 @@ function CourseList({ state, disabled, start }: {
   </section>;
 }
 
-export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
+export function CourseStudyView({ level }: { level: "N3" | "N4" | "review" }) {
+  const mixed = level === "review";
   const textOnly = level === "N3";
-  const endpoint = textOnly ? "/n3-study" : "/n4-study";
+  const endpoint = mixed ? "/formal-review" : textOnly ? "/n3-study" : "/n4-study";
+  const title = mixed ? "今日复习" : textOnly ? "N3 文字课程" : "N4 课程";
   const [state, setState] = useState<N4StudyState | null>(null);
   const [failure, setFailure] = useState<{ message: string; retry?: N4StudyAction } | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [answerCount, setAnswerCount] = useState(0);
+  const [reviewCompleted, setReviewCompleted] = useState(false);
   const request = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const activeAudio = useRef<HTMLAudioElement>(null);
@@ -159,6 +166,8 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
       const result = await requestApi<N4StudyState>(endpoint, action, controller.signal);
       if (controller.signal.aborted) return;
       setState(result);
+      if (result.session) setReviewCompleted(false);
+      else if (action.action === "next" && session?.mode === "review") setReviewCompleted(true);
       if (action.action === "answer") setAnswerCount((count) => count + 1);
     } catch (error) {
       if (!controller.signal.aborted) setFailure({ message: error instanceof Error ? error.message : "暂时无法提交。", retry: action });
@@ -166,7 +175,7 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
-  }, [endpoint]);
+  }, [endpoint, session?.mode]);
 
   const disabled = busy || Boolean(failure?.retry);
   const sessionId = session?.id;
@@ -181,7 +190,7 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
   return <div className="app-shell">
     <header className={`study-top ${styles.top}`}>
       <Link className="button minimal" href="/">返回今日</Link>
-      <h1>{textOnly ? "N3 文字课程" : "N4 课程"}</h1>
+      <h1>{title}</h1>
       {session && <span>第 {session.cursor + 1} / {session.total} 步</span>}
     </header>
     <main className={`study-main ${styles.main}${textOnly ? " text-course" : ""}`} aria-busy={busy}>
@@ -196,11 +205,11 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
         }}>重新加载</button>
       </section>}
       {state?.phase === "locked" && <section className="panel stack">
-        <h2 ref={heading} tabIndex={-1}>{textOnly ? "N3 课程暂未开放" : "完成 N5 正式日课后开放 N4"}</h2>
+        <h2 ref={heading} tabIndex={-1}>{mixed ? "正式课程复习暂未开放" : textOnly ? "N3 课程暂未开放" : "完成 N5 正式日课后开放 N4"}</h2>
         <Link className="button full" href="/">返回今日</Link>
       </section>}
       {session && step && <section className="panel stack" key={step.id}>
-        <p className="muted">{session.title}</p>
+        <p className="muted">{mixed && step.kind === "question" ? step.question.level : session.title}</p>
         <h2 ref={heading} tabIndex={-1}
           lang={step.kind === "card" && (step.card.kind === "vocabulary" || step.card.kind === "kanji") ? "ja" : undefined}>
           {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}
@@ -219,15 +228,28 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
           onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
           {step.kind === "card" ? "开始练习" : session.cursor + 1 === session.total ? "完成" : "继续"}
         </button>}
+        {step.kind === "card" && step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
+          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
       </section>}
       {state && !session && state.phase !== "locked" && <>
         <section className="panel stack">
-          <h2 ref={heading} tabIndex={-1}>到期复习</h2>
-          {state.due ? <button className="button primary full" type="button" disabled={disabled}
-            onClick={() => void submit({ action: "review" })}>开始复习 · {state.due} 项</button>
-            : <p className="muted">当前没有到期的复习。</p>}
+          <h2 ref={heading} tabIndex={-1}>{reviewCompleted ? "本轮复习完成" : "到期复习"}</h2>
+          {mixed ? <>
+            {state.due > 0 ? <button className="button primary full" type="button" disabled={disabled}
+              onClick={() => void submit({ action: "review" })}>开始复习 · {state.due} 项</button>
+              : <p className="muted">{state.outstandingDue ? `还有 ${state.outstandingDue} 项到期，将在后续每日计划中继续安排。`
+                : "当前没有待安排的到期复习。"}</p>}
+            {state.extraReviewAvailable && <button className="button full" type="button" disabled={disabled}
+              onClick={() => void submit({ action: "extra-review" })}>再练一组</button>}
+            {Boolean(state.lowImportanceDue) && <p className="muted">含 {state.lowImportanceDue} 项低优先内容。</p>}
+          </>
+            : <Link className="button primary full" href="/review">查看今日复习</Link>}
+          {mixed && state.due > 0 && (state.outstandingDue ?? 0) > state.due && <p className="muted">
+            另有 {(state.outstandingDue ?? 0) - state.due} 项到期，将在后续每日计划中继续安排。
+          </p>}
+          {reviewCompleted && <OutsideInputReminder />}
         </section>
-        <CourseList state={state} disabled={disabled} start={(lessonId) => void submit({ action: "start", lessonId })} />
+        {!mixed && <CourseList state={state} disabled={disabled} start={(lessonId) => void submit({ action: "start", lessonId })} />}
       </>}
       {textOnly && <details className="panel stack">
         <summary>课程来源与许可</summary>

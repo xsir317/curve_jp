@@ -10,6 +10,7 @@ import type { N4StudyState } from "../src/domain/n4-study-session.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { formalStudyRemaining } from "../src/server/formal-study-quota.ts";
+import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
 import { N3StudyService } from "../src/server/n3-study.ts";
 import { buildFullN3Content, buildN3Content, readFullN3Sources, readN3Sources, writeN3CourseDatabase } from "../tools/build-n3-course.ts";
@@ -70,12 +71,14 @@ test("N3 全量内容导入保留首批的已完成课程和进行中的练习�
   const accounts = new Accounts(database, clock);
   const register = (username: string) => {
     const { userId } = accounts.register({ username, password: "scratch-curriculum-password", inviteCode: accounts.createInvite() });
-    accounts.saveProfile(userId, { goals: ["jlpt"], domains: [], minutes: 2 });
+    accounts.saveProfile(userId, { goals: ["jlpt"], domains: [], minutes: 1440 });
     return userId;
   };
   const learner = register("n3-curriculum-learner");
   const other = register("n3-curriculum-other");
   let service = new N3StudyService(database, initialCourse, { clock });
+  // Sweep every authored step independently of the accumulating synthetic review backlog.
+  service.useSchedule(new FormalStudySchedule(database, () => []));
   let cardsVisited = 0;
   let kanjiVisited = 0;
   let questionsAnswered = 0;
@@ -103,6 +106,7 @@ test("N3 全量内容导入保留首批的已完成课程和进行中的练习�
         assert.ok(upgraded);
         assert.equal(upgraded.version, course.version);
         service = new N3StudyService(database, upgraded, { clock });
+        service.useSchedule(new FormalStudySchedule(database, () => []));
         state = service.start(learner, lesson.id);
         assert.deepEqual(state.session, previousSession);
         assert.deepEqual(state.modules[0].lessons.slice(0, 2).map(({ status }) => status), ["done", "active"]);
@@ -140,12 +144,13 @@ test("N3 全量内容导入保留首批的已完成课程和进行中的练习�
 
   assert.equal(cardsVisited, 2213);
   assert.equal(kanjiVisited, 387);
-  assert.equal(questionsAnswered, 2313);
+  assert.equal(questionsAnswered, authoredQuestions.length);
   assert.equal(service.view(other).modules[0].lessons[0].status, "ready");
   assert.equal(readLearnerEvents(database, other).length, 0);
   database.close();
   database = undefined;
   database = openDatabase(learnerPath);
+  database.prepare("UPDATE account_profiles SET minutes = 2 WHERE user_id = ?").run(learner);
 
   const savedCourse = getN3Course(contentEnvironment);
   assert.ok(savedCourse);

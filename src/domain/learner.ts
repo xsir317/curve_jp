@@ -24,6 +24,7 @@ const MasteryDeclaration = z.strictObject({
   kind: z.literal("declare_mastered"),
   item: NonBlankText,
   declaration_id: z.uuid().optional(),
+  owner: z.literal("formal").optional(),
 });
 
 const ConceptEvent = z.strictObject({

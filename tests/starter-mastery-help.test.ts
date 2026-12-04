@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadContent } from "../src/content/load.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { appendLearnerAttempt, appendLearnerMilestone, readLearnerEvents } from "../src/server/learner-events.ts";
+import { appendFormalStudyDeclaration, appendLearnerAttempt, appendLearnerMilestone, readLearnerEvents } from "../src/server/learner-events.ts";
 import { readTodayLearningActivity } from "../src/server/learning-activity.ts";
 import { StarterReview, StarterReviewError } from "../src/server/starter-review.ts";
 import { StarterStudy, StarterStudyError } from "../src/server/starter-study.ts";
@@ -62,6 +62,17 @@ test("掌握声明按词生效，不把未验证的维度列入日常复习，�
   assert.equal(failed.state.due, 1);
   assert.ok(failed.state.nextDue && Date.parse(failed.state.nextDue) - now.getTime() < 86_400_000);
   assert.equal(review.start(user, 2).session?.question?.kind, "produce");
+});
+
+test("起步课沿用正式课的掌握声明，长期抽查由正式复习安排且不重复声明", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  complete(database, first);
+  appendFormalStudyDeclaration(database, { userId: user, item: water, level: "N5", occurredAt: stamp });
+  const review = new StarterReview(database, onlyWater, () => new Date(due));
+  assert.equal(review.start(user, 2).session?.question, undefined);
+  assert.equal(review.declare(user, 2, water).nextDue, due);
+  assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "declare_mastered").length, 1);
 });
 
 test("课内只对早前教过的对话词提供求助，同篇只记录一次，刷新仍显示，且已声明的词重回复习", (t) => {

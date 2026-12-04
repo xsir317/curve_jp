@@ -27,7 +27,7 @@ test("载入 N3 的八个模块、简卡和文字判分，保留跨级知识点"
   assert.equal(confusion?.importance, "low");
   assert.match(confusion?.zhTrap ?? "", /答卷/u);
   assert.deepEqual(questions.filter(({ cardId }) => cardId === confusion?.id).map(({ dimension, evidence }) =>
-    [dimension, evidence]), [["知义", "weak"]]);
+    [dimension, evidence]), [["读音", undefined], ["知义", "weak"]]);
   assert.deepEqual(cards.find(({ title }) => title === "行う")?.pointIds, ["w.n4.v082"]);
   const humble = cards.find(({ id }) => id === "card.n3.kenjougo-tokushu-mousu");
   assert.deepEqual(humble?.pointIds, ["g.n4.kenjougo"]);

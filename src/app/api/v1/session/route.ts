@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { z } from "zod";
 import { CredentialWindow } from "../../../../server/credential-window.ts";
-import { accounts, json, requestJson, route, sessionCookie, sessionToken, sessionView } from "../../../../server/http.ts";
+import { accounts, json, publicAccount, requestJson, route, sessionCookie, sessionToken, sessionView } from "../../../../server/http.ts";
 
 export const runtime = "nodejs";
 const credentialsWindow = new CredentialWindow(20, 60);
@@ -38,6 +38,6 @@ export const POST = route(async (request: Request) => {
   const issued = input.action === "register" ? service.register(input) : service.login(input);
   const session = service.getSession(issued.token);
   if (!session) throw new Error("无法读取新建会话");
-  return json({ account: { username: session.username, profile: session.profile } },
+  return json({ account: publicAccount(session) },
     input.action === "register" ? 201 : 200, sessionCookie(issued.token, issued.expiresAt));
 });

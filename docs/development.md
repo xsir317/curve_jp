@@ -43,7 +43,7 @@ New-Item -ItemType Directory -Force .local | Out-Null
 docker compose exec -T web sh -c 'npm run --silent learner:export > .local/learner-events.ndjson'
 ```
 
-命令只读打开 `CURVE_DB_PATH`（缺省为 `data/curve.sqlite`），按事件序号向标准输出逐行写入 JSON。第一行的 `format` 为 `curve.learner-events`，`version` 为 `2`，后续每行是一条事件。第 2 版按自身类型导出概念已读、掌握声明、完整起步对话播放和常规期阅读事件，并附假名出口的文字种类。导出保留系统生成的学习者 ID、内容标识、作答结果、证据和用时，也会带出新版有记录的错答原文及所选项。账号资料、凭据和会话标识省略。文件供项目维护者分析。
+命令只读打开 `CURVE_DB_PATH`（缺省为 `data/curve.sqlite`），按事件序号向标准输出逐行写入 JSON。第一行的 `format` 为 `curve.learner-events`，`version` 为 `2`，后续每行是一条事件。导出包含概念已读、掌握声明、完整起步对话播放、常规期阅读、正式课首次见卡和课次完成，并附假名出口的文字种类。正式课事件记录可查到的级别和内容版本，历史 N5 作答保留原有证据。导出保留系统生成的学习者 ID、内容标识、作答结果、证据、用时及有记录的错答原文与所选项。账号资料、凭据和会话标识省略。文件供项目维护者分析。
 
 命令需要已经迁移出学习事件表的数据库。出错时退出码为非零，忽略该次输出。
 
@@ -66,6 +66,37 @@ docker compose run --rm -T tools node tools/benchmark-n5-replay.ts --stress
 | 连续完整读取和重放三次 | 189.14 ms | 367.41 ms | 406.90 ms | 483.21 ms |
 
 两档完整重放三次的中位数均约为一次的三倍。单独复测典型量时，完整重放一次的 p95 为 71.16 ms，三次的 p95 为 209.55 ms。起步复习作答复用事务内首次读取的事件，加入已落库的作答后再重放。新增测试将首次作答和重复提交各限制为一次事件读取。跨请求缓存留待目标主机的并发测量后决定。基准未测冷启动、并发请求、网络和页面渲染。
+
+### N3 规模的正式复习基准
+
+```powershell
+docker compose run --rm -T tools node tools/benchmark-formal-review.ts .local/n3-r1 10000
+docker compose run --rm -T tools node tools/benchmark-formal-review.ts .local/n3-r1 50000
+```
+
+脚本加载已审 N3 r1 的 41 个模块、204 课、2,213 张卡、2,313 道题及 2,282 组考查项和维度。临时学员库使用正式事件写入函数记录合成作答及课程进度。10,000 和 50,000 次作答用于测量单用户历史量增长的影响。两档使用同一课程构成，各工作负载预热 5 次后轮换测量 21 次。2026-12-05 在本地 Linux x64 容器实测，CPU 为 i7-12700H，Node.js 24.22.1，SQLite 3.53.4。[基准脚本](../tools/benchmark-formal-review.ts)
+
+| 工作负载 | 10,000 条中位数 | 10,000 条 p95 | 50,000 条中位数 | 50,000 条 p95 |
+| --- | ---: | ---: | ---: | ---: |
+| SQLite 读取与证据校验 | 57.90 ms | 63.88 ms | 283.56 ms | 329.59 ms |
+| FSRS 重放已校验证据 | 135.66 ms | 143.64 ms | 682.96 ms | 766.59 ms |
+| 读取 N3 课程状态 | 204.31 ms | 213.73 ms | 1,024.14 ms | 1,686.23 ms |
+| 读取共用复习状态 | 206.35 ms | 219.72 ms | 1,019.72 ms | 1,493.01 ms |
+
+50,000 条历史下的状态读取约需 1 秒，适合纳入 N2、N1 接入前的性能验收。当前继续从学习事件重放。目标主机上先测并发请求和真实历史量，若成为瓶颈，再验证可由事件重建并校验的新旧状态投影。此基准覆盖后端暖缓存，线上网络、冷启动、多人并发和客户端渲染仍待实测。
+
+### 正式课程联合验收
+
+用实际恢复的 N5、N4 审定包与 N3 r2 内容目录运行。示例中的包路径位于仓库的本地制作目录。脚本仅接受内存学员库，使用临时账号跑生产门禁、三等级混合复习、旧 N3 断点、重复请求、作答事件及 N5/N4 录音的 HEAD 和 Range。
+
+```powershell
+docker compose run --rm -T -e NODE_ENV=production -e CURVE_DB_PATH=:memory: `
+  -e CURVE_REGULAR_MATERIAL=1 -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue `
+  -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-release-90614dc-content/replay `
+  -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r2-approved tools node tools/rehearse-formal-study.ts
+```
+
+全量测试的三个挂载用例需要 `CURVE_N5_CURRICULUM_CHECK_DIR` 和 `CURVE_N4_MEDIA_CHECK_DIR`。未挂载时分别跳过 N5 正式目录核验、N4 样卡与 N5 目录交叉核对和 N4 审定录音包验收。可将同一组恢复目录通过这两个环境变量传给 `npm test`。
 
 ## 启动学习应用
 

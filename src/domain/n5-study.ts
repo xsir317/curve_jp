@@ -26,6 +26,7 @@ export type N5StudyStep = {
   audio?: string;
   explanation?: string;
   examples?: N5StudyExample[];
+  canDeclareMastered?: true;
   question?: N5StudyQuestion;
   feedback?: { correct: boolean; message: string; answer?: string };
 };
@@ -43,4 +44,4 @@ export type N5StudyState = {
 
 export type N5StudyAnswer = { sessionId: string; questionId: string; attemptId: string; answer: string; elapsedMs: number };
 export type N5StudyNext = { sessionId: string; stepId: string };
-export type N5StudyAction = { action: "start" } | ({ action: "next" | "reveal" } & N5StudyNext) | ({ action: "answer" } & N5StudyAnswer);
+export type N5StudyAction = { action: "start" } | ({ action: "next" | "reveal" | "declare" } & N5StudyNext) | ({ action: "answer" } & N5StudyAnswer);

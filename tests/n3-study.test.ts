@@ -137,7 +137,15 @@ test("N3 和 N4 分别保存进度，对同一知识点复用复习证据并共�
   n3().answer(learner, n3Answer);
   n3().reveal(learner, n3Answer);
   assert.equal(n3().next(learner, n3Answer).modules[0].lessons[0].status, "done");
-  assert.deepEqual(readLearnerEvents(database, learner).map(({ source }) => source), ["n4-study", "n3-study"]);
+  const events = readLearnerEvents(database, learner);
+  assert.deepEqual(events.filter(({ kind }) => kind === "attempt").map(({ source }) => source), ["n4-study", "n3-study"]);
+  assert.deepEqual(events.flatMap((event) => event.kind === "study_card_encountered" || event.kind === "study_lesson_completed"
+    ? [[event.kind, event.level, event.targetId, event.contentVersion]] : []), [
+    ["study_card_encountered", "N4", "card1", "n4-v1"],
+    ["study_lesson_completed", "N4", "lesson1", "n4-v1"],
+    ["study_card_encountered", "N3", "card1", "n3-v1"],
+    ["study_lesson_completed", "N3", "lesson1", "n3-v1"],
+  ]);
   assert.deepEqual(readLearnerEvidence(database, learner).flatMap((entry) => "outcome" in entry ? [[entry.item, entry.dim]] : []),
     [[sharedItem, "读音"], [sharedItem, "读音"]]);
 

@@ -108,5 +108,9 @@ test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、�
   assert.equal(complete.phase, "done");
   assert.equal(complete.modules[0].lessons[0].status, "done");
   assert.equal((await state(await get(other.token))).phase, "ready");
-  assert.equal(readLearnerEvents(learners, learner.userId).filter((event) => event.source === "n3-study").length, 1);
+  const events = readLearnerEvents(learners, learner.userId).filter(({ source }) => source === "n3-study");
+  assert.deepEqual(events.map(({ kind }) => kind), ["study_card_encountered", "attempt", "study_lesson_completed"]);
+  assert.equal(events.find((event) => event.kind === "attempt")?.correct, true);
+  assert.deepEqual(events.flatMap((event) => event.kind === "study_card_encountered" || event.kind === "study_lesson_completed"
+    ? [[event.targetId, event.lessonId, event.level]] : []), [[question.cardId, "n3-m01-l01", "N3"], ["n3-m01-l01", "n3-m01-l01", "N3"]]);
 });

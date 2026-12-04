@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { FormalStudyLevelSchema, type FormalStudyLevel } from "./formal-study.ts";
 
-export const LearningStartingLevelSchema = z.enum(["beginner", "N5", "N4"]);
+export const LearningStartingLevelSchema = z.enum(["beginner", ...FormalStudyLevelSchema.options]);
+export const AvailableLearningStartingLevelSchema = z.enum(["beginner", "N5", "N4", "N3"]);
 export type LearningStartingLevel = z.infer<typeof LearningStartingLevelSchema>;
+
+export function startsAtOrAbove(start: LearningStartingLevel | undefined, level: FormalStudyLevel) {
+  return start !== undefined && start !== "beginner" && Number(start[1]) <= Number(level[1]);
+}

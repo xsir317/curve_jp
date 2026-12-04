@@ -65,7 +65,7 @@ test("保留已审语法题和前置，汉字选能区分多读的例词", () =>
 });
 
 test("有已审教学包时，逐项检查知识点、听读前置和补充内容可达", {
-  skip: !process.env.CURVE_N5_CURRICULUM_CHECK_DIR,
+  skip: !process.env.CURVE_N5_CURRICULUM_CHECK_DIR && "需挂载 N5 正式目录并设置 CURVE_N5_CURRICULUM_CHECK_DIR",
 }, async () => {
   const dir = process.env.CURVE_N5_CURRICULUM_CHECK_DIR!;
   const { readN5TeachingCatalog } = await import("../src/content/load.ts");

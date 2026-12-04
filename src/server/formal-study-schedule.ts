@@ -1,0 +1,192 @@
+import type { DatabaseSync } from "node:sqlite";
+import type { MasteryDimension } from "../domain/content.ts";
+import { isFormalReviewQuestionEligible } from "../domain/formal-review-evidence.ts";
+import type { FormalStudyCard, FormalStudyLevel, FormalStudyQuestion } from "../domain/formal-study.ts";
+import type { LearnerEvent } from "../domain/learner.ts";
+import { studyDay } from "./learning-activity.ts";
+import { readLearnerEvidence } from "./learner-events.ts";
+import { replayMastery, type MasteryCard } from "./mastery.ts";
+import { replayDeclarations } from "./starter-mastery.ts";
+import { planStudyDay } from "./study-planner.ts";
+
+type RankedReview = { question: FormalStudyQuestion; importance?: FormalStudyCard["importance"] };
+export type FormalReviewCandidate = RankedReview & { introduced: boolean };
+type ReviewSource = (user: string) => readonly FormalReviewCandidate[];
+type Evidence = { events: LearnerEvent[]; mastery: MasteryCard[] };
+type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: string[]; extraUsed?: true };
+type ReviewAssessment = Pick<FormalStudyQuestion, "item" | "dimension" | "spotCheckFor"> & { estimatedSeconds?: number };
+type StoredReviewStep = { step?: { kind: string }; grading?: ReviewAssessment; question?: ReviewAssessment };
+const spotCheckOrder: readonly MasteryDimension[] = ["读音", "产出", "接续", "听辨", "理解", "知义", "认读"];
+
+function assessmentKey(item: string, dimension: MasteryDimension) {
+  return JSON.stringify([item, dimension]);
+}
+
+export function formalStudyMinutes(database: DatabaseSync, user: string) {
+  const profile = database.prepare("SELECT minutes FROM account_profiles WHERE user_id = ?").get(user);
+  return typeof profile?.minutes === "number" ? profile.minutes : 20;
+}
+
+export class FormalStudySchedule {
+  readonly #database: DatabaseSync;
+  readonly #candidates: ReviewSource;
+  readonly audioVersion: (level: FormalStudyLevel, reference: string) => string | undefined;
+
+  constructor(database: DatabaseSync, candidates: ReviewSource,
+    audioVersion: (level: FormalStudyLevel, reference: string) => string | undefined = () => undefined) {
+    this.#database = database;
+    this.#candidates = candidates;
+    this.audioVersion = audioVersion;
+  }
+
+  #reservations(user: string, day: string): Reservations {
+    const row = this.#database.prepare("SELECT plan FROM formal_study_daily_plans WHERE user_id = ? AND day = ?").get(user, day);
+    const defaults = { usedSeconds: 0, reviewKeys: [], spotCheckIds: [] };
+    return typeof row?.plan === "string" ? { ...defaults, ...JSON.parse(row.plan) } : defaults;
+  }
+
+  #write(user: string, day: string, state: Reservations) {
+    this.#database.prepare(`INSERT INTO formal_study_daily_plans (user_id, day, plan) VALUES (?, ?, ?)
+      ON CONFLICT(user_id, day) DO UPDATE SET plan = excluded.plan`).run(user, day, JSON.stringify(state));
+  }
+
+  #reservePendingReviews(user: string, reserved: Set<string>, reservedChecks: Set<string>) {
+    const active = this.#database.prepare(`
+      SELECT scope, plan, cursor FROM formal_study_sessions WHERE user_id = ?
+        AND cursor < json_array_length(plan, '$.steps')
+        AND (scope = 'N5' OR json_extract(plan, '$.mode') = 'review')
+    `).all(user) as { scope: string; plan: string; cursor: number }[];
+    let seconds = 0;
+    for (const { scope, plan, cursor } of active) {
+      const { steps } = JSON.parse(plan) as { steps: StoredReviewStep[] };
+      const isN5 = scope === "N5";
+      for (const step of steps.slice(cursor)) {
+        const assessment = isN5 ? (step.step?.kind === "review" ? step.grading : undefined) : step.question;
+        if (!assessment) continue;
+        if (assessment.spotCheckFor) reservedChecks.add(assessment.spotCheckFor);
+        const key = assessmentKey(assessment.item, assessment.dimension);
+        if (reserved.has(key)) continue;
+        reserved.add(key);
+        seconds += assessment.estimatedSeconds ?? (isN5 ? 12 : 30);
+      }
+    }
+    return seconds;
+  }
+
+  #plan(user: string, now: Date, evidence?: Evidence) {
+    const day = studyDay(now);
+    const state = this.#reservations(user, day);
+    const reserved = new Set(state.reviewKeys);
+    const reservedChecks = new Set(state.spotCheckIds);
+    // Legacy and carried-over review sessions may contain steps without a reservation for today.
+    const pendingSeconds = this.#reservePendingReviews(user, reserved, reservedChecks);
+    const events = evidence?.events ?? readLearnerEvidence(this.#database, user);
+    const mastery = evidence?.mastery ?? replayMastery(events, user, now);
+    const declarations = replayDeclarations(events, user, now);
+    const represented = new Map<string, Map<MasteryDimension, RankedReview>>();
+    const spotChecks = new Map<string, RankedReview>();
+    const introduced = new Set<string>();
+    let allSeconds = 0;
+    for (const { question, introduced: seen, importance } of this.#candidates(user)) {
+      const { item, dimension } = question;
+      if (question.evidence === "weak" || (importance === "low" && dimension === "产出") || !isFormalReviewQuestionEligible(question)) continue;
+      if (seen) introduced.add(item);
+      if (reserved.has(assessmentKey(item, dimension))) continue;
+      const declaration = declarations.get(item);
+      if (declaration) {
+        if (declaration.owner !== "formal" || Date.parse(declaration.due) > now.getTime() || reservedChecks.has(declaration.id)) continue;
+        const current = spotChecks.get(declaration.id);
+        if (!current || spotCheckOrder.indexOf(dimension) < spotCheckOrder.indexOf(current.question.dimension)) {
+          spotChecks.set(declaration.id, { question: { ...question, spotCheckFor: declaration.id }, importance });
+        }
+        continue;
+      }
+      const dimensions = represented.get(item) ?? new Map<MasteryDimension, RankedReview>();
+      if (dimensions.has(dimension)) continue;
+      dimensions.set(dimension, { question, importance });
+      represented.set(item, dimensions);
+      allSeconds += question.estimatedSeconds;
+    }
+
+    const targets = [...represented].map(([id, dimensions]) => ({ id, dimensions: [...dimensions.keys()],
+      prerequisites: [], introductionSeconds: 0,
+      answerSeconds: (dimension: MasteryDimension) => dimensions.get(dimension)!.question.estimatedSeconds }));
+    const { steps } = planStudyDay({ date: day, now, targets, mastery, reviewOnly: true, introducedTargets: introduced,
+      budgetMinutes: Math.ceil(allSeconds / 60) });
+    const regular = steps.flatMap((step) => step.kind === "review" ? [represented.get(step.item)!.get(step.dim)!] : []);
+    const due = [...spotChecks.values(), ...regular].sort((first, second) =>
+      Number(first.importance === "low") - Number(second.importance === "low"));
+    let newSeconds = Math.max(0, formalStudyMinutes(this.#database, user) * 60 - state.usedSeconds - pendingSeconds);
+    const planned = due.filter(({ question }) => {
+      if (question.estimatedSeconds > newSeconds) return false;
+      newSeconds -= question.estimatedSeconds;
+      return true;
+    });
+    return { day, state, due, planned, newSeconds };
+  }
+
+  preview(user: string, now: Date, level?: FormalStudyLevel, evidence?: Evidence) {
+    const { state, due, planned, newSeconds } = this.#plan(user, now, evidence);
+    const matches = ({ question }: RankedReview) => !level || question.level === level;
+    const eligibleDue = due.filter(matches);
+    const lowImportanceDue = eligibleDue.filter(({ importance }) => importance === "low").length;
+    return { due: eligibleDue.length, available: planned.filter(matches).length, newSeconds,
+      ...(lowImportanceDue && { lowImportanceDue }), ...(this.#extraAvailable(user, state, due, planned) && { extraAvailable: true }) };
+  }
+
+  #extraAvailable(user: string, state: Reservations, due: RankedReview[], planned: RankedReview[]) {
+    return !state.extraUsed && planned.length === 0 && due.some(({ question }) => question.estimatedSeconds <= this.#extraSeconds(user));
+  }
+
+  #extraSeconds(user: string) {
+    return Math.min(300, formalStudyMinutes(this.#database, user) * 60);
+  }
+
+  #rememberReview(state: Reservations, question: ReviewAssessment, scheduleTime: boolean) {
+    const key = assessmentKey(question.item, question.dimension);
+    if (state.reviewKeys.includes(key)) return false;
+    if (scheduleTime) state.usedSeconds += question.estimatedSeconds ?? 30;
+    state.reviewKeys.push(key);
+    if (question.spotCheckFor) state.spotCheckIds.push(question.spotCheckFor);
+    return true;
+  }
+
+  // Call within the same immediate transaction that saves the generated session.
+  takeReview(user: string, now: Date, level?: FormalStudyLevel, evidence?: Evidence): FormalStudyQuestion[] {
+    const { day, state, planned } = this.#plan(user, now, evidence);
+    const taken = planned.map(({ question }) => question).filter((question) => !level || question.level === level);
+    if (!taken.length) return [];
+    for (const question of taken) this.#rememberReview(state, question, true);
+    this.#write(user, day, state);
+    return taken;
+  }
+
+  takeExtraReview(user: string, now: Date): FormalStudyQuestion[] {
+    const { day, state, due, planned } = this.#plan(user, now);
+    if (!this.#extraAvailable(user, state, due, planned)) return [];
+    let seconds = this.#extraSeconds(user);
+    const taken = due.flatMap(({ question }) => {
+      if (question.estimatedSeconds > seconds) return [];
+      seconds -= question.estimatedSeconds;
+      this.#rememberReview(state, question, false);
+      return [question];
+    });
+    state.extraUsed = true;
+    this.#write(user, day, state);
+    return taken;
+  }
+
+  recordCarriedReview(user: string, now: Date, question: ReviewAssessment) {
+    const day = studyDay(now);
+    const state = this.#reservations(user, day);
+    if (this.#rememberReview(state, question, true)) this.#write(user, day, state);
+  }
+
+  reserveNew(user: string, now: Date, seconds: number) {
+    if (seconds <= 0) return;
+    const day = studyDay(now);
+    const state = this.#reservations(user, day);
+    state.usedSeconds += seconds;
+    this.#write(user, day, state);
+  }
+}

@@ -114,7 +114,7 @@ test("v1 五十音图公开返回网页版的数据结构和当前范围的录�
 });
 
 test("同一学员的多个会话和新旧 JSON 路径共享限流额度", async (t) => {
-  let now = performance.now();
+  let now = Math.ceil(performance.now());
   t.mock.method(performance, "now", () => now);
   const accounts = new Accounts(getDatabase());
   const credentials = { username: "rate-limited-learner", password: "isolated-test-password" };

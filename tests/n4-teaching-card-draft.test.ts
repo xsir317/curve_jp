@@ -54,7 +54,7 @@ test("N4 样卡的复核修订区分对照先修、共享练习和题后反馈",
 });
 
 test("用实际 N5 r7 核对 N4 草稿引用，N5 组题继续使用原目录", {
-  skip: !process.env.CURVE_N5_CURRICULUM_CHECK_DIR,
+  skip: !process.env.CURVE_N5_CURRICULUM_CHECK_DIR && "需挂载 N5 正式目录并设置 CURVE_N5_CURRICULUM_CHECK_DIR",
 }, () => {
   const directory = process.env.CURVE_N5_CURRICULUM_CHECK_DIR!;
   const baseline = readN5TeachingCatalog(directory);

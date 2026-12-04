@@ -50,6 +50,14 @@ test("N3 正式包以相同课次和判分生成已审版本，可按字节重�
     assert.equal(source, "docs/content-staging/n3/draft/expansion/09-m01.md");
     assert.equal(firstRound, "已修订");
     assert.match(readFileSync(source, "utf8").split(/\r?\n/u)[line - 1], /cc270e7f06/u);
+    const updatedReading = database.prepare(`SELECT payload FROM reviewed_content_records WHERE kind = 'exercise'
+      AND json_extract(payload, '$.content.item') = 'w.n3.070d8af6f7'
+      AND json_extract(payload, '$.content.dimension') = '读音'`).get();
+    assert.ok(updatedReading);
+    const { review } = JSON.parse(String(updatedReading.payload));
+    assert.equal(review.status, "approved");
+    assert.equal(review.approvalBasis, "project-owner-2026-12-05");
+    assert.equal(review.externalReview, "pending");
   } finally {
     database.close();
   }

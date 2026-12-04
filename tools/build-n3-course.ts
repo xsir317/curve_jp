@@ -37,6 +37,7 @@ type Unit = {
 
 const lessonColumns = ["课次", "标题", "词汇", "语法", "辨析", "场景"];
 const questionColumns = ["归属", "类型", "题干", "选项", "答案", "反馈", "维度"];
+const questionReviewSource = "docs/reviews/2026-12-05-formal-questions.md";
 const outlineKinds = ["vocabulary", "grammar", "contrast", "scene"] as const;
 
 // Existing N4 point IDs, as built from the matching sense/use in its tracked word/grammar source.
@@ -80,9 +81,14 @@ const kanjiPrompts = new Map([
 const commaList = (cell: string) => cell === "—" || cell === "" ? [] : cell.split(",").map((entry) => entry.trim());
 const answerList = (cell: string) => cell === "—" || cell === "" ? [] : cell.split("／").map((entry) => entry.trim());
 
-function draftRecord(kind: string, id: string, content: unknown, source: Unit["source"]): ReviewedRecord {
-  const payload = { review: { status: "draft", ...source }, content };
+function draftRecord(kind: string, id: string, content: unknown, source: Unit["source"], externalReview?: "pending"): ReviewedRecord {
+  const payload = { review: { status: "draft", ...source, ...(externalReview && { externalReview }) }, content };
   return { kind, id, payload, version: reviewedContentDigest(payload) };
+}
+
+function exerciseRecord(question: N3Question, source: Unit["source"], word?: N3Word): ReviewedRecord {
+  const revised = word && question.item.startsWith("w.") && (question.kind !== "choice" || question.distractors);
+  return draftRecord("exercise", question.id, question, source, revised ? "pending" : undefined);
 }
 
 function cardId(owner: string) {
@@ -249,14 +255,71 @@ function readN3Questions(markdown: string, units: ReadonlyMap<string, Unit>) {
 }
 
 function meaningFragments(meaning: string) {
-  return new Set(meaning.replace(/（[^）]*）|\([^)]*\)/gu, "").split(/[、，,；;。／/]/u)
-    .map((part) => part.trim()).filter(Boolean));
+  return meaning.normalize("NFKC").replace(/\([^)]*\)/gu, "").split(/[、,;。/]/u)
+    .map((part) => part.replace(/\s/gu, "")).filter(Boolean);
+}
+
+function meaningPhrases(fragments: string[]) {
+  return fragments.flatMap((fragment) => [...fragment.matchAll(/\p{Script=Han}{4,}/gu)].flatMap(([phrase]) => {
+    const characters = Array.from(phrase);
+    return characters.slice(0, -3).map((_, index) => characters.slice(index, index + 4).join(""));
+  }));
+}
+
+function meaningDistractors(word: N3Word, words: readonly N3Word[], count: number): string[] {
+  const samePos = words.filter(({ pos }) => pos === word.pos);
+  const nearby = words.filter(({ source }) => source.source === word.source.source &&
+    Math.abs(source.line - word.source.line) <= 18);
+  const alternatives: string[] = [];
+  const usedFragments = meaningFragments(word.meaning);
+  const usedPhrases = new Set(meaningPhrases(usedFragments));
+  const seed = Number.parseInt(reviewedContentDigest(word.owner).slice(0, 8), 16);
+  for (const pool of [nearby.filter(({ pos }) => pos === word.pos), nearby, samePos, words]) {
+    for (let index = 0; index < pool.length; index++) {
+      const other = pool[(seed + index) % pool.length];
+      if (other.title === word.title || other.reading === word.reading || alternatives.includes(other.meaning)) continue;
+      const fragments = meaningFragments(other.meaning);
+      const phrases = meaningPhrases(fragments);
+      if (!fragments.length || fragments.some((option) => usedFragments.some((used) =>
+        option.includes(used) || used.includes(option))) || phrases.some((phrase) => usedPhrases.has(phrase))) continue;
+      alternatives.push(other.meaning);
+      usedFragments.push(...fragments);
+      phrases.forEach((phrase) => usedPhrases.add(phrase));
+      if (alternatives.length === count) return alternatives;
+    }
+  }
+  return alternatives;
+}
+
+function productionExample(word: N3Word) {
+  if (word.importance !== "high") return;
+  return word.examples.find(({ text, reading, meaning }) => {
+    const start = text.indexOf(word.title);
+    const normalizedReading = reading.replace(/\s/gu, "");
+    const readingStart = normalizedReading.indexOf(word.reading);
+    if (start < 0 || start !== text.lastIndexOf(word.title) || readingStart < 0 ||
+      readingStart !== normalizedReading.lastIndexOf(word.reading) || meaning.includes(word.title) ||
+      meaning.includes(word.reading) || text.replace(word.title, "＿＿").includes(word.reading)) return false;
+    const previousCharacter = Array.from(text.slice(0, start)).at(-1) ?? "";
+    const nextCharacter = Array.from(text.slice(start + word.title.length))[0] ?? "";
+    return !/\p{Script=Han}/u.test(previousCharacter + nextCharacter);
+  });
+}
+
+const alternateWordReadings = new Map([["日本:にっぽん", "にほん"], ["背:せい", "せ"]]);
+
+function readingClue(word: N3Word, accepted: readonly string[]) {
+  const hidesAnswer = (text: string) => accepted.every((answer) => !text.includes(answer));
+  if (hidesAnswer(word.meaning)) return word.meaning;
+  const gloss = word.meaning.split(/[；;。]/u).find(hidesAnswer);
+  const example = word.examples.find(({ text }) => hidesAnswer(text));
+  return [gloss, example?.text].filter(Boolean).join("\n");
 }
 
 function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = false): N3Question[] {
   const { card, word } = unit;
   if (!word) throw new Error(`${card.id} 缺少词卡来源。`);
-  const { owner, title, meaning, reading, pos, importance } = word;
+  const { owner, title, meaning, reading, importance, zhRelation } = word;
   const common = { cardId: card.id, item: card.pointIds![0] };
   if (supplemental && owner === oralIuOwner) {
     return [{
@@ -267,38 +330,37 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
     }];
   }
   const grammarReview = supplemental && unit.reviewPointId?.startsWith("g.");
-  const seed = Number.parseInt(reviewedContentDigest(owner).slice(0, 8), 16);
-  const alternatives = new Set<string>();
-  const usedFragments = supplemental ? meaningFragments(meaning) : undefined;
-  const samePos = words.filter((other) => other.pos === pos);
-  for (const pool of [samePos, words]) {
-    for (let index = 0; index < pool.length; index += 1) {
-      const other = pool[(seed + index) % pool.length];
-      if (other.title === title || meaning.includes(other.meaning) || other.meaning.includes(meaning)) continue;
-      if (usedFragments) {
-        const fragments = meaningFragments(other.meaning);
-        if ([...fragments].some((fragment) => usedFragments.has(fragment))) continue;
-        for (const fragment of fragments) usedFragments.add(fragment);
-      }
-      alternatives.add(other.meaning);
-      if (alternatives.size >= 3) break;
-    }
-    if (alternatives.size >= 3) break;
-  }
-  if (alternatives.size !== 3) throw new Error(`N3 词卡「${title}」缺少不同的辨义选项。`);
-  const options = [...alternatives];
-  options.splice(seed % 4, 0, meaning);
-  const questions: N3Question[] = [{
-    ...common, id: questionId(owner, 1), kind: "choice", dimension: grammarReview ? "理解" : "知义",
-    prompt: grammarReview ? `这里的「${word.collocation}」用到了哪个意思？` : `「${title}（${reading}）」在本课学的是哪一个意思？`,
-    options, accepted: [meaning], feedback: [meaning, word.zhTrap].filter(Boolean).join("\n"),
-    ...(importance === "low" || grammarReview ? { evidence: "weak" } : {}),
-  }];
-  if (!grammarReview && importance === "high" && /\p{Script=Han}/u.test(title)) {
+  const questions: N3Question[] = [];
+  if (!grammarReview && /\p{Script=Han}/u.test(title)) {
+    const alternative = alternateWordReadings.get(`${title}:${reading}`);
+    const accepted = alternative ? [reading, alternative] : [reading];
+    const clue = readingClue(word, accepted);
     questions.push({
       ...common, id: questionId(owner, 2), kind: "reading", dimension: "读音",
-      prompt: `「${title}」在这个义项中的假名读音是什么？\n${meaning}`,
-      accepted: [reading], feedback: `读作「${reading}」。`,
+      prompt: [`「${title}」的假名读音是什么？`, clue].filter(Boolean).join("\n"),
+      accepted, feedback: `可读作${accepted.map((answer) => `「${answer}」`).join("或")}。`,
+    });
+  }
+  if (zhRelation !== "同形同义" || grammarReview) {
+    const distractors = meaningDistractors(word, words, grammarReview ? 3 : 9);
+    if (distractors.length < (grammarReview ? 3 : 4)) throw new Error(`N3 词卡「${title}」缺少不同的辨义选项。`);
+    const seed = Number.parseInt(reviewedContentDigest(owner).slice(0, 8), 16);
+    const options = distractors.slice(0, 3);
+    options.splice(seed % 4, 0, meaning);
+    questions.push({
+      ...common, id: questionId(owner, 1), kind: "choice", dimension: grammarReview ? "理解" : "知义",
+      prompt: grammarReview ? `这里的「${word.collocation}」用到了哪个意思？` : `「${reading}」在本课学的是哪一个意思？`,
+      options, accepted: [meaning], feedback: [meaning, word.zhTrap].filter(Boolean).join("\n"),
+      ...(!grammarReview ? { distractors } : {}),
+      ...(importance === "low" || grammarReview ? { evidence: "weak" } : {}),
+    });
+  }
+  const example = !grammarReview && productionExample(word);
+  if (example) {
+    questions.push({
+      ...common, id: questionId(owner, 3), kind: "text", dimension: "产出",
+      prompt: `根据译文，用本课词汇补全句子。\n${example.meaning}\n${example.text.replace(title, "＿＿")}`,
+      accepted: [...new Set([title, reading])], feedback: example.text,
     });
   }
   return questions;
@@ -371,7 +433,7 @@ function buildBaseCourse(sources: N3Sources) {
         cards.push(unit.card);
         questions.push(...ownerQuestions);
         records.push(...unitRecords(owner, unit, ownerQuestions));
-        records.push(...items.map(({ question, ...source }) => draftRecord("exercise", question.id, question, source)));
+        records.push(...items.map(({ question, ...source }) => exerciseRecord(question, source, unit.word)));
       }
       const lesson: Lesson = { id: lessonId, title, cards, questions };
       records.push(draftRecord("lesson", lesson.id, {
@@ -393,7 +455,7 @@ function finishCourse(modules: Module[], records: ReviewedRecord[], sources: str
     identities.add(key);
   }
   const course = N3CourseSchema.parse({ version: reviewedContentDigest(modules), modules });
-  const batch = createReviewedContentBatch(N3_CONTENT_BATCH_ID, sources, [n3StudyCourseRecord(course), ...records]);
+  const batch = createReviewedContentBatch(N3_CONTENT_BATCH_ID, [...sources, questionReviewSource], [n3StudyCourseRecord(course), ...records]);
   return { course, batch };
 }
 
@@ -437,7 +499,7 @@ function buildSupplementalModules(
       lessons.push({ id: lessonId, title, cards, questions });
       for (const { owner, unit, questions } of chunk) {
         records.push(...unitRecords(owner, unit, questions));
-        records.push(...questions.map((question) => draftRecord("exercise", question.id, question, unit.source)));
+        records.push(...questions.map((question) => exerciseRecord(question, unit.source, unit.word)));
       }
       const { source, line } = chunk[0].unit.source;
       records.push(draftRecord("lesson", lessonId, {
@@ -513,8 +575,11 @@ export function writeN3CourseDatabase(file: string, batch: ReviewedContentBatch)
 const noticeSource = "content-archive/n3/NOTICE.md";
 
 function approvedRecord(record: ReviewedRecord): ReviewedRecord {
-  const { review, content } = record.payload as { review: Unit["source"] & { status: "draft" }; content: unknown };
-  const payload = { review: { ...review, status: "approved" }, content };
+  const { review, content } = record.payload as {
+    review: Unit["source"] & { status: "draft"; externalReview?: "pending" }; content: unknown;
+  };
+  const payload = { review: { ...review, status: "approved",
+    ...(review.externalReview && { approvalBasis: "project-owner-2026-12-05" }) }, content };
   return { ...record, payload, version: reviewedContentDigest(payload) };
 }
 

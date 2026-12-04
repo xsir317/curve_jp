@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { LearningActivity, LearningActivityDay } from "../domain/study.ts";
-import { readLearnerEvents } from "./learner-events.ts";
+import { readLearnerEvents, type LearnerLogEvent } from "./learner-events.ts";
 
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
@@ -17,7 +17,7 @@ function intensity(answers: number): LearningActivityDay["intensity"] {
   return answers > 0 ? 1 : 0;
 }
 
-function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCount: number) {
+function activityDays(events: readonly LearnerLogEvent[], user: string, now: Date, dayCount: number) {
   const today = studyDay(now);
   const nowMs = now.getTime();
   const daysByDate = new Map<string, LearningActivityDay>();
@@ -30,7 +30,7 @@ function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCo
   }
 
   const firstPractice = new Map<string, string>();
-  for (const event of readLearnerEvents(database, user)) {
+  for (const event of events) {
     if (event.kind !== "attempt" || event.correct === null) continue;
     const { evidence, occurredAt } = event;
     const submitted = occurredAt ? new Date(occurredAt) : null;
@@ -68,10 +68,11 @@ function readActivityDays(database: DatabaseSync, user: string, now: Date, dayCo
 }
 
 export function readTodayLearningActivity(database: DatabaseSync, user: string, now: Date): LearningActivityDay {
-  return readActivityDays(database, user, now, 1)[0];
+  return activityDays(readLearnerEvents(database, user), user, now, 1)[0];
 }
 
-export function readLearningActivity(database: DatabaseSync, user: string, now: Date): LearningActivity {
-  const days = readActivityDays(database, user, now, 365);
+export function readLearningActivity(database: DatabaseSync, user: string, now: Date,
+  events = readLearnerEvents(database, user)): LearningActivity {
+  const days = activityDays(events, user, now, 365);
   return { today: days[days.length - 1], days };
 }

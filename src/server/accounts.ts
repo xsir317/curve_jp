@@ -93,7 +93,7 @@ function sessionTokenIsValid(token: string | null | undefined): token is string 
 }
 
 export function readStartingLevel(database: DatabaseSync, user: string): LearningStartingLevel | undefined {
-  const row = database.prepare("SELECT starting_level FROM account_profiles WHERE user_id = ?")
+  const row = database.prepare("SELECT coalesce(formal_starting_level, starting_level) AS starting_level FROM account_profiles WHERE user_id = ?")
     .get(user) as { starting_level: LearningStartingLevel | null } | undefined;
   return row?.starting_level ?? undefined;
 }
@@ -178,7 +178,8 @@ export class Accounts {
     if (!sessionTokenIsValid(token)) return null;
 
     const row = this.db.prepare(`
-      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity, p.starting_level
+      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity,
+        coalesce(p.formal_starting_level, p.starting_level) AS starting_level
       FROM account_sessions AS s
       JOIN account_users AS u ON u.id = s.user_id
       LEFT JOIN account_profiles AS p ON p.user_id = u.id
@@ -209,16 +210,21 @@ export class Accounts {
 
     const { user, goals, minutes, domains, showLearningActivity, startingLevel } = parsed.data;
     const activity = showLearningActivity === undefined ? null : Number(showLearningActivity);
+    const legacyLevel = startingLevel === "beginner" || startingLevel === "N5" || startingLevel === "N4" ? startingLevel : null;
+    const advancedLevel = startingLevel && !legacyLevel ? startingLevel : null;
     this.db.prepare(`
-      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity, starting_level)
-      VALUES (?, ?, ?, ?, COALESCE(?, 0), ?)
+      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity, starting_level, formal_starting_level)
+      VALUES (?, ?, ?, ?, COALESCE(?, 0), ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         goals = excluded.goals,
         minutes = excluded.minutes,
         domains = excluded.domains,
         show_learning_activity = COALESCE(?, account_profiles.show_learning_activity),
-        starting_level = COALESCE(account_profiles.starting_level, excluded.starting_level)
-    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, startingLevel ?? null, activity);
+        starting_level = CASE WHEN account_profiles.formal_starting_level IS NULL
+          THEN COALESCE(account_profiles.starting_level, excluded.starting_level) ELSE account_profiles.starting_level END,
+        formal_starting_level = CASE WHEN account_profiles.starting_level IS NULL
+          THEN COALESCE(account_profiles.formal_starting_level, excluded.formal_starting_level) ELSE account_profiles.formal_starting_level END
+    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, legacyLevel, advancedLevel, activity);
   }
 
   private inTransaction<T>(operation: () => T): T {

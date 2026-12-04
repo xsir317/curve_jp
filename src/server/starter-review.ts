@@ -210,6 +210,7 @@ export class StarterReview {
       const cards = byItem.get(word.item);
       const declaration = declarations.get(word.item);
       if (declaration) {
+        if (declaration.owner === "formal") continue;
         const dim = /\p{Script=Han}/u.test(word.text) ? "读音" : "产出";
         if (Date.parse(declaration.due) <= now.getTime()) ready.add(word.item);
         scheduled.push(target(word.item, [dim]));
@@ -228,6 +229,7 @@ export class StarterReview {
       }
     }
     for (const [id, exercises] of grammar) {
+      if (declarations.has(id)) continue;
       const cards = byItem.get(id);
       const known = grammarDimensions.filter((dim) => cards?.has(dim));
       if (known.length) scheduled.push(target(id, known));

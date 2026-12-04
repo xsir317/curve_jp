@@ -52,8 +52,14 @@ const N3CardSchema = N4CardSchema.omit({ audio: true }).extend({
 }).refine(({ kind, examples }) => kind === "vocabulary" || examples.length > 0, {
   path: ["examples"], message: "汉字读音卡须有例词，语法、辨析和场景须有文字例句",
 });
-const N3QuestionSchema = N4QuestionSchema.omit({ audio: true, audioClips: true })
-  .refine(({ dimension }) => dimension !== "听辨", { path: ["dimension"], message: "N3 文字课不提供听辨题" });
+const N3QuestionSchema = N4QuestionSchema.omit({ audio: true, audioClips: true }).extend({
+  distractors: z.array(NonBlankText).min(4).max(9).optional(),
+}).refine(({ dimension }) => dimension !== "听辨", { path: ["dimension"], message: "N3 文字课不提供听辨题" })
+  .refine(({ kind, accepted, distractors, options }) => !distractors || (kind === "choice" && accepted.length === 1 &&
+    new Set(distractors).size === distractors.length && !distractors.includes(accepted[0]) && options?.length === 4 &&
+    new Set(options).size === options.length && options.includes(accepted[0]) &&
+    options.every((option) => option === accepted[0] || distractors.includes(option))),
+  { path: ["distractors"], message: "动态辨义选项须有一个正解和互不重复的干扰项" });
 const N3LessonSchema = N4LessonSchema.extend({
   cards: z.array(N3CardSchema).min(1), questions: z.array(N3QuestionSchema).min(1),
 });

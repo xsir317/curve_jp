@@ -162,7 +162,13 @@ test("学习资料兼容旧客户端并保留已确认的学习起点", async (t
   assert.equal((await conflictingEdit.json()).account.profile.startingLevel, "N4");
   assert.equal(accounts.getSession(registration.token)?.profile?.minutes, 45);
   assert.equal(accounts.getSession(other.token)?.profile?.startingLevel, undefined);
-  assert.equal((await save(other.token, { ...profile, startingLevel: "N3" })).status, 400);
+  const advanced = await save(other.token, { ...profile, startingLevel: "N3" });
+  assert.equal(advanced.status, 200);
+  const advancedProfile = (await advanced.json()).account.profile;
+  assert.equal(advancedProfile.startingLevel, "N4");
+  assert.equal(advancedProfile.formalStartingLevel, "N3");
+  assert.equal(accounts.getSession(other.token)?.profile?.startingLevel, "N3");
+  assert.equal((await save(other.token, { ...profile, startingLevel: "N2" })).status, 400);
 });
 
 test("新账号可以在首次保存学习资料时确认 N5 起点", (t) => {

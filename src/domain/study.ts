@@ -7,6 +7,7 @@ export type Profile = {
   domains: string[];
   showLearningActivity: boolean;
   startingLevel?: LearningStartingLevel;
+  formalStartingLevel?: "N3" | "N2" | "N1";
 };
 
 export type Account = {
@@ -121,7 +122,11 @@ export type LearningPhases = {
   starter: { eligible: boolean; completed: number; total: number } | null;
   katakana?: LearningPhases["kana"] | null;
 };
-export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases };
+export type FormalStudyProgress = {
+  dimensions: { dimension: MasteryDimension; assessed: number; mastered: number }[];
+  comparison?: { strength: MasteryDimension; weakness: MasteryDimension; comparable: number; fewer: number };
+};
+export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases; formalStudy?: FormalStudyProgress };
 
 export type DialogueLine = { reading: string; zh: string; audio: string };
 export type StarterConceptCard = {

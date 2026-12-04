@@ -1,0 +1,451 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { adaptLessonStudyCourse } from "../content/formal-study.ts";
+import { isFormalReviewQuestionEligible, selectFormalReviewChoices } from "../domain/formal-review-evidence.ts";
+import type { FormalStudyCourse, FormalStudyLesson, FormalStudyLevel, FormalStudyQuestion } from "../domain/formal-study.ts";
+import type { CourseCard, N3Course, N4Course, N4Question } from "../domain/n4-study.ts";
+import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
+import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
+import { FormalStudySchedule, type FormalReviewCandidate } from "./formal-study-schedule.ts";
+import { readFormalStudyCompletions, readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
+  recordFormalStudyEncounter, saveFormalStudySession, type FormalStudyScope } from "./formal-study-store.ts";
+import { gradeKanaAnswer } from "./kana-study.ts";
+import { studyDay } from "./learning-activity.ts";
+import { appendFormalStudyDeclaration, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
+
+type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
+  "level" | "contentVersion" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">>;
+type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; kind: "question"; question: SavedQuestion };
+type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
+  audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel };
+type Session = { id: string; day: string | null; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
+export type CourseStudyOptions = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string> };
+const teachingCardSeconds = 12;
+
+export class CourseStudyError extends Error {}
+
+export function lockedCourseStudy(): N4StudyState {
+  return { phase: "locked", modules: [], due: 0 };
+}
+
+function questionStep(question: SavedQuestion): SavedStep {
+  const options = selectFormalReviewChoices(question, randomInt)?.slice();
+  for (let index = (options?.length ?? 0) - 1; options && index > 0; index--) {
+    const other = randomInt(index + 1);
+    [options[index], options[other]] = [options[other], options[index]];
+  }
+  return { id: randomUUID(), kind: "question", question: { ...question, options } };
+}
+
+function normalizeAnswer(value: string) {
+  return value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
+}
+
+function grade(answer: string, question: SavedQuestion) {
+  if (!answer.trim()) return false;
+  if (question.kind === "choice") {
+    if (!question.options?.includes(answer)) throw new CourseStudyError("请选择本题的一个选项。");
+    return question.accepted.includes(answer);
+  }
+  if (question.answerMode === "exact") return question.accepted.includes(answer);
+  const normalized = normalizeAnswer(answer);
+  return question.accepted.some((expected) => {
+    const reference = normalizeAnswer(expected);
+    return (question.kind === "text" && reference === normalized) || gradeKanaAnswer(reference, normalized, false);
+  });
+}
+
+function questionAudio({ audio, audioClips = [] }: N4Question) {
+  return [audio, ...audioClips.map((clip) => clip.audio)].filter((reference) => reference !== undefined);
+}
+
+function publicStep(step: SavedStep, feedback: N4StudyFeedback | null, scope: FormalStudyScope, canDeclare: boolean): N4StudyStep {
+  const audioUrl = (key: string) => `/api/${scope === "review" ? "formal-review" : "n4-study"}/audio/${key}`;
+  const { id } = step;
+  if (step.kind === "card") {
+    return { id, kind: "card", ...(canDeclare && { canDeclareMastered: true }), card: {
+      ...step.card,
+      ...(step.card.audio && { audio: audioUrl(`${id}-card`) }),
+      examples: step.card.examples.map((example, index) => ({ ...example,
+        ...(example.audio && { audio: audioUrl(`${id}-example-${index}`) }),
+      })),
+    } };
+  }
+  const { id: questionId, kind, prompt, options, audio, audioClips, hint, level } = step.question;
+  return { id, kind: "question", question: { id: questionId, kind, prompt, options,
+    ...(scope === "review" && { level, hint }),
+    ...(audio && { audio: audioUrl(`${id}-question`) }),
+    ...(audioClips && { audioClips: audioClips.map(({ role }, index) => ({ role, audio: audioUrl(`${id}-clip-${index}`) })) }),
+  }, ...(feedback && { feedback }) };
+}
+
+function activeStep(session: Session | undefined) {
+  return session?.plan.steps[session.cursor];
+}
+
+function pausedLesson(session: Session | undefined): boolean {
+  return session?.plan.dailyStop !== undefined && session.cursor >= session.plan.dailyStop && Boolean(activeStep(session));
+}
+
+function stepSeconds(step: SavedStep) {
+  return step.kind === "card" ? teachingCardSeconds : step.question.estimatedSeconds ?? 30;
+}
+
+function declarationTarget(session: Session, step: SavedStep) {
+  if (step.kind !== "card" || step.card.kind === "contrast" || step.card.kind === "scene") return undefined;
+  const next = session.plan.steps.slice(session.cursor + 1).find((entry) =>
+    entry.kind === "question" && entry.question.cardId === step.card.id);
+  return step.card.pointIds?.[0] ?? (next?.kind === "question" ? next.question.item : undefined);
+}
+
+function newItemsInLesson(lesson: FormalStudyLesson): number {
+  return lesson.cards.filter(({ kind }) => kind === "vocabulary" || kind === "grammar" || kind === "kanji").length;
+}
+
+export class CourseStudyService {
+  readonly #database: DatabaseSync;
+  readonly #scope: FormalStudyScope;
+  readonly #course?: FormalStudyCourse;
+  readonly #lessons: FormalStudyLesson[];
+  readonly #questions: FormalStudyQuestion[];
+  readonly #importance: ReadonlyMap<string, CourseCard["importance"]>;
+  readonly #clock: () => Date;
+  readonly #eligible: (user: string) => boolean;
+  #schedule: FormalStudySchedule;
+
+  constructor(database: DatabaseSync, scope: FormalStudyScope, course?: FormalStudyCourse | N4Course | N3Course,
+    options: CourseStudyOptions = {}) {
+    this.#database = database;
+    this.#scope = scope;
+    if (scope !== "review" && course) {
+      this.#course = "level" in course ? course : adaptLessonStudyCourse(scope, course, options.audioVersions);
+    }
+    this.#lessons = this.#course?.modules.flatMap(({ lessons }) => lessons) ?? [];
+    this.#questions = this.#lessons.flatMap(({ questions }) => questions).filter(({ evidence }) => evidence !== "weak");
+    this.#importance = new Map(this.#lessons.flatMap(({ cards }) => cards.map(({ id, importance }) => [id, importance] as const)));
+    this.#clock = options.clock ?? (() => new Date());
+    this.#eligible = options.eligible ?? (() => true);
+    this.#schedule = new FormalStudySchedule(database, (user) => this.reviewCandidates(user));
+  }
+
+  useSchedule(schedule: FormalStudySchedule) {
+    this.#schedule = schedule;
+  }
+
+  reviewCandidates(user: string): FormalReviewCandidate[] {
+    if (this.#scope === "review" || !this.isEligible(user)) return [];
+    const seen = readFormalStudyEncounters(this.#database, user, this.#scope);
+    if (!seen.size) return [];
+    const session = this.#session(user);
+    const pending = new Set(session?.plan.mode === "lesson" ? session.plan.steps.slice(session.cursor)
+      .flatMap((step) => step.kind === "question" ? [step.question.id] : []) : []);
+    return this.#questions.filter(({ id, cardId }) => seen.has(cardId) && !pending.has(id))
+      .map((question) => ({ question, introduced: true, importance: this.#importance.get(question.cardId) }));
+  }
+
+  audioVersion(reference: string) {
+    return this.#course?.audioVersions[reference];
+  }
+
+  hasCompletedCurriculum(user: string) {
+    if (!this.#lessons.length) return false;
+    const completed = this.#completed(user);
+    return this.#lessons.every(({ id }) => completed.has(id));
+  }
+
+  isEligible(user: string): boolean {
+    return this.#eligible(user);
+  }
+
+  #requireEligible(user: string) {
+    if (!this.isEligible(user)) throw new CourseStudyError(this.#scope === "N4"
+      ? "完成 N5 正式日课后，可以开始 N4 课程。" : "当前无法开始学习。");
+  }
+
+  #transaction<T>(work: () => T): T {
+    this.#database.exec("BEGIN IMMEDIATE");
+    try {
+      const result = work();
+      this.#database.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.#database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  #session(user: string): Session | undefined {
+    const stored = readFormalStudySession(this.#database, user, this.#scope);
+    if (!stored) return;
+    return { id: stored.id, day: stored.day, cursor: stored.cursor, plan: JSON.parse(stored.plan),
+      feedback: stored.feedback ? JSON.parse(stored.feedback) : null };
+  }
+
+  #completed(user: string) {
+    return this.#scope === "review" ? new Set<string>() : readFormalStudyCompletions(this.#database, user, this.#scope);
+  }
+
+  #view(user: string, now: Date, session = this.#session(user)): N4StudyState {
+    const completed = this.#completed(user);
+    const nextLesson = this.#lessons.find(({ id }) => !completed.has(id));
+    const paused = pausedLesson(session);
+    const current = paused ? undefined : activeStep(session);
+    const modules: N4StudyState["modules"] = (this.#course?.modules ?? []).map(({ id, title, lessons }) => ({ id, title,
+      lessons: lessons.map(({ id, title }) => ({ id, title,
+        status: completed.has(id) ? "done" : current && session?.plan.lessonId === id ? "active" :
+          id === nextLesson?.id ? "ready" : "locked",
+      })),
+    }));
+    if (session && current) {
+      const { id, plan, cursor, feedback } = session;
+      return { phase: "active", modules, due: 0,
+        session: { id, mode: plan.mode, lessonId: plan.lessonId, title: plan.title, cursor, total: plan.steps.length,
+          step: publicStep(current, feedback, this.#scope, Boolean(declarationTarget(session, current))) },
+      };
+    }
+    const daily = this.#schedule.preview(user, now, this.#scope === "review" ? undefined : this.#scope);
+    const nextStep = paused ? activeStep(session) : undefined;
+    const timeAvailable = (!paused || session?.day !== studyDay(now)) && daily.newSeconds >= (nextStep ? stepSeconds(nextStep) : teachingCardSeconds);
+    return { phase: nextLesson || daily.available ? "ready" : "done", modules, due: daily.available,
+      ...(this.#scope === "review" && { outstandingDue: daily.due, lowImportanceDue: daily.lowImportanceDue,
+        ...(daily.extraAvailable && { extraReviewAvailable: true }) }),
+      ...(nextLesson && { newStudy: { remaining: formalStudyRemaining(this.#database, user, now),
+        nextLessonSize: paused ? 0 : newItemsInLesson(nextLesson), ...(paused && { continuing: true }),
+        ...(!timeAvailable && { timeAvailable: false }) } }) };
+  }
+
+  view(user: string): N4StudyState {
+    return this.isEligible(user) ? this.#view(user, this.#clock()) : lockedCourseStudy();
+  }
+
+  isLessonPaused(user: string) {
+    return pausedLesson(this.#session(user));
+  }
+
+  hasReviewSession(user: string, level?: FormalStudyLevel, sessionId?: string) {
+    const session = this.#session(user);
+    return Boolean(session?.plan.mode === "review" && (!level || session.plan.reviewLevel === level) &&
+      (sessionId ? session.id === sessionId : activeStep(session)));
+  }
+
+  #persist(user: string, session: Session) {
+    saveFormalStudySession(this.#database, user, this.#scope, { ...session, plan: JSON.stringify(session.plan),
+      feedback: session.feedback ? JSON.stringify(session.feedback) : null });
+  }
+
+  #save(user: string, plan: Plan, now: Date, newItems?: number) {
+    if (this.#course && plan.mode === "lesson") {
+      const references = plan.steps.flatMap((step) => step.kind === "card"
+        ? [step.card.audio, ...step.card.examples.map(({ audio }) => audio)] : questionAudio(step.question));
+      plan.audioVersions = Object.fromEntries(references.flatMap((reference) => {
+        const revision = reference && this.audioVersion(reference);
+        return reference && revision ? [[reference, revision]] : [];
+      }));
+    }
+    const session: Session = { id: randomUUID(), day: studyDay(now), plan, cursor: 0, feedback: null };
+    if (newItems !== undefined && this.#scope !== "review") {
+      reserveFormalStudy(this.#database, { user, now, level: this.#scope, sessionId: session.id, count: newItems });
+      this.#reserveLessonSlice(user, now, session);
+    }
+    this.#persist(user, session);
+    return this.#view(user, now, session);
+  }
+
+  #reserveLessonSlice(user: string, now: Date, session: Session) {
+    const day = studyDay(now);
+    if (pausedLesson(session) && session.day === day) throw new CourseStudyError("今天的学习时间已安排，明天可以续做这节课。");
+    const { newSeconds } = this.#schedule.preview(user, now);
+    let remaining = newSeconds;
+    let end = session.cursor;
+    while (end < session.plan.steps.length) {
+      const cost = stepSeconds(session.plan.steps[end]);
+      if (cost > remaining) break;
+      remaining -= cost;
+      end++;
+    }
+    if (end === session.cursor) throw new CourseStudyError("今日剩余时间不足以继续新学，请先做已安排的复习。");
+    this.#schedule.reserveNew(user, now, newSeconds - remaining);
+    session.day = day;
+    session.plan.dailyStop = end;
+  }
+
+  start(user: string, lessonId: string): N4StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const session = this.#session(user);
+      if (session && activeStep(session)) {
+        if (session.plan.lessonId !== lessonId) throw new CourseStudyError("请先完成当前学习。");
+        if (pausedLesson(session)) {
+          this.#reserveLessonSlice(user, now, session);
+          this.#persist(user, session);
+        }
+        return this.#view(user, now, session);
+      }
+      const completed = this.#completed(user);
+      const lesson = this.#lessons.find(({ id }) => !completed.has(id));
+      if (!this.#course || !lesson || lesson.id !== lessonId) throw new CourseStudyError("请按顺序学习课程。");
+      const questions = Map.groupBy(lesson.questions, ({ cardId }) => cardId);
+      const steps: SavedStep[] = lesson.cards.flatMap(({ prerequisites, confusable, composedOf, requiresKatakana,
+        zhRelation, meaning, ...card }) => [
+          { id: randomUUID(), kind: "card", card }, ...(questions.get(card.id) ?? []).map(questionStep),
+        ]);
+      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps },
+        now, newItemsInLesson(lesson));
+    });
+  }
+
+  review(user: string, extra = false, level?: FormalStudyLevel): N4StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const session = this.#session(user);
+      if (session && activeStep(session)) {
+        if (session.plan.mode === "review") {
+          if (!level || session.plan.reviewLevel === level) return this.#view(user, now, session);
+          throw new CourseStudyError("请在今日复习中完成已开始的复习。");
+        }
+        throw new CourseStudyError("请先完成当前学习。");
+      }
+      const extraReview = extra && this.#scope === "review" && !level;
+      const questions = extraReview ? this.#schedule.takeExtraReview(user, now)
+        : this.#schedule.takeReview(user, now, this.#scope === "review" ? level : this.#scope);
+      const steps = questions.map(questionStep);
+      if (!steps.length) throw new CourseStudyError("当前没有到期的复习题。");
+      const audioVersions = Object.fromEntries(questions.flatMap((question) => questionAudio(question).flatMap((ref) => {
+        const revision = this.#schedule.audioVersion(question.level, ref) ?? this.audioVersion(ref);
+        return revision ? [[ref, revision]] : [];
+      })));
+      return this.#save(user, { version: this.#course?.version ?? "formal-review", mode: "review",
+        title: extraReview ? "再练一组" : this.#scope === "review" && !level ? "今日复习" : `${level ?? this.#scope} 到期复习`,
+        ...(level && { reviewLevel: level }), steps, audioVersions }, now);
+    });
+  }
+
+  #currentQuestion(user: string, { sessionId, stepId }: N4StepRequest) {
+    const session = this.#session(user);
+    const step = activeStep(session);
+    if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "question" || pausedLesson(session)) {
+      throw new CourseStudyError("题目已更新，请重新打开课程。");
+    }
+    return { session, question: step.question };
+  }
+
+  #feedback(user: string, session: Session, feedback: N4StudyFeedback) {
+    session.feedback = feedback;
+    this.#persist(user, session);
+  }
+
+  answer(user: string, input: N4AnswerRequest): N4StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const { session, question } = this.#currentQuestion(user, input);
+      if (session.feedback?.correct || session.feedback?.accepted) return this.#view(user, now, session);
+      const correct = grade(input.answer, question);
+      const level = question.level ?? this.#scope;
+      if (level === "review") throw new CourseStudyError("本题缺少课程来源。");
+      const source = formalStudySource(level);
+      const written = appendStudyAttempt(this.#database, source, {
+        userId: user, attemptId: `${input.stepId}:${input.attemptId}`, day: studyDay(now), sessionId: session.id,
+        lessonId: session.plan.lessonId, contentVersion: question.contentVersion ?? session.plan.version, questionId: question.id,
+        reviewDue: session.plan.mode === "review",
+        audioVersions: questionAudio(question).map((ref) => session.plan.audioVersions?.[ref]).filter((hash) => hash !== undefined),
+        evidence: { user, ts: now.toISOString(), item: question.item, dim: question.dimension,
+          outcome: correct ? "pass" : "fail", evidence: question.evidence === "weak" || session.feedback ||
+            !isFormalReviewQuestionEligible(question) ? "weak" : "strong",
+          modality: "typed", context: `${source}:${question.id}`, response_ms: input.elapsedMs,
+          ...(question.spotCheckFor && { spot_check_for: question.spotCheckFor }) },
+        submission: { kind: question.kind === "choice" ? "choice" : "typed", value: input.answer },
+      });
+      if (written) {
+        if (session.plan.mode === "review") this.#schedule.recordCarriedReview(user, now, question);
+        this.#feedback(user, session, { correct, message: correct ? question.feedback : "再试一次。" });
+      }
+      return this.#view(user, now, session);
+    });
+  }
+
+  reveal(user: string, input: N4StepRequest): N4StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const { session, question } = this.#currentQuestion(user, input);
+      if (!session.feedback || session.feedback.correct) throw new CourseStudyError("请先尝试作答。");
+      if (!session.feedback.accepted) this.#feedback(user, session, { correct: false, message: question.feedback, accepted: question.accepted });
+      return this.#view(user, now, session);
+    });
+  }
+
+  next(user: string, { sessionId, stepId }: N4StepRequest): N4StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const session = this.#session(user);
+      const step = activeStep(session);
+      if (!session || session.id !== sessionId) throw new CourseStudyError("学习步骤已更新，请重新打开课程。");
+      if (session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
+      if (step?.id !== stepId || pausedLesson(session)) throw new CourseStudyError("学习步骤已更新，请重新打开课程。");
+      if (step.kind === "question" && !session.feedback?.correct && !session.feedback?.accepted) {
+        throw new CourseStudyError("答对本题或查看参考答案后再继续。");
+      }
+      return this.#advance(user, now, session, step);
+    });
+  }
+
+  #advance(user: string, now: Date, session: Session, step: SavedStep) {
+    const { lessonId, steps, version: contentVersion } = session.plan;
+    if (this.#scope !== "review") {
+      const milestone = { userId: user, level: this.#scope, occurredAt: now.toISOString(), sessionId: session.id, contentVersion, lessonId };
+      if (step.kind === "card") recordFormalStudyEncounter(this.#database, { ...milestone, targetId: step.card.id });
+      if (session.cursor + 1 === steps.length && lessonId) {
+        recordFormalStudyCompletion(this.#database, { ...milestone, targetId: lessonId });
+      }
+    }
+    session.cursor++;
+    session.feedback = null;
+    this.#persist(user, session);
+    return this.#view(user, now, session);
+  }
+
+  declareMastered(user: string, { sessionId, stepId }: N4StepRequest): N4StudyState {
+    return this.#transaction(() => {
+      this.#requireEligible(user);
+      const now = this.#clock();
+      const session = this.#session(user);
+      if (session?.id === sessionId && session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
+      const step = activeStep(session);
+      if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "card" || this.#scope === "review" || pausedLesson(session)) {
+        throw new CourseStudyError("请在当前教学卡上声明已掌握。");
+      }
+      const item = declarationTarget(session, step);
+      if (!item) throw new CourseStudyError("当前卡片暂不支持掌握声明。");
+      appendFormalStudyDeclaration(this.#database, { userId: user, item, level: this.#scope, occurredAt: now.toISOString(),
+        contentVersion: session.plan.version });
+      const removed = (entry: SavedStep, index: number) => index > session.cursor && entry.kind === "question" &&
+        entry.question.cardId === step.card.id && entry.question.item === item;
+      if (session.plan.dailyStop !== undefined) {
+        session.plan.dailyStop -= session.plan.steps.slice(0, session.plan.dailyStop).filter(removed).length;
+      }
+      session.plan.steps = session.plan.steps.filter((entry, index) => !removed(entry, index));
+      return this.#advance(user, now, session, step);
+    });
+  }
+
+  audioReference(user: string, key: string): { reference: string; revision?: string; level?: FormalStudyQuestion["level"] } | null {
+    if (!this.isEligible(user)) return null;
+    const session = this.#session(user);
+    const step = activeStep(session);
+    if (!session || !step || pausedLesson(session)) return null;
+    let reference: string | undefined;
+    if (step.kind === "question") {
+      reference = key === `${step.id}-question` ? step.question.audio
+        : step.question.audioClips?.find((_, index) => key === `${step.id}-clip-${index}`)?.audio;
+    } else {
+      reference = key === `${step.id}-card` ? step.card.audio
+        : step.card.examples.find((_, index) => key === `${step.id}-example-${index}`)?.audio;
+    }
+    const level = this.#scope === "review" && step.kind === "question" ? step.question.level : undefined;
+    return reference ? { reference, revision: session.plan.audioVersions?.[reference], ...(level && { level }) } : null;
+  }
+}

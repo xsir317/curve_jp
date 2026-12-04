@@ -1,11 +1,12 @@
 import type { CourseCard, N4Question } from "./n4-study.ts";
+import type { FormalStudyLevel } from "./formal-study.ts";
 
 export type N4StudyFeedback = { correct: boolean; message: string; accepted?: string[] };
 
-export type N4StudyStep = { id: string; kind: "card"; card: CourseCard } | {
+export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDeclareMastered?: true } | {
   id: string;
   kind: "question";
-  question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips">;
+  question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips"> & { level?: FormalStudyLevel; hint?: string };
   feedback?: N4StudyFeedback;
 };
 
@@ -17,7 +18,10 @@ export type N4StudyState = {
     lessons: { id: string; title: string; status: "locked" | "ready" | "active" | "done" }[];
   }[];
   due: number;
-  newStudy?: { remaining: number; nextLessonSize: number };
+  outstandingDue?: number;
+  lowImportanceDue?: number;
+  extraReviewAvailable?: true;
+  newStudy?: { remaining: number; nextLessonSize: number; timeAvailable?: boolean; continuing?: true };
   session?: {
     id: string;
     mode: "lesson" | "review";
@@ -31,6 +35,6 @@ export type N4StudyState = {
 
 export type N4StepRequest = { sessionId: string; stepId: string };
 export type N4AnswerRequest = N4StepRequest & { attemptId: string; answer: string; elapsedMs: number };
-export type N4StudyAction = { action: "start"; lessonId: string } | { action: "review" } | (
+export type N4StudyAction = { action: "start"; lessonId: string } | { action: "review" | "extra-review" } | (
   { action: "answer" } & N4AnswerRequest
-) | ({ action: "next" | "reveal" } & N4StepRequest);
+) | ({ action: "next" | "reveal" | "declare" } & N4StepRequest);

@@ -10,7 +10,7 @@ function exportEvidence(evidence: LearnerEvent | null) {
     return { ts, item, dim, outcome, modality, response_ms, spot_check_for, evidence: evidence.evidence };
   }
   return "concept" in evidence ? { kind: evidence.kind, concept: evidence.concept, ts }
-    : { kind: evidence.kind, item: evidence.item, declaration_id: evidence.declaration_id, ts };
+    : { kind: evidence.kind, item: evidence.item, declaration_id: evidence.declaration_id, owner: evidence.owner, ts };
 }
 
 function exportRecord(event: LearnerLogEvent) {
@@ -22,10 +22,16 @@ function exportRecord(event: LearnerLogEvent) {
     case "starter_completed":
     case "concept_checkpoint":
       return { ...base, targetId: event.targetId };
+    case "study_card_encountered":
+    case "study_lesson_completed":
+      return { ...base, source: event.source, level: event.level, targetId: event.targetId,
+        lessonId: event.lessonId, contentVersion: event.contentVersion };
     case "concept_read":
     case "concept_reshown":
-    case "declare_mastered":
       return { ...base, source: event.source, evidence: exportEvidence(event.evidence) };
+    case "declare_mastered":
+      return { ...base, source: event.source, level: event.level, contentVersion: event.contentVersion,
+        evidence: exportEvidence(event.evidence) };
     case "starter_dialogue_played":
       return { ...base, lessonId: event.lessonId, contentVersion: event.contentVersion };
     case "reading_answered":
@@ -50,7 +56,7 @@ function exportRecord(event: LearnerLogEvent) {
   }
 
   const { source, attemptId, correct, responseMs, reviewDue, strength, sentence, lessonId, stage, questionKind,
-    evidence, contentVersion, audioVersions, submission } = event;
+    evidence, contentVersion, audioVersions, submission, level, questionId } = event;
   return {
     ...base, source, attemptId, correct, responseMs, reviewDue, strength, lessonId, stage, questionKind,
     evidence: exportEvidence(evidence),
@@ -58,7 +64,7 @@ function exportRecord(event: LearnerLogEvent) {
       strength: sentence.strength, lessonId: sentence.lessonId, stage: sentence.stage, materialId: sentence.materialId,
       materialVersion: sentence.materialVersion, itemIds: sentence.itemIds,
     },
-    contentVersion, audioVersions, submission,
+    contentVersion, audioVersions, submission, level, questionId,
   };
 }
 

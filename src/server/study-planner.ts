@@ -31,6 +31,8 @@ type PlanInput<D extends MasteryDimension> = {
   prerequisiteTargets?: readonly RequiredDimensions[];
   isNewEligible?: (target: StudyTarget<D>) => boolean;
   reviewOnly?: boolean;
+  includeReviews?: boolean;
+  introducedTargets?: ReadonlySet<string>;
   oneReviewPerItem?: boolean;
   maxNewTargets?: number;
 };
@@ -42,21 +44,21 @@ function answerDuration<D extends MasteryDimension>(target: StudyTarget<D>, dim:
 
 export function planStudyDay<D extends MasteryDimension>({
   date, now, budgetMinutes, targets, mastery, prerequisiteTargets = [], isNewEligible, reviewOnly = false,
-  oneReviewPerItem = false, maxNewTargets = Infinity,
+  includeReviews = true, introducedTargets, oneReviewPerItem = false, maxNewTargets = Infinity,
 }: PlanInput<D>): StudyDailyPlan<D> {
   const requestedSeconds = Math.floor(budgetMinutes * 60);
   const budgetSeconds = Number.isFinite(requestedSeconds) ? Math.max(0, requestedSeconds) : 0;
   const at = now.getTime();
   const cards = new Map(mastery.map((card) => [`${card.item}:${card.dim}`, card]));
   const cardFor = (item: string, dim: MasteryDimension) => cards.get(`${item}:${dim}`);
-  const started = new Set(targets.filter(({ id, dimensions }) => dimensions.some((dim) => cardFor(id, dim)))
+  const started = new Set(targets.filter(({ id, dimensions }) => introducedTargets?.has(id) || dimensions.some((dim) => cardFor(id, dim)))
     .map(({ id }) => id));
-  const due = targets.filter(({ id }) => started.has(id)).flatMap((target) => target.dimensions.flatMap((dim) => {
+  const due = includeReviews ? targets.filter(({ id }) => started.has(id)).flatMap((target) => target.dimensions.flatMap((dim) => {
     const card = cardFor(target.id, dim);
     const dueAt = card ? Date.parse(card.due) : Number.MIN_SAFE_INTEGER;
     const strength = card?.lastOutcome === "pass" ? card.retrievability : 0;
     return dueAt <= at ? [{ target, dim, dueAt, strength }] : [];
-  }));
+  })) : [];
 
   const plan: StudyDailyPlan<D> = { date, estimatedSeconds: 0, steps: [] };
   const reviewed = new Set<string>();

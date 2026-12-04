@@ -102,6 +102,8 @@ node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目
 
 ### N3 文字课程包
 
+N3 r2 和共用正式课程服务一起发布。候选镜像必须能读取 r2 新增的题目干扰项字段。预演时分别核对 N3 r2 和旧 N3 r1。回退将程序镜像与只读 N3 内容挂载同时恢复为上一组，并沿用学员卷。共用会话和复习日志在重新升级后可用，旧版期间继续保存其兼容课次和作答。 [r2 内容恢复](../content-archive/n3/README.md) · [共用课程验收](development.md#正式课程联合验收)
+
 从已复核的文稿构建正式包，使用 [N3 归档](../content-archive/n3/README.md) 中的固定工具版本和清单校验生成结果。发布目录包含 `manifest.json`、`n3-reviewed-course.sqlite` 和 `NOTICE.md`，当前版本为文字课程。保留版本化目录，按实际传输字节核对摘要。候选机的 `node` 用户需能遍历目录并读取三个文件。
 
 叠加 [N3 只读挂载](../deploy/compose.n3-content.yaml)，用 `CURVE_N3_CONTENT_SOURCE` 选择已校验的宿主机目录。应用在 `trial` 范围下验证课程、批次、批准状态及 SQLite 和署名文件的摘要。预检发现配置内的正式包不完整时，`/api/health` 返回 `503`。`published` 范围保留首发内容。邀请试用通过 N3 叠加文件启用该课程。

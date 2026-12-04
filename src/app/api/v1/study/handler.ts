@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { getN3Course } from "../../../../content/n3-course.ts";
+import { startsAtOrAbove } from "../../../../domain/learning-start.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
 import { getN4StudyService } from "../../../../server/n4-study.ts";
+import { getN3StudyService } from "../../../../server/n3-study.ts";
 import { getN5StudyService } from "../../../../server/n5-study.ts";
 import type { KanaScript } from "../../../../server/kana-study.ts";
 import { configuredRegularMaterial } from "../../../../server/regular-material.ts";
@@ -24,9 +25,9 @@ function n4Available(userId: string) {
   }
 }
 
-function n3Available() {
+function n3Available(userId: string) {
   try {
-    return Boolean(getN3Course());
+    return getN3StudyService()?.isEligible(userId) ?? false;
   } catch (error) {
     console.error("无法加载 N3 开发课程。", error);
     return false;
@@ -44,11 +45,11 @@ export function kanaStudyHandlers(script: KanaScript) {
     GET: route((request: Request) => {
       const { userId, profile, cycle } = learner(request);
       const state = cycle.view(userId, profile.minutes);
-      const formalStart = profile.startingLevel === "N5" || profile.startingLevel === "N4";
+      const formalStart = startsAtOrAbove(profile.startingLevel, "N5");
       const n5Available = formalStart || (state.progress.exitPassed && state.katakanaEligible);
       const n5StudyEnabled = n5Available && (getN5StudyService()?.isEligible(userId) ?? false);
-      const n4StudyEnabled = script === "hiragana" && (profile.startingLevel === "N4" || n5StudyEnabled) && n4Available(userId);
-      const n3StudyEnabled = script === "hiragana" && n3Available();
+      const n4StudyEnabled = script === "hiragana" && n4Available(userId);
+      const n3StudyEnabled = script === "hiragana" && n3Available(userId);
       return json({ ...state, n5StudyEnabled, n4StudyEnabled, ...(n3StudyEnabled && { n3StudyEnabled }),
         regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),

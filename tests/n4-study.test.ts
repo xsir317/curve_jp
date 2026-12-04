@@ -30,6 +30,47 @@ function fixture(course?: N4Course) {
   return { database, service, nextDay: () => { now = new Date(now.getTime() + 86_400_000); } };
 }
 
+test("正式课本人可以在当前教学卡声明已掌握，重复请求沿用同一条事件", (context) => {
+  const { database, service } = fixture();
+  context.after(() => database.close());
+  const study = service();
+  const session = study.start(user, "lesson1").session!;
+  const input = { sessionId: session.id, stepId: session.step.id };
+  assert.throws(() => study.declareMastered("other", input), N4StudyError);
+  const state = study.declareMastered(user, input);
+  assert.equal(state.modules[0].lessons[0].status, "done");
+  assert.deepEqual(study.declareMastered(user, input), state);
+  assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "declare_mastered").length, 1);
+});
+
+test("长课按每日剩余时间分段，次日续同一课且保持断点", (context) => {
+  const parts = [lesson("a", "w.1"), lesson("b", "w.2")];
+  const long = { id: "long", title: "长课", cards: parts.flatMap(({ cards }) => cards),
+    questions: parts.flatMap(({ questions }) => questions) };
+  const { database, service, nextDay } = fixture({ version: "r1", modules: [{ id: "first", title: "课程", lessons: [long] }] });
+  context.after(() => database.close());
+  database.exec(`INSERT INTO account_users (id, username, username_key, password_salt, password_hash) VALUES ('learner','learner','learner','fixture','fixture');
+    INSERT INTO account_profiles (user_id, goals, minutes, domains) VALUES ('learner','[]',1,'[]');`);
+  const study = service();
+  let session = study.start(user, "long").session!;
+  const sessionId = session.id;
+  session = study.next(user, { sessionId, stepId: session.step.id }).session!;
+  const answer = { sessionId, stepId: session.step.id, elapsedMs: 100, attemptId: "first", answer: "あす" };
+  study.answer(user, answer);
+  session = study.next(user, answer).session!;
+  assert.equal(session.step.kind, "card");
+  const paused = study.next(user, { sessionId, stepId: session.step.id });
+  assert.equal(paused.session, undefined);
+  assert.equal(paused.modules[0].lessons[0].status, "ready");
+  assert.equal(paused.newStudy?.timeAvailable, false);
+  assert.throws(() => study.start(user, "long"), N4StudyError);
+  nextDay();
+  const resumed = service().start(user, "long").session!;
+  assert.equal(resumed.id, sessionId);
+  assert.equal(resumed.cursor, 3);
+  assert.equal(resumed.step.kind, "question");
+});
+
 test("N4 课程顺序、当前课程进度和题目反馈可跨刷新续学", (context) => {
   const { database, service } = fixture();
   context.after(() => database.close());
@@ -59,9 +100,15 @@ test("N4 课程顺序、当前课程进度和题目反馈可跨刷新续学", (c
   assert.equal(completed.modules[0]?.lessons[0]?.status, "done");
   assert.equal(completed.modules[1]?.lessons[0]?.status, "ready");
   assert.equal(service().next(user, input).phase, "ready");
-  assert.deepEqual(readLearnerEvents(database, user).flatMap((event) => event.kind === "attempt" ?
+  const events = readLearnerEvents(database, user);
+  assert.deepEqual(events.flatMap((event) => event.kind === "attempt" ?
     [[event.source, event.correct, event.strength, event.responseMs]] : []),
   [["n4-study", false, "strong", 250], ["n4-study", true, "weak", 250]]);
+  assert.deepEqual(events.flatMap((event) => event.kind === "study_card_encountered" || event.kind === "study_lesson_completed"
+    ? [[event.kind, event.level, event.targetId, event.contentVersion]] : []), [
+    ["study_card_encountered", "N4", "card.lesson1", "r1"],
+    ["study_lesson_completed", "N4", "lesson1", "r1"],
+  ]);
 });
 
 test("N4 音频只向已经到达当前步骤的学员返回所属录音", (context) => {
@@ -132,7 +179,7 @@ test("N4 场景选择题使用已审选项，材料整体验证保留为弱证�
   const question = study.next(user, { sessionId: start.id, stepId: start.step.id }).session!;
   const answer = { sessionId: question.id, stepId: question.step.id, attemptId: "1", answer: "不存在的选项", elapsedMs: 290 };
   assert.throws(() => study.answer(user, answer), N4StudyError);
-  assert.equal(readLearnerEvents(database, user).length, 0);
+  assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "attempt").length, 0);
   const skipped = study.answer(user, { ...answer, answer: "" });
   assert.equal(skipped.session?.step.kind, "question");
   assert.equal(skipped.session.step.feedback?.correct, false);

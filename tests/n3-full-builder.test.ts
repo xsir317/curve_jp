@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFullN3Content, buildN3Content, readFullN3Sources, readN3Sources } from "../tools/build-n3-course.ts";
+import { readN3Words } from "../tools/n3-course-sources.ts";
 
 test("全量 N3 原样保留首批课程，并为余下词汇和汉字读音编课", () => {
   const first = buildN3Content(readN3Sources());
@@ -70,4 +71,45 @@ test("全量 N3 原样保留首批课程，并为余下词汇和汉字读音编�
     ...sources.additionalWords.find(({ owner }) => owner === "0f54df5fc1")?.source,
     candidateReading: "ゆう",
   });
+});
+
+test("N3 词汇先验证汉字词的读音，知义只给假名，并复用定稿例句做部分重点词产出", () => {
+  const sources = readFullN3Sources();
+  const { course } = buildFullN3Content(sources);
+  const questions = course.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions));
+  const byCard = Map.groupBy(questions, ({ cardId }) => cardId);
+  const words = [...readN3Words(sources.vocabulary), ...sources.additionalWords]
+    .filter(({ owner }) => !["0f54df5fc1", "140d8ab306", "a3e1ac6ec4"].includes(owner));
+  for (const word of words) {
+    const practice = byCard.get(`card.n3.${word.owner}`)!;
+    if (/\p{Script=Han}/u.test(word.title)) {
+      assert.equal(practice[0].kind, "reading", word.title);
+      assert.equal(practice[0].dimension, "读音", word.title);
+      assert.ok(practice[0].accepted.includes(word.reading), word.title);
+      const clue = practice[0].prompt.split("\n").slice(1).join("\n");
+      assert.ok(practice[0].accepted.every((answer) => !clue.includes(answer)), word.title);
+    }
+    const meaning = practice.find(({ dimension }) => dimension === "知义");
+    if (word.zhRelation === "同形同义") {
+      assert.equal(meaning, undefined, word.title);
+    } else {
+      assert.equal(meaning?.prompt, `「${word.reading}」在本课学的是哪一个意思？`, word.title);
+      assert.ok((meaning?.distractors?.length ?? 0) > 3, word.title);
+      assert.ok(!meaning?.distractors?.includes(word.meaning), word.title);
+      assert.equal(new Set(meaning?.distractors).size, meaning?.distractors?.length, word.title);
+    }
+    const production = practice.find(({ dimension }) => dimension === "产出");
+    if (production) {
+      assert.equal(word.importance, "high", word.title);
+      assert.equal(production.kind, "text", word.title);
+      assert.ok(production.prompt.includes("＿＿"), word.title);
+      assert.ok(word.examples.some(({ meaning }) => production.prompt.includes(meaning)), word.title);
+      assert.ok(production.accepted.every((answer) => !production.prompt.includes(answer)), word.title);
+    }
+  }
+  const vocabularyCards = new Set(words.map(({ owner }) => `card.n3.${owner}`));
+  assert.ok(questions.some(({ cardId, dimension }) => vocabularyCards.has(cardId) && dimension === "产出"));
+  const period = questions.find(({ id }) => id === "n3-c18796bfd9-01");
+  assert.deepEqual(period?.accepted, ["有起止范围的一段时间"]);
+  assert.ok(period?.distractors?.every((option) => !option.includes("一段时间")));
 });

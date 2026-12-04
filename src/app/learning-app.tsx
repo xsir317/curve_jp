@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import type { LearningStartingLevel } from "../domain/learning-start.ts";
+import { startsAtOrAbove, type LearningStartingLevel } from "../domain/learning-start.ts";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
 import { BrandMark } from "./brand-mark.tsx";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
@@ -26,7 +26,12 @@ const STARTING_LEVELS = {
   beginner: "从假名入门",
   N5: "已会假名，从 N5 开始",
   N4: "已学过 N5，从 N4 开始",
-} satisfies Record<LearningStartingLevel, string>;
+  N3: "已学过 N4，从 N3 开始",
+};
+
+function startingLevelLabel(level: LearningStartingLevel) {
+  return level in STARTING_LEVELS ? STARTING_LEVELS[level as keyof typeof STARTING_LEVELS] : `从 ${level} 开始`;
+}
 
 type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
 type DashboardStudyState = StudyState & {
@@ -134,7 +139,7 @@ export function ProfileForm({ profile, busy, error, onSubmit }: {
   return (
     <form className="panel stack" onSubmit={submit}>
       {profile?.startingLevel ? (
-        <p>学习起点 · {STARTING_LEVELS[profile.startingLevel]}</p>
+        <p>学习起点 · {startingLevelLabel(profile.formalStartingLevel ?? profile.startingLevel)}</p>
       ) : (
         <fieldset className="goals" disabled={busy} aria-describedby="learning-start-help">
           <legend>学习起点</legend>
@@ -234,7 +239,8 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
   const showStarter = study.starterEnabled && progress.exitPassed;
   const exhausted = study.kanaBudget?.exhausted;
   const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
-  const advancedStart = props.startingLevel === "N5" || props.startingLevel === "N4";
+  const advancedStart = startsAtOrAbove(props.startingLevel, "N5");
+  const prioritizeN3 = props.startingLevel === "N3" && study.n3StudyEnabled;
   const prioritizeN4 = props.startingLevel === "N4" && study.n4StudyEnabled;
   const phaseSummary = advancedStart ? `学习起点 · ${props.startingLevel}` : progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
     ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
@@ -244,6 +250,12 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
       <Link className={prioritizeN4 ? "button primary full" : "button full"} href="/n4">进入 N4 课程</Link>
     </section>
   );
+  const n3Entry = study.n3StudyEnabled && (
+    <section className="panel learning-overview learning-entry" aria-labelledby="n3-study-entry-heading">
+      <h2 id="n3-study-entry-heading">N3 文字课程</h2>
+      <Link className={prioritizeN3 ? "button primary full" : "button full"} href="/n3">进入 N3 文字课程</Link>
+    </section>
+  );
 
   return (
     <>
@@ -251,11 +263,12 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
+      {prioritizeN3 && n3Entry}
       {prioritizeN4 && n4Entry}
       {study.n5StudyEnabled && (
         <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
           <h2 id="n5-study-entry-heading">N5 日课</h2>
-          <Link className={prioritizeN4 ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
+          <Link className={prioritizeN4 || prioritizeN3 ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
         </section>
       )}
       {showRegular && (
@@ -282,12 +295,7 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
       {!progress.kanaGraduated && <KanaPlan {...props} />}
       {!prioritizeN4 && n4Entry}
-      {study.n3StudyEnabled && (
-        <section className="panel learning-overview learning-entry" aria-labelledby="n3-study-entry-heading">
-          <h2 id="n3-study-entry-heading">N3 文字课程</h2>
-          <Link className="button full" href="/n3">进入 N3 文字课程</Link>
-        </section>
-      )}
+      {!prioritizeN3 && n3Entry}
     </>
   );
 }
@@ -331,7 +339,7 @@ function Progress({ result, showLearningActivity }: { result: LearningOverviewRe
         )}
       </header>
       <LearningProgressOverview activity={result.activity} progress={result.n5} phases={result.phases}
-        showLearningActivity={showLearningActivity} />
+        showLearningActivity={showLearningActivity} formalStudy={result.formalStudy} />
     </>
   );
 }
@@ -539,7 +547,8 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
           </div>
         </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
           : screen === "today" && study ? <>
-            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} startingLevel={account.profile.startingLevel} />
+            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start}
+              startingLevel={account.profile.formalStartingLevel ?? account.profile.startingLevel} />
             {showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : screen === "katakana" && study

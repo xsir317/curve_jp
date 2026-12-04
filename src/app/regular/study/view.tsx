@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { N5StudyAction, N5StudyExample, N5StudyQuestion, N5StudyResource, N5StudyState } from "../../../domain/n5-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "../../exercise-controls.tsx";
+import { OutsideInputReminder } from "../../outside-input-reminder.tsx";
 import styles from "../../starter-view.module.css";
 import { requestApi } from "../../study-api.ts";
 
@@ -171,6 +172,8 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
           disabled={disabled} onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
           {step.kind === "learn" ? "开始练习" : "继续"}
         </button>}
+        {step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
+          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
       </section>}
       {state && (state.phase === "ready" || state.phase === "done") && <section className="panel stack" aria-busy={busy}>
         <h2 ref={heading} tabIndex={-1}>{state.phase === "ready" ? "今天的学习计划" : "今天的日课已结束"}</h2>
@@ -184,8 +187,10 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         {state.katakanaPending && <p>完成 <Link href="/katakana">片假名入门</Link> 后会开放外来词练习。</p>}
         {state.phase === "ready" && <button className="button primary full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "start" })}>开始日课</button>}
+        {state.phase === "done" && <OutsideInputReminder />}
       </section>}
       {state && state.phase !== "locked" && state.phase !== "active" && <nav aria-label="常规期扩展练习" className="panel stack">
+        <Link className="button full" href="/review">今日复习</Link>
         <Link className="button full" href="/regular/listening">固定听读与回放</Link>
         {readingEnabled && <Link className="button full" href="/regular">常规期阅读</Link>}
       </nav>}

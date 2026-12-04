@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState, WordPracticeDimension } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { OutsideInputReminder } from "./outside-input-reminder.tsx";
 import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
 import { StarterWordMastery } from "./starter-word-mastery.tsx";
 import { requestApi } from "./study-api.ts";
@@ -200,6 +201,7 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
                 {busy ? "正在准备…" : session ? `继续复习（${state.due} 项）` : "开始复习"}
               </button>
             ) : <NextReview nextDue={state.nextDue} />}
+            {session && <OutsideInputReminder />}
             <Link className="button full" href={starterConceptsHref}>起步概念手册</Link>
             <Link className="button full" href="/">返回今日</Link>
           </section>
