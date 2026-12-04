@@ -1521,6 +1521,7 @@ components:
         hiragana: {type: string}
         katakana: {type: string}
         reading: {type: string}
+        inputKey: {type: string, description: "需要区分读音和输入方式时给出的推荐罗马字键入方式。"}
         hiraganaOrigin: {type: string}
         katakanaOrigin: {type: string}
         audio:
@@ -1606,9 +1607,10 @@ components:
       allOf:
         - {$ref: "#/components/schemas/KanaStudyState"}
         - type: object
-          required: [n5StudyEnabled, regularMaterialEnabled]
+          required: [n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled]
           properties:
             n5StudyEnabled: {type: boolean}
+            n4StudyEnabled: {type: boolean, description: "当前学员已完成 N5 正式日课且 N4 课程已启用时为 true，由今日 GET /study 返回。"}
             regularMaterialEnabled: {type: boolean}
 
     KanaQuestion:

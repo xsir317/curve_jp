@@ -109,18 +109,20 @@ docker compose run --rm -T -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed
 
 进行中的会话固定题目、判分和录音文件指纹。替换挂载包时，新的 `audio/` 目录须保留进行中会话仍在用的旧指纹文件。
 
-第二条命令在内存 SQLite 依次完成 7 个模块。每个模块检验顺序、判分、错误反馈、重新读取后的断点、场景题、音频授权及跨天复习，并核对同一账号的 N5 日课可继续。末尾参数指向恢复好的正式 N5 r7 教学包。
+第二条命令在内存 SQLite 依次完成 7 个模块。它根据正式 N5 目录预置各维度作答，检查全部必要维度完成后才开放 N4。随后用每个模块的实际学习流程检验判分、反馈、断点、场景题、音频授权及跨天复习，并核对同一账号原有的 N5 到期复习仍可继续。末尾参数指向恢复好的正式 N5 r7 教学包。
 
 用独立容器和临时 SQLite 打开本地网页，避免验收记录混入平常使用的本地账号。
 
 ```powershell
 docker compose run --rm -d --name curve-n4-preview --publish 127.0.0.1:3104:3000 `
   -e CURVE_DB_PATH=/tmp/curve-n4-preview.sqlite `
+  -e CURVE_REGULAR_MATERIAL=1 `
+  -e CURVE_N5_CONTENT_DIR=/workspace/.local/n4-final-r7-restore/r7 `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 web
 docker exec curve-n4-preview npm run invite:create
 ```
 
-在 [http://localhost:3104/](http://localhost:3104/) 注册、填写学习资料，然后从「今日」进入 N4。挂载课程包且使用 `trial` 时出现入口。逐课检查词汇和例句播放、选择与键入、错后提示、刷新续学、模块场景以及「到期复习」。完成本地验收后运行 `docker stop curve-n4-preview`。
+在 [http://localhost:3104/](http://localhost:3104/) 注册并填写学习资料。新账号可核对「今日」上的 N5 学习流程以及直接打开 `/n4` 时的前置提示。在使用 `trial` 并挂载教材的本地库中，已完成 N5 正式日课的账号可以从「今日」进入 N4。逐模块验证在上述隔离演练命令中完成。完成网页验收后运行 `docker stop curve-n4-preview`。
 
 ### N5 全量日课验收
 

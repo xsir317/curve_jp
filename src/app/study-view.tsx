@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { kanaTypingKey } from "../domain/kana-typing.ts";
 import type { KanaReadingFocus, Question, SokuonFocus, StudyFeedback, StudyResult, StudyState } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { requestApi } from "./study-api.ts";
@@ -107,7 +108,7 @@ function LearnCard({ question, busy, onNext }: {
 }) {
   const activeAudio = useRef<HTMLAudioElement>(null);
   const hint = question.readingFocus ? undefined : question.hint;
-  const showsWoInput = question.prompt === "を" || question.prompt === "ヲ";
+  const inputKey = kanaTypingKey(question.prompt);
   return (
     <>
       {question.pairedKana ? (
@@ -118,7 +119,7 @@ function LearnCard({ question, busy, onNext }: {
       ) : <p className="study-glyph" lang="ja">{question.prompt}</p>}
       {question.reading && (
         <p className="kana-reading">
-          {showsWoInput ? <>读音 {question.reading} · 键入 <kbd>wo</kbd></> : question.reading}
+          {inputKey ? <>读音 {question.reading} · 键入 <kbd>{inputKey}</kbd></> : question.reading}
         </p>
       )}
       {question.audio && <AudioControls src={question.audio} activeAudio={activeAudio} />}

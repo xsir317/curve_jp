@@ -190,7 +190,7 @@ export function N4StudyView() {
         }}>重新加载</button>
       </section>}
       {state?.phase === "locked" && <section className="panel stack">
-        <h2 ref={heading} tabIndex={-1}>N4 课程暂未开放</h2>
+        <h2 ref={heading} tabIndex={-1}>完成 N5 正式日课后开放 N4</h2>
         <Link className="button full" href="/">返回今日</Link>
       </section>}
       {session && step && <section className="panel stack" key={step.id}>

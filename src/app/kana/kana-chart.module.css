@@ -125,6 +125,12 @@
   letter-spacing: 0.035em;
 }
 
+.inputKey {
+  color: var(--muted);
+  font-size: 0.69rem;
+  white-space: nowrap;
+}
+
 .table + .note { margin-top: 0.48rem; }
 
 .nasal .cell { width: 5.7rem; border: 1px solid var(--line); }
@@ -190,5 +196,6 @@
   .glyph { font-size: 15pt; }
   .origin { font-size: 7pt; }
   .reading { font-size: 7.5pt; }
+  .inputKey { font-size: 7pt; }
   .nasal .cell { width: 25mm; }
 }

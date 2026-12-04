@@ -113,6 +113,12 @@ test("评判罗马字和假名，孤立同音听题接受等价回答，严格�
   assert.equal(gradeKanaAnswer("づ", "du", false), true);
   assert.equal(gradeKanaAnswer("ぢ", "じ"), true);
   assert.equal(gradeKanaAnswer("づ", "ず"), true);
+  assert.equal(gradeKanaAnswer("ぢ", "ji"), true);
+  assert.equal(gradeKanaAnswer("ヅ", "zu"), true);
+  assert.equal(gradeKanaAnswer("はなぢ", "hanadi", false), true);
+  assert.equal(gradeKanaAnswer("はなぢ", "hanaji", false), false);
+  assert.equal(gradeKanaAnswer("つづく", "tsuduku", false), true);
+  assert.equal(gradeKanaAnswer("つづく", "tsuzuku", false), false);
   assert.equal(gradeKanaAnswer("お", "ヲ"), true);
   assert.equal(gradeKanaAnswer("お", "を", false), false);
   assert.equal(gradeKanaAnswer("さかな", "SAKANA"), true);

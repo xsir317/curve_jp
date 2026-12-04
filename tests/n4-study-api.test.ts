@@ -1,15 +1,89 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { GET as GETAudio, HEAD as HEADAudio } from "../src/app/api/n4-study/audio/[asset]/route.ts";
 import { GET, POST } from "../src/app/api/v1/n4-study/route.ts";
+import { GET as GETToday } from "../src/app/api/v1/study/route.ts";
+import { loadContent, type ContentCatalog } from "../src/content/load.ts";
+import { writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
+import { buildN5FixedListeningSupplement } from "../src/content/n5-fixed-listening-supplement.ts";
+import { loadN5StudyCurriculum } from "../src/content/n5-study-curriculum.ts";
+import { writeN5TeachingSnapshot } from "../src/content/n5-teaching-db.ts";
+import { importReviewedContentBatch } from "../src/content/reviewed-content-db.ts";
+import type { MasteryDimension, StarterLesson } from "../src/domain/content.ts";
+import type { N4Course } from "../src/domain/n4-study.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
-import { readLearnerEvents } from "../src/server/learner-events.ts";
+import { appendLearnerMilestone, appendN5StudyAttempt, readLearnerEvents } from "../src/server/learner-events.ts";
+import { N4StudyService } from "../src/server/n4-study.ts";
+
+const digest = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
+
+function writeN5Fixture(root: string) {
+  const sample = loadContent();
+  const word = sample.knowledgePoints.find((item) => item.type === "word" && item.id === "w.ある.1");
+  assert.ok(word?.type === "word");
+  const grammarIds = ["g.は.主題", "g.です.名詞", "g.が.主語", "g.ます.1", "g.を.対象"];
+  const grammar = sample.knowledgePoints.filter(({ id }) => grammarIds.includes(id));
+  const explanation = { id: "fixture", body: "测试用讲解", examples: [], contrasts: [] };
+  const words = Array.from({ length: 149 }, (_, index) =>
+    ({ ...word, id: "fixture.word." + index, form: "例" + index, explanation_id: explanation.id }));
+  const kataWord = { ...word, id: "fixture.kata", form: "ケーキ", reading: "けーき", explanation_id: explanation.id };
+  const items = [{ ...word, explanation_id: explanation.id }, ...words,
+    ...grammar.map((item) => ({ ...item, explanation_id: explanation.id }))]
+    .map((item) => ({ ...item, relations: { prereq: [], confusable: [] } }));
+  const sentence = { text: "本があります。", reading: "ほんがあります。", zh: "这里有书。" };
+  const bytes = "test recording";
+  const materials = ["dialogue-a", "dialogue-b", "practice"].map((id) => ({
+    ...sentence, id, kind: "sentence" as const, domain: "fixture", source: "curated" as const,
+    items: items.map(({ id }) => id), review: { status: "approved" as const, reviewers: ["fixture"] },
+    audio: `audio/n5review/${digest(bytes)}.mp3`,
+  }));
+  const starterLessons: StarterLesson[] = Array.from({ length: 26 }, (_, index) => ({
+    id: "starter." + String(index + 1).padStart(2, "0"), title: "测试起步课",
+    targets: materials[0].items, dialogue: ["dialogue-a", "dialogue-b"], dictation: "dialogue-a",
+    substitution: "practice", ...(index === 25 && { optional: true }),
+  }));
+  const catalog: ContentCatalog = {
+    knowledgePoints: [...items, { ...kataWord, relations: { prereq: [], confusable: [] } }], materials, starterLessons,
+    explanations: [explanation], starterConcepts: [], starterTextReadings: [], vocabularyAudio: [], vocabularySkeleton: [],
+    grammarSkeleton: [], kanaDiscrimination: [], kanaParticleNotes: [], kanaConcepts: [],
+    n5Reference: { concepts: [], materials: [], quantities: [], starter: [] },
+  };
+
+  const audioRoot = join(root, "n5-recordings");
+  mkdirSync(audioRoot);
+  const relativePath = "fixture.mp3";
+  writeFileSync(join(audioRoot, relativePath), bytes);
+  const passage = { ...sentence, id: "s.n5.full.m.001", title: "测试听读", kind: "passage", focus: [],
+    checks: [{ prompt: "这里有什么？", accepted: ["书"] }], production: { prompt: "写出中译", accepted: [sentence.zh] } };
+  const directory = join(root, "n5-content");
+  const manifest = writeN5AudioPackage({ directory, audioRoot,
+    rows: [{ kind: "material", id: passage.id, source: "fixture", reviewVersion: "1".repeat(16), note: "fixture",
+      content: passage, audio: [passage] }],
+    recordings: [{ id: passage.id, number: "001", source: passage.text, reading: passage.reading, relativePath,
+      sha256: digest(bytes), voice: "fixture", note: "" }] });
+  const databasePath = join(directory, manifest.database.file);
+  const database = new DatabaseSync(databasePath);
+  try {
+    const { version } = database.prepare("SELECT version FROM reviewed_content_records WHERE kind = 'material'").get()!;
+    const supplemental = buildN5FixedListeningSupplement(catalog, manifest.textBatch.version,
+      new Map([[passage.id, { version: String(version) }]]), { words: [], grammar: [], wordUpdates: [], grammarUpdates: [] },
+      [{ id: passage.id, words: [word.id], grammar: [], pendingMappings: [] }]);
+    importReviewedContentBatch(database, supplemental.batch);
+    writeN5TeachingSnapshot(database, { text: manifest.textBatch.version, audio: manifest.audioBatch.version }, catalog);
+  } finally {
+    database.close();
+  }
+  writeFileSync(join(directory, "manifest.json"), JSON.stringify({ ...manifest,
+    database: { ...manifest.database, sha256: digest(readFileSync(databasePath)) } }));
+  return { directory, starterLessons, course: loadN5StudyCurriculum(catalog, directory) };
+}
 
 test("N4 接口隔离试用范围、账号与后续课程，并支持播放当前录音的分段加载", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-n4-api-"));
@@ -17,42 +91,101 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   process.env.CURVE_DB_PATH = ":memory:";
   process.env.CURVE_CONTENT_SCOPE = "published";
   process.env.CURVE_N4_CONTENT_DIR = directory;
+  const n5 = writeN5Fixture(directory);
   const sha = "a".repeat(64);
   const audio = "n4.word.v001";
   mkdirSync(join(directory, "audio"));
   writeFileSync(join(directory, "audio", `${sha}.mp3`), "beforeafter");
-  const card = { id: "card", kind: "vocabulary", title: "語", explanation: "词语", audio,
+  const card = { id: "card", kind: "vocabulary" as const, title: "語", explanation: "词语", audio,
     examples: [{ text: "日本語", reading: "にほんご", meaning: "日语", audio }] };
-  const question = { id: "question", cardId: "card", kind: "reading", prompt: "写出词的读法。", accepted: ["ご"],
-    feedback: "音读是「ご」。", item: "w.語.1", dimension: "读音", audio };
+  const question = { id: "question", cardId: "card", kind: "reading" as const, prompt: "写出词的读法。", accepted: ["ご"],
+    feedback: "音读是「ご」。", item: "w.語.1", dimension: "读音" as const, audio };
   const lessons = ["one", "two"].map((id) => ({ id, title: id, cards: [card], questions: [question] }));
+  const oldCourse: N4Course = { version: "fixture", modules: [{ id: "module", title: "模块", lessons }] };
   const writeCourse = (version: string, hash: string) => {
     writeFileSync(join(directory, "course-next.json"), JSON.stringify({ format: 1, audio: { [audio]: hash },
-      course: { version, modules: [{ id: "module", title: "模块", lessons }] } }));
+      course: { ...oldCourse, version } }));
     renameSync(join(directory, "course-next.json"), join(directory, "course.json"));
   };
   writeCourse("fixture", sha);
 
-  const accounts = new Accounts(getDatabase());
+  const learners = getDatabase();
+  const accounts = new Accounts(learners);
   const { userId, token } = accounts.register({ username: "n4-test", password: "n4-test-password", inviteCode: accounts.createInvite() });
   const other = accounts.register({ username: "n4-other", password: "n4-other-password", inviteCode: accounts.createInvite() });
+  const early = accounts.register({ username: "n4-early", password: "n4-early-password", inviteCode: accounts.createInvite() });
   const profile = { goals: ["jlpt"], domains: [], minutes: 10 };
   const cookie = (value: string) => ({ cookie: `curve_session=${value}` });
   const endpoint = "http://curve.test/api/v1/n4-study";
-  const post = (body: object, origin = "http://curve.test") => POST(new Request(endpoint, { method: "POST",
-    headers: { ...cookie(token), origin, "content-type": "application/json" }, body: JSON.stringify(body),
+  const post = (body: object, origin = "http://curve.test", learnerToken = token) => POST(new Request(endpoint, { method: "POST",
+    headers: { ...cookie(learnerToken), origin, "content-type": "application/json" }, body: JSON.stringify(body),
   }));
-  const get = () => GET(new Request(endpoint, { headers: cookie(token) }));
+  const get = (learnerToken = token) => GET(new Request(endpoint, { headers: cookie(learnerToken) }));
+  const today = async (learnerToken: string) => {
+    const response = await GETToday(new Request("http://curve.test/api/v1/study", { headers: cookie(learnerToken) }));
+    assert.equal(response.status, 200);
+    return response.json() as Promise<{ n4StudyEnabled: boolean; n5StudyEnabled: boolean }>;
+  };
+  const occurredAt = new Date(Date.now() - 1000).toISOString();
+  const passKana = (learner: string, script: "hiragana" | "katakana") => {
+    const targetId = randomUUID();
+    learners.prepare("INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script) VALUES (?, ?, ?, 'exit', '[]', 0, ?)")
+      .run(targetId, learner, occurredAt.slice(0, 10), script);
+    appendLearnerMilestone(learners, { userId: learner, kind: "exit_passed", targetId, occurredAt });
+  };
+  const passCore = (learner: string) => {
+    for (const { id, optional } of n5.starterLessons) {
+      if (!optional) appendLearnerMilestone(learners, { userId: learner, kind: "starter_completed", targetId: id, occurredAt });
+    }
+  };
+  const requirements = n5.course.units.flatMap(({ id, questions }) =>
+    [...new Set(questions.map(({ dimension }) => dimension))].map((dimension) => ({ id, dimension })));
+  const pass = (learner: string, { id, dimension }: { id: string; dimension: MasteryDimension }) => {
+    appendN5StudyAttempt(learners, { userId: learner, attemptId: randomUUID(), day: occurredAt.slice(0, 10), sessionId: "n5-fixture",
+      reviewDue: false, evidence: { user: learner, ts: occurredAt, item: id, dim: dimension, outcome: "pass", evidence: "strong",
+        modality: "typed" }, submission: { kind: "typed", value: "fixture" } });
+  };
 
   assert.equal((await GET(new Request(endpoint))).status, 401);
   assert.equal((await get()).status, 409);
   accounts.saveProfile(userId, profile);
   accounts.saveProfile(other.userId, profile);
+  accounts.saveProfile(early.userId, profile);
   const locked = await get();
   assert.equal(locked.headers.get("cache-control"), "no-store");
   assert.equal((await locked.json() as N4StudyState).phase, "locked");
   assert.equal((await post({ action: "start", lessonId: "one" })).status, 404);
   process.env.CURVE_CONTENT_SCOPE = "trial";
+  process.env.CURVE_REGULAR_MATERIAL = "1";
+  process.env.CURVE_N5_CONTENT_DIR = n5.directory;
+
+  const existing = new N4StudyService(learners, oldCourse, { audioVersions: { [audio]: sha } }).start(early.userId, "one").session!;
+  assert.equal(existing.step.kind, "card");
+  const existingAudio = new URL(existing.step.card.audio!, endpoint);
+  const existingAudioParams = { params: Promise.resolve({ asset: existingAudio.pathname.split("/").at(-1)! }) };
+  assert.deepEqual(await (await get(early.token)).json(), { phase: "locked", modules: [], due: 0 });
+  assert.equal((await post({ action: "start", lessonId: "one" }, undefined, early.token)).status, 409);
+  assert.equal((await GETAudio(new Request(existingAudio, { headers: cookie(early.token) }), existingAudioParams)).status, 404);
+  passKana(early.userId, "hiragana");
+  assert.equal((await (await get(early.token)).json()).phase, "locked");
+  passCore(early.userId);
+  passKana(early.userId, "katakana");
+  for (const requirement of requirements.slice(0, -1)) pass(early.userId, requirement);
+  assert.equal((await (await get(early.token)).json()).phase, "locked");
+  assert.equal((await today(early.token)).n4StudyEnabled, false);
+  pass(early.userId, requirements.at(-1)!);
+  const reopened = await (await get(early.token)).json() as N4StudyState;
+  assert.equal(reopened.session?.id, existing.id);
+  assert.equal(reopened.session?.step.id, existing.step.id);
+  const graduated = await today(early.token);
+  assert.equal(graduated.n4StudyEnabled, true);
+  assert.equal(graduated.n5StudyEnabled, true);
+  assert.equal((await GETAudio(new Request(existingAudio, { headers: cookie(early.token) }), existingAudioParams)).status, 200);
+
+  passKana(userId, "hiragana");
+  passCore(userId);
+  passKana(userId, "katakana");
+  for (const requirement of requirements) pass(userId, requirement);
   assert.equal((await post({ action: "start", lessonId: "two" })).status, 409);
   assert.equal((await post({ action: "start", lessonId: "one" }, "https://other.test")).status, 403);
   const started = await post({ action: "start", lessonId: "one" });
@@ -88,7 +221,7 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   const answered = (await graded.json() as N4StudyState).session!.step;
   assert.equal(answered.kind, "question");
   assert.equal(answered.feedback?.correct, true);
-  const attempt = readLearnerEvents(getDatabase(), userId).find(({ kind }) => kind === "attempt");
+  const attempt = readLearnerEvents(learners, userId).find(({ kind, source }) => kind === "attempt" && source === "n4-study");
   assert.ok(attempt?.kind === "attempt");
   assert.equal(attempt.contentVersion, "fixture");
   assert.deepEqual(attempt.audioVersions, [sha]);

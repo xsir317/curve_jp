@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
+import { getN4StudyService } from "../../../../server/n4-study.ts";
 import { getN5StudyService } from "../../../../server/n5-study.ts";
 import type { KanaScript } from "../../../../server/kana-study.ts";
 import { configuredRegularMaterial } from "../../../../server/regular-material.ts";
@@ -12,6 +13,15 @@ const StudyRequest = z.discriminatedUnion("action", [
     responseMs: z.number().int().min(0).max(86_400_000).optional(),
   }),
 ]);
+
+function n4Available(userId: string) {
+  try {
+    return getN4StudyService()?.isEligible(userId) ?? false;
+  } catch (error) {
+    console.error("无法查询 N4 课程资格。", error);
+    return false;
+  }
+}
 
 export function kanaStudyHandlers(script: KanaScript) {
   function learner(request: Request) {
@@ -25,7 +35,8 @@ export function kanaStudyHandlers(script: KanaScript) {
       const { userId, minutes, cycle } = learner(request);
       const state = cycle.view(userId, minutes);
       const n5StudyEnabled = state.progress.exitPassed && state.katakanaEligible && Boolean(getN5StudyService());
-      return json({ ...state, n5StudyEnabled, regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
+      const n4StudyEnabled = script === "hiragana" && n5StudyEnabled && n4Available(userId);
+      return json({ ...state, n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
     POST: route(async (request: Request) => {
       const { userId, minutes, cycle } = learner(request);

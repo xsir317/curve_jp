@@ -113,7 +113,7 @@ docker compose run --rm tools node tools/fonts/generate-kana-css.mjs
 
 新学「あ」和促音时给出小假名键入示例。普通键入题旁可展开提示。 [小假名输入](content.md#小假名输入)
 
-「を／ヲ」的新学字卡同时标出读音 `o` 和键入方式 `wo`。假名单字认读和听辨继续接受同音的写法。答题框只有 `n` 时，预览立即显示「ん」或「ン」，继续输入 `a` 时重新按 `na` 转写。
+新学字卡和五十音图分别标出「を／ヲ」的读音 `o` 和键入方式 `wo`。「じ／ぢ」都读 `ji`，分别键入 `ji` 和 `di`。「ず／づ」都读 `zu`，分别键入 `zu` 和 `du`。对应片假名键入方式相同。假名单字认读和听辨接受同音写法，整词练习按实际拼写核对。答题框只有 `n` 时，预览立即显示「ん」或「ン」，继续输入 `a` 时重新按 `na` 转写。 [日本文化厅罗马字输入参考](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kyogikai/pdf/93927101_02.pdf#page=13)
 
 已知的局限:
 

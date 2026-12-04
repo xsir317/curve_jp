@@ -8,6 +8,7 @@ import { gradeKanaAnswer } from "./kana-study.ts";
 import { studyDay } from "./learning-activity.ts";
 import { appendStudyAttempt, readLearnerEvidence } from "./learner-events.ts";
 import { replayMastery } from "./mastery.ts";
+import { getN5StudyService } from "./n5-study.ts";
 import { planStudyDay, type StudyTarget } from "./study-planner.ts";
 
 type SavedStep = { id: string; kind: "card"; card: N4Card } | { id: string; kind: "question"; question: N4Question };
@@ -98,8 +99,12 @@ export class N4StudyService {
     this.#audioVersions = options.audioVersions ?? {};
   }
 
+  isEligible(user: string): boolean {
+    return this.#eligible(user);
+  }
+
   #requireEligible(user: string) {
-    if (!this.#eligible(user)) throw new N4StudyError("N4 课程暂未开放。");
+    if (!this.isEligible(user)) throw new N4StudyError("完成 N5 正式日课后，可以开始 N4 课程。");
   }
 
   #transaction<T>(work: () => T): T {
@@ -180,7 +185,7 @@ export class N4StudyService {
   }
 
   view(user: string): N4StudyState {
-    return this.#eligible(user) ? this.#view(user, this.#clock()) : lockedN4Study();
+    return this.isEligible(user) ? this.#view(user, this.#clock()) : lockedN4Study();
   }
 
   #save(user: string, plan: Plan, now: Date) {
@@ -305,7 +310,7 @@ export class N4StudyService {
   }
 
   audioReference(user: string, key: string): { reference: string; revision?: string } | null {
-    if (!this.#eligible(user)) return null;
+    if (!this.isEligible(user)) return null;
     const session = this.#session(user);
     const step = activeStep(session);
     if (!session || !step) return null;
@@ -327,6 +332,10 @@ export function getN4StudyService() {
   const pkg = getN4CoursePackage();
   if (!pkg) return null;
   const { course, audio } = pkg;
-  if (loaded?.course !== course) loaded = { course, service: new N4StudyService(getDatabase(), course, { audioVersions: audio }) };
+  if (loaded?.course !== course) {
+    loaded = { course, service: new N4StudyService(getDatabase(), course, {
+      audioVersions: audio, eligible: (user) => getN5StudyService()?.hasCompletedCurriculum(user) ?? false,
+    }) };
+  }
   return loaded.service;
 }

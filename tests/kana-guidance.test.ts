@@ -5,6 +5,8 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadContent } from "../src/content/load.ts";
+import { buildKanaChart } from "../src/domain/kana-chart.ts";
 import type { LearningPhases, Question, StudyState } from "../src/domain/study.ts";
 
 // Render the actual components under the Node test runner, without loading Next's CSS pipeline.
@@ -29,6 +31,7 @@ const hooks = registerHooks({
 const { LearningProgressOverview } = await import("../src/app/learning-overview.tsx");
 const { Today } = await import("../src/app/learning-app.tsx");
 const { StudyView } = await import("../src/app/study-view.tsx");
+const { KanaChart } = await import("../src/app/kana/kana-chart.tsx");
 hooks.deregister();
 
 const day = "2026-12-02";
@@ -90,6 +93,23 @@ test("を和ヲ的新学字卡分开标注读音 o 与键入 wo", () => {
   assert.doesNotMatch(studyPage("learn", { prompt: "お", reading: "o" }), /<kbd>wo<\/kbd>/u);
 });
 
+test("同音假名的新学字卡和五十音图分开显示读音与键入", () => {
+  const chart = renderToStaticMarkup(createElement(KanaChart, buildKanaChart(loadContent().knowledgePoints)));
+  for (const [hiragana, katakana, reading, key] of [
+    ["じ", "ジ", "ji", "ji"], ["ぢ", "ヂ", "ji", "di"], ["ず", "ズ", "zu", "zu"], ["づ", "ヅ", "zu", "du"],
+  ]) {
+    for (const page of [
+      studyPage("learn", { prompt: hiragana, reading }),
+      studyPage("learn", { prompt: katakana, reading, pairedKana: hiragana }, true),
+    ]) {
+      assert.match(page, new RegExp(`读音 ${reading} · 键入 <kbd>${key}</kbd>`, "u"), hiragana);
+    }
+    assert.ok(chart.includes(`播放 ${hiragana}／${katakana}，读音 ${reading}，键入 ${key}`), hiragana);
+  }
+  assert.match(chart, /「じ／ぢ」同音.*「ず／づ」同音/u);
+  assert.doesNotMatch(studyPage("learn", { prompt: "つ", reading: "tsu" }), /键入 <kbd>du<\/kbd>/u);
+});
+
 test("课后小结保留返回操作，并提供影视推荐链接", () => {
   const page = renderToStaticMarkup(createElement(StudyView, {
     state: studyState({ dailyCompleted: true }),
@@ -118,4 +138,18 @@ test("今日只在日课卡显示完成时提供影视推荐链接", () => {
   const dueForReview = renderToday({ dailyCompleted: true, due: 1 });
   assert.match(dueForReview, /开始复习/u);
   assert.doesNotMatch(dueForReview, /href="\/media"/u);
+});
+
+test("今日只为已完成 N5 正式日课的学员显示 N4，仍保留 N5 日课入口", () => {
+  function page(n4StudyEnabled: boolean) {
+    return renderToStaticMarkup(createElement(Today, {
+      study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled },
+      minutes: 10, busy: false, onStart() {},
+    }));
+  }
+  assert.doesNotMatch(page(false), /href="\/n4"/u);
+  assert.match(page(true), /href="\/n4"/u);
+  for (const eligible of [false, true]) {
+    assert.match(page(eligible), /href="\/regular\/study"/u);
+  }
 });

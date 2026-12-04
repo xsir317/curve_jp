@@ -5,7 +5,7 @@ import { loadContent } from "../src/content/load.ts";
 import type { N5StudyState } from "../src/domain/n5-study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { readLearnerEvents } from "../src/server/learner-events.ts";
+import { appendN5StudyAttempt, appendStarterEvidenceEvent, readLearnerEvents } from "../src/server/learner-events.ts";
 import { N5StudyError, N5StudyService } from "../src/server/n5-study.ts";
 
 function unit(id: string, prerequisites: string[] = [], requiresKatakana = false): N5StudyUnit {
@@ -79,6 +79,65 @@ test("片假名和知识点先修达成前，后续内容不会进日课", () =>
   } finally {
     db.close();
   }
+});
+
+test("N5 正式日课完成使用历次独立正确作答和已接受的掌握声明", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const accounts = new Accounts(database);
+  const { userId } = accounts.register({ username: "graduate", password: "graduate-password", inviteCode: accounts.createInvite() });
+  const reading = unit("w.温かい.1", [], true);
+  reading.questions.push({ ...reading.questions[0], dimension: "听辨" });
+  const declared = unit("w.ある.1");
+  let core = false;
+  let katakana = false;
+  let now = new Date("2026-12-03T04:00:00Z");
+  const course = () => new N5StudyService(database, loadContent(), { units: [reading, declared], resources: [] }, {
+    clock: () => now, eligible: () => core, katakanaPassed: () => katakana,
+  });
+  const study = course();
+  function answer(user: string, dim: "读音" | "听辨", outcome: "pass" | "fail", evidence: "strong" | "weak") {
+    appendN5StudyAttempt(database, { userId: user, attemptId: `${user}-${dim}-${outcome}-${evidence}`,
+      day: now.toISOString().slice(0, 10), sessionId: "curriculum", reviewDue: outcome === "fail",
+      evidence: { user, ts: now.toISOString(), item: reading.id, dim, outcome, evidence, modality: "typed" },
+      submission: { kind: "typed", value: "あたたかい" } });
+  }
+
+  appendStarterEvidenceEvent(database, "declared", { user: userId, item: declared.id, kind: "declare_mastered", ts: now.toISOString() });
+  assert.equal(study.hasCompletedCurriculum(userId), false);
+  accounts.saveProfile(userId, { minutes: 20, goals: ["jlpt"], domains: [] });
+  answer(userId, "读音", "pass", "strong");
+  answer(userId, "听辨", "pass", "weak");
+  answer("other", "听辨", "pass", "strong");
+  assert.equal(study.hasCompletedCurriculum(userId), false);
+  core = true;
+  assert.equal(study.hasCompletedCurriculum(userId), false);
+  katakana = true;
+  assert.equal(study.hasCompletedCurriculum(userId), false);
+  assert.equal(study.view(userId).progress?.covered, 1);
+  answer(userId, "听辨", "pass", "strong");
+  assert.equal(study.hasCompletedCurriculum(userId), true);
+  assert.equal(study.view(userId).progress?.covered, 2);
+
+  now = new Date("2027-01-03T04:00:00Z");
+  answer(userId, "读音", "fail", "strong");
+  appendStarterEvidenceEvent(database, "returned-to-review", { user: userId, item: declared.id, dim: "听辨",
+    outcome: "hint", evidence: "strong", modality: "typed", ts: now.toISOString() });
+  const reopened = course();
+  assert.equal(reopened.hasCompletedCurriculum(userId), true);
+  assert.equal(reopened.view(userId).progress?.covered, 2);
+  assert.equal(reopened.view(userId).progress?.mastered, 0);
+  assert.equal(reopened.start(userId).session?.step.kind, "review");
+  assert.equal(reopened.hasCompletedCurriculum(userId), true, "复习中的日课断点不影响 N5 已完成");
+});
+
+test("缺少正式日课目录时，空覆盖不能作为 N5 完成", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const service = new N5StudyService(database, loadContent(), { units: [], resources: [] }, {
+    eligible: () => true, katakanaPassed: () => true,
+  });
+  assert.equal(service.hasCompletedCurriculum("learner"), false);
 });
 
 test("N5 日课录音跟随当前和已展示步骤，参考例句跟随资料的知识点前置", (context) => {

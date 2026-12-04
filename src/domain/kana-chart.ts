@@ -1,4 +1,5 @@
 import type { KnowledgePoint } from "./content.ts";
+import { kanaTypingKey } from "./kana-typing.ts";
 
 export const VOWELS = ["a", "i", "u", "e", "o"];
 
@@ -6,6 +7,7 @@ export type KanaChartEntry = {
   hiragana: string;
   katakana: string;
   reading: string;
+  inputKey?: string;
   hiraganaOrigin: string;
   katakanaOrigin: string;
   audio: string;
@@ -48,8 +50,10 @@ export function buildKanaChart(knowledgePoints: readonly KnowledgePoint[]) {
     const hiragana = byForm.get(form);
     const katakana = byForm.get(String.fromCharCode(form.charCodeAt(0) + 0x60));
     if (!hiragana?.audio || !katakana) throw new Error(`五十音图缺少「${form}」的字形或音频`);
+    const inputKey = kanaTypingKey(form);
     return {
       hiragana: form, katakana: katakana.form, reading: hiragana.reading,
+      ...(inputKey && { inputKey }),
       hiraganaOrigin: originOf(form), katakanaOrigin: originOf(katakana.form), audio: `/${hiragana.audio}`,
     };
   }

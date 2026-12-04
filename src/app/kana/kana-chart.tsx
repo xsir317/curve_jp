@@ -23,19 +23,21 @@ function WrittenForm({ kana, origin, label }: { kana: string; origin: string; la
 }
 
 function KanaCell({ entry, active, play }: Playback & { entry: KanaChartEntry }) {
+  const readingLabel = entry.inputKey ? `读音 ${entry.reading}，键入 ${entry.inputKey}` : entry.reading;
   return (
     <button
       type="button"
       className={styles.cell}
       data-playing={active === entry.hiragana}
-      aria-label={`播放 ${entry.hiragana}／${entry.katakana}，${entry.reading}。平假名字源 ${entry.hiraganaOrigin}，片假名字源 ${entry.katakanaOrigin}`}
+      aria-label={`播放 ${entry.hiragana}／${entry.katakana}，${readingLabel}。平假名字源 ${entry.hiraganaOrigin}，片假名字源 ${entry.katakanaOrigin}`}
       onClick={() => play(entry)}
     >
       <span className={styles.forms}>
         <WrittenForm kana={entry.hiragana} origin={entry.hiraganaOrigin} label="平假名" />
         <WrittenForm kana={entry.katakana} origin={entry.katakanaOrigin} label="片假名" />
       </span>
-      <span className={styles.reading}>{entry.reading}</span>
+      <span className={styles.reading}>{entry.inputKey && "读音 "}{entry.reading}</span>
+      {entry.inputKey && <span className={styles.inputKey}>键入 <kbd>{entry.inputKey}</kbd></span>}
     </button>
   );
 }
@@ -104,6 +106,7 @@ export function KanaChart({ basic, marked, nasal }: { basic: KanaChartRow[]; mar
             <h2 id="kana-marked">浊音和半浊音</h2>
             <KanaTable id="kana-marked" rows={marked} active={active} play={play} />
             <p className={styles.note}>从对应清音加浊点或半浊点，字源栏列出基础字形的来源。</p>
+            <p className={styles.note}>标准日语里，「じ／ぢ」同音，「ず／づ」同音。词语按实际拼写输入。</p>
           </section>
           <section className={styles.nasal} aria-labelledby="kana-nasal">
             <h2 id="kana-nasal">拨音</h2>

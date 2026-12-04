@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/content.ts";
+import type { LearnerEvent } from "../domain/learner.ts";
 import type { N5StudyAnswer, N5StudyNext, N5StudyState, N5StudyStep } from "../domain/n5-study.ts";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { loadN5StudyCurriculum, type N5StudyUnit } from "../content/n5-study-curriculum.ts";
@@ -28,6 +29,7 @@ type SavedPlan = { estimatedSeconds: number; steps: { step: N5StudyStep; grading
 type Session = { id: string; day: string; cursor: number; plan: SavedPlan; feedback: Feedback | null };
 type SessionRow = Omit<Session, "plan" | "feedback"> & { plan: string; feedback: string | null };
 type Options = { clock?: () => Date; eligible?: (user: string) => boolean; katakanaPassed?: (user: string) => boolean };
+type StudyEvidence = { events: LearnerEvent[]; mastery: ReturnType<typeof replayMastery> };
 
 export class N5StudyError extends Error {}
 
@@ -70,6 +72,24 @@ function grade(input: string, question: NonNullable<N5StudyStep["question"]>, { 
   });
 }
 
+function countCoveredTargets(targets: readonly StudyTarget[], events: readonly LearnerEvent[], user: string, now: Date) {
+  const asOf = now.getTime();
+  const declared = new Set<string>();
+  const passed = new Map<string, Set<MasteryDimension>>();
+  for (const event of events) {
+    if (event.user !== user || !("item" in event) || Date.parse(event.ts) > asOf) continue;
+    if ("kind" in event) {
+      if (event.kind === "declare_mastered") declared.add(event.item);
+    } else if (event.outcome === "pass" && event.evidence === "strong") {
+      const dimensions = passed.get(event.item) ?? new Set<MasteryDimension>();
+      dimensions.add(event.dim);
+      passed.set(event.item, dimensions);
+    }
+  }
+  return targets.filter(({ id, dimensions }) => declared.has(id) ||
+    (dimensions.length && dimensions.every((dimension) => passed.get(id)?.has(dimension)))).length;
+}
+
 export class N5StudyService {
   readonly #database: DatabaseSync;
   readonly #catalog: ContentCatalog;
@@ -77,10 +97,12 @@ export class N5StudyService {
   readonly #clock: () => Date;
   readonly #eligible: (user: string) => boolean;
   readonly #katakanaPassed: (user: string) => boolean;
+  readonly #requiresKatakana: boolean;
   readonly #units: ReadonlyMap<string, N5StudyUnit>;
   readonly #targets: StudyTarget[];
   readonly #prerequisiteTargets: { id: string; dimensions: readonly MasteryDimension[] }[];
   #lastPlan?: { id: string; plan: SavedPlan };
+  #lastGraduate?: string;
 
   constructor(database: DatabaseSync, catalog: ContentCatalog, course: Course, options: Options = {}) {
     this.#database = database;
@@ -90,6 +112,7 @@ export class N5StudyService {
     this.#eligible = options.eligible ?? ((user) => katakanaEligible(catalog, readLearnerMilestoneTargets(database, user, "starter_completed")) &&
       readKanaExitTargets(database, user, "hiragana").size > 0);
     this.#katakanaPassed = options.katakanaPassed ?? ((user) => readKanaExitTargets(database, user, "katakana").size > 0);
+    this.#requiresKatakana = course.units.some(({ requiresKatakana }) => requiresKatakana);
     this.#units = new Map(course.units.map((unit) => [unit.id, unit]));
     this.#targets = course.units.map(({ id, questions, prerequisites }) => ({
       id, dimensions: [...new Set(questions.map(({ dimension }) => dimension))], prerequisites,
@@ -140,7 +163,7 @@ export class N5StudyService {
       prerequisites.filter((id) => known.has(id)).length >= minimumPrerequisites);
   }
 
-  #state(user: string, now: Date, session = this.#session(user), savedMastery?: ReturnType<typeof replayMastery>): N5StudyState {
+  #state(user: string, now: Date, session = this.#session(user), savedEvidence?: StudyEvidence): N5StudyState {
     const day = studyDay(now);
     const budgetMinutes = this.#budget(user);
     const current = session?.plan.steps[session.cursor];
@@ -153,22 +176,33 @@ export class N5StudyService {
         step: { ...current.step, ...(question && { question }), ...(session.feedback && { feedback: session.feedback }) },
       } };
     }
-    const mastery = savedMastery ?? this.#mastery(user, now);
+    const events = savedEvidence?.events ?? readLearnerEvidence(this.#database, user);
+    const mastery = savedEvidence?.mastery ?? replayMastery(events, user, now);
     const byKey = new Map(mastery.map((card) => [`${card.item}:${card.dim}`, card]));
     const progress = {
       total: this.#targets.length,
-      covered: this.#targets.filter(({ id, dimensions }) => dimensions.every((dim) =>
-        byKey.get(`${id}:${dim}`)?.hasPassed)).length,
+      covered: countCoveredTargets(this.#targets, events, user, now),
       mastered: this.#targets.filter(({ id, dimensions }) => dimensions.every((dim) => isMastered(byKey.get(`${id}:${dim}`)))).length,
     };
     const resources = this.#availableResources(user, mastery).map(({ id, title, body, examples, checks }) =>
       ({ id, title, body, examples, checks: checks.map(({ prompt, options, accepted }) => ({ prompt, options, accepted })) }));
     return { phase: session?.day === day ? "done" : "ready", day, budgetMinutes, progress, resources,
-      katakanaPending: !this.#katakanaPassed(user) && this.#course.units.some(({ requiresKatakana }) => requiresKatakana) };
+      katakanaPending: this.#requiresKatakana && !this.#katakanaPassed(user) };
   }
 
   view(user: string): N5StudyState {
     return this.#eligible(user) ? this.#state(user, this.#clock()) : { phase: "locked" };
+  }
+
+  hasCompletedCurriculum(user: string): boolean {
+    if (!this.#targets.length || !this.#database.prepare("SELECT 1 FROM account_profiles WHERE user_id = ?").get(user)) return false;
+    if (this.#lastGraduate === user) return true;
+    if (!this.#eligible(user) || (this.#requiresKatakana && !this.#katakanaPassed(user))) return false;
+    const covered = countCoveredTargets(this.#targets, readLearnerEvidence(this.#database, user), user, this.#clock());
+    if (covered !== this.#targets.length) return false;
+    // This curriculum snapshot and the learner's historical coverage stay fixed through later reviews.
+    this.#lastGraduate = user;
+    return true;
   }
 
   #requireEligible(user: string) {
@@ -183,8 +217,9 @@ export class N5StudyService {
       const previous = this.#session(user);
       const events = readLearnerEvidence(this.#database, user);
       const mastery = replayMastery(events, user, now);
+      const savedEvidence = { events, mastery };
       if (previous && (previous.day === day || previous.cursor < previous.plan.steps.length)) {
-        return this.#state(user, now, previous, mastery);
+        return this.#state(user, now, previous, savedEvidence);
       }
       const katakanaPassed = this.#katakanaPassed(user);
       // Existing starter declarations continue to use their original long-interval spot checks.
@@ -195,7 +230,7 @@ export class N5StudyService {
         prerequisiteTargets: this.#prerequisiteTargets,
         maxNewTargets: n5NewTargetsPerDay,
       });
-      if (!steps.length) return { ...this.#state(user, now, previous, mastery), phase: "done" };
+      if (!steps.length) return { ...this.#state(user, now, previous, savedEvidence), phase: "done" };
       const plan: SavedPlan = {
         estimatedSeconds,
         steps: steps.map((step) => {
@@ -214,7 +249,7 @@ export class N5StudyService {
         ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, day = excluded.day, plan = excluded.plan, cursor = 0, feedback = NULL
       `).run(user, session.id, day, JSON.stringify(plan));
       this.#lastPlan = { id: session.id, plan };
-      return this.#state(user, now, session, mastery);
+      return this.#state(user, now, session, savedEvidence);
     });
   }
 
