@@ -42,7 +42,7 @@ final class CurveCoreTests: XCTestCase {
 
         let prodClient = CurveAPIClient(baseURLString: ServerEnvironment.productionURL)
         XCTAssertEqual(prodClient.currentEnvironment, .production)
-        XCTAssertEqual(try prodClient.resolveURL("/api/v1/kana").absoluteString, "https://curve.pbpacer.com/api/v1/kana")
+        XCTAssertEqual(try prodClient.resolveURL("/api/v1/kana").absoluteString, "https://curve.ku10.com/api/v1/kana")
     }
 
     func testDecodeKanaStudyStateJSON() throws {

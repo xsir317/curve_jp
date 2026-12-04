@@ -67,7 +67,7 @@ class CurveCoreTest {
 
         val prodClient = CurveAPIClient(initialBaseURL = ServerEnvironment.productionUrl)
         assertEquals(ServerEnvironment.PRODUCTION, prodClient.currentEnvironment)
-        assertEquals("https://curve.pbpacer.com/api/v1/kana", prodClient.resolveURL("/api/v1/kana"))
+        assertEquals("https://curve.ku10.com/api/v1/kana", prodClient.resolveURL("/api/v1/kana"))
     }
 
     @Test

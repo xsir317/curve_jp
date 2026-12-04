@@ -126,7 +126,7 @@ journalctl -u caddy -n 50 --no-pager
 
 ## Curve
 
-Curve 邀请试用环境可通过 [curve.ku10.com](https://curve.ku10.com/) 和 [curve.pbpacer.com](https://curve.pbpacer.com/) 访问。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
+Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.com/)，过渡期间也可通过 [curve.pbpacer.com](https://curve.pbpacer.com/) 访问。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
 
 | 项目 | 线上配置 |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Curve 常规发布
 
-首发使用 `docker save`、SCP 和 `docker load`，已在线上验证。本文用于 `curve.pbpacer.com` 接入后的应用与内容更新。线上环境及 SQLite 备份恢复见[服务器运维](operations.md#curve)。
+首发使用 `docker save`、SCP 和 `docker load`，已在线上验证。本文用于 Curve 生产环境的应用与内容更新。线上环境及 SQLite 备份恢复见[服务器运维](operations.md#curve)。
 
 ## 准备候选版本
 

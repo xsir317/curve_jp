@@ -15,7 +15,7 @@ enum ServerEnvironment: String, CaseIterable, Identifiable {
         }
     }
 
-    static let productionURL = "https://curve.pbpacer.com"
+    static let productionURL = "https://curve.ku10.com"
     static let localURL = "http://127.0.0.1:3000"
 
     static var defaultEnvironment: ServerEnvironment {
@@ -71,7 +71,7 @@ enum CurveAPIError: LocalizedError {
 }
 
 /// Thread-safe HTTP client for Curve /api/v1 sharing a persistent cookie jar for both JSON & protected audio.
-/// Supports switching seamlessly between Production (https://curve.pbpacer.com), Local (http://127.0.0.1:3000), and Custom hosts.
+/// Supports switching seamlessly between Production (https://curve.ku10.com), Local (http://127.0.0.1:3000), and Custom hosts.
 final class CurveAPIClient {
     static let productionBaseURL = ServerEnvironment.productionURL
     static let localBaseURL = ServerEnvironment.localURL
@@ -95,7 +95,7 @@ final class CurveAPIClient {
         self.cookieStorage = HTTPCookieStorage.shared
         self.cookieStorage.cookieAcceptPolicy = .always
 
-        // Remote session uses standard system network & proxy settings (for https://curve.pbpacer.com etc.)
+        // Remote session uses standard system network & proxy settings (for https://curve.ku10.com etc.)
         let remoteConfig = URLSessionConfiguration.default
         remoteConfig.httpCookieStorage = cookieStorage
         remoteConfig.httpShouldSetCookies = true

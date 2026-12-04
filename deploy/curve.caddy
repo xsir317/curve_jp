@@ -1,4 +1,4 @@
-curve.pbpacer.com {
+curve.pbpacer.com, curve.ku10.com {
 	reverse_proxy 127.0.0.1:18082 {
 		header_up X-Curve-Client {http.request.remote.host}
 	}

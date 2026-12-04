@@ -17,16 +17,16 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "PRODUCTION_BASE_URL", "\"https://curve.pbpacer.com\"")
+        buildConfigField("String", "PRODUCTION_BASE_URL", "\"https://curve.ku10.com\"")
         buildConfigField("String", "LOCAL_BASE_URL", "\"http://10.0.2.2:3000\"")
     }
 
     buildTypes {
         debug {
-            buildConfigField("String", "DEFAULT_BASE_URL", "\"https://curve.pbpacer.com\"")
+            buildConfigField("String", "DEFAULT_BASE_URL", "\"https://curve.ku10.com\"")
         }
         release {
-            buildConfigField("String", "DEFAULT_BASE_URL", "\"https://curve.pbpacer.com\"")
+            buildConfigField("String", "DEFAULT_BASE_URL", "\"https://curve.ku10.com\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

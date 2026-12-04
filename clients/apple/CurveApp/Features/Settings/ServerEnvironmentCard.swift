@@ -77,7 +77,7 @@ struct ServerEnvironmentCard: View {
             .font(.system(size: 12))
             .foregroundStyle(CurveTheme.muted)
 
-            TextField("https://curve.pbpacer.com", text: $customURLInput)
+            TextField(ServerEnvironment.productionURL, text: $customURLInput)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 .keyboardType(.URL)
