@@ -102,6 +102,7 @@ export const StarterLessonSchema = z.strictObject({
   dialogue: References.min(2).max(3),
   targets: References.min(1),
   readingPrompts: z.record(NonBlankText, NonBlankText).optional(),
+  productionPrompts: z.record(NonBlankText, NonBlankText).optional(),
   grammarReview: z.array(StarterGrammarReviewSchema).optional(),
   dictation: NonBlankText,
   substitution: NonBlankText,

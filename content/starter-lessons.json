@@ -4,7 +4,7 @@
     "title": "确认饮品",
     "dialogue": ["s.starter.01.a", "s.starter.01.b"],
     "targets": ["w.それ.1", "w.これ.1", "w.水.1", "w.お茶.1", "g.は.主題", "g.です.名詞", "g.か.疑問"],
-    "readingPrompts": {"w.水.1": "H₂O，平时用来解渴的无色液体"},
+    "productionPrompts": {"w.水.1": "喝的水"},
     "grammarReview": [
       {"item": "g.は.主題", "dimension": "产出", "material": "s.starter.01.b", "hint": "以「これ」为话题，用「お茶」写成礼貌的判断句。"},
       {"item": "g.か.疑問", "dimension": "产出", "material": "s.starter.01.a", "hint": "以「それ」为话题，用「水」写成礼貌的疑问句，句末加疑问助词。"}

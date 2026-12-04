@@ -4,7 +4,8 @@
   "sources": [
     "docs/content-review.md#已开放起步课",
     "docs/content-review.md#2026-12-01-邀请试用音频定稿",
-    "docs/content-review.md#第二轮复核结果"
+    "docs/content-review.md#第二轮复核结果",
+    "docs/content-review.md#第一课读音提示修订"
   ],
   "textReviewers": [
     "DeepSeek 首轮复核",
@@ -16,7 +17,7 @@
   "lessons": [
     {
       "id": "starter.01",
-      "version": "0265e657d5dbe82cf7ff7c305b9937c64c285e91b203b01e3a0792ad59ed77d6"
+      "version": "e0d5c7b8ad026c8e3270dbf06994e7026b56f14ee5863aa24a804f59708972d1"
     },
     {
       "id": "starter.02",

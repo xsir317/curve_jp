@@ -23,7 +23,7 @@ type ReviewAnswer = {
   asset?: string;
   alternateReadings?: string[]; readingHint?: string;
 };
-type ReviewWord = ReviewAnswer & { cue: string };
+type ReviewWord = ReviewAnswer & { cue: string; productionPrompt?: string };
 type GrammarAnswer = { materialId?: string; acceptedWriting?: string };
 type ReviewGrammar = ReviewAnswer & GrammarAnswer & { dim: GrammarDimension; prompt: string; hint: string };
 type ReviewStep = ReviewAnswer & {
@@ -46,6 +46,7 @@ function makeReviewCatalog(catalog: ContentCatalog) {
     readingsByForm.set(form, readings);
   }
   const cues = new Map(catalog.starterLessons.flatMap((lesson) => Object.entries(lesson.readingPrompts ?? {})));
+  const productionPrompts = new Map(catalog.starterLessons.flatMap((lesson) => Object.entries(lesson.productionPrompts ?? {})));
   return catalog.starterLessons.map(({ id, targets, grammarReview = [] }) => ({
     id, words: targets.flatMap((item): ReviewWord[] => {
       const word = itemById.get(item);
@@ -55,7 +56,8 @@ function makeReviewCatalog(catalog: ContentCatalog) {
       const alternateReadings = word.alternate_readings;
       const known = new Set([word.reading, ...(alternateReadings ?? [])]);
       const readingHint = [...(readingsByForm.get(word.form.normalize("NFKC")) ?? [])].some((reading) => !known.has(reading)) ? cue : undefined;
-      return [{ item, lessonId: id, text: word.form, reading: word.reading, meaning: word.sense, cue, asset, alternateReadings, readingHint }];
+      return [{ item, lessonId: id, text: word.form, reading: word.reading, meaning: word.sense, cue, asset, alternateReadings, readingHint,
+        productionPrompt: productionPrompts.get(item) }];
     }),
     grammar: grammarReview.flatMap((exercise): ReviewGrammar[] => {
       const { item, dimension: dim, hint, acceptedWriting } = exercise;
@@ -89,7 +91,7 @@ function makeStep(word: ReviewWord, dim: ReviewDimension, reviewDue: boolean, cu
     const question = { id, kind: "listen" as const, audio: `/api/starter-review/audio/${id}`, options };
     return { ...word, dim, reviewDue, question, correctOption };
   }
-  const prompt = dim === "读音" ? word.text : word.cue;
+  const prompt = dim === "读音" ? word.text : word.productionPrompt ?? word.cue;
   const hint = dim === "读音" && word.readingHint ? { hint: word.readingHint } : {};
   return { ...word, dim, reviewDue, question: { id, kind: dim === "读音" ? "read" : "produce", prompt, ...hint } };
 }

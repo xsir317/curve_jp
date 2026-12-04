@@ -160,7 +160,7 @@ paths:
       operationId: updateHiraganaStudy
       summary: "执行平假名学习动作"
       tags: ["假名"]
-      description: "mode 省略时开始日课。answer 和 responseMs 省略时分别按空字符串和 0 处理。先播放题目给出的受保护录音再作答。"
+      description: "mode 省略时开始日课，exit 用于阶段测试。已有未完成课次时返回该课次，按响应中的 lesson.mode 展示。answer 和 responseMs 省略时分别按空字符串和 0 处理。"
       requestBody:
         required: true
         content:
@@ -203,7 +203,7 @@ paths:
       operationId: updateKatakanaStudy
       summary: "执行片假名学习动作"
       tags: ["假名"]
-      description: "mode 省略时开始日课。answer 和 responseMs 省略时分别按空字符串和 0 处理。先播放题目给出的受保护录音再作答。"
+      description: "mode 省略时开始日课，exit 用于入门验证。已有未完成课次时返回该课次，按响应中的 lesson.mode 展示。answer 和 responseMs 省略时分别按空字符串和 0 处理。"
       requestBody:
         required: true
         content:
@@ -1325,7 +1325,7 @@ components:
 
   responses:
     RateLimited:
-      description: "请求频率、课程录音数量或起步课每日开课上限已达到。"
+      description: "请求频率、课程录音数量、起步课每日上限或正式 N5 与 N4 共用的新学额度已达到。"
       headers:
         Retry-After:
           description: "重试前至少等待的秒数。"
@@ -1547,13 +1547,17 @@ components:
             mode:
               type: string
               enum: [daily, exit]
+              description: "新开课时选择日课或出口测试。已有进行中题目时续做原课次。"
           additionalProperties: false
         - type: object
           required: [action, questionId]
           properties:
             action: {type: string, const: answer}
             questionId: {type: string, format: uuid}
-            answer: {type: string, maxLength: 200}
+            answer:
+              type: string
+              maxLength: 200
+              description: "已确认的原始作答或选择项。服务端接受平片假名与罗马字，例如 nin 和 ninn 都转写为 にん。学卡确认或选择「不知道」时可省略。"
             responseMs: {type: integer, minimum: 0, maximum: 86400000}
           additionalProperties: false
 
@@ -1562,13 +1566,16 @@ components:
       required: [day, starterEnabled, katakanaEligible, due, newItems, dailyCompleted, exitResult, lesson, progress]
       properties:
         day: {type: string, format: date}
+        enabled: {type: boolean, description: "该套假名在当前发布范围中已启用。"}
+        eligible: {type: boolean, description: "学员已达到该套假名的学习资格。"}
         starterEnabled: {type: boolean}
-        starterReviewEnabled: {type: boolean, description: "学员至少完成一节已开放的起步课，可进入起步课复习。"}
+        starterReviewEnabled: {type: boolean, description: "在平假名路径中，学员已通过阶段测试并至少完成一节已开放的起步课，可进入起步课复习。"}
         katakanaEligible: {type: boolean}
         due: {type: integer, minimum: 0}
         newItems: {type: integer, minimum: 0}
         dailyCompleted: {type: boolean}
         exitResult:
+          description: "最近一次已完成的测试结果。正在进行课次的题目以 lesson.question 为准。"
           oneOf:
             - type: object
               required: [correct, total, averageMs, passed]
@@ -1699,9 +1706,11 @@ components:
     KanaStudyResult:
       type: object
       required: [state, feedback]
+      description: "作答成功后服务端已保存作答并推进。feedback 对应所提交的题目，state 对应最新续学位置。下一题从 state.lesson.question 取用。测试结束时可读取 state.exitResult。"
       properties:
         state: {$ref: "#/components/schemas/KanaStudyState"}
         feedback:
+          description: "本次题目的判分和参考。开课和学卡确认返回 null。"
           oneOf:
             - type: object
               required: [correct, answer]
@@ -1970,7 +1979,7 @@ components:
           required: [kind, prompt, incorrect]
           properties:
             kind: {type: string, const: word}
-            prompt: {type: string}
+            prompt: {type: string, description: "词汇读音题的中文提示。按原文显示提示并让学员输入对应的日文读音。"}
             incorrect: {type: boolean}
         - type: object
           required: [kind, text, next, reading, meaning]

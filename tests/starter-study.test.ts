@@ -185,7 +185,7 @@ test("新词独立验证读音，错答和续学不泄露答案，答对后才�
     word = advance(submit(word, answer));
   }
   const third = word;
-  assert.deepEqual(third.lesson?.step, { kind: "word", prompt: "H₂O，平时用来解渴的无色液体", incorrect: false });
+  assert.deepEqual(third.lesson?.step, { kind: "word", prompt: "水", incorrect: false });
   assert.deepEqual(study.currentReportTarget(user, current(third).lessonId, current(third).version), {
     step: "word", targetIds: ["w.水.1"],
   });
@@ -208,7 +208,7 @@ test("新词独立验证读音，错答和续学不泄露答案，答对后才�
     ["strong", false, 500], ["strong", true, 1200],
   ]);
   assert.equal(attempts[1]?.contentVersion, createHash("sha256")
-    .update(JSON.stringify(["H₂O，平时用来解渴的无色液体", "水", "みず"])).digest("hex"));
+    .update(JSON.stringify(["水", "水", "みず"])).digest("hex"));
   assert.deepEqual(attempts.map(({ submission }) => submission), [{ kind: "typed", value: "水" }, undefined]);
   assert.deepEqual(attempts[1]?.evidence, {
     user, item: "w.水.1", dim: "读音", outcome: "pass", evidence: "strong", modality: "typed",

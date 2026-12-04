@@ -148,6 +148,7 @@ test("到期优先，同批每个词只练一次，作答事件与断点及重�
   while (state.session?.question) {
     const listen = state.session.question;
     assert.equal(listen.kind, "listen");
+    assert.ok(listen.options.some(({ label }) => label === "水"));
     assert.throws(() => service.answer(user, 10, listen.id, "arbitrary-option", 50), StarterReviewError);
     const answer = choices.size ? "" : listen.options[0].id;
     if (answer) choices.set(listen.id, answer);
@@ -184,7 +185,7 @@ test("产出以中文提示，接受日文写法和读音，听辨与产出分�
   for (const answer of ["sore", "これ", "水", "ocha"]) {
     const question = state.session?.question;
     assert.equal(question?.kind, "produce");
-    if (answer === "水") assert.equal(question.prompt, "H₂O，平时用来解渴的无色液体");
+    if (answer === "水") assert.equal(question.prompt, "喝的水");
     const result = service.answer(user, 2, question.id, answer, null);
     assert.equal(result.feedback?.correct, true);
     state = result.state;

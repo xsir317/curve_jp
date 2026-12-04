@@ -224,6 +224,8 @@ docker compose run --rm -T tools node tools/import-n5-audio-feedback.ts `
 
 第 1 至 3 课的[文本和判分表](content-review.md#已开放起步课)及[试听定稿](content-review.md#2026-12-01-邀请试用音频定稿)已绑定到[样本入库记录](reviews/n5/starter-import-approved.json)。预检核对课次、语料、知识点和讲解的正文版本，核对录音 SHA-256、分词结果及真实解码。6 道题用实际运行的判分器检查假名、罗马字、汉字和错答样例。
 
+新词读音题默认显示词条的中文词义。需要单独编写词汇复习的产出线索时，在首次教学的课次中使用 `productionPrompts`。第 1 课的「水」在读音题使用默认词义，复习产出题使用「喝的水」。[本次修订](content-review.md#第一课读音提示修订)
+
 ```powershell
 docker compose run --rm -T audio-tools npm run content:import-starter
 docker compose run --rm -T audio-tools npm run content:import-starter -- --database .local/starter-content.sqlite
@@ -277,6 +279,8 @@ docker compose run --rm -T -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching
 本地 r7 增补单独保存 8 个新词条、3 个新语法用法、5 个既有条目更新和 12 份听读的前置映射。每份映射绑定原已审材料版本。饮食温度使用独立词条「温かい」，同音的「暖かい」继续用于天气。额外保留「分」的「ふん／ぷん」及「じゃ／じゃあ」的可接受读法。[增量复核表](reviews/n5/fixed-listening-linking.md)
 
 r7 教学库 SHA-256 为 `084ae03bb42f41bff869b27979c1b77e5ed60581029a042931609e91ab1e1188`。挂载后通过目录校验和常规学习流程演练，原有 876 份 MP3 可全部复用。
+
+r8 在本地挂载验收了第 1 课「水」的读音题和复习产出题，同步写入先前修订的「ぢ、づ、を、ヲ」提示。r7 到 r8 的差量可复用全部 876 份 MP3，归档重建后的教学库与本地构建一致。r8 与支持 `productionPrompts` 的程序配套发布。 [差量归档与恢复](../content-archive/README.md#从归档恢复)
 
 #### N5 日课接入
 

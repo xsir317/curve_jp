@@ -29,8 +29,9 @@ export function materialVersion({ id, kind, text, reading, zh, audio, items, dom
   return digest([id, kind, text, reading, zh, audio ?? null, items, domain, source]);
 }
 
-export function lessonVersion({ id, title, dialogue, targets, dictation, substitution, readingPrompts, grammarReview }: StarterLesson) {
-  return digest([id, title, dialogue, targets, dictation, substitution, readingPrompts ?? {}, grammarReview ?? []]);
+export function lessonVersion({ id, title, dialogue, targets, dictation, substitution, readingPrompts, productionPrompts, grammarReview }: StarterLesson) {
+  const fields = [id, title, dialogue, targets, dictation, substitution, readingPrompts ?? {}, grammarReview ?? []];
+  return digest(productionPrompts ? [...fields, productionPrompts] : fields);
 }
 
 function uniqueBy<T>(values: T[], key: (value: T) => string, label: string) {
