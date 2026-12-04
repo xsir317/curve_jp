@@ -4,6 +4,7 @@
 
 ## 联调环境与会话
 
+- **生产服务地址统一使用 `https://curve.ku10.com`。** 目前两个域名均可访问同一套生产服务，`curve.pbpacer.com` 仅供过渡。已有客户端请提前把生产地址切换到新域名，API 请求和媒体地址解析均使用新地址。切换后请用原账号重新登录，学习进度随账号保留。
 - 学习请求使用同一服务地址下的 `/api/v1`。健康检查使用 `/api/health`。播放地址由数据响应提供，使用服务地址解析返回值，保留路径和查询参数。
 - 使用维护者提供的联调地址与测试邀请码，或按照[本地开发文档](../development.md#启动学习应用)自建。已有本地开发库时，为开发文档中的各条 Compose 命令加上 `-p curve-client-dev`，使依赖、服务和数据卷属于独立项目。默认端口 `3000` 绑定环回地址，同时运行两套时需在本机选择不同的测试端口。
 - `GET /api/v1/session` 返回当前 `account`，未登录时为 `200` 和 `{"account":null}`。`POST` 支持 `register`、`login`、`logout`。注册成功为 `201`，登录和登出成功为 `200`。接受服务端的 `Set-Cookie`，用原生 HTTP 客户端的 Cookie 管理器保管 `curve_session`。受限录音请求也使用该会话。正式 HTTPS 部署会设置 `Secure`，Cookie 还带有 `HttpOnly` 和 `SameSite=Lax`。
