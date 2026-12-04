@@ -3,7 +3,7 @@ openapi: "3.1.1"
 info:
   title: "Curve 学习客户端 API"
   version: "1.0.0"
-  description: "Curve 第一版学员 HTTP 接口。JSON 使用 /api/v1，媒体 URL 由服务端返回并与网页共用。客户端依据 HTTP 状态和响应状态字段控制流程，error 文本用于展示。生产环境目前支持 curve.ku10.com 和 curve.pbpacer.com。客户端请提前切换到 curve.ku10.com，旧域名仅供过渡。"
+  description: "Curve 第一版学员 HTTP 接口。JSON 使用 /api/v1，媒体 URL 由服务端返回并与网页共用。客户端依据 HTTP 状态和响应状态字段控制流程，error 文本用于展示。生产环境统一使用 curve.ku10.com。旧域名 curve.pbpacer.com 在过渡期使用 301 跳转并保留路径及查询参数。"
 
 servers:
   - url: "https://curve.ku10.com"

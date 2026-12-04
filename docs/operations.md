@@ -126,7 +126,7 @@ journalctl -u caddy -n 50 --no-pager
 
 ## Curve
 
-Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.com/)，过渡期间也可通过 [curve.pbpacer.com](https://curve.pbpacer.com/) 访问。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
+Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.com/)，旧域名在过渡期以 301 跳转到新域名。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
 
 | 项目 | 线上配置 |
 | --- | --- |
@@ -335,6 +335,10 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。固定回源后的更新和回滚见[常规发布](release.md#切换验收与回滚)。
 
 共享 Caddy 重载可能让其他站点的 WebSocket 断开并重连。Curve 的接入使用独立站点文件，资产和数据库由 Curve 自己的容器管理。[Caddy 重载与 WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
+
+### 2026-12-05 Curve 旧域名 301
+
+北京时间 00:28，生产 Caddy 将旧域名的 HTTP 和 HTTPS 请求直接 301 到 `https://curve.ku10.com{uri}`。公网验证通过，保留路径、重复查询参数、百分号编码和空值，新域名健康接口返回 200。Caddy 主进程、邻站配置和各容器标识与重载前一致。旧站点配置备份为 `/opt/curve/rollbacks/20261205T002801-301.aDWJcBpH/curve.caddy`。
 
 ### 2026-12-03 Curve 双域名接入
 
