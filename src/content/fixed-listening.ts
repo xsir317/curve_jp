@@ -41,7 +41,8 @@ export function matchesFixedRecording(bytes: Uint8Array, reviewed: FixedListenin
 }
 
 export function readFixedListeningPilot() {
-  const materials = Pilot.parse(JSON.parse(readFileSync(resolve("content", "n5-fixed-listening.json"), "utf8")));
+  const path = resolve("content", "audio", "n5-fixed-listening.json");
+  const materials = Pilot.parse(JSON.parse(readFileSync(path, "utf8")));
   const ids = new Set<string>();
   const audio = new Set<string>();
   for (const material of materials) {

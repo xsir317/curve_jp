@@ -9,6 +9,7 @@
 .local
 .release
 content-archive
+content/audio
 next-env.d.ts
 **/*.tsbuildinfo
 data

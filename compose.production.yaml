@@ -19,6 +19,12 @@ services:
       - "127.0.0.1:${CURVE_HOST_PORT:-18082}:3000"
     volumes:
       - curve_data:/app-data
+      - type: bind
+        source: "${CURVE_LEGACY_AUDIO_SOURCE:?Set CURVE_LEGACY_AUDIO_SOURCE to the reviewed audio directory}"
+        target: /app/content/audio
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test:
         - CMD

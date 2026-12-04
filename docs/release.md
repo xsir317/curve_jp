@@ -35,7 +35,7 @@ docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$
 | 完整归档【首发已验证】 | 镜像仓库暂未配置或不可用 | 用 `docker image save --output <文件>.tar <镜像标签>` 导出，可压缩为 `.tar.gz`。计算实际传输文件的 SHA-256，按[文件传输](operations.md#curve-文件传输)上传并校验。在生产端执行 `docker image load --input <文件>`，核对导入的标签、架构及已记录的镜像标识。 |
 | 镜像归档差量【已验证】 | 生产主机保留一份已核验的上一版归档 | 使用 [差量工具](../tools/curve-oci-delta.py)从两版 Docker 归档生成差量，上传后按旧归档和候选归档的 SHA-256 重建，再导入。 |
 
-现有 [Dockerfile](../Dockerfile) 已分开复制生产依赖、`.next`、`content/` 和源码。Docker 拉取时会复用本机已有且摘要匹配的层。基础镜像和依赖层一致时，代码发布通常只需下载变化的构建产物和运行文件。目录按层传输，改一份音频也可能使整个 `content/` 层重新下载。首次迁入镜像仓库可能仍需全量上传或拉取。第一次演练记录两版的实际传输量、复用层和耗时，之后据此决定是否拆分大音频层。[Docker 镜像拉取](https://docs.docker.com/reference/cli/docker/image/pull/) · [Docker 构建缓存](https://docs.docker.com/build/cache/optimize)
+现有 [Dockerfile](../Dockerfile) 分开复制生产依赖、`.next`、基础教学文本和源码。Docker 拉取时会复用本机已有且摘要匹配的层。基础镜像和依赖层一致时，代码发布通常只需下载变化的构建产物和运行文件。首次迁入镜像仓库可能仍需全量上传或拉取。常规录音更新使用独立挂载。[内置录音迁出与差量更新](#内置录音迁出与差量更新) · [Docker 镜像拉取](https://docs.docker.com/reference/cli/docker/image/pull/) · [Docker 构建缓存](https://docs.docker.com/build/cache/optimize)
 
 `docker save` 归档包含全部父层。归档差量以生产主机实际保留、能按 SHA-256 校验的旧归档为基线，按 OCI blob 摘要复用其中的字节。完整归档与差量都交付供 `next start` 使用的构建产物和运行文件，保留上一版镜像供回退。[Docker 镜像导出](https://docs.docker.com/reference/cli/docker/image/save/)
 
@@ -48,7 +48,20 @@ python3 tools/curve-oci-delta.py restore <旧镜像.tar或.tar.gz> <已校验差
 
 ## 独立内容发布
 
-程序镜像包含代码、依赖、Next.js 构建产物和早期课程的兼容内容。续编起步课按已审教学 SQLite 查找配套 MP3。学习者 SQLite 位于单独的可写数据卷。部署时用 [Compose 挂载配置](../deploy/compose.content.yaml)将 `CURVE_N5_CONTENT_SOURCE` 指向一个已校验的宿主机版本目录，再通过 `CURVE_N5_CONTENT_DIR=/app-n5-content` 让容器读取只读内容。将两个 Compose 文件传给生产命令，或将挂载配置合并到生产 Compose 文件，使备份与发布命令使用同一配置。[生产布局](operations.md#curve) · [N5 内容包](content.md#n5-已审录音与文字内容包)
+基础录音、N5 教学包与 N4 课程包均以只读目录交付。学习者 SQLite 位于单独的可写数据卷。新增课程例句时，按所属级别的教学包一起发布文本、录音和绑定。增补材料适用现用程序的内容格式时，沿用原镜像。教学用的基础文本仍随程序镜像交付。
+
+### 内置录音迁出与差量更新
+
+[生产 Compose](../compose.production.yaml) 的 `CURVE_LEGACY_AUDIO_SOURCE` 指向已校验的宿主机版本目录，只读挂载到容器的 `/app/content/audio`。目录布局与仓库 [content/audio](../content/audio) 相同，包括 `kana/`、`n5/` 等音频目录、`n5/vocabulary.json`、`n5-legacy-reviewed-audio.json`、`n5-fixed-listening.json` 及随目录保存的说明文件。五十音图和早期课次沿用现有播放路径，N5 和 N4 的教学包继续使用各自的挂载目录。
+
+1. 首次迁移从已验收的 Git 提交完整导出 `content/audio`。可以从服务器已核验的现用镜像提取内置目录，逐一核对其 MP3 与目标提交的 SHA-256，再补齐目标提交中的两个音频清单和其它变更，复用服务器已有文件。记录基线提交、完整文件 SHA-256 清单和目标目录。目录及文件须可由容器默认的 `node` 用户遍历和读取。
+2. 后续在暂存目录复制现用版本，只传新增或 SHA-256 变更的 MP3 及配套索引。根据目标清单处理删除，在暂存目录逐文件核对完整清单。保留历史课次用到的文件路径，并检查录音引用和旧题的试听。若现用材料记录了录音指纹，录音、引用和指纹在同一内容版本内更新。 [文件传输](operations.md#curve-文件传输)
+3. 用候选或现用镜像和隔离学习库检查 `npm run content:check`、五十音图试听、已打开的课次、例句和辨音。抽查已解锁账号的完整 GET、HEAD 和单段 Range，以及匿名、未解锁账号的受限访问。确认容器能读到暂存版本之后，切换 `CURVE_LEGACY_AUDIO_SOURCE` 并用现有发布命令重建 `web` 容器。单独更新录音沿用原镜像。公开假名地址的浏览器缓存最长为一小时，验收使用新会话或重新请求并核对响应摘要。
+4. 记录上传的文件数、字节数、版本目录和校验结果。回退时把 `CURVE_LEGACY_AUDIO_SOURCE` 指回上一版目录，再重建 `web`。首次迁移回退配套恢复旧镜像和上一份 Compose 配置，沿用学习数据卷。
+
+### N5 教学包
+
+续编起步课按已审教学 SQLite 查找配套 MP3。部署时用 [Compose 挂载配置](../deploy/compose.content.yaml)将 `CURVE_N5_CONTENT_SOURCE` 指向一个已校验的宿主机版本目录，再通过 `CURVE_N5_CONTENT_DIR=/app-n5-content` 让容器读取只读内容。将两个 Compose 文件传给生产命令，或将挂载配置合并到生产 Compose 文件，使备份与发布命令使用同一配置。[生产布局](operations.md#curve) · [N5 内容包](content.md#n5-已审录音与文字内容包)
 
 首次迁移传输完整的已审内容包，为后续差量发布建立基线。内容目录的每个版本由清单、教学 SQLite 和对应 MP3 组成。候选程序用试用模式读取该目录，校验完整内容包、逐课的正文及假名绑定，再切换。已有历史地址继续按课次和账号权限使用。
 

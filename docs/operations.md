@@ -133,7 +133,7 @@ Curve 邀请试用环境可通过 [curve.ku10.com](https://curve.ku10.com/) 和 
 | 应用目录与发布参数 | `/opt/curve`，`release.env` |
 | 容器及端口 | `curve-production-web-1`，仅绑定 `127.0.0.1:18082` |
 | 数据卷与数据库 | `curve-production_curve_data`，`/app-data/curve.sqlite` |
-| 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-03-r7` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
+| 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-04-r8` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
 | 只读 N4 课程 | `/opt/curve/content-releases/n4-2026-12-04-r1` 挂载到 `/app-n4-content`，由 `CURVE_N4_CONTENT_SOURCE` 选择课程版本。目录包含课程、审定素材 SQLite 和定稿录音。 |
 | 只读影视清单 | `/opt/curve/media-content` 挂载到 `/app-media-content`，由 `CURVE_MEDIA_CONTENT_SOURCE` 配置。正式清单及按摘要保存的版本按[影视清单独立发布](release.md#影视清单独立发布)更新。 |
 | Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
@@ -141,6 +141,8 @@ Curve 邀请试用环境可通过 [curve.ku10.com](https://curve.ku10.com/) 和 
 | 自动备份 | `curve-backup.timer` 每天北京时间 04:10，宿主机私有备份在 `/opt/curve/backups/` |
 
 Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注册按来源限流。新版本在缺失或无效时返回 503，并在应用日志记录 `curve.auth.client_source_unavailable` 警告类别。健康检查、会话读取和注销无需这个请求头。 [Caddy 站点配置](../deploy/curve.caddy)
+
+基础录音只读挂载已通过本地验收，尚待生产切换。390 项测试、类型检查和候选生产构建通过，镜像内已检查无 MP3。隔离环境挂载 N5 r8 和 N4 r1，校验五十音图、带鉴权的学习录音和起步课原路径；用同一镜像切换临时录音再回退时，起步课保留原断点，返回的音频与各自版本一致。首次生产切换在 `/opt/curve/content-releases/` 下准备已校验版本目录，将 `CURVE_LEGACY_AUDIO_SOURCE` 写入 `release.env`，与候选镜像和 Compose 配套启用。 [内置录音迁出与差量更新](release.md#内置录音迁出与差量更新)
 
 新增 Curve 站点前验证了完整 Caddy 配置。重载前等待既有 HTTPS 和上游连接释放。切换前后 PB Pacer、Suica 首页均为 `200`，其余探测响应、Caddy 主进程、既有站点配置和既有容器标识与基线一致。
 
@@ -269,14 +271,16 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 
 ### 生产包与演练
 
-从通过测试的提交构建 `linux/amd64` 镜像，镜像包含 SQLite 运维命令、Next.js 生产产物和日语内容。共享主机导入已构建镜像。以下是在 Windows 开发机上用隔离数据卷的演练命令。
+从通过测试的提交构建 `linux/amd64` 镜像，镜像包含 SQLite 运维命令、Next.js 生产产物和基础教学文本。共享主机导入已构建镜像并挂载已校验的录音。以下是在 Windows 开发机上用隔离数据卷的演练命令。
 
 ```powershell
 $env:CURVE_IMAGE = 'curve-web:m1-rehearsal'
 $env:CURVE_HOST_PORT = '18092'
+$env:CURVE_LEGACY_AUDIO_SOURCE = (Resolve-Path -LiteralPath 'content/audio').Path
 docker build --platform linux/amd64 --tag $env:CURVE_IMAGE .
 docker compose -f compose.production.yaml -p curve-pilot-rehearsal up -d --wait
 Invoke-RestMethod 'http://127.0.0.1:18092/api/health'
+curl.exe --fail --head 'http://127.0.0.1:18092/audio/kana/u3042.mp3'
 docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 ```
 
@@ -286,7 +290,7 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 ### 首次接入与回滚
 
-1. 在共享主机的 `/opt/curve` 放置镜像与 [生产 Compose](../compose.production.yaml)。用 Curve 专用发布环境文件指定 `CURVE_IMAGE`，保留 `127.0.0.1:18082` 回源。启动后确认健康接口和匿名学习接口能正确响应。
+1. 在共享主机的 `/opt/curve` 放置镜像、已校验的基础录音目录与 [生产 Compose](../compose.production.yaml)。用 Curve 专用发布环境文件指定 `CURVE_IMAGE` 和 `CURVE_LEGACY_AUDIO_SOURCE`，保留 `127.0.0.1:18082` 回源。启动后确认健康接口和匿名学习接口能正确响应。
 2. 记录现有 PB Pacer 与 Suica 的访问和重连表现。确认 `/etc/caddy/conf.d/curve.caddy` 可新增，保存当前配置快照。使用 [Curve 站点文件](../deploy/curve.caddy)。按共享 Caddy 小节验证合并后的完整配置，在合适窗口重载，并重新核对现有站点。
 3. 验证 Curve 的公网 HTTPS、匿名访问限制、邀请码注册、作答和音频。通过容器内 `npm run invite:create` 生成单次邀请码，交给受邀用户。记录镜像标识和实测结果。
 4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。固定回源后的更新和回滚见[常规发布](release.md#切换验收与回滚)。
@@ -305,7 +309,7 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 ```bash
 export DOCKER_HOST=unix:///var/run/docker.sock
-unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH CURVE_CONTENT_SCOPE
+unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH CURVE_CONTENT_SCOPE CURVE_LEGACY_AUDIO_SOURCE
 compose=(docker compose -p curve-production --project-directory /opt/curve
   --env-file /opt/curve/release.env -f /opt/curve/compose.production.yaml)
 "${compose[@]}" ps web

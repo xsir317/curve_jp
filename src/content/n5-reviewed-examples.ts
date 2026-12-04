@@ -1,17 +1,31 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import legacyApproval from "../../content/n5-legacy-reviewed-audio.json" with { type: "json" };
+import { z } from "zod";
 import type { Material } from "../domain/content.ts";
 import type { MountedN5Audio } from "./n5-mounted-content.ts";
 
 type Example = Pick<Material, "id" | "text" | "reading" | "zh">;
 type Link = { kind: string; id: string; version: string };
-const approvedLegacyRecordings = new Map(legacyApproval.recordings.map((row) => [row.id, row]));
+const LegacyRecording = z.object({
+  id: z.string(), text: z.string(), reading: z.string(),
+  audio: z.string().regex(/^audio\/n5\/[a-z0-9._-]+\.mp3$/u), sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+});
+const LegacyApproval = z.object({ recordings: z.array(LegacyRecording) });
+let approvedLegacyRecordings: ReadonlyMap<string, z.infer<typeof LegacyRecording>> | undefined;
+
+function legacyRecordings() {
+  if (!approvedLegacyRecordings) {
+    const path = resolve("content", "audio", "n5-legacy-reviewed-audio.json");
+    const { recordings } = LegacyApproval.parse(JSON.parse(readFileSync(path, "utf8")));
+    approvedLegacyRecordings = new Map(recordings.map((row) => [row.id, row]));
+  }
+  return approvedLegacyRecordings;
+}
 
 function approvedLegacyAudio(material?: Material) {
   if (!material?.audio) return undefined;
-  const approved = approvedLegacyRecordings.get(material.id);
+  const approved = legacyRecordings().get(material.id);
   if (approved?.text !== material.text || approved.reading !== material.reading || approved.audio !== material.audio) {
     return undefined;
   }
@@ -22,7 +36,7 @@ function approvedLegacyAudio(material?: Material) {
 
 export function checkReviewedLegacyAudioBindings(materials: readonly Material[]) {
   for (const material of materials) {
-    if (material.audio?.startsWith("audio/n5/") && approvedLegacyRecordings.has(material.id) &&
+    if (material.audio?.startsWith("audio/n5/") && legacyRecordings().has(material.id) &&
         approvedLegacyAudio(material) !== material.audio) throw new Error(`旧试听定稿与正式目录不符 ${material.id}`);
   }
 }
