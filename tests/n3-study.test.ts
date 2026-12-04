@@ -34,7 +34,7 @@ function reviewedN4Course(): N4Course {
   const lesson = course.modules[0].lessons[0];
   const { zhTrap: _zhTrap, importance: _importance, ...card } = lesson.cards[0];
   return { version: "n4-v1", modules: [{ ...course.modules[0], lessons: [{ ...lesson, cards: [{
-    ...card, examples: [{ text: "数字を確認します。", reading: "すうじをかくにんします。", meaning: "核对数字。" }],
+    ...card, kind: "vocabulary", examples: [{ text: "数字を確認します。", reading: "すうじをかくにんします。", meaning: "核对数字。" }],
   }] }] }] };
 }
 
@@ -70,6 +70,40 @@ test("N3 文字课程拒绝录音引用及听辨维度", () => {
   ]) {
     assert.equal(N3CourseSchema.safeParse(testCourse).success, false);
   }
+});
+
+test("N3 汉字读音卡保留例词和读音练习，并占用一项共用日额度", (context) => {
+  const draft = textCourse();
+  const lesson = draft.modules[0].lessons[0];
+  const example = { text: "資料", reading: "しりょう", meaning: "资料" };
+  const card = { id: "kanji1", kind: "kanji", title: "資", reading: "し", explanation: "通过例词记音读。",
+    examples: [example], pointIds: ["kr.資.し"] };
+  const question = { id: "q-kanji1", cardId: card.id, kind: "reading", prompt: "「資料」怎么读？", accepted: ["しりょう"],
+    feedback: "「資料」读作「しりょう」。", item: "kr.資.し", dimension: "读音" };
+  const withKanji = (examples: typeof card.examples) => ({ ...draft, modules: [{ ...draft.modules[0], lessons: [{
+    ...lesson, cards: [{ ...card, examples }], questions: [question],
+  }] }] });
+  const course = N3CourseSchema.parse(withKanji(card.examples));
+  assert.equal(N3CourseSchema.safeParse(withKanji([])).success, false);
+  assert.equal(N4CourseSchema.safeParse(course).success, false);
+
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const service = new N3StudyService(database, course, { clock: () => firstDay });
+  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N5", sessionId: "n5-prior", count: 39 });
+  assert.equal(service.view(learner).newStudy?.nextLessonSize, 1);
+  const start = service.start(learner, lesson.id).session!;
+  assert.equal(formalStudyRemaining(database, learner, firstDay), 0);
+  assert.equal(start.step.kind, "card");
+  assert.deepEqual(start.step.card, card);
+  assert.equal(service.audioReference(learner, `${start.step.id}-card`), null);
+
+  const exercise = service.next(learner, { sessionId: start.id, stepId: start.step.id }).session!;
+  const answer = { sessionId: exercise.id, stepId: exercise.step.id, attemptId: "n3-kanji", elapsedMs: 300, answer: "しりょう" };
+  service.answer(learner, answer);
+  assert.equal(service.next(learner, answer).modules[0].lessons[0].status, "done");
+  assert.deepEqual(readLearnerEvidence(database, learner).flatMap((entry) => "outcome" in entry ? [[entry.item, entry.dim]] : []),
+    [["kr.資.し", "读音"]]);
 });
 
 test("N3 和 N4 分别保存进度，对同一知识点复用复习证据并共用日额度", (context) => {

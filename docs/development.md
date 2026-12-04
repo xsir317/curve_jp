@@ -126,17 +126,20 @@ docker exec curve-n4-preview npm run invite:create
 
 ### N3 文字课程本地验收
 
-首批使用 [N3 文稿](content-staging/n3/README.md)和版本控制中的[课表](../content/n3/lessons.md)、[判分表](../content/n3/questions.md)构建。构建器校验逐条覆盖与课程引用，把文字知识点、教学卡、例句、题目和课程版本写入独立的 SQLite。相同内容重复导入沿用同一版本。开发稿保留草稿状态，简卡可只有词形、读音和义项。
+全量构建包括 41 个模块、204 课、2,213 张卡和 2,313 道文字练习。首批 8 个主题模块之后编入 28 册增补词汇，并穿插 5 册汉字读音。构建器校验词形覆盖及课程引用，把文字知识点、教学卡、例句、题目和课程版本写入独立的 SQLite。简卡保留词形、读音和义项，汉字用例词练读音。 [首批课表](../content/n3/lessons.md) · [增补词汇](content-staging/n3/draft/expansion/README.md) · [汉字读音](content-staging/n3/draft/expansion/full/README.md#汉字读音分册)
+
+如果 `curve-n3-preview` 已运行当前代码并使用下列内容库，只需运行第一条命令更新 N3。导入以事务保存课程版本，相同内容重复导入沿用同一版本。首批课次和题目标识沿用，学员可从原断点续做。
 
 ```powershell
 docker compose run --rm -T tools node tools/build-n3-course.ts --database=.local/n3-content.sqlite
 docker compose run --rm -d --name curve-n3-preview --publish 127.0.0.1:3103:3000 -v /workspace/.next `
-  -e CURVE_DB_PATH=/tmp/curve-n3-preview.sqlite `
+  -v curve_n3_preview_data:/n3-preview-data `
+  -e CURVE_DB_PATH=/n3-preview-data/learners.sqlite `
   -e CURVE_N3_CONTENT_DB=/workspace/.local/n3-content.sqlite web
 docker exec curve-n3-preview npm run invite:create
 ```
 
-在 [http://localhost:3103/](http://localhost:3103/) 注册并保存学习设置，从「今日」进入「N3 文字课程」。首课可验证假名、文字作答、反馈及刷新续学。简卡和场景题随课程进度出现。预览使用独立的 Next 编译目录和临时学员 SQLite。完成验收后可运行 `docker stop curve-n3-preview`。
+使用现有预览账号登录 [http://localhost:3103/](http://localhost:3103/)。新账号凭邀请码注册并保存学习设置。进入「今日」的「N3 文字课程」后，可在课程列表查看全部模块并按进度学习。首课可验证假名、文字作答、反馈及刷新续学。预览使用独立的 Next 编译目录，账号及进度保存在 `curve_n3_preview_data` Docker 卷中，重新创建预览容器后可继续使用。
 
 `CURVE_N3_CONTENT_DB` 由本地开发服务读取。生产构建和服务关闭此预览入口。
 

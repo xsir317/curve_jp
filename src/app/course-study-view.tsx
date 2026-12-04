@@ -9,7 +9,7 @@ import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-control
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 
-const cardLabels = { vocabulary: "词汇", grammar: "语法", contrast: "辨析", scene: "场景听读" };
+const cardLabels = { vocabulary: "词汇", grammar: "语法", contrast: "辨析", scene: "场景听读", kanji: "汉字・读音" };
 const priorityLabels = { high: "重点", normal: "", low: "低优先" };
 
 function ExampleText({ example }: { example: N4Example }) {
@@ -39,7 +39,7 @@ function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: 
             </li>)}
           </ol>
         </details>
-      : card.examples.length > 0 && <ul className={styles.examples} aria-label="例句">
+      : card.examples.length > 0 && <ul className={styles.examples} aria-label={card.kind === "kanji" ? "例词" : "例句"}>
           {card.examples.map((example, index) => <li key={index} className="stack">
             <ExampleText example={example} />
             {example.audio && <AudioControls src={example.audio} label="播放例句" preload="none" activeAudio={activeAudio} />}
@@ -201,7 +201,8 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
       </section>}
       {session && step && <section className="panel stack" key={step.id}>
         <p className="muted">{session.title}</p>
-        <h2 ref={heading} tabIndex={-1} lang={step.kind === "card" && step.card.kind === "vocabulary" ? "ja" : undefined}>
+        <h2 ref={heading} tabIndex={-1}
+          lang={step.kind === "card" && (step.card.kind === "vocabulary" || step.card.kind === "kanji") ? "ja" : undefined}>
           {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}
         </h2>
         {step.kind === "card" ? <>

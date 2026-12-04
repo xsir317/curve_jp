@@ -1773,7 +1773,7 @@ components:
               required: [id, kind, title, explanation, examples]
               properties:
                 id: {type: string}
-                kind: {enum: [vocabulary, grammar, contrast, scene]}
+                kind: {enum: [vocabulary, grammar, contrast, scene, kanji]}
                 title: {type: string}
                 reading: {type: string}
                 explanation: {type: string}

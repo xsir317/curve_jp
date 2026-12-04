@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getN4CoursePackage } from "../content/n4-course.ts";
-import type { CourseCard, N4Course, N4Lesson, N4Question } from "../domain/n4-study.ts";
+import type { CourseCard, N3Course, N3Lesson, N4Course, N4Lesson, N4Question } from "../domain/n4-study.ts";
 import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
 import { readStartingLevel } from "./accounts.ts";
 import { getDatabase } from "./database.ts";
@@ -89,27 +89,27 @@ function activeStep(session: Session | undefined) {
   return session?.plan.steps[session.cursor];
 }
 
-function newItemsInLesson(lesson: N4Lesson): number {
-  return lesson.cards.filter(({ kind }) => kind === "vocabulary" || kind === "grammar").length;
+function newItemsInLesson(lesson: N4Lesson | N3Lesson): number {
+  return lesson.cards.filter(({ kind }) => kind === "vocabulary" || kind === "grammar" || kind === "kanji").length;
 }
 
 export class CourseStudyService {
   readonly #database: DatabaseSync;
   readonly #level: CourseLevel;
   readonly #table: (typeof courses)[CourseLevel]["table"];
-  readonly #course: N4Course;
-  readonly #lessons: N4Course["modules"][number]["lessons"];
+  readonly #course: N4Course | N3Course;
+  readonly #lessons: (N4Lesson | N3Lesson)[];
   readonly #questions: N4Question[];
   readonly #clock: () => Date;
   readonly #eligible: (user: string) => boolean;
   readonly #audioVersions: Record<string, string>;
 
-  constructor(database: DatabaseSync, level: CourseLevel, course: N4Course, options: CourseStudyOptions = {}) {
+  constructor(database: DatabaseSync, level: CourseLevel, course: N4Course | N3Course, options: CourseStudyOptions = {}) {
     this.#database = database;
     this.#level = level;
     this.#table = courses[level].table;
     this.#course = course;
-    this.#lessons = course.modules.flatMap(({ lessons }) => lessons);
+    this.#lessons = course.modules.flatMap(({ lessons }): (N4Lesson | N3Lesson)[] => lessons);
     this.#questions = this.#lessons.flatMap(({ questions }) => questions).filter(({ evidence }) => evidence !== "weak");
     this.#clock = options.clock ?? (() => new Date());
     this.#eligible = options.eligible ?? (() => true);

@@ -45,11 +45,12 @@ export const N4CourseSchema = z.strictObject({ version: NonBlankText, modules: z
 export const CourseImportanceSchema = z.enum(["high", "normal", "low"]);
 const N3ExampleSchema = N4ExampleSchema.omit({ audio: true });
 const N3CardSchema = N4CardSchema.omit({ audio: true }).extend({
+  kind: z.enum([...N4CardSchema.shape.kind.options, "kanji"]),
   examples: z.array(N3ExampleSchema),
   importance: CourseImportanceSchema.optional(),
   zhTrap: NonBlankText.optional(),
 }).refine(({ kind, examples }) => kind === "vocabulary" || examples.length > 0, {
-  path: ["examples"], message: "语法、辨析和场景须有文字例句",
+  path: ["examples"], message: "汉字读音卡须有例词，语法、辨析和场景须有文字例句",
 });
 const N3QuestionSchema = N4QuestionSchema.omit({ audio: true, audioClips: true })
   .refine(({ dimension }) => dimension !== "听辨", { path: ["dimension"], message: "N3 文字课不提供听辨题" });
@@ -66,6 +67,7 @@ export type N4Card = z.infer<typeof N4CardSchema>;
 export type N4Example = z.infer<typeof N4ExampleSchema>;
 export type N4Question = z.infer<typeof N4QuestionSchema>;
 export type N3Course = z.infer<typeof N3CourseSchema>;
+export type N3Lesson = z.infer<typeof N3LessonSchema>;
 export type N3Card = z.infer<typeof N3CardSchema>;
 export type N3Question = z.infer<typeof N3QuestionSchema>;
-export type CourseCard = N4Card & Pick<N3Card, "importance" | "zhTrap">;
+export type CourseCard = Omit<N4Card, "kind"> & Pick<N3Card, "kind" | "importance" | "zhTrap">;
