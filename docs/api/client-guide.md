@@ -81,18 +81,18 @@ try {
 | 起步课手册、复习、回放 | `/starter-concepts` 读取讲解与自查并保存阅读记录。`/starter-review` 恢复到期复习、呈现作答或掌握声明。`/starter-replay` 读取已开放的回放，完整听完起步课对话后提交原样的录音列表。 |
 | N5 日课 | `GET /n5-study` 按 `phase` 显示从锁定、可开始、进行中到已完成的状态。答题使用当前 `sessionId`、`questionId`，揭晓和继续使用当前 `stepId`。提示与参考答案按返回的反馈展示。 |
 | N4 课程 | `GET /n4-study` 返回模块、课次状态和在途课次。返回 `newStudy` 时，用 `remaining` 表示 N5 与 N4 共用的剩余额度，用 `nextLessonSize` 表示下一课所需项数。余量足够时可开始该课，已开放的到期复习按 `due` 提供入口。 |
-| N3 文字课程 | 本地开发配置返回 `n3StudyEnabled: true` 时，在「今日」显示入口。通过 `GET /n3-study` 读取模块、到期复习和续学状态。按下节的文字课程动作提交。 |
+| N3 文字课程 | `n3StudyEnabled: true` 时，在「今日」显示入口。通过 `GET /n3-study` 读取模块、到期复习和续学状态。按下节的文字课程动作提交。 |
 | 常规期阅读与练习 | `/regular-material` 读取准备、可读、进行中和完成状态。`prepare` 与 `complete` 可能返回 `202`，材料准备时轮询 GET，状态改变后停止。`/regular-practice` 为当前材料提供可用的产出、修改和追问入口。 |
 | 固定听读 | `GET /regular-listening/catalog` 读取已开放录音、听前预习和已播状态。预习通过 `POST /regular-listening/preparation` 提交选项。播放完整后向 `POST /regular-listening` 提交原 `materialId` 和 `version`，取得 `playedAt` 后由用户选择查看文字或自查题，再用相同标识 GET。已听完材料可以回放。 |
 
 表中简写路径均从 `/api/v1` 开始。试用范围、学习记录和内容包共同决定当日开放项。日期和进度使用服务端返回的记录，保留原始时间戳。
 
-## N3 文字课程开发预览
+## N3 文字课程
 
-- 安装 N3 开发内容库后，已完成学习设置的账号可以从「今日」进入。课程未配置时，`GET /study` 省略 `n3StudyEnabled`，已登录账号访问 N3 课程接口返回 `404`。
+- N3 可用于开发预览，也可在邀请试用配置中通过已审内容包启用。已完成学习设置的账号可以从「今日」进入。课程未启用时，`GET /study` 省略 `n3StudyEnabled`，已登录账号访问 N3 课程接口返回 `404`。
 - `GET /n3-study` 读取当前状态。开始新课向同一路径 POST `start` 和 `lessonId`，到期项使用 `review`。答题和推进沿用最新的 `session.id` 及 `session.step.id`。同次答题的 `attemptId` 在网络重试时复用。
 - `card` 为教学卡，词汇简卡可以有空 `examples`，中文词义提醒来自可选的 `zhTrap`。`kanji` 卡用 `title` 显示字形，用 `reading` 和 `examples` 展示例词里采用的读音。题目含日文阅读材料时，保留 `question.prompt` 的换行。展示文字选择、读音和键入题。判分后按 `feedback` 展示结果，`reveal` 取参考答案，`next` 继续。
-- N3 开发课程和现有正式课共用 40 项新学额度，N3 的词汇、语法和汉字读音计入额度。剩余量不足时按 `newStudy` 提示，到期复习仍可开始。N3 的课次断点按账号单独保存，认读等与既有知识点相同的能力沿用学习证据。
+- N3 和现有正式课共用 40 项新学额度，N3 的词汇、语法和汉字读音计入额度。剩余量不足时按 `newStudy` 提示，到期复习仍可开始。N3 的课次断点按账号单独保存，认读等与既有知识点相同的能力沿用学习证据。
 
 ## 假名课次与测试
 

@@ -1,0 +1,11 @@
+services:
+  web:
+    environment:
+      CURVE_N3_CONTENT_DIR: /app-n3-content
+    volumes:
+      - type: bind
+        source: ${CURVE_N3_CONTENT_SOURCE:?specify the approved N3 course version directory}
+        target: /app-n3-content
+        read_only: true
+        bind:
+          create_host_path: false

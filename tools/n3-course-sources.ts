@@ -26,7 +26,7 @@ const n5KanjiPath = "docs/content-staging/n5/full/kanji.json";
 export type N3Sources = Record<keyof typeof n3SourcePaths, string>;
 export type N3TextExample = { text: string; reading: string; meaning: string; role?: string };
 export type N3Importance = "high" | "normal" | "low";
-type N3Review = { source: string; line: number; firstRound?: string };
+type N3Review = { source: string; line: number; firstRound?: string; reviewLine?: number };
 type SourceEntry = { owner: string; title: string; examples: N3TextExample[]; source: N3Review };
 export type N3Word = SourceEntry & {
   reading: string; pos: string; meaning: string; collocation: string;
@@ -93,6 +93,8 @@ const grammarColumns = [
 const roleColumns = ["角色", "日语", "全句假名", "参考译文"];
 const sectionColumns = ["段落", "日语", "全句假名", "参考译文"];
 const contrastColumns = ["日语原例", "全句假名", "参考译文"];
+const contrastReviewColumns = ["组", "例数", "结论", "意见"];
+const sceneReviewColumns = ["材料", "正文行数", "题数", "结论", "意见"];
 const optional = (field: string) => field === "—" ? "" : field;
 const firstRoundStatuses = new Set(["正确", "已修订"]);
 const kana = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
@@ -259,10 +261,20 @@ export function readN3Narratives(markdown: string, kind: "contrast" | "scene"): 
   const headings = lines.flatMap((line, index) => line.startsWith("## ") ? [index] : []);
   const idPattern = kind === "scene" ? /^(N3-M\d{2})\s+(.+)$/u : /^(N3-GC\d{2})\s+(.+)$/u;
   const source = kind === "scene" ? n3SourcePaths.scenes : n3SourcePaths.contrasts;
-  return headings.flatMap((start, index) => {
+  const reviewColumns = kind === "scene" ? sceneReviewColumns : contrastReviewColumns;
+  const reviews = new Map<string, N3Review>();
+  for (const { cells, line } of tableRows(markdown, reviewColumns)) {
+    const owner = cells[0];
+    if (reviews.has(owner)) throw new Error(`${source} 第 ${line} 行的复核编号「${owner}」重复。`);
+    reviews.set(owner, reviewedRow(source, line, cells[cells.length - 2]));
+  }
+  const narratives = headings.flatMap((start, index) => {
     const heading = idPattern.exec(lines[start].slice(3));
     if (!heading) return [];
     const [, owner, title] = heading;
+    const review = reviews.get(owner);
+    if (!review) throw new Error(`${source} 第 ${start + 1} 行的「${owner}」没有复核结论。`);
+    reviews.delete(owner);
     const content = lines.slice(start, headings[index + 1]).join("\n");
     const intro = kind === "scene" ? /^- \*\*材料\*\*\s+(.+)$/mu.exec(content)?.[1] :
       /^对应 M\d{2}.*$/mu.exec(content)?.[0];
@@ -285,6 +297,9 @@ export function readN3Narratives(markdown: string, kind: "contrast" | "scene"): 
         if (!pattern) throw new Error(`N3 ${owner} 的讲解须给出语法键 ${key} 对应的日语表达。`);
         return pattern;
       });
-    return [{ owner, title, explanation, grammarOwners, targetWords, examples, source: { source, line: start + 1 } }];
+    return [{ owner, title, explanation, grammarOwners, targetWords, examples,
+      source: { ...review, line: start + 1, reviewLine: review.line } }];
   });
+  if (reviews.size) throw new Error(`${source} 的复核编号「${[...reviews.keys()].join("、")}」找不到对应原文。`);
+  return narratives;
 }

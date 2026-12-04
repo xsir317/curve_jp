@@ -152,21 +152,24 @@ test("N3 和 N4 分别保存进度，对同一知识点复用复习证据并共�
   assert.equal(formalStudyRemaining(database, learner, now), 40);
 });
 
-test("N3 升级保留已有 N5/N4 额度记录和索引，并接纳同一天的 N3 预留", (context) => {
+test("N3 升级保留旧额度和索引，添加 N3 预留后同日仍能写入 N4 额度", (context) => {
   const database = new DatabaseSync(":memory:");
   context.after(() => database.close());
   migrateN5StudySessions(database);
   migrateFormalStudyQuota(database);
   reserveFormalStudy(database, { user: learner, now: firstDay, level: "N5", sessionId: "n5-before-upgrade", count: 20 });
   reserveFormalStudy(database, { user: learner, now: firstDay, level: "N4", sessionId: "n4-before-upgrade", count: 10 });
+  const request = { user: learner, now: firstDay, level: "N3" as const, sessionId: "n3-after-upgrade", count: 6 };
+  assert.throws(() => reserveFormalStudy(database, request), /CHECK constraint failed/u);
   migrateN3Study(database);
   assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'formal_study_allocations_user_day'").get());
   assert.equal(formalStudyRemaining(database, learner, firstDay), 10);
-  const request = { user: learner, now: firstDay, level: "N3" as const, sessionId: "n3-after-upgrade", count: 10 };
   assert.throws(() => reserveFormalStudy(database, { ...request, count: 11 }), RateLimitError);
   reserveFormalStudy(database, request);
   reserveFormalStudy(database, request);
+  assert.equal(formalStudyRemaining(database, learner, firstDay), 4);
+  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N4", sessionId: "n4-during-rollback", count: 4 });
   assert.equal(formalStudyRemaining(database, learner, firstDay), 0);
   assert.deepEqual(database.prepare("SELECT level FROM formal_study_allocations ORDER BY rowid").all().map(({ level }) => level),
-    ["N5", "N4", "N3"]);
+    ["N5", "N4", "N3", "N4"]);
 });

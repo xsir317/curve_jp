@@ -1,9 +1,13 @@
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { N3_CONTENT_BATCH_ID, N3_COURSE_RECORD_ID, n3StudyCourseRecord } from "../src/content/n3-course.ts";
+import {
+  N3_CONTENT_BATCH_ID, N3_COURSE_MANIFEST, N3_COURSE_NOTICE, N3_COURSE_RECORD_ID, N3_COURSE_SQLITE,
+  N3CourseManifestSchema, n3StudyCourseRecord,
+} from "../src/content/n3-course.ts";
 import {
   createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest,
   type ReviewedContentBatch, type ReviewedRecord,
@@ -25,7 +29,7 @@ type Point = ReturnType<typeof KnowledgePointSchema.parse>;
 type Outline = { id: string; title: string; lessons: { id: string; title: string; owners: string[]; line: number }[] };
 type Unit = {
   card: N3Card;
-  source: { source: string; line: number; firstRound?: string; candidateReading?: string; exampleSource?: string };
+  source: { source: string; line: number; firstRound?: string; reviewLine?: number; candidateReading?: string; exampleSource?: string };
   point?: Point;
   reviewPointId?: string;
   word?: N3Word;
@@ -506,17 +510,77 @@ export function writeN3CourseDatabase(file: string, batch: ReviewedContentBatch)
   }
 }
 
+const noticeSource = "content-archive/n3/NOTICE.md";
+
+function approvedRecord(record: ReviewedRecord): ReviewedRecord {
+  const { review, content } = record.payload as { review: Unit["source"] & { status: "draft" }; content: unknown };
+  const payload = { review: { ...review, status: "approved" }, content };
+  return { ...record, payload, version: reviewedContentDigest(payload) };
+}
+
+export function writeN3CoursePackage(directory: string, root = process.cwd()) {
+  if (!directory.trim()) throw new Error("N3 正式包的目标目录不可为空。");
+  const output = resolve(directory);
+  if (lstatSync(output, { throwIfNoEntry: false })) throw new Error(`N3 正式包目标已存在：${output}。`);
+
+  const { course, batch: draft } = buildFullN3Content(readFullN3Sources(root));
+  const records = draft.records.map((record) => record.kind === "course"
+    ? n3StudyCourseRecord(course, "approved") : approvedRecord(record));
+  const batch = createReviewedContentBatch(draft.id, draft.sources, records);
+  const attribution = readFileSync(resolve(root, noticeSource), "utf8").replace(/\r\n/gu, "\n");
+  if (!attribution.trim()) throw new Error("N3 正式包缺少来源和许可说明。");
+  const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
+  mkdirSync(dirname(output), { recursive: true });
+  const parent = realpathSync(dirname(output));
+  const stage = mkdtempSync(join(parent, ".n3-package-"));
+  try {
+    const sqlite = join(stage, N3_COURSE_SQLITE);
+    if (writeN3CourseDatabase(sqlite, batch) !== batch.records.length) throw new Error("N3 正式包内容入库条数不符。");
+    const database = new DatabaseSync(sqlite, { readOnly: true });
+    try {
+      if (database.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("N3 正式包 SQLite 完整性检查失败。");
+    } finally {
+      database.close();
+    }
+    const notice = join(stage, N3_COURSE_NOTICE);
+    writeFileSync(notice, attribution, { flag: "wx" });
+    const manifest = N3CourseManifestSchema.parse({
+      schemaVersion: 1, level: "N3", status: "approved", version: course.version, batchVersion: batch.version,
+      sqlite: { path: N3_COURSE_SQLITE, sha256: sha256(sqlite) },
+      attribution: { path: N3_COURSE_NOTICE, sha256: sha256(notice) },
+    });
+    const manifestPath = join(stage, N3_COURSE_MANIFEST);
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
+    for (const file of [sqlite, notice, manifestPath]) chmodSync(file, 0o644);
+    chmodSync(stage, 0o755);
+    if (realpathSync(dirname(output)) !== parent || lstatSync(output, { throwIfNoEntry: false })) {
+      throw new Error(`N3 正式包目标已存在或父目录已变更：${output}。`);
+    }
+    renameSync(stage, join(parent, basename(output)));
+    return manifest;
+  } finally {
+    if (existsSync(stage) && dirname(realpathSync(stage)) === parent) rmSync(stage, { recursive: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    const { values } = parseArgs({ options: { database: { type: "string" } } });
-    const { course, batch } = buildFullN3Content(readFullN3Sources());
-    const inserted = values.database === undefined ? null : writeN3CourseDatabase(values.database, batch);
-    const lessons = course.modules.flatMap(({ lessons }) => lessons);
-    console.log(JSON.stringify({
-      level: "N3", status: "draft", version: course.version,
-      modules: course.modules.length, lessons: lessons.length, cards: lessons.flatMap(({ cards }) => cards).length,
-      questions: lessons.flatMap(({ questions }) => questions).length, records: batch.records.length, inserted,
-    }, null, 2));
+    const { values } = parseArgs({ options: { database: { type: "string" }, package: { type: "string" } } });
+    if (values.package !== undefined && values.database !== undefined) {
+      throw new Error("请选择 --package 或 --database。");
+    }
+    if (values.package !== undefined) {
+      console.log(JSON.stringify(writeN3CoursePackage(values.package), null, 2));
+    } else {
+      const { course, batch } = buildFullN3Content(readFullN3Sources());
+      const inserted = values.database === undefined ? null : writeN3CourseDatabase(values.database, batch);
+      const lessons = course.modules.flatMap(({ lessons }) => lessons);
+      console.log(JSON.stringify({
+        level: "N3", status: "draft", version: course.version,
+        modules: course.modules.length, lessons: lessons.length, cards: lessons.flatMap(({ cards }) => cards).length,
+        questions: lessons.flatMap(({ questions }) => questions).length, records: batch.records.length, inserted,
+      }, null, 2));
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

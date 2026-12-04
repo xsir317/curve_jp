@@ -141,7 +141,7 @@ docker exec curve-n3-preview npm run invite:create
 
 使用现有预览账号登录 [http://localhost:3103/](http://localhost:3103/)。新账号凭邀请码注册并保存学习设置。进入「今日」的「N3 文字课程」后，可在课程列表查看全部模块并按进度学习。首课可验证假名、文字作答、反馈及刷新续学。预览使用独立的 Next 编译目录，账号及进度保存在 `curve_n3_preview_data` Docker 卷中，重新创建预览容器后可继续使用。
 
-`CURVE_N3_CONTENT_DB` 由本地开发服务读取。生产构建和服务关闭此预览入口。
+`CURVE_N3_CONTENT_DB` 由本地开发服务读取。生产邀请试用使用独立的已审文字包和只读挂载。 [N3 文字课程发布](release.md#n3-文字课程包)
 
 ### N5 全量日课验收
 

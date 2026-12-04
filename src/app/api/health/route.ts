@@ -1,3 +1,4 @@
+import { getN3CoursePackage } from "../../../content/n3-course.ts";
 import { getDatabase } from "../../../server/database.ts";
 import { getLearningCycle } from "../../../server/learning.ts";
 
@@ -7,6 +8,7 @@ const headers = { "Cache-Control": "no-store" };
 
 export function GET() {
   try {
+    getN3CoursePackage();
     getLearningCycle();
     getDatabase().prepare("SELECT 1").get();
     return Response.json({ status: "ok" }, { headers });

@@ -20,7 +20,7 @@ tags:
   - name: "进度"
   - name: "起步课"
   - name: "N5 日课"
-  - name: "N3 开发预览"
+  - name: "N3 文字课程"
   - name: "常规阅读"
   - name: "固定听读"
   - name: "音频"
@@ -493,13 +493,11 @@ paths:
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
   /api/v1/n3-study:
-    servers:
-      - url: "http://127.0.0.1:3103"
-        description: "已导入 N3 文字内容的开发预览。"
     get:
       operationId: getN3Study
       summary: "查看 N3 文字课程"
-      tags: ["N3 开发预览"]
+      tags: ["N3 文字课程"]
+      description: "供启用 N3 的开发预览及挂载已审 N3 内容包的邀请试用环境使用。"
       responses:
         "200":
           description: "返回课次目录、到期复习数量及当前活动步骤。"
@@ -514,7 +512,7 @@ paths:
     post:
       operationId: updateN3Study
       summary: "开课、复习或完成 N3 课程步骤"
-      tags: ["N3 开发预览"]
+      tags: ["N3 文字课程"]
       description: "作答生成 UUID attemptId，重试沿用同一个 ID 和请求体。刷新后用 GET 返回的 session.id 和 session.step.id 继续。"
       requestBody:
         required: true
@@ -1686,7 +1684,7 @@ components:
           properties:
             n5StudyEnabled: {type: boolean}
             n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或已完成 N5 正式日课时为 true，由今日 GET /study 返回。"}
-            n3StudyEnabled: {type: boolean, description: "仅当本地开发环境载入 N3 文字课程时由今日 GET /study 返回 true。"}
+            n3StudyEnabled: {type: boolean, description: "开发预览或邀请试用启用 N3 文字课程时由今日 GET /study 返回 true。"}
             regularMaterialEnabled: {type: boolean}
 
     N3StudyCommand:

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "level": "N3",
+  "status": "approved",
+  "version": "5dc0ecf9dd6baaede41f6cceeaec6d61ef8c6ed5850dbe8f637e9b557704346c",
+  "batchVersion": "22a449c56f47d53792a1ba564bb579f82f03bf0bfd1d912b1b2e26e144943d1f",
+  "sqlite": {
+    "path": "n3-reviewed-course.sqlite",
+    "sha256": "70ae1a933bc49894d8190a6a0c64bf1d7dd41195530dc96a164a7ff68385e8dc"
+  },
+  "attribution": {
+    "path": "NOTICE.md",
+    "sha256": "af1040571bd325733b7a0d7108023cfd3079d6b9b14090625969d5531552435c"
+  }
+}

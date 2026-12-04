@@ -229,6 +229,10 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
         </section>
         <CourseList state={state} disabled={disabled} start={(lessonId) => void submit({ action: "start", lessonId })} />
       </>}
+      {textOnly && <details className="panel stack">
+        <summary>课程来源与许可</summary>
+        <p>词形、读音和级别参考 <a href="https://github.com/evanclan/OpenJLPT/blob/0d1d3410bec90bd4098a7c72de820543cb4f707c/NOTICE.md">OpenJLPT</a>，包括 Jonathan Waller 的 JLPT 词表，以及 <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG 的 JMdict 和 KANJIDIC2</a>。Curve 调整了用法拆分和编课顺序，派生索引采用 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。</p>
+      </details>}
     </main>
   </div>;
 }
