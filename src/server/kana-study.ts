@@ -23,8 +23,8 @@ export function replayKanaEvents(events: readonly LearnerEvent[], user: string, 
 
 export { isMastered as isKanaMastered };
 
-const answerSeconds = 15;
-const introductionSeconds = 20;
+export const kanaAnswerSeconds = 15;
+export const kanaIntroductionSeconds = 20;
 
 function isVoiced(form: string): boolean {
   return /[\u3099\u309a]/u.test(form.normalize("NFD"));
@@ -50,7 +50,7 @@ export function planKanaDay({ date, now, budgetMinutes, kana, mastery, script = 
     date, now, budgetMinutes, mastery, reviewOnly,
     targets: scriptItems.map(({ id, relations }) => ({
       id, dimensions, prerequisites: relations.prereq.filter((prerequisite) => !graduatedPrerequisites.has(prerequisite)),
-      introductionSeconds, answerSeconds,
+      introductionSeconds: kanaIntroductionSeconds, answerSeconds: kanaAnswerSeconds,
     })),
     prerequisiteTargets: kana.map(({ id }) => ({ id, dimensions })),
     isNewEligible: ({ id }) => finishedClearKana || !voiced.has(id),

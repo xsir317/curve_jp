@@ -7,7 +7,7 @@ import type { KanaScript } from "../../../../server/kana-study.ts";
 import { configuredRegularMaterial } from "../../../../server/regular-material.ts";
 
 const StudyRequest = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("start"), mode: z.enum(["daily", "exit"]).optional() }),
+  z.strictObject({ action: z.literal("start"), mode: z.enum(["daily", "exit", "extra-review"]).optional() }),
   z.strictObject({
     action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200).optional(),
     responseMs: z.number().int().min(0).max(86_400_000).optional(),

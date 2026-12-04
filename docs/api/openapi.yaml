@@ -160,7 +160,7 @@ paths:
       operationId: updateHiraganaStudy
       summary: "执行平假名学习动作"
       tags: ["假名"]
-      description: "mode 省略时开始日课，exit 用于阶段测试。已有未完成课次时返回该课次，按响应中的 lesson.mode 展示。answer 和 responseMs 省略时分别按空字符串和 0 处理。"
+      description: "已有未完成课次时返回该课次，按响应中的 lesson.mode 展示。普通日课使用当天剩余预算，预算用完时返回当前状态。exit 用于阶段测试，开考和续做均可在预算用完时进行。extra-review 用于主动加练。"
       requestBody:
         required: true
         content:
@@ -203,7 +203,7 @@ paths:
       operationId: updateKatakanaStudy
       summary: "执行片假名学习动作"
       tags: ["假名"]
-      description: "mode 省略时开始日课，exit 用于入门验证。已有未完成课次时返回该课次，按响应中的 lesson.mode 展示。answer 和 responseMs 省略时分别按空字符串和 0 处理。"
+      description: "已有未完成课次时返回该课次，按响应中的 lesson.mode 展示。普通日课使用当天剩余预算，预算用完时返回当前状态。exit 用于入门验证，开考和续做均可在预算用完时进行。extra-review 用于主动加练。"
       requestBody:
         required: true
         content:
@@ -1546,8 +1546,9 @@ components:
             action: {type: string, const: start}
             mode:
               type: string
-              enum: [daily, exit]
-              description: "新开课时选择日课或出口测试。已有进行中题目时续做原课次。"
+              enum: [daily, exit, extra-review]
+              default: daily
+              description: "daily 用当天剩余预算开普通日课。exit 开出口测试。extra-review 在普通预算用完且可以加练时创建到期复习，最多估时五分钟。已有进行中题目时续做原课次。"
           additionalProperties: false
         - type: object
           required: [action, questionId]
@@ -1557,8 +1558,8 @@ components:
             answer:
               type: string
               maxLength: 200
-              description: "已确认的原始作答或选择项。服务端接受平片假名与罗马字，例如 nin 和 ninn 都转写为 にん。学卡确认或选择「不知道」时可省略。"
-            responseMs: {type: integer, minimum: 0, maximum: 86400000}
+              description: "已确认的原始作答或选择项。服务端接受平片假名与罗马字，例如 nin 和 ninn 都转写为 にん。学卡确认或选择「不知道」时可省略，按空字符串处理。"
+            responseMs: {type: integer, minimum: 0, maximum: 86400000, description: "从题目展示到提交的反应时间。省略时按 0 记录。"}
           additionalProperties: false
 
     KanaStudyState:
@@ -1571,6 +1572,14 @@ components:
         starterEnabled: {type: boolean}
         starterReviewEnabled: {type: boolean, description: "在平假名路径中，学员已通过阶段测试并至少完成一节已开放的起步课，可进入起步课复习。"}
         katakanaEligible: {type: boolean}
+        kanaBudget:
+          type: object
+          description: "北京时间当日的普通假名练习预算。按平假名和片假名的课次估时汇总。"
+          required: [remainingSeconds, exhausted, extraReviewAvailable]
+          properties:
+            remainingSeconds: {type: integer, minimum: 0, description: "可为新的普通假名课次分配的剩余预估秒数。"}
+            exhausted: {type: boolean, description: "剩余预算不足以安排普通假名复习题。正在进行的课次仍可继续。"}
+            extraReviewAvailable: {type: boolean, description: "可以主动开启一组短时到期复习。仅在用户选择加练时提交 extra-review。"}
         due: {type: integer, minimum: 0}
         newItems: {type: integer, minimum: 0}
         dailyCompleted: {type: boolean}
@@ -1594,6 +1603,7 @@ components:
                 mode:
                   type: string
                   enum: [daily, exit]
+                  description: "已保存的课次类型。由 extra-review 开启的课次也返回 daily。"
                 position: {type: integer, minimum: 0}
                 total: {type: integer, minimum: 0}
                 question:

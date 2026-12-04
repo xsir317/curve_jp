@@ -505,7 +505,7 @@ test("首发课次在试用续学中统一播放当前的单音和辨音录音",
   assert.equal(learner.audioFile(user, retry.id), "audio/kana/cosyvoice-u3044.mp3");
 });
 
-test("日课结束后，同一天到期的 FSRS 卡片也能复习", () => {
+test("日课用去当天预算后，同一天到期的卡片可以主动加练", () => {
   const database = openDatabase(":memory:");
   try {
     let now = new Date("2026-11-30T01:00:00.000Z");
@@ -520,17 +520,131 @@ test("日课结束后，同一天到期的 FSRS 卡片也能复习", () => {
     }
 
     assert.equal(state.dailyCompleted, true);
+    assert.deepEqual(state.kanaBudget, { remainingSeconds: 10, exhausted: true, extraReviewAvailable: false });
     assert.ok(state.progress.nextDue);
     now = new Date(Date.parse(state.progress.nextDue) + 1_000);
     assert.ok(learner.view(user, 1).due > 0);
-    const review = learner.start(user, 1);
+    const stopped = learner.start(user, 1);
+    assert.equal(stopped.lesson?.id, initial.lesson?.id);
+    assert.equal(stopped.lesson?.question, null);
+    assert.equal(stopped.kanaBudget?.extraReviewAvailable, true);
+    const review = learner.start(user, 1, "extra-review");
     assert.equal(review.day, initial.day);
     assert.notEqual(review.lesson?.id, initial.lesson?.id);
     assert.match(review.lesson?.question?.kind ?? "", /^(read|listen)$/);
     assert.equal(review.newItems, 0);
+    assert.equal(review.kanaBudget?.extraReviewAvailable, false);
   } finally {
     database.close();
   }
+});
+
+function seedKanaReviews(database: ReturnType<typeof openDatabase>, user: string, catalog: ReturnType<typeof loadContent>) {
+  const earlier = "2026-10-01T01:00:00.000Z";
+  for (const item of catalog.knowledgePoints) {
+    if (item.type !== "kana" || !/^[ぁ-ゖ]$/u.test(item.form)) continue;
+    for (const dim of ["认读", "听辨"] as const) {
+      appendLearnerAttempt(database, {
+        userId: user, source: "kana", attemptId: `${item.id}:${dim}`, occurredAt: earlier,
+        responseMs: 500, correct: true, evidence: {
+          user, item: item.id, dim, outcome: "pass", evidence: "strong", modality: "typed", ts: earlier,
+        },
+      });
+    }
+  }
+}
+
+function recordCompletedReviewPlan(database: ReturnType<typeof openDatabase>, user: string, day: string,
+  count: number, script: "hiragana" | "katakana" = "hiragana") {
+  const steps = Array.from({ length: count }, (_, index) => ({ id: `prior-${index}`, kind: "read", kana: "あ", due: true }));
+  database.prepare(`
+    INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, cursor, step_count, kana_script)
+    VALUES (?, ?, ?, 'daily', ?, ?, ?, ?)
+  `).run(`prior-${user}-${script}`, user, day, JSON.stringify(steps), steps.length, steps.length, script);
+}
+
+test("普通复习使用剩余时间，耗尽后每次主动加练至多安排五分钟的到期题", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const now = new Date("2026-11-30T01:00:00.000Z");
+  const catalog = loadContent();
+  const user = "shared-kana-budget";
+  const learner = new LearningCycle(database, catalog, () => now);
+  seedKanaReviews(database, user, catalog);
+  recordCompletedReviewPlan(database, user, "2026-11-30", 2);
+  recordCompletedReviewPlan(database, user, "2026-11-30", 24, "katakana");
+
+  assert.deepEqual(learner.view(user, 7).kanaBudget, { remainingSeconds: 30, exhausted: false, extraReviewAvailable: false });
+  assert.equal(learner.start(user, 7, "extra-review").lesson?.question, null);
+  let state = learner.start(user, 7);
+  assert.equal(state.lesson?.total, 2);
+  assert.equal(state.kanaBudget?.remainingSeconds, 0);
+  while (state.lesson?.question) {
+    state = learner.answer(user, 7, state.lesson.question.id, "", 500).state;
+  }
+
+  assert.equal(state.kanaBudget?.extraReviewAvailable, true);
+  assert.equal(learner.start(user, 7).lesson?.question, null);
+  const extra = learner.start(user, 7, "extra-review");
+  assert.equal(extra.lesson?.mode, "daily");
+  assert.equal(extra.lesson?.total, 20);
+});
+
+test("只计入旧日课当天答过的题，跨日仍续做原课次", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  let now = new Date("2026-11-30T15:59:59.000Z");
+  const user = "overnight-kana-plan";
+  const learner = new LearningCycle(database, loadContent(), () => now);
+  const yesterday = learner.start(user, 1);
+  assert.equal(yesterday.kanaBudget?.remainingSeconds, 10);
+  assert.ok(yesterday.lesson?.question);
+  const learned = learner.answer(user, 1, yesterday.lesson.question.id, "", 400).state;
+  assert.ok(learned.lesson?.question);
+
+  now = new Date("2026-11-30T16:00:00.000Z");
+  const resumed = learner.start(user, 1);
+  assert.equal(resumed.lesson?.id, yesterday.lesson?.id);
+  assert.equal(resumed.kanaBudget?.remainingSeconds, 60);
+  const read = learner.answer(user, 1, learned.lesson.question.id, "a", 500).state;
+  assert.equal(read.kanaBudget?.remainingSeconds, 45);
+  assert.ok(read.lesson?.question);
+  const finished = learner.answer(user, 1, read.lesson.question.id, "あ", 500).state;
+  assert.equal(finished.kanaBudget?.remainingSeconds, 30);
+});
+
+test("当天没有普通预算时仍可开考，跨日后仍能做完原来的二十题", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  let now = new Date("2026-11-30T15:59:59.000Z");
+  const catalog = loadContent();
+  const user = "exit-after-budget";
+  const learner = new LearningCycle(database, catalog, () => now);
+  seedKanaReviews(database, user, catalog);
+  recordCompletedReviewPlan(database, user, "2026-11-30", 4);
+
+  assert.equal(learner.view(user, 1).kanaBudget?.exhausted, true);
+  let state = learner.start(user, 1, "exit");
+  const testId = state.lesson?.id;
+  assert.equal(state.lesson?.total, 20);
+  assert.equal(state.kanaBudget?.extraReviewAvailable, false);
+  for (let index = 0; index < 20; index++) {
+    if (index === 1) {
+      now = new Date("2026-11-30T16:00:00.000Z");
+      state = learner.start(user, 1, "extra-review");
+      assert.equal(state.lesson?.id, testId);
+      assert.equal(state.lesson?.position, 2);
+      assert.equal(state.kanaBudget?.remainingSeconds, 60);
+    }
+    const question = state.lesson?.question;
+    assert.ok(question?.prompt);
+    state = learner.answer(user, 1, question.id, question.prompt, 500).state;
+    if (index === 1) assert.equal(state.kanaBudget?.remainingSeconds, 45);
+    if (index === 4) assert.equal(state.kanaBudget?.exhausted, true);
+  }
+  assert.deepEqual(state.exitResult, { correct: 20, total: 20, averageMs: 500, passed: true });
+  assert.equal(state.kanaBudget?.extraReviewAvailable, false);
+  assert.equal(state.starterEnabled, true);
 });
 
 test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题通过，用时只记录", () => {

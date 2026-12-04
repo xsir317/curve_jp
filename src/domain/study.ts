@@ -53,6 +53,7 @@ export type StudyState = {
   due: number;
   newItems: number;
   dailyCompleted: boolean;
+  kanaBudget?: { remainingSeconds: number; exhausted: boolean; extraReviewAvailable: boolean };
   exitResult: null | { correct: number; total: number; averageMs: number; passed: boolean };
   lesson: { id: string; mode: "daily" | "exit"; position: number; total: number; question: Question | null } | null;
   progress: {

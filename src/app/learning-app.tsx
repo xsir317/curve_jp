@@ -29,11 +29,12 @@ const STARTING_LEVELS = {
 
 type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
 type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean; n4StudyEnabled?: boolean };
+type KanaStartMode = "daily" | "exit" | "extra-review";
 type KanaPlanProps = {
   study: DashboardStudyState;
   minutes: number;
   busy: boolean;
-  onStart: (exit: boolean) => void;
+  onStart: (mode: KanaStartMode) => void;
 };
 type AccountResult = { account: Account | null };
 type AccessDetails = { action: "register" | "login"; username: string; password: string; inviteCode?: string };
@@ -187,7 +188,8 @@ export function ProfileForm({ profile, busy, error, onSubmit }: {
 function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanProps & { katakana?: boolean }) {
   const { due, newItems, lesson, progress, dailyCompleted } = study;
   const active = lesson?.question != null;
-  const canBegin = active || due > 0 || (!dailyCompleted && newItems > 0);
+  const exhausted = study.kanaBudget?.exhausted;
+  const canBegin = active || (!exhausted && (due > 0 || (!dailyCompleted && newItems > 0)));
   const canStartExit = progress.levelReady && !progress.exitPassed && !active;
   const exitLabel = katakana ? "片假名入门验证" : "平假名阶段测试";
   const startLabel = active ? (lesson.mode === "exit" ? (katakana ? "继续入门验证" : "继续阶段测试") : "继续学习")
@@ -205,18 +207,20 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
         <div><dt>可新学</dt><dd>{newItems} 个</dd></div>
       </dl>
       {canBegin
-        ? <button className={primary ? "button full primary" : "button full"} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
-        : <>
-          {(dailyCompleted || !canStartExit) &&
-            <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
-          {dailyCompleted && !katakana && <Link className="button full" href="/media">看看日语影视推荐</Link>}
-        </>}
+        ? <button className={primary ? "button full primary" : "button full"} type="button" disabled={busy} onClick={() => onStart("daily")}>{busy ? "请稍等…" : startLabel}</button>
+        : (exhausted || dailyCompleted || !canStartExit) && (
+          <p className="muted">{exhausted ? "今天练到这里。" : dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>
+        )}
       {canStartExit && (
         <>
-          <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>{exitLabel}</button>
+          <button className={canBegin ? "button full" : "button full primary"} type="button" disabled={busy} onClick={() => onStart("exit")}>{exitLabel}</button>
           <p className="muted">20 题中答对至少 18 题即可通过。</p>
         </>
       )}
+      {!canBegin && exhausted && study.kanaBudget?.extraReviewAvailable && (
+        <button className="button full" type="button" disabled={busy} onClick={() => onStart("extra-review")}>再练一组</button>
+      )}
+      {!canBegin && dailyCompleted && !katakana && <Link className="button full" href="/media">看看日语影视推荐</Link>}
     </section>
   );
 }
@@ -225,6 +229,7 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
   const { study } = props;
   const { progress } = study;
   const showStarter = study.starterEnabled && progress.exitPassed;
+  const exhausted = study.kanaBudget?.exhausted;
   const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
   const advancedStart = props.startingLevel === "N5" || props.startingLevel === "N4";
   const prioritizeN4 = props.startingLevel === "N4" && study.n4StudyEnabled;
@@ -266,8 +271,8 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
       {showStarter && (
         <section className="panel learning-overview learning-entry" aria-labelledby="starter-entry-heading">
           <h2 id="starter-entry-heading">起步期课程</h2>
-          <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
-          <Link className={study.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
+          <p className="muted">{exhausted ? "今天练到这里。想继续时，可以进入起步期。" : "从短对话开始，练习逐句听写和替换表达。"}</p>
+          <Link className={exhausted || study.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
           {study.starterReviewEnabled && <Link className="button full" href="/starter/review">起步课复习</Link>}
         </section>
       )}
@@ -451,15 +456,15 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
     });
   }
 
-  function start(exit: boolean) {
+  function start(mode: KanaStartMode) {
     if (!studyEndpoint) return;
     void run(async () => {
       // A dashboard response started before this write can still describe the previous lesson.
       studyRefresh.current?.abort();
       const { state } = await requestApi<{ state: DashboardStudyState }>(
-        studyEndpoint, { action: "start", ...(exit ? { mode: "exit" } : {}) },
+        studyEndpoint, { action: "start", ...(mode === "daily" ? {} : { mode }) },
       );
-      setStudy(state);
+      setStudy((prior) => ({ ...prior, ...state }));
       setStudyError("");
       if (state.lesson?.question && !state.progress.kanaGraduated) showLesson(true);
     });

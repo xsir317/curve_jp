@@ -6,7 +6,10 @@ import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import type { KanaReadingFocus, SokuonFocus, StudyFeedback } from "../domain/study.ts";
 import type { KanaAudioRef } from "./kana-audio.ts";
 import { katakanaPracticeWords } from "./katakana-content.ts";
-import { gradeKanaAnswer, isKanaMastered, planKanaDay, type KanaDailyPlan, type KanaItem, type KanaMastery, type KanaScript } from "./kana-study.ts";
+import {
+  gradeKanaAnswer, isKanaMastered, kanaAnswerSeconds, kanaIntroductionSeconds, planKanaDay,
+  type KanaDailyPlan, type KanaItem, type KanaMastery, type KanaScript,
+} from "./kana-study.ts";
 
 export type KanaStep = {
   id: string;
@@ -24,9 +27,19 @@ export type KanaStep = {
   meaning?: string;
 };
 
-const practicePairSeconds = 24;
+const practiceStepSeconds = 12;
+const practicePairSeconds = practiceStepSeconds * 2;
 const exitQuestionCount = 20;
 const exitPassCount = 18;
+
+const stepSeconds: Record<KanaStep["kind"], number> = {
+  learn: kanaIntroductionSeconds, read: kanaAnswerSeconds, listen: kanaAnswerSeconds,
+  contrast: practiceStepSeconds, word: practiceStepSeconds, exit: kanaAnswerSeconds,
+};
+
+export function estimatedKanaStepSeconds(step: KanaStep) {
+  return step.kind === "learn" && step.sokuonPair ? practiceStepSeconds : stepSeconds[step.kind];
+}
 
 function canUseContrast({ options }: KanaDiscrimination, available: ReadonlySet<string>, conceptMarks: ReadonlySet<string>) {
   return options.every(({ kana, audio }) => audio && [...kana].every((char) => available.has(char) || conceptMarks.has(char)));
@@ -72,7 +85,7 @@ export class KanaLesson {
     const full = planKanaDay(input);
     if (this.#script === "katakana") {
       const withWord = this.#eligibleLoanwords(mastery).length > 0;
-      return withWord && minutes >= 2 ? planKanaDay({ ...input, budgetMinutes: minutes - 12 / 60 }) : full;
+      return withWord && minutes >= 2 ? planKanaDay({ ...input, budgetMinutes: minutes - practiceStepSeconds / 60 }) : full;
     }
     if (minutes < 2 || !full.steps.some(({ kind }) => kind === "learn")) return full;
     const withPracticeTime = planKanaDay({ ...input, budgetMinutes: minutes - practicePairSeconds / 60 });
@@ -161,14 +174,14 @@ export class KanaLesson {
     });
     const practiceSeconds = minutes * 60 - plan.estimatedSeconds;
     if (this.#script === "katakana") {
-      const words = !reviewOnly && practiceSeconds >= 12 ? this.#eligibleLoanwords(mastery) : [];
+      const words = !reviewOnly && practiceSeconds >= practiceStepSeconds ? this.#eligibleLoanwords(mastery) : [];
       if (words.length) {
         const { form, meaning } = words[randomInt(words.length)];
         steps.push({ id: randomUUID(), kind: "word", kana: form, meaning });
       }
       return steps;
     }
-    if (reviewOnly || (!sokuon && (!steps.length || practiceSeconds < 12))) return steps;
+    if (reviewOnly || (!sokuon && (!steps.length || practiceSeconds < practiceStepSeconds))) return steps;
 
     const contrasts = !sokuon && practiceSeconds >= practicePairSeconds
       ? this.#catalog.kanaDiscrimination.filter((pair) => canUseContrast(pair, available, this.#conceptMarks)) : [];

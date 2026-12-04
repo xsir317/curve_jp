@@ -7,8 +7,9 @@ import type { StudyFeedback } from "../domain/study.ts";
 import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
 import { KanaAudio } from "./kana-audio.ts";
+import { remainingKanaSeconds } from "./kana-budget.ts";
 import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
-import { isKanaMastered, replayKanaEvents, type KanaScript } from "./kana-study.ts";
+import { isKanaMastered, kanaAnswerSeconds, replayKanaEvents, type KanaScript } from "./kana-study.ts";
 import { katakanaEligible } from "./katakana-content.ts";
 import {
   appendLearnerAttempt, appendLearnerMilestone, readKanaExitSummary, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets,
@@ -19,6 +20,8 @@ import { buildN5Progress } from "./n5-progress.ts";
 import { configuredN5StudyCourse, startsAtFormalN5 } from "./n5-study.ts";
 
 type Mode = "daily" | "exit";
+type StartMode = Mode | "extra-review";
+const extraReviewMinutes = 5;
 type Session = {
   id: string;
   day: string;
@@ -165,6 +168,9 @@ export class LearningCycle {
     const active = eligible && !progress.kanaGraduated;
     const session = active ? this.#session(user, day) : null;
     const current = session?.steps[session.cursor];
+    const remainingSeconds = remainingKanaSeconds(this.#database, user, day, minutes);
+    const exhausted = remainingSeconds < kanaAnswerSeconds;
+    const due = active ? mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length : 0;
     const dailyCompleted = Boolean(this.#database.prepare(`
       SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
     `).get(user, this.#script, day));
@@ -172,8 +178,8 @@ export class LearningCycle {
     if (active && !dailyCompleted) {
       if (session?.day === day && session.mode === "daily") {
         newItems = session.steps.filter(({ kind }) => kind === "learn").length;
-      } else {
-        const { plan, sokuon } = this.#kanaLesson.dailyPlan(day, now, minutes, mastery, events);
+      } else if (!exhausted) {
+        const { plan, sokuon } = this.#kanaLesson.dailyPlan(day, now, remainingSeconds / 60, mastery, events);
         newItems = plan.steps.filter(({ kind }) => kind === "learn").length + Number(Boolean(sokuon));
       }
     }
@@ -189,7 +195,8 @@ export class LearningCycle {
       } : null,
       starterEnabled: this.#catalog.starterLessons.length > 0,
       starterReviewEnabled,
-      due: active ? mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length : 0,
+      kanaBudget: { remainingSeconds, exhausted, extraReviewAvailable: exhausted && due > 0 && !current },
+      due,
       newItems,
       lesson: session ? {
         id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
@@ -199,7 +206,7 @@ export class LearningCycle {
     };
   }
 
-  start(user: string, minutes: number, mode: Mode = "daily") {
+  start(user: string, minutes: number, mode: StartMode = "daily") {
     return this.#runTransaction(() => {
       if (this.hasPassedExit(user) || (this.#script === "katakana" && !this.#katakanaEligible(user))) {
         return this.view(user, minutes);
@@ -208,9 +215,6 @@ export class LearningCycle {
       const day = studyDay(now);
       const current = this.#session(user, day);
       if (current && current.cursor < current.steps.length) return this.view(user, minutes);
-      const reviewOnly = Boolean(mode === "daily" && this.#database.prepare(
-        "SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily'",
-      ).get(user, this.#script, day));
 
       let steps: KanaStep[];
       if (mode === "exit") {
@@ -221,13 +225,22 @@ export class LearningCycle {
         if (!exitSteps) throw new StudyError(`${assessment}的词语暂不足 20 个。`);
         steps = exitSteps;
       } else {
+        const remainingSeconds = remainingKanaSeconds(this.#database, user, day, minutes);
+        const exhausted = remainingSeconds < kanaAnswerSeconds;
+        const extra = mode === "extra-review";
+        if (exhausted !== extra) return this.view(user, minutes);
         const events = this.#events(user);
         const mastery = replayKanaEvents(events, user, now, this.#kanaLesson.items);
-        steps = this.#kanaLesson.dailySteps(day, now, minutes, mastery, events, reviewOnly);
+        if (extra && !mastery.some(({ due }) => Date.parse(due) <= now.getTime())) return this.view(user, minutes);
+        const reviewOnly = extra || Boolean(this.#database.prepare(
+          "SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily'",
+        ).get(user, this.#script, day));
+        const planMinutes = extra ? Math.min(minutes, extraReviewMinutes) : remainingSeconds / 60;
+        steps = this.#kanaLesson.dailySteps(day, now, planMinutes, mastery, events, reviewOnly);
       }
       if (steps.length) this.#database.prepare(`
         INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script) VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(randomUUID(), user, day, mode, JSON.stringify(steps), steps.length, this.#script);
+      `).run(randomUUID(), user, day, mode === "exit" ? mode : "daily", JSON.stringify(steps), steps.length, this.#script);
       return this.view(user, minutes);
     });
   }

@@ -88,10 +88,17 @@ try {
 ## 假名课次与测试
 
 - 平假名使用 `/study`，片假名使用 `/katakana`。片假名单元按服务端返回的 `enabled` 和 `eligible` 开放。已有 `lesson.question` 时优先续做。达到 `progress.levelReady`、尚未通过且没有进行中题目时，显示对应的测试入口。
-- 开考提交 `{"action":"start","mode":"exit"}`。提交期间暂停状态刷新，取消或忽略在本次写请求之前发出的 GET。从 POST 返回的 `state.lesson` 读取实际课次和首题。响应为 `429` 时保留入口、显示等待提示，并按 `Retry-After` 重试。收到 `409` 时展示状态提示并刷新资格。
+- 开考提交 `{"action":"start","mode":"exit"}`。资格达到后可以开始测试。日课预算用完、刷新、换设备或跨日时，未完成的测试仍从原题继续，直到交卷。提交期间暂停状态刷新，取消或忽略在本次写请求之前发出的 GET。从 POST 返回的 `state.lesson` 读取实际课次和首题。响应为 `429` 时保留入口、显示等待提示，并按 `Retry-After` 重试。收到 `409` 时展示状态提示并刷新资格。
 - `read`、`listen`、`word` 和 `exit` 题提交 `answer`、当前 `questionId` 和 `responseMs`。HTTP `200` 的 `feedback.correct` 给出对错。保留原题和输入展示反馈，并锁定已提交的输入。服务端已经保存作答并推进，点「下一题」时在本地展示 `state.lesson.question`。没有下一题时，测试显示「查看结果」并读取 `state.exitResult`，日课显示「查看小结」。记录本次课次的 `mode` 以区分两种结束状态。
 - `learn` 步骤确认后根据新状态继续，反馈为 `null`。`contrast` 选择题可以沿用网页版的行为，答对时简短确认后进入下一题，答错时展示参考答案并等待学员继续。用「不知道」交卷时可省略答案。退出后重新进入或换设备时使用 GET 返回的续学位置。
 - 平假名和片假名分别以各自的 `exitResult.passed` 显示测试结论。每场 20 题答对至少 18 题通过，用时只记录。对应的 `progress.kanaGraduated` 为真时，从自动日课和到期复习中移除该套假名单字。平假名的 `progress.exitPassed` 和 `starterEnabled` 均为真时可进入起步课。可选字段 `starterReviewEnabled` 为真时显示起步课复习入口。
+
+### 假名日课预算
+
+- GET 状态和写请求返回的 `state` 均可包含 `kanaBudget`。使用 `remainingSeconds` 显示当天普通假名课次还可分配的预估秒数。预算按北京时间归档，计入两套假名当日已排的练习、跨天课次在当天完成的步骤，以及当天已答的考试题。每种步骤按排题所用的估时折算，`responseMs` 仍用于记录作答用时。
+- `exhausted` 为真且没有进行中题目时，显示「今天练到这里」。普通 `start` 在预算用完时返回 `200` 和当前状态，`state.lesson.question` 表示是否有题可继续。普通开课的请求省略 `mode` 或显式使用 `daily`。
+- `extraReviewAvailable` 为真时，提供「再练一组」入口。学员主动点击后发送 `{"action":"start","mode":"extra-review"}`，每批安排到期复习，按学员设定时长与五分钟中的较小值估时。新创建的加练课次返回 `lesson.mode: daily`。该套假名已有进行中题目时优先续做原课次。加练条件发生变化时仍返回 `200`，按最新的 `lesson.question` 和入口标记展示。
+- 平假名通过、预算用完且起步课已开放时，结果页将「今天先到这里」作为主操作，将「去开始第 1 课」作为次要操作，后者进入起步课页面。学员也可从「今日」进入起步期。起步课沿用[独立开课规则](#访问频率与每日学习上限)。
 
 ## 访问频率与每日学习上限
 

@@ -92,6 +92,47 @@ test("阶段测试可参加时，今日页直接提示测试安排", () => {
   assert.doesNotMatch(page, /今天暂时没有要练的字/u);
 });
 
+test("假名预算用完后保留开考，额外复习由学员选择", () => {
+  const budget = { kanaBudget: { remainingSeconds: 0, exhausted: true, extraReviewAvailable: true } };
+  const state = studyState({ ...budget, due: 4, dailyCompleted: true });
+  const progress = { ...state.progress, levelReady: true };
+  const page = renderToStaticMarkup(createElement(Today, {
+    study: { ...state, progress }, minutes: 10, busy: false, onStart() {},
+  }));
+  assert.match(page, /今天练到这里/u);
+  assert.match(page, /<button[^>]*class="[^"]*primary[^"]*"[^>]*>平假名阶段测试<\/button>/u);
+  assert.match(page, /<button[^>]*>再练一组<\/button>/u);
+  assert.doesNotMatch(page, /<button[^>]*>开始复习<\/button>/u);
+
+  const activeExam = renderToStaticMarkup(createElement(Today, {
+    study: { ...state, progress, lesson: { id: "exam", mode: "exit", total: 20, position: 10, question: { id: "q", kind: "exit" } } },
+    minutes: 10, busy: false, onStart() {},
+  }));
+  assert.match(activeExam, /<button[^>]*>继续阶段测试<\/button>/u);
+  assert.doesNotMatch(activeExam, /今天练到这里|再练一组/u);
+});
+
+test("用完预算仍可完成阶段测试，通过后可选择休息或去开始起步课", () => {
+  const budget = { kanaBudget: { remainingSeconds: 0, exhausted: true, extraReviewAvailable: false } };
+  const lesson = { id: "exam", mode: "exit" as const, total: 20, position: 20 };
+  const showExam = (state: StudyState) => renderToStaticMarkup(createElement(StudyView, { state, onUpdate() {}, onExit() {} }));
+  const question = { id: "q", kind: "exit" as const, prompt: "にん" };
+  const active = showExam(studyState({ ...budget, lesson: { ...lesson, question } }));
+  assert.match(active, /平假名阶段测试.*20 \/ 20.*确认/u);
+  assert.doesNotMatch(active, /今天先到这里|去开始第 1 课/u);
+
+  const passed = studyState({ ...budget, lesson: { ...lesson, question: null },
+    exitResult: { correct: 18, total: 20, averageMs: 5000, passed: true } });
+  const summary = showExam(passed);
+  assert.match(summary, /已通过阶段测试.*<button[^>]*class="[^"]*primary[^"]*"[^>]*>今天先到这里<\/button>.*<a[^>]*href="\/starter"[^>]*>去开始第 1 课<\/a>/u);
+
+  const today = renderToStaticMarkup(createElement(Today, {
+    study: { ...passed, progress: { ...passed.progress, exitPassed: true, kanaGraduated: true } },
+    minutes: 10, busy: false, onStart() {},
+  }));
+  assert.match(today, /今天练到这里.*<a class="button full" href="\/starter">进入起步期<\/a>/u);
+});
+
 test("平假名毕业后直接进入起步期，完成课程后才在今日显示起步课复习", () => {
   const state = studyState();
   const graduated = { ...state.progress, exitPassed: true, kanaGraduated: true };

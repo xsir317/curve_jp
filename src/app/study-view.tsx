@@ -269,6 +269,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
   const position = feedback?.position ?? lesson?.position ?? 1;
   const exitResult = mode === "exit" ? state.exitResult : null;
   const exitLabel = katakana ? "入门验证结果" : "阶段测试结果";
+  const offerStarterChoice = !katakana && exitResult?.passed && state.starterEnabled && state.kanaBudget?.exhausted;
   const title = question ? (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
     : exitResult ? exitLabel : "学习小结";
   const continueLabel = lesson?.question ? "下一题" : mode === "exit" ? "查看结果" : "查看小结";
@@ -323,7 +324,8 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
             <dl className="metric-grid">
               <div><dt>读对</dt><dd>{exitResult.correct} / {exitResult.total}</dd></div>
             </dl>
-            <button className="button primary full" type="button" onClick={onExit}>{katakana ? "返回片假名" : "返回今日"}</button>
+            <button className="button primary full" type="button" onClick={onExit}>{offerStarterChoice ? "今天先到这里" : katakana ? "返回片假名" : "返回今日"}</button>
+            {offerStarterChoice && <Link className="button full" href="/starter">去开始第 1 课</Link>}
           </section>
         ) : (
           <section className="panel stack">
