@@ -47,6 +47,7 @@ export type Question = {
 export type StudyState = {
   day: string;
   starterEnabled: boolean;
+  starterReviewEnabled?: boolean;
   katakanaEligible: boolean;
   regularMaterialEnabled?: boolean;
   due: number;

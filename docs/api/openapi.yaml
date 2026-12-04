@@ -1563,6 +1563,7 @@ components:
       properties:
         day: {type: string, format: date}
         starterEnabled: {type: boolean}
+        starterReviewEnabled: {type: boolean, description: "学员至少完成一节已开放的起步课，可进入起步课复习。"}
         katakanaEligible: {type: boolean}
         due: {type: integer, minimum: 0}
         newItems: {type: integer, minimum: 0}
@@ -1610,7 +1611,7 @@ components:
             learned: {type: integer, minimum: 0}
             levelReady: {type: boolean}
             exitPassed: {type: boolean}
-            kanaGraduated: {type: boolean}
+            kanaGraduated: {type: boolean, description: "该套假名的测试已通过，单字退出自动日课与到期复习。"}
 
     KanaStudyView:
       allOf:

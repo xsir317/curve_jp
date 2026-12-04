@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GET as readActivity } from "../src/app/api/progress/route.ts";
 import { GET, POST } from "../src/app/api/starter/route.ts";
+import { GET as readKana } from "../src/app/api/v1/study/route.ts";
 import type { LearningOverviewResult, StarterStudyState } from "../src/domain/study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
@@ -41,6 +42,11 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
     assert.equal(response.status, 200);
     return ((await response.json()) as LearningOverviewResult).phases;
   };
+  const starterReviewEnabled = async (token: string) => {
+    const response = await readKana(request(token, undefined, "/api/v1/study"));
+    assert.equal(response.status, 200);
+    return (await response.json()).starterReviewEnabled;
+  };
 
   assert.equal((await GET(request())).status, 401);
   assert.equal((await GET(request(session.token))).status, 409);
@@ -60,12 +66,14 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   appendLearnerMilestone(database, {
     userId: session.userId, kind: "exit_passed", targetId: "completed-exit-fixture", occurredAt: new Date().toISOString(),
   });
-  assert.equal((await phases(session.token)).kana.kanaGraduated, false);
+  assert.equal((await phases(session.token)).kana.kanaGraduated, true);
+  assert.equal(await starterReviewEnabled(session.token), false);
   const started = await POST(request(session.token, { action: "start" }));
   assert.equal(started.status, 200);
   let current = await started.json() as StarterStudyState;
   assert.equal(current.eligible, true);
   assert.equal((await phases(session.token)).kana.kanaGraduated, true);
+  assert.equal(await starterReviewEnabled(session.token), false);
   assert.equal((await phases(other.token)).kana.kanaGraduated, false);
   assert.equal(current.lesson?.id, "starter.01");
   for (let step = 0; step < 2; step++) {
@@ -128,6 +136,8 @@ test("起步期要求完成引导和出口测试，实作题计入本人的学�
   assert.equal(phaseProgress.kana.exitPassed, true);
   assert.deepEqual(phaseProgress.starter, { eligible: true, completed: 1, total: 3 });
   assert.deepEqual((await phases(other.token)).starter, { eligible: false, completed: 0, total: 3 });
+  assert.equal(await starterReviewEnabled(session.token), true);
+  assert.equal(await starterReviewEnabled(other.token), false);
 
   appendLearnerMilestone(database, {
     userId: session.userId, kind: "starter_completed", targetId: "starter.02", occurredAt: new Date().toISOString(),

@@ -72,9 +72,9 @@ try {
 
 | 入口 | 接口与呈现 |
 | --- | --- |
-| 今日与设置 | `GET /session` 读取账号及资料，`POST /profile` 写学习目的、时间和兴趣。使用 `GET /study` 读取待复习与待新学量、当前课次、出口及阶段能力。N4 入口只在 `n4StudyEnabled` 为真时显示。只有开启学习活动时才展示活动数据，今日活动可由 `GET /progress?view=today` 读取。 |
+| 今日与设置 | `GET /session` 读取账号及资料，`POST /profile` 写学习目的、时间和兴趣。使用 `GET /study` 读取待复习与待新学量、当前课次、出口及阶段能力。N4 入口只在 `n4StudyEnabled` 为真时显示。响应中的可选字段 `starterReviewEnabled` 为真时显示起步课复习入口。只有开启学习活动时才展示活动数据，今日活动可由 `GET /progress?view=today` 读取。 |
 | 学习总览 | `GET /progress` 读取各阶段、掌握量、活动以及可复习信息。按返回的分类和状态渲染，区分已学、掌握和暂不可用。 |
-| 平假名与片假名 | `GET /study`、`GET /katakana` 读取各自状态。`start` 创建或恢复日课或出口测试，`answer` 使用当前题目 ID。复习与新学顺序、片假名资格、能否参加测试和测试结果均由服务端返回。 |
+| 平假名与片假名 | `GET /study`、`GET /katakana` 读取各自状态。`start` 创建或恢复日课或出口测试，`answer` 使用当前题目 ID。复习与新学顺序、片假名资格、能否参加测试和测试结果均由服务端返回。对应测试通过时 `progress.kanaGraduated` 为真，单字退出自动日课与到期复习。 |
 | 五十音图 | `GET /kana` 无需登录。按 `basic`、`marked`、`nasal` 展示清音、浊音及半浊音、拨音。保留 `cells` 的空格位置，每格展示平假名、片假名、字源和读音。出现 `inputKey` 时另标为键入方式，使用 `audio` 播放。 |
 | 起步课 | `GET /starter` 读取资格、进度与当前课次，按步骤类型呈现先听、对照、练习、讲解和小结。推进、重读、查阅和作答使用最新的 `lessonId`、`version`。当前课内的内容问题通过 `POST /content-issues` 举报，带当前课次和版本。 |
 | 起步课手册、复习、回放 | `/starter-concepts` 读取讲解与自查并保存阅读记录。`/starter-review` 恢复到期复习、呈现作答或掌握声明。`/starter-replay` 读取已开放的回放，完整听完起步课对话后提交原样的录音列表。 |

@@ -228,7 +228,7 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
   const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
   const advancedStart = props.startingLevel === "N5" || props.startingLevel === "N4";
   const prioritizeN4 = props.startingLevel === "N4" && study.n4StudyEnabled;
-  const phaseSummary = advancedStart ? `学习起点 · ${props.startingLevel}` : progress.kanaGraduated ? "假名入门已完成" : progress.exitPassed
+  const phaseSummary = advancedStart ? `学习起点 · ${props.startingLevel}` : progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
     ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
   const n4Entry = study.n4StudyEnabled && (
     <section className="panel learning-overview learning-entry" aria-labelledby="n4-study-entry-heading">
@@ -268,7 +268,7 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">从短对话开始，练习逐句听写和替换表达。</p>
           <Link className={study.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
-          {progress.kanaGraduated && <Link className="button full" href="/starter/review">起步课复习</Link>}
+          {study.starterReviewEnabled && <Link className="button full" href="/starter/review">起步课复习</Link>}
         </section>
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}

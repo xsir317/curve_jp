@@ -10,7 +10,7 @@ import { StarterStudy } from "../src/server/starter-study.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
 
-test("通过出口并开始起步课后停止排平假名，旧课次和作答仍保留", (context) => {
+test("通过出口即停止排平假名，保留旧课次和作答并开放起步课", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
   let now = new Date("2026-12-01T01:00:00Z");
@@ -27,9 +27,6 @@ test("通过出口并开始起步课后停止排平假名，旧课次和作答�
   assert.equal(listen?.kind, "listen");
   assert.equal(learner.answer(user, 1, listen.id, "あ", 500).feedback?.correct, true);
 
-  appendLearnerMilestone(database, {
-    userId: user, kind: "exit_passed", targetId: "successful-exit", occurredAt: now.toISOString(),
-  });
   now = new Date("2026-12-02T01:00:00Z");
   assert.ok(learner.view(user, 1).due > 0);
   assert.ok(learner.learningOverview(user).n5.nextDue);
@@ -38,7 +35,10 @@ test("通过出口并开始起步课后停止排平假名，旧课次和作答�
   assert.ok(pending);
   const sessionsBefore = database.prepare("SELECT count(*) AS total FROM learning_sessions WHERE user_id = ?").get(user)?.total;
 
-  assert.equal(starter.act(user, true, { action: "start" }).lesson?.step.kind, "listen");
+  appendLearnerMilestone(database, {
+    userId: user, kind: "exit_passed", targetId: "successful-exit", occurredAt: now.toISOString(),
+  });
+  assert.equal(starter.view(user, true).lesson, null);
   for (const cycle of [learner, new LearningCycle(database, catalog, clock, "published")]) {
     const state = cycle.view(user, 1);
     assert.equal(state.progress.kanaGraduated, true);
@@ -56,13 +56,14 @@ test("通过出口并开始起步课后停止排平假名，旧课次和作答�
   assert.equal(learner.answer(user, 1, read.id, "a", 500).feedback?.correct, true);
   assert.equal(database.prepare("SELECT count(*) AS total FROM learning_sessions WHERE user_id = ?").get(user)?.total, sessionsBefore);
 
+  assert.equal(starter.act(user, learner.hasPassedExit(user), { action: "start" }).lesson?.step.kind, "listen");
   now = new Date("2027-12-01T01:00:00Z");
   assert.equal(learner.view(user, 1).due, 0);
   assert.equal(starter.view(user, true).lesson?.step.kind, "listen");
   assert.ok(learner.view("another-learner", 1).newItems > 0);
 });
 
-test("可以从已恢复的起步课完成事件判断毕业，仍要求本人通过出口", (context) => {
+test("已恢复的起步课完成记录不代替本人的平假名出口通过记录", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
   const now = new Date("2026-12-01T01:00:00Z");
@@ -588,6 +589,14 @@ test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题�
         state = learner.answer(user, 5, question.id, index < numberCorrect ? question.prompt : "", responseMs).state;
       }
       assert.deepEqual(state.exitResult, { total: 20, correct: numberCorrect, averageMs: responseMs, passed: numberCorrect === 18 });
+      assert.equal(state.progress.kanaGraduated, numberCorrect === 18);
+      if (numberCorrect === 18) {
+        assert.equal(state.due, 0);
+        assert.equal(state.lesson, null);
+        assert.equal(state.progress.nextDue, null);
+      } else {
+        assert.ok(state.due > 0);
+      }
       const milestones = readLearnerEvents(database, user)
         .filter((event): event is LearnerMilestoneEvent => event.kind !== "attempt");
       assert.deepEqual(milestones.map(({ kind, targetId, occurredAt }) => [kind, targetId, occurredAt]),

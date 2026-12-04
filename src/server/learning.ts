@@ -83,7 +83,8 @@ export class LearningCycle {
     const now = this.#clock();
     const events = this.#events(user);
     const kana = this.#kanaPhase(user, now, events);
-    const kataEligible = this.#katakanaEligible(user);
+    const completedStarterLessons = readLearnerMilestoneTargets(this.#database, user, "starter_completed");
+    const kataEligible = this.#katakanaEligible(user, completedStarterLessons);
     const katakana = kataEligible ? this.#phase(user, now, events,
       this.#catalog.knowledgePoints.filter((item) => item.type === "kana").filter(({ form }) => /^[ァ-ヶ]$/u.test(form)),
       "katakana") : null;
@@ -91,24 +92,18 @@ export class LearningCycle {
     const course = kataEligible || directStart ? configuredN5StudyCourse(this.#catalog) : undefined;
     const n5 = buildN5Progress({ catalog: this.#catalog, events, user, now, scheduleHiragana: !kana.kanaGraduated,
       katakanaAvailable: kataEligible, scheduleKatakana: kataEligible && !katakana?.kanaGraduated,
-      completedStarterLessons: readLearnerMilestoneTargets(this.#database, user, "starter_completed"),
+      completedStarterLessons,
       units: course?.units.filter(({ requiresKatakana }) => !requiresKatakana || directStart || katakana?.exitPassed) });
     return { activity: readLearningActivity(this.#database, user, now), n5, kana, katakana };
   }
 
-  hasPassedExit(user: string) {
-    return readKanaExitTargets(this.#database, user, this.#script).size > 0;
+  hasPassedExit(user: string, script = this.#script) {
+    return readKanaExitTargets(this.#database, user, script).size > 0;
   }
 
-  #hiraganaGraduated(user: string, exitPassed = readKanaExitTargets(this.#database, user, "hiragana").size > 0) {
-    if (!exitPassed) return false;
-    const started = this.#database.prepare("SELECT 1 FROM starter_study_progress WHERE user_id = ? LIMIT 1").get(user);
-    return Boolean(started) || readLearnerMilestoneTargets(this.#database, user, "starter_completed").size > 0;
-  }
-
-  #katakanaEligible(user: string) {
-    return this.#trial && katakanaEligible(this.#catalog, readLearnerMilestoneTargets(this.#database, user, "starter_completed"))
-      && this.#hiraganaGraduated(user);
+  #katakanaEligible(user: string, completedStarterLessons?: ReadonlySet<string>) {
+    return this.#trial && this.hasPassedExit(user, "hiragana") && katakanaEligible(this.#catalog,
+      completedStarterLessons ?? readLearnerMilestoneTargets(this.#database, user, "starter_completed"));
   }
 
   #kanaPhase(user: string, now: Date, events: LearnerEvent[]) {
@@ -127,11 +122,11 @@ export class LearningCycle {
       if (event.dim === "听辨") listenings.add(event.item);
     }
     const total = items.length;
-    const exitPassed = readKanaExitTargets(this.#database, user, script).size > 0;
+    const exitPassed = this.hasPassedExit(user, script);
     return {
       total, recognitionVerified: recognitions.size, listeningVerified: listenings.size,
       levelReady: total > 0 && recognitions.size === total && listenings.size === total,
-      exitPassed, kanaGraduated: script === "katakana" ? exitPassed : this.#hiraganaGraduated(user, exitPassed),
+      exitPassed, kanaGraduated: exitPassed,
     };
   }
 
@@ -161,7 +156,10 @@ export class LearningCycle {
     const day = studyDay(now);
     const events = this.#events(user);
     const { mastery, progress } = this.#progress(user, now, events);
-    const kataEligible = this.#katakanaEligible(user);
+    const completedStarterLessons = this.#trial ? readLearnerMilestoneTargets(this.#database, user, "starter_completed") : undefined;
+    const kataEligible = this.#katakanaEligible(user, completedStarterLessons);
+    const starterReviewEnabled = this.#script === "hiragana" && progress.exitPassed
+      && this.#catalog.starterLessons.some(({ id }) => completedStarterLessons?.has(id));
     const eligible = this.#script === "hiragana" || kataEligible;
     const enabled = this.#script === "hiragana" || this.#trial;
     const active = eligible && !progress.kanaGraduated;
@@ -190,6 +188,7 @@ export class LearningCycle {
         passed: readKanaExitTargets(this.#database, user, this.#script).has(latestExit.id),
       } : null,
       starterEnabled: this.#catalog.starterLessons.length > 0,
+      starterReviewEnabled,
       due: active ? mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length : 0,
       newItems,
       lesson: session ? {
@@ -202,9 +201,9 @@ export class LearningCycle {
 
   start(user: string, minutes: number, mode: Mode = "daily") {
     return this.#runTransaction(() => {
-      const unavailable = this.#script === "katakana"
-        ? !this.#katakanaEligible(user) || this.hasPassedExit(user) : this.#hiraganaGraduated(user);
-      if (unavailable) return this.view(user, minutes);
+      if (this.hasPassedExit(user) || (this.#script === "katakana" && !this.#katakanaEligible(user))) {
+        return this.view(user, minutes);
+      }
       const now = this.#clock();
       const day = studyDay(now);
       const current = this.#session(user, day);
@@ -215,10 +214,9 @@ export class LearningCycle {
 
       let steps: KanaStep[];
       if (mode === "exit") {
-        const { progress } = this.#progress(user, now, this.#events(user));
-        if (progress.exitPassed) return this.view(user, minutes);
+        const { levelReady } = this.#kanaPhase(user, now, this.#events(user));
         const assessment = this.#script === "katakana" ? "片假名入门验证" : "平假名阶段测试";
-        if (!progress.levelReady) throw new StudyError(`完成认读和听辨练习后可开始${assessment}。`);
+        if (!levelReady) throw new StudyError(`完成认读和听辨练习后可开始${assessment}。`);
         const exitSteps = this.#kanaLesson.exitSteps();
         if (!exitSteps) throw new StudyError(`${assessment}的词语暂不足 20 个。`);
         steps = exitSteps;
@@ -244,8 +242,7 @@ export class LearningCycle {
       if (previous) return {
         state: this.view(user, minutes), feedback: previous.feedback_json ? JSON.parse(previous.feedback_json) as StudyFeedback : null,
       };
-      const graduated = this.#script === "katakana" ? this.hasPassedExit(user) : this.#hiraganaGraduated(user);
-      if (graduated) throw new StudyError("假名入门已完成，请从今日继续学习。");
+      if (this.hasPassedExit(user)) throw new StudyError("假名入门已完成，请从今日继续学习。");
 
       const now = this.#clock();
       const occurredAt = now.toISOString();

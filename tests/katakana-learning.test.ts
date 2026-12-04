@@ -79,6 +79,7 @@ test("片假名独立通过外来词验证，毕业后不再排自动单字复�
   passHiragana(database);
   let time = now;
   const unit = new LearningCycle(database, catalog, () => time, "trial", "katakana");
+  assert.equal(unit.view(user, 5).progress.kanaGraduated, false);
   assert.throws(() => unit.start(user, 5, "exit"), /片假名/);
   const katakana = catalog.knowledgePoints.filter((item) => item.type === "kana").filter(({ form }) => /^[ァ-ヶ]$/u.test(form));
   for (const { id } of katakana) {
@@ -90,20 +91,29 @@ test("片假名独立通过外来词验证，毕业后不再排自动单字复�
       });
     }
   }
-  let state = unit.start(user, 5, "exit");
-  assert.equal(state.lesson?.total, 20);
-  const words = new Set<string>();
-  while (state.lesson?.question) {
-    const question: Question = state.lesson.question;
-    assert.match(question.prompt!, /^[ァ-ヶー]+$/u);
-    words.add(question.prompt!);
-    state = unit.answer(user, 5, question.id, question.prompt!, 500).state;
+  for (const numberCorrect of [17, 18]) {
+    let state = unit.start(user, 5, "exit");
+    assert.equal(state.lesson?.total, 20);
+    const words = new Set<string>();
+    for (let index = 0; index < 20; index++) {
+      const question = state.lesson?.question;
+      assert.ok(question?.prompt);
+      assert.match(question.prompt, /^[ァ-ヶー]+$/u);
+      words.add(question.prompt);
+      state = unit.answer(user, 5, question.id, index < numberCorrect ? question.prompt : "", 500).state;
+    }
+    assert.equal(words.size, 20);
+    assert.equal(state.exitResult?.correct, numberCorrect);
+    assert.equal(state.exitResult?.passed, numberCorrect === 18);
+    assert.equal(state.progress.kanaGraduated, numberCorrect === 18);
+    assert.equal(state.progress.recognitionVerified, 71);
+    assert.equal(state.progress.listeningVerified, 71);
+    if (numberCorrect === 18) {
+      assert.equal(state.due, 0);
+      assert.equal(state.lesson, null);
+      assert.equal(state.progress.nextDue, null);
+    }
   }
-  assert.equal(words.size, 20);
-  assert.equal(state.exitResult?.passed, true);
-  assert.equal(state.progress.kanaGraduated, true);
-  assert.equal(state.progress.recognitionVerified, 71);
-  assert.equal(state.progress.listeningVerified, 71);
   time = new Date("2027-01-02T01:00:00Z");
   assert.equal(unit.view(user, 5).due, 0);
   assert.equal(unit.view(user, 5).newItems, 0);

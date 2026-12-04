@@ -92,6 +92,22 @@ test("阶段测试可参加时，今日页直接提示测试安排", () => {
   assert.doesNotMatch(page, /今天暂时没有要练的字/u);
 });
 
+test("平假名毕业后直接进入起步期，完成课程后才在今日显示起步课复习", () => {
+  const state = studyState();
+  const graduated = { ...state.progress, exitPassed: true, kanaGraduated: true };
+  function page(starterReviewEnabled?: boolean) {
+    const study = { ...state, progress: graduated, starterReviewEnabled };
+    return renderToStaticMarkup(createElement(Today, { study, minutes: 10, busy: false, onStart() {} }));
+  }
+
+  const justPassed = page(false);
+  assert.match(justPassed, /平假名入门已完成/u);
+  assert.match(justPassed, /href="\/starter"[^>]*>进入起步期/u);
+  assert.doesNotMatch(justPassed, /待复习|可新学|平假名复习|href="\/starter\/review"/u);
+  assert.doesNotMatch(page(), /href="\/starter\/review"/u);
+  assert.match(page(true), /href="\/starter\/review"[^>]*>起步课复习/u);
+});
+
 test("输入帮助跟随答题提示，答题按钮紧邻输入区", () => {
   const page = studyPage("listen");
   assert.match(page, /键入听到的假名<\/label>.*<summary>小假名怎么输入？<\/summary>.*<input[^>]+id="lesson-answer".*<div class="study-actions">.*不知道.*确认/u);
