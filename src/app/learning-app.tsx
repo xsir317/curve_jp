@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { LearningStartingLevel } from "../domain/learning-start.ts";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
+import { BrandMark } from "./brand-mark.tsx";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { RegularMaterialView } from "./regular-material-view.tsx";
 import { StarterReviewView } from "./starter-review-view.tsx";
@@ -72,7 +73,7 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
 
   return (
     <main className="app-shell access-shell">
-      <p className="brand">Curve</p>
+      <p className="brand"><BrandMark /></p>
       <h1>开始学日语</h1>
       <p className="page-intro">登录后继续学日语，或使用邀请码注册。 <Link className="kana-nav-link" href="/kana">查看五十音图</Link></p>
       <section className="panel" aria-label="账号">
@@ -481,7 +482,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   if (account === undefined) {
     return (
       <main className="app-shell status-page">
-        <p className="brand">Curve</p>
+        <p className="brand"><BrandMark /></p>
         {error ? <>
           <ErrorText message={error} />
           <button className="button" type="button" onClick={() => { setError(""); setSessionVersion((version) => version + 1); }}>重新连接</button>
@@ -495,7 +496,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   if (!account.profile) {
     return (
       <main className="app-shell setup-shell">
-        <p className="brand">Curve</p>
+        <p className="brand"><BrandMark /></p>
         <h1>学习安排</h1>
         <p className="page-intro">选择学习起点和每天可以投入的时间。</p>
         <ProfileForm profile={null} busy={busy} error={error} onSubmit={saveProfile} />
@@ -525,7 +526,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   return (
     <div className="app-shell">
       <header className="top-bar dashboard-bar">
-        <Link href="/" className="brand" aria-label="Curve 今日">Curve</Link>
+        <Link href="/" className="brand" aria-label="Curve 今日"><BrandMark /></Link>
         <LearningNav screen={screen} placement="desktop" />
         <Link className="button minimal" href="/settings" aria-current={screen === "settings" ? "page" : undefined}>设置</Link>
       </header>

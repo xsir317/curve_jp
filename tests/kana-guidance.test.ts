@@ -32,6 +32,7 @@ const { LearningProgressOverview } = await import("../src/app/learning-overview.
 const { ProfileForm, Today } = await import("../src/app/learning-app.tsx");
 const { QuestionBody, StudyView } = await import("../src/app/study-view.tsx");
 const { KanaChart } = await import("../src/app/kana/kana-chart.tsx");
+const { default: MediaRecommendationsPage } = await import("../src/app/media/page.tsx");
 hooks.deregister();
 
 const day = "2026-12-02";
@@ -63,6 +64,14 @@ function studyPage(kind: Question["kind"], details: Partial<Question> = {}, kata
   });
   return renderToStaticMarkup(createElement(StudyView, { state, katakana, onUpdate() {}, onExit() {} }));
 }
+
+test("网页品牌链接显示客户端图标和可读的站名", () => {
+  const page = renderToStaticMarkup(createElement(MediaRecommendationsPage));
+  const brand = page.match(/<a[^>]*aria-label="Curve 首页"[^>]*>.*?<\/a>/u)?.[0] ?? "";
+  assert.match(brand, /<img\b[^>]*src="\/icon\.png"/u);
+  assert.match(brand, /<img\b[^>]*alt=""/u);
+  assert.match(brand, />Curve</u);
+});
 
 test("假名进度在阶段测试开放前只显示学习进度", () => {
   const page = progressPage(startingPhase, startingPhase);

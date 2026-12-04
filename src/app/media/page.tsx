@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 import { loadMediaRecommendations } from "../../content/media-recommendations.ts";
+import { BrandMark } from "../brand-mark.tsx";
 import { MediaCatalog } from "./media-catalog.tsx";
 import styles from "./media.module.css";
 
@@ -25,7 +26,7 @@ export default function MediaRecommendationsPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Link className={`brand ${styles.home}`} href="/" aria-label="Curve 首页" prefetch={false}>Curve</Link>
+        <Link className={`brand ${styles.home}`} href="/" aria-label="Curve 首页" prefetch={false}><BrandMark /></Link>
         <h1>日语影视推荐</h1>
         <p>{description}</p>
       </header>
