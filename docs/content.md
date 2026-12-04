@@ -280,7 +280,7 @@ docker compose run --rm -T -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching
 
 r7 教学库 SHA-256 为 `084ae03bb42f41bff869b27979c1b77e5ed60581029a042931609e91ab1e1188`。挂载后通过目录校验和常规学习流程演练，原有 876 份 MP3 可全部复用。
 
-r8 在本地挂载验收了第 1 课「水」的读音题和复习产出题，同步写入先前修订的「ぢ、づ、を、ヲ」提示。r7 到 r8 的差量可复用全部 876 份 MP3，归档重建后的教学库与本地构建一致。r8 与支持 `productionPrompts` 的程序配套发布。 [差量归档与恢复](../content-archive/README.md#从归档恢复)
+r8 修订了第 1 课「水」的读音题和复习产出题，同步写入先前修订的「ぢ、づ、を、ヲ」提示。r7 到 r8 的差量复用全部 876 份 MP3，归档重建后的教学库与本地构建一致。r8 已与支持 `productionPrompts` 的程序配套上线。 [差量归档与恢复](../content-archive/README.md#从归档恢复) · [上线记录](operations.md#2026-12-04-假名学习预算和阶段衔接发布)
 
 #### N5 日课接入
 
