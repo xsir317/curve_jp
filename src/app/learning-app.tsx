@@ -28,7 +28,9 @@ const STARTING_LEVELS = {
 } satisfies Record<LearningStartingLevel, string>;
 
 type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
-type DashboardStudyState = StudyState & { eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean; n4StudyEnabled?: boolean };
+type DashboardStudyState = StudyState & {
+  eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean; n4StudyEnabled?: boolean; n3StudyEnabled?: boolean;
+};
 type KanaStartMode = "daily" | "exit" | "extra-review";
 type KanaPlanProps = {
   study: DashboardStudyState;
@@ -279,6 +281,12 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
       {!progress.kanaGraduated && <KanaPlan {...props} />}
       {!prioritizeN4 && n4Entry}
+      {study.n3StudyEnabled && (
+        <section className="panel learning-overview learning-entry" aria-labelledby="n3-study-entry-heading">
+          <h2 id="n3-study-entry-heading">N3 文字课程</h2>
+          <Link className="button full" href="/n3">进入 N3 文字课程</Link>
+        </section>
+      )}
     </>
   );
 }

@@ -20,6 +20,7 @@ tags:
   - name: "进度"
   - name: "起步课"
   - name: "N5 日课"
+  - name: "N3 开发预览"
   - name: "常规阅读"
   - name: "固定听读"
   - name: "音频"
@@ -481,6 +482,51 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/N5State"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/n3-study:
+    servers:
+      - url: "http://127.0.0.1:3103"
+        description: "已导入 N3 文字内容的开发预览。"
+    get:
+      operationId: getN3Study
+      summary: "查看 N3 文字课程"
+      tags: ["N3 开发预览"]
+      responses:
+        "200":
+          description: "返回课次目录、到期复习数量及当前活动步骤。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N3StudyState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateN3Study
+      summary: "开课、复习或完成 N3 课程步骤"
+      tags: ["N3 开发预览"]
+      description: "作答生成 UUID attemptId，重试沿用同一个 ID 和请求体。刷新后用 GET 返回的 session.id 和 session.step.id 继续。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/N3StudyCommand"}
+      responses:
+        "200":
+          description: "返回活动步骤、反馈或完成状态。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N3StudyState"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/AuthRequired"}
         "403": {$ref: "#/components/responses/ForbiddenOrigin"}
@@ -1640,7 +1686,136 @@ components:
           properties:
             n5StudyEnabled: {type: boolean}
             n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或已完成 N5 正式日课时为 true，由今日 GET /study 返回。"}
+            n3StudyEnabled: {type: boolean, description: "仅当本地开发环境载入 N3 文字课程时由今日 GET /study 返回 true。"}
             regularMaterialEnabled: {type: boolean}
+
+    N3StudyCommand:
+      oneOf:
+        - type: object
+          required: [action, lessonId]
+          additionalProperties: false
+          properties:
+            action: {const: start}
+            lessonId: {type: string, minLength: 1, maxLength: 160}
+        - type: object
+          required: [action]
+          additionalProperties: false
+          properties:
+            action: {const: review}
+        - type: object
+          required: [action, sessionId, stepId]
+          additionalProperties: false
+          properties:
+            action: {enum: [next, reveal]}
+            sessionId: {type: string, format: uuid}
+            stepId: {type: string, format: uuid}
+        - type: object
+          required: [action, sessionId, stepId, attemptId, answer, elapsedMs]
+          additionalProperties: false
+          properties:
+            action: {const: answer}
+            sessionId: {type: string, format: uuid}
+            stepId: {type: string, format: uuid}
+            attemptId: {type: string, format: uuid}
+            answer: {type: string, maxLength: 600}
+            elapsedMs: {type: integer, minimum: 0, maximum: 86400000}
+
+    N3StudyState:
+      type: object
+      required: [phase, modules, due]
+      properties:
+        phase: {enum: [locked, ready, active, done]}
+        modules:
+          type: array
+          items:
+            type: object
+            required: [id, title, lessons]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              lessons:
+                type: array
+                items:
+                  type: object
+                  required: [id, title, status]
+                  properties:
+                    id: {type: string}
+                    title: {type: string}
+                    status: {enum: [locked, ready, active, done]}
+        due: {type: integer, minimum: 0}
+        newStudy:
+          type: object
+          required: [remaining, nextLessonSize]
+          properties:
+            remaining: {type: integer, minimum: 0}
+            nextLessonSize: {type: integer, minimum: 0}
+        session:
+          type: object
+          required: [id, mode, title, cursor, total, step]
+          properties:
+            id: {type: string, format: uuid}
+            mode: {enum: [lesson, review]}
+            lessonId: {type: string}
+            title: {type: string}
+            cursor: {type: integer, minimum: 0}
+            total: {type: integer, minimum: 1}
+            step: {$ref: "#/components/schemas/N3StudyStep"}
+
+    N3StudyStep:
+      oneOf:
+        - type: object
+          required: [id, kind, card]
+          properties:
+            id: {type: string, format: uuid}
+            kind: {const: card}
+            card:
+              type: object
+              required: [id, kind, title, explanation, examples]
+              properties:
+                id: {type: string}
+                kind: {enum: [vocabulary, grammar, contrast, scene]}
+                title: {type: string}
+                reading: {type: string}
+                explanation: {type: string}
+                importance: {enum: [high, normal, low]}
+                zhTrap: {type: string}
+                pointIds:
+                  type: array
+                  items: {type: string}
+                examples:
+                  type: array
+                  items:
+                    type: object
+                    required: [text, reading, meaning]
+                    properties:
+                      text: {type: string}
+                      reading: {type: string}
+                      meaning: {type: string}
+                      role: {type: string}
+        - type: object
+          required: [id, kind, question]
+          properties:
+            id: {type: string, format: uuid}
+            kind: {const: question}
+            question:
+              type: object
+              required: [id, kind, prompt]
+              properties:
+                id: {type: string}
+                kind: {enum: [choice, text, reading]}
+                prompt: {type: string, description: "场景题开头包含原文段落。保留换行。"}
+                options:
+                  type: array
+                  items: {type: string}
+            feedback:
+              type: object
+              required: [correct, message]
+              properties:
+                correct: {type: boolean}
+                message: {type: string}
+                accepted:
+                  type: array
+                  items: {type: string}
 
     KanaQuestion:
       type: object

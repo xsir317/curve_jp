@@ -4,14 +4,14 @@ import { checkAudioAccessRate } from "../../../../../server/access-limits.ts";
 import { RequestError, route } from "../../../../../server/http.ts";
 import { getN4StudyService } from "../../../../../server/n4-study.ts";
 import { mp3Response } from "../../../../../web/mp3-response.ts";
-import { n4StudyLearner } from "../../access.ts";
+import { courseStudyLearner } from "../../../course-study-access.ts";
 
 export const runtime = "nodejs";
 
 type AudioContext = { params: Promise<{ asset: string }> };
 
 const sendAudio = route(async (request: Request, { params }: AudioContext) => {
-  const user = n4StudyLearner(request, "audio");
+  const user = courseStudyLearner(request, "audio");
   const { asset } = await params;
   const binding = getN4StudyService()?.audioReference(user, asset);
   const path = binding && getN4AudioPath(binding.reference, binding.revision);

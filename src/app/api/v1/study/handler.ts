@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getN3Course } from "../../../../content/n3-course.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
 import { getN4StudyService } from "../../../../server/n4-study.ts";
@@ -23,6 +24,15 @@ function n4Available(userId: string) {
   }
 }
 
+function n3Available() {
+  try {
+    return Boolean(getN3Course());
+  } catch (error) {
+    console.error("无法加载 N3 开发课程。", error);
+    return false;
+  }
+}
+
 export function kanaStudyHandlers(script: KanaScript) {
   function learner(request: Request) {
     const { userId, profile } = requireSession(request);
@@ -38,7 +48,9 @@ export function kanaStudyHandlers(script: KanaScript) {
       const n5Available = formalStart || (state.progress.exitPassed && state.katakanaEligible);
       const n5StudyEnabled = n5Available && (getN5StudyService()?.isEligible(userId) ?? false);
       const n4StudyEnabled = script === "hiragana" && (profile.startingLevel === "N4" || n5StudyEnabled) && n4Available(userId);
-      return json({ ...state, n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
+      const n3StudyEnabled = script === "hiragana" && n3Available();
+      return json({ ...state, n5StudyEnabled, n4StudyEnabled, ...(n3StudyEnabled && { n3StudyEnabled }),
+        regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
     POST: route(async (request: Request) => {
       const { userId, profile, cycle } = learner(request);

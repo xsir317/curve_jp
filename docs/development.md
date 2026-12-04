@@ -124,6 +124,22 @@ docker exec curve-n4-preview npm run invite:create
 
 在 [http://localhost:3104/](http://localhost:3104/) 注册后选择学习起点。选「从假名入门」核对 N5 的原有引导和直接打开 `/n4` 时的前置提示。选「从 N4 开始」可从「今日」先后进入 N4 和 N5，核对两级共用当天额度并能分别续做。隔离脚本另外核对自然完成 N5 后的开放条件和 N4 全量课次。完成网页验收后运行 `docker stop curve-n4-preview`。
 
+### N3 文字课程本地验收
+
+首批使用 [N3 文稿](content-staging/n3/README.md)和版本控制中的[课表](../content/n3/lessons.md)、[判分表](../content/n3/questions.md)构建。构建器校验逐条覆盖与课程引用，把文字知识点、教学卡、例句、题目和课程版本写入独立的 SQLite。相同内容重复导入沿用同一版本。开发稿保留草稿状态，简卡可只有词形、读音和义项。
+
+```powershell
+docker compose run --rm -T tools node tools/build-n3-course.ts --database=.local/n3-content.sqlite
+docker compose run --rm -d --name curve-n3-preview --publish 127.0.0.1:3103:3000 -v /workspace/.next `
+  -e CURVE_DB_PATH=/tmp/curve-n3-preview.sqlite `
+  -e CURVE_N3_CONTENT_DB=/workspace/.local/n3-content.sqlite web
+docker exec curve-n3-preview npm run invite:create
+```
+
+在 [http://localhost:3103/](http://localhost:3103/) 注册并保存学习设置，从「今日」进入「N3 文字课程」。首课可验证假名、文字作答、反馈及刷新续学。简卡和场景题随课程进度出现。预览使用独立的 Next 编译目录和临时学员 SQLite。完成验收后可运行 `docker stop curve-n3-preview`。
+
+`CURVE_N3_CONTENT_DB` 由本地开发服务读取。生产构建和服务关闭此预览入口。
+
 ### N5 全量日课验收
 
 在 `trial` 设置 `CURVE_REGULAR_MATERIAL=1` 并挂载 r7 正式教学包。从「今日」进入「N5 日课」，地址为 `/regular/study`。日课使用本地的已审教学内容和录音。实时阅读另用下节的百炼配置。[教学覆盖](content.md#n5-日课接入)

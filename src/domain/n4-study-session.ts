@@ -1,8 +1,8 @@
-import type { N4Card, N4Question } from "./n4-study.ts";
+import type { CourseCard, N4Question } from "./n4-study.ts";
 
 export type N4StudyFeedback = { correct: boolean; message: string; accepted?: string[] };
 
-export type N4StudyStep = { id: string; kind: "card"; card: N4Card } | {
+export type N4StudyStep = { id: string; kind: "card"; card: CourseCard } | {
   id: string;
   kind: "question";
   question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips">;

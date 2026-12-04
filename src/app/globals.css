@@ -466,6 +466,10 @@ h2 {
   font-size: 1rem;
 }
 
+.text-course .question-prompt {
+  white-space: pre-line;
+}
+
 .study-glyph {
   display: grid;
   min-height: 7rem;

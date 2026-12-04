@@ -147,7 +147,7 @@ type StudyAttemptWrite = {
   evidence: Extract<LearnerEvent, { outcome: string }>; reviewDue: boolean; submission: Submission;
 };
 
-export function appendStudyAttempt(database: DatabaseSync, source: "n5-study" | "n4-study", {
+export function appendStudyAttempt(database: DatabaseSync, source: "n5-study" | "n4-study" | "n3-study", {
   userId, attemptId, day, sessionId, evidence, reviewDue, submission, contentVersion, lessonId, audioVersions = [],
 }: StudyAttemptWrite & { contentVersion?: string; lessonId?: string; audioVersions?: string[] }) {
   const correct = evidence.outcome === "pass";

@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getN4CoursePackage } from "../content/n4-course.ts";
-import type { N4Card, N4Course, N4Lesson, N4Question } from "../domain/n4-study.ts";
+import type { CourseCard, N4Course, N4Lesson, N4Question } from "../domain/n4-study.ts";
 import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
 import { readStartingLevel } from "./accounts.ts";
 import { getDatabase } from "./database.ts";
@@ -13,14 +13,21 @@ import { replayMastery } from "./mastery.ts";
 import { getN5StudyService } from "./n5-study.ts";
 import { planStudyDay, type StudyTarget } from "./study-planner.ts";
 
-type SavedStep = { id: string; kind: "card"; card: N4Card } | { id: string; kind: "question"; question: N4Question };
+type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; kind: "question"; question: N4Question };
 type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
   audioVersions?: Record<string, string> };
 type Session = { id: string; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
 type StoredSession = { id: string; cursor: number; plan: string; feedback: string | null };
-type Options = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string> };
+export type CourseStudyOptions = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string> };
 
-export class N4StudyError extends Error {}
+const courses = {
+  N4: { table: "n4_study", source: "n4-study", lockedMessage: "完成 N5 正式日课后，可以开始 N4 课程。" },
+  N3: { table: "n3_study", source: "n3-study", lockedMessage: "当前无法开始 N3 课程。" },
+} as const;
+type CourseLevel = keyof typeof courses;
+
+export class CourseStudyError extends Error {}
+export { CourseStudyError as N4StudyError };
 
 export function lockedN4Study(): N4StudyState {
   return { phase: "locked", modules: [], due: 0 };
@@ -42,7 +49,7 @@ function normalizeAnswer(value: string) {
 function grade(answer: string, question: N4Question) {
   if (!answer.trim()) return false;
   if (question.kind === "choice") {
-    if (!question.options?.includes(answer)) throw new N4StudyError("请选择本题的一个选项。");
+    if (!question.options?.includes(answer)) throw new CourseStudyError("请选择本题的一个选项。");
     return question.accepted.includes(answer);
   }
   const normalized = normalizeAnswer(answer);
@@ -65,9 +72,9 @@ function publicStep(step: SavedStep, feedback: N4StudyFeedback | null): N4StudyS
   if (step.kind === "card") {
     return { id, kind: "card", card: {
       ...step.card,
-      audio: step.card.audio ? audioUrl(`${id}-card`) : undefined,
+      ...(step.card.audio && { audio: audioUrl(`${id}-card`) }),
       examples: step.card.examples.map((example, index) => ({ ...example,
-        audio: example.audio ? audioUrl(`${id}-example-${index}`) : undefined,
+        ...(example.audio && { audio: audioUrl(`${id}-example-${index}`) }),
       })),
     } };
   }
@@ -86,8 +93,10 @@ function newItemsInLesson(lesson: N4Lesson): number {
   return lesson.cards.filter(({ kind }) => kind === "vocabulary" || kind === "grammar").length;
 }
 
-export class N4StudyService {
+export class CourseStudyService {
   readonly #database: DatabaseSync;
+  readonly #level: CourseLevel;
+  readonly #table: (typeof courses)[CourseLevel]["table"];
   readonly #course: N4Course;
   readonly #lessons: N4Course["modules"][number]["lessons"];
   readonly #questions: N4Question[];
@@ -95,8 +104,10 @@ export class N4StudyService {
   readonly #eligible: (user: string) => boolean;
   readonly #audioVersions: Record<string, string>;
 
-  constructor(database: DatabaseSync, course: N4Course, options: Options = {}) {
+  constructor(database: DatabaseSync, level: CourseLevel, course: N4Course, options: CourseStudyOptions = {}) {
     this.#database = database;
+    this.#level = level;
+    this.#table = courses[level].table;
     this.#course = course;
     this.#lessons = course.modules.flatMap(({ lessons }) => lessons);
     this.#questions = this.#lessons.flatMap(({ questions }) => questions).filter(({ evidence }) => evidence !== "weak");
@@ -110,7 +121,7 @@ export class N4StudyService {
   }
 
   #requireEligible(user: string) {
-    if (!this.isEligible(user)) throw new N4StudyError("完成 N5 正式日课后，可以开始 N4 课程。");
+    if (!this.isEligible(user)) throw new CourseStudyError(courses[this.#level].lockedMessage);
   }
 
   #transaction<T>(work: () => T): T {
@@ -126,7 +137,7 @@ export class N4StudyService {
   }
 
   #session(user: string): Session | undefined {
-    const stored = this.#database.prepare("SELECT id, cursor, plan, feedback FROM n4_study_sessions WHERE user_id = ?")
+    const stored = this.#database.prepare(`SELECT id, cursor, plan, feedback FROM ${this.#table}_sessions WHERE user_id = ?`)
       .get(user) as StoredSession | undefined;
     if (!stored) return;
     return { id: stored.id, cursor: stored.cursor, plan: JSON.parse(stored.plan),
@@ -134,7 +145,7 @@ export class N4StudyService {
   }
 
   #completed(user: string) {
-    return new Set(this.#database.prepare("SELECT lesson_id FROM n4_study_lessons WHERE user_id = ?").all(user)
+    return new Set(this.#database.prepare(`SELECT lesson_id FROM ${this.#table}_lessons WHERE user_id = ?`).all(user)
       .map(({ lesson_id }) => String(lesson_id)));
   }
 
@@ -144,7 +155,7 @@ export class N4StudyService {
   }
 
   #dueQuestions(user: string, now: Date, budgetMinutes = Infinity) {
-    const seen = new Set(this.#database.prepare("SELECT card_id FROM n4_study_exposures WHERE user_id = ?").all(user)
+    const seen = new Set(this.#database.prepare(`SELECT card_id FROM ${this.#table}_exposures WHERE user_id = ?`).all(user)
       .map(({ card_id }) => String(card_id)));
     if (!seen.size) return [];
     const candidates = new Map<string, Map<N4Question["dimension"], N4Question>>();
@@ -197,17 +208,19 @@ export class N4StudyService {
   }
 
   #save(user: string, plan: Plan, now: Date, newItems?: number) {
-    const refs = plan.steps.flatMap((step) => step.kind === "card"
-      ? [step.card.audio, ...step.card.examples.map(({ audio }) => audio)]
-      : questionAudio(step.question));
-    plan.audioVersions = Object.fromEntries(refs.flatMap((ref) =>
-      ref && Object.hasOwn(this.#audioVersions, ref) ? [[ref, this.#audioVersions[ref]]] : []));
+    if (this.#level === "N4") {
+      const refs = plan.steps.flatMap((step) => step.kind === "card"
+        ? [step.card.audio, ...step.card.examples.map(({ audio }) => audio)]
+        : questionAudio(step.question));
+      plan.audioVersions = Object.fromEntries(refs.flatMap((ref) =>
+        ref && Object.hasOwn(this.#audioVersions, ref) ? [[ref, this.#audioVersions[ref]]] : []));
+    }
     const session: Session = { id: randomUUID(), plan, cursor: 0, feedback: null };
     if (newItems !== undefined) {
-      reserveFormalStudy(this.#database, { user, now, level: "N4", sessionId: session.id, count: newItems });
+      reserveFormalStudy(this.#database, { user, now, level: this.#level, sessionId: session.id, count: newItems });
     }
     this.#database.prepare(`
-      INSERT INTO n4_study_sessions (user_id, id, plan, cursor) VALUES (?, ?, ?, 0)
+      INSERT INTO ${this.#table}_sessions (user_id, id, plan, cursor) VALUES (?, ?, ?, 0)
       ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, plan = excluded.plan, cursor = 0, feedback = NULL
     `).run(user, session.id, JSON.stringify(plan));
     return this.#view(user, now, session);
@@ -220,11 +233,11 @@ export class N4StudyService {
       const session = this.#session(user);
       if (session && activeStep(session)) {
         if (session.plan.lessonId === lessonId) return this.#view(user, now, session);
-        throw new N4StudyError("请先完成当前学习。");
+        throw new CourseStudyError("请先完成当前学习。");
       }
       const completed = this.#completed(user);
       const lesson = this.#lessons.find(({ id }) => !completed.has(id));
-      if (!lesson || lesson.id !== lessonId) throw new N4StudyError("请按顺序学习课程。");
+      if (!lesson || lesson.id !== lessonId) throw new CourseStudyError("请按顺序学习课程。");
       const questions = Map.groupBy(lesson.questions, ({ cardId }) => cardId);
       const steps: SavedStep[] = lesson.cards.flatMap((card) => [
         { id: randomUUID(), kind: "card", card }, ...(questions.get(card.id) ?? []).map(questionStep),
@@ -241,11 +254,11 @@ export class N4StudyService {
       const session = this.#session(user);
       if (session && activeStep(session)) {
         if (session.plan.mode === "review") return this.#view(user, now, session);
-        throw new N4StudyError("请先完成当前学习。");
+        throw new CourseStudyError("请先完成当前学习。");
       }
       const steps = this.#dueQuestions(user, now, this.#profileMinutes(user)).map(questionStep);
-      if (!steps.length) throw new N4StudyError("当前没有到期的复习题。");
-      return this.#save(user, { version: this.#course.version, mode: "review", title: "N4 到期复习", steps }, now);
+      if (!steps.length) throw new CourseStudyError("当前没有到期的复习题。");
+      return this.#save(user, { version: this.#course.version, mode: "review", title: `${this.#level} 到期复习`, steps }, now);
     });
   }
 
@@ -253,13 +266,13 @@ export class N4StudyService {
     const session = this.#session(user);
     const step = activeStep(session);
     if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "question") {
-      throw new N4StudyError("题目已更新，请重新打开课程。");
+      throw new CourseStudyError("题目已更新，请重新打开课程。");
     }
     return { session, question: step.question };
   }
 
   #feedback(user: string, session: Session, feedback: N4StudyFeedback) {
-    this.#database.prepare("UPDATE n4_study_sessions SET feedback = ? WHERE user_id = ?").run(JSON.stringify(feedback), user);
+    this.#database.prepare(`UPDATE ${this.#table}_sessions SET feedback = ? WHERE user_id = ?`).run(JSON.stringify(feedback), user);
     session.feedback = feedback;
   }
 
@@ -270,13 +283,14 @@ export class N4StudyService {
       const { session, question } = this.#currentQuestion(user, input);
       if (session.feedback?.correct || session.feedback?.accepted) return this.#view(user, now, session);
       const correct = grade(input.answer, question);
-      const written = appendStudyAttempt(this.#database, "n4-study", {
+      const source = courses[this.#level].source;
+      const written = appendStudyAttempt(this.#database, source, {
         userId: user, attemptId: `${input.stepId}:${input.attemptId}`, day: studyDay(now), sessionId: session.id,
         lessonId: session.plan.lessonId, contentVersion: session.plan.version, reviewDue: session.plan.mode === "review",
         audioVersions: questionAudio(question).map((ref) => session.plan.audioVersions?.[ref]).filter((hash) => hash !== undefined),
         evidence: { user, ts: now.toISOString(), item: question.item, dim: question.dimension,
           outcome: correct ? "pass" : "fail", evidence: question.evidence === "weak" || session.feedback ? "weak" : "strong",
-          modality: "typed", context: `n4-study:${question.id}`, response_ms: input.elapsedMs },
+          modality: "typed", context: `${source}:${question.id}`, response_ms: input.elapsedMs },
         submission: { kind: question.kind === "choice" ? "choice" : "typed", value: input.answer },
       });
       if (written) this.#feedback(user, session, { correct, message: correct ? question.feedback : "再试一次。" });
@@ -289,7 +303,7 @@ export class N4StudyService {
       this.#requireEligible(user);
       const now = this.#clock();
       const { session, question } = this.#currentQuestion(user, input);
-      if (!session.feedback || session.feedback.correct) throw new N4StudyError("请先尝试作答。");
+      if (!session.feedback || session.feedback.correct) throw new CourseStudyError("请先尝试作答。");
       if (!session.feedback.accepted) this.#feedback(user, session, { correct: false, message: question.feedback, accepted: question.accepted });
       return this.#view(user, now, session);
     });
@@ -301,28 +315,29 @@ export class N4StudyService {
       const now = this.#clock();
       const session = this.#session(user);
       const step = activeStep(session);
-      if (!session || session.id !== sessionId) throw new N4StudyError("学习步骤已更新，请重新打开课程。");
+      if (!session || session.id !== sessionId) throw new CourseStudyError("学习步骤已更新，请重新打开课程。");
       if (session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
-      if (step?.id !== stepId) throw new N4StudyError("学习步骤已更新，请重新打开课程。");
+      if (step?.id !== stepId) throw new CourseStudyError("学习步骤已更新，请重新打开课程。");
       if (step.kind === "question" && !session.feedback?.correct && !session.feedback?.accepted) {
-        throw new N4StudyError("答对本题或查看参考答案后再继续。");
+        throw new CourseStudyError("答对本题或查看参考答案后再继续。");
       }
       if (step.kind === "card") this.#database.prepare(`
-        INSERT INTO n4_study_exposures (user_id, card_id, seen_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING
+        INSERT INTO ${this.#table}_exposures (user_id, card_id, seen_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING
       `).run(user, step.card.id, now.toISOString());
       session.cursor++;
       session.feedback = null;
       const { lessonId, steps } = session.plan;
       if (session.cursor === steps.length && lessonId) this.#database.prepare(`
-        INSERT INTO n4_study_lessons (user_id, lesson_id, completed_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING
+        INSERT INTO ${this.#table}_lessons (user_id, lesson_id, completed_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING
       `).run(user, lessonId, now.toISOString());
-      this.#database.prepare("UPDATE n4_study_sessions SET cursor = ?, feedback = NULL WHERE user_id = ?").run(session.cursor, user);
+      this.#database.prepare(`UPDATE ${this.#table}_sessions SET cursor = ?, feedback = NULL WHERE user_id = ?`)
+        .run(session.cursor, user);
       return this.#view(user, now, session);
     });
   }
 
   audioReference(user: string, key: string): { reference: string; revision?: string } | null {
-    if (!this.isEligible(user)) return null;
+    if (this.#level !== "N4" || !this.isEligible(user)) return null;
     const session = this.#session(user);
     const step = activeStep(session);
     if (!session || !step) return null;
@@ -335,6 +350,12 @@ export class N4StudyService {
         : step.card.examples.find((_, index) => key === `${step.id}-example-${index}`)?.audio;
     }
     return reference ? { reference, revision: session.plan.audioVersions?.[reference] } : null;
+  }
+}
+
+export class N4StudyService extends CourseStudyService {
+  constructor(database: DatabaseSync, course: N4Course, options: CourseStudyOptions = {}) {
+    super(database, "N4", course, options);
   }
 }
 

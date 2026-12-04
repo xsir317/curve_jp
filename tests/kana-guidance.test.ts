@@ -252,6 +252,19 @@ test("今日只为已完成 N5 正式日课的学员显示 N4，仍保留 N5 日
   }
 });
 
+test("今日只在启用开发课程时显示 N3 文字课程入口", () => {
+  function page(n3StudyEnabled?: boolean) {
+    return renderToStaticMarkup(createElement(Today, {
+      study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled: true, n3StudyEnabled },
+      minutes: 10, busy: false, onStart() {},
+    }));
+  }
+  assert.doesNotMatch(page(), /href="\/n3"/u);
+  assert.doesNotMatch(page(false), /href="\/n3"/u);
+  assert.match(page(true), /href="\/n3"[^>]*>进入 N3 文字课程<\/a>/u);
+  assert.match(page(true), /href="\/n4"/u);
+});
+
 test("初次确认学习起点时需要按自己的程度选择，保存后只展示所选起点", () => {
   const form = (profile: Profile | null) => renderToStaticMarkup(createElement(ProfileForm, {
     profile, busy: false, error: "", onSubmit() {},

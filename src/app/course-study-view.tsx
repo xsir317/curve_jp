@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { N4StudyAction, N4StudyState, N4StudyStep } from "../../domain/n4-study-session.ts";
-import type { N4Card, N4Example } from "../../domain/n4-study.ts";
-import { AnswerForm, AudioControls, useAnswerDuration } from "../exercise-controls.tsx";
-import styles from "../starter-view.module.css";
-import { requestApi } from "../study-api.ts";
+import type { N4StudyAction, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
+import type { CourseCard, N4Example } from "../domain/n4-study.ts";
+import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import styles from "./starter-view.module.css";
+import { requestApi } from "./study-api.ts";
 
-const endpoint = "/n4-study";
 const cardLabels = { vocabulary: "词汇", grammar: "语法", contrast: "辨析", scene: "场景听读" };
+const priorityLabels = { high: "重点", normal: "", low: "低优先" };
 
 function ExampleText({ example }: { example: N4Example }) {
   return <>
@@ -20,16 +20,17 @@ function ExampleText({ example }: { example: N4Example }) {
   </>;
 }
 
-function Card({ card, activeAudio }: { card: N4Card; activeAudio: RefObject<HTMLAudioElement | null> }) {
+function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: RefObject<HTMLAudioElement | null>; textOnly: boolean }) {
   const scene = card.kind === "scene";
   const sceneAudio = scene ? card.examples.flatMap(({ audio }) => audio ? [audio] : []) : [];
   return <>
     {card.reading && card.reading !== card.title && <p lang="ja">{card.reading}</p>}
     {card.audio && <AudioControls src={card.audio} label="播放读音" preload="none" activeAudio={activeAudio} />}
     <p className={styles.conceptExplanation}>{card.explanation}</p>
+    {card.zhTrap && <p><strong>中日词义提醒</strong> {card.zhTrap}</p>}
     {sceneAudio.length > 0 && <AudioControls src={sceneAudio} label="播放整段" preload="none" activeAudio={activeAudio} />}
     {scene
-      ? <details>
+      ? <details open={textOnly || undefined}>
           <summary>查看原文、假名和译文</summary>
           <ol className={styles.examples}>
             {card.examples.map((example, index) => <li key={index} className="stack">
@@ -38,7 +39,7 @@ function Card({ card, activeAudio }: { card: N4Card; activeAudio: RefObject<HTML
             </li>)}
           </ol>
         </details>
-      : <ul className={styles.examples} aria-label="例句">
+      : card.examples.length > 0 && <ul className={styles.examples} aria-label="例句">
           {card.examples.map((example, index) => <li key={index} className="stack">
             <ExampleText example={example} />
             {example.audio && <AudioControls src={example.audio} label="播放例句" preload="none" activeAudio={activeAudio} />}
@@ -117,7 +118,9 @@ function CourseList({ state, disabled, start }: {
   </section>;
 }
 
-export function N4StudyView() {
+export function CourseStudyView({ level }: { level: "N3" | "N4" }) {
+  const textOnly = level === "N3";
+  const endpoint = textOnly ? "/n3-study" : "/n4-study";
   const [state, setState] = useState<N4StudyState | null>(null);
   const [failure, setFailure] = useState<{ message: string; retry?: N4StudyAction } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,7 +141,7 @@ export function N4StudyView() {
       .then((result) => { if (!controller.signal.aborted) setState(result); })
       .catch((error: Error) => { if (!controller.signal.aborted) setFailure({ message: error.message }); });
     return () => controller.abort();
-  }, [reload]);
+  }, [endpoint, reload]);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -163,7 +166,7 @@ export function N4StudyView() {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
-  }, []);
+  }, [endpoint]);
 
   const disabled = busy || Boolean(failure?.retry);
   const sessionId = session?.id;
@@ -178,10 +181,10 @@ export function N4StudyView() {
   return <div className="app-shell">
     <header className={`study-top ${styles.top}`}>
       <Link className="button minimal" href="/">返回今日</Link>
-      <h1>N4 课程</h1>
+      <h1>{textOnly ? "N3 文字课程" : "N4 课程"}</h1>
       {session && <span>第 {session.cursor + 1} / {session.total} 步</span>}
     </header>
-    <main className={`study-main ${styles.main}`} aria-busy={busy}>
+    <main className={`study-main ${styles.main}${textOnly ? " text-course" : ""}`} aria-busy={busy}>
       {!state && !failure && <p className="muted" role="status">正在加载课程…</p>}
       {failure && <section className="panel stack">
         <p className="error-message" role="alert">{failure.message}</p>
@@ -193,7 +196,7 @@ export function N4StudyView() {
         }}>重新加载</button>
       </section>}
       {state?.phase === "locked" && <section className="panel stack">
-        <h2 ref={heading} tabIndex={-1}>完成 N5 正式日课后开放 N4</h2>
+        <h2 ref={heading} tabIndex={-1}>{textOnly ? "N3 课程暂未开放" : "完成 N5 正式日课后开放 N4"}</h2>
         <Link className="button full" href="/">返回今日</Link>
       </section>}
       {session && step && <section className="panel stack" key={step.id}>
@@ -202,8 +205,10 @@ export function N4StudyView() {
           {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}
         </h2>
         {step.kind === "card" ? <>
-          <p className="muted">{cardLabels[step.card.kind]}</p>
-          <Card card={step.card} activeAudio={activeAudio} />
+          <p className="muted">{textOnly && step.card.kind === "scene" ? "场景阅读" : cardLabels[step.card.kind]}
+            {step.card.importance && priorityLabels[step.card.importance] && ` · ${priorityLabels[step.card.importance]}`}
+          </p>
+          <Card card={step.card} activeAudio={activeAudio} textOnly={textOnly} />
         </> : <Question step={step} disabled={disabled} answer={answer} activeAudio={activeAudio} />}
         {feedback && !feedback.correct && !feedback.accepted && <button className="button full" type="button"
           disabled={disabled} onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>

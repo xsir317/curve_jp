@@ -17,7 +17,7 @@ export function formalStudyRemaining(database: DatabaseSync, user: string, now: 
   return Math.max(0, dailyLimit - used);
 }
 
-type Reservation = { user: string; now: Date; level: "N5" | "N4"; sessionId: string; count: number };
+type Reservation = { user: string; now: Date; level: "N5" | "N4" | "N3"; sessionId: string; count: number };
 
 // Reserve while saving the new session in the same immediate transaction.
 export function reserveFormalStudy(database: DatabaseSync, { user, now, level, sessionId, count }: Reservation) {
