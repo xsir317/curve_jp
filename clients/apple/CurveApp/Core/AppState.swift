@@ -36,6 +36,7 @@ enum StudyDestination: Hashable, Identifiable {
     case starterReview(focus: String?)
     case starterConcepts(highlightId: String?)
     case n5Study(readingEnabled: Bool)
+    case courseStudy(CourseLevel)
     case regularReading
     case fixedListening
     case kanaChartStandalone
@@ -49,6 +50,7 @@ enum StudyDestination: Hashable, Identifiable {
         case .starterReview(let focus): return "starter-review-\(focus ?? "all")"
         case .starterConcepts(let hid): return "starter-concepts-\(hid ?? "all")"
         case .n5Study: return "n5-study"
+        case .courseStudy(let level): return "course-\(level.rawValue)"
         case .regularReading: return "regular-reading"
         case .fixedListening: return "fixed-listening"
         case .kanaChartStandalone: return "kana-standalone"
@@ -163,12 +165,16 @@ final class AppState {
     func saveProfile(_ profile: Profile) async throws {
         busy = true
         defer { busy = false }
-        let response: SessionResponse = try await api.post("/profile", body: [
+        var body: [String: Any] = [
             "goals": profile.goals,
             "minutes": profile.minutes,
             "domains": profile.domains,
             "showLearningActivity": profile.showLearningActivity,
-        ])
+        ]
+        if let startingLevel = profile.startingLevel {
+            body["startingLevel"] = startingLevel.rawValue
+        }
+        let response: SessionResponse = try await api.post("/profile", body: body)
         applyAccount(response.account)
         refreshToken += 1
     }

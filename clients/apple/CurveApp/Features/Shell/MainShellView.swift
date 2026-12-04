@@ -203,6 +203,10 @@ struct MainShellView: View {
             N5StudyView(readingEnabled: readingEnabled) {
                 appState.exitStudy()
             }
+        case .courseStudy(let level):
+            CourseStudyView(level: level) {
+                appState.exitStudy()
+            }
         case .regularReading:
             RegularReadingView {
                 appState.exitStudy()

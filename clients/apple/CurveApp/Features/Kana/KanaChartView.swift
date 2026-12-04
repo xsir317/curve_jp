@@ -72,6 +72,9 @@ struct KanaChartView: View {
                                 Text("从对应清音加浊点或半浊点，字源栏列出基础字形的来源。")
                                     .font(.system(size: 12))
                                     .foregroundStyle(CurveTheme.muted)
+                                Text("标准日语里，「じ／ぢ」同音，「ず／づ」同音。词语按实际拼写输入。")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(CurveTheme.muted)
                                 nasalSection(chart.nasal)
                                 notesBlock()
                             }
@@ -83,6 +86,9 @@ struct KanaChartView: View {
                             sectionBlock(title: "清音", rows: chart.basic)
                             sectionBlock(title: "浊音和半浊音", rows: chart.marked)
                             Text("从对应清音加浊点或半浊点，字源栏列出基础字形的来源。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(CurveTheme.muted)
+                            Text("标准日语里，「じ／ぢ」同音，「ず／づ」同音。词语按实际拼写输入。")
                                 .font(.system(size: 12))
                                 .foregroundStyle(CurveTheme.muted)
                             nasalSection(chart.nasal)
@@ -178,12 +184,19 @@ struct KanaChartView: View {
                             .lineLimit(1)
                     }
                 }
-                Text(entry.reading)
-                    .font(.system(size: 11, weight: .medium))
+                Text(entry.inputKey != nil ? "读音 \(entry.reading)" : entry.reading)
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(CurveTheme.accent)
+                    .lineLimit(1)
+                if let inputKey = entry.inputKey {
+                    Text("键入 \(inputKey)")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(CurveTheme.muted)
+                        .lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 68)
+            .frame(height: 74)
             .background(
                 RoundedRectangle(cornerRadius: 8)
                     .fill(playing ? CurveTheme.accentTint : CurveTheme.paper)
@@ -194,7 +207,7 @@ struct KanaChartView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("播放 \(entry.hiragana) \(entry.katakana)，读音 \(entry.reading)")
+        .accessibilityLabel("播放 \(entry.hiragana) \(entry.katakana)，\(entry.inputKey.map { "读音 \(entry.reading)，键入 \($0)" } ?? entry.reading)")
     }
 
     private func notesBlock() -> some View {

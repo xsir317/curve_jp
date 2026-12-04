@@ -52,8 +52,8 @@ struct KatakanaHomeView: View {
                                 onExit()
                                 appState.selectedTab = .settings
                             },
-                            onStart: { isExit in
-                                Task { await start(exit: isExit) }
+                            onStart: { mode in
+                                Task { await start(mode: mode) }
                             }
                         )
                     } else {
@@ -91,13 +91,13 @@ struct KatakanaHomeView: View {
         }
     }
 
-    private func start(exit: Bool) async {
+    private func start(mode: KanaStartMode) async {
         starting = true
         errorMessage = ""
         defer { starting = false }
         do {
             var body: [String: Any] = ["action": "start"]
-            if exit { body["mode"] = "exit" }
+            if mode != .daily { body["mode"] = mode.rawValue }
             let result: KanaStudyResult = try await appState.api.post("/katakana", body: body)
             study = result.state
             if result.state.lesson?.question != nil && !result.state.progress.kanaGraduated {

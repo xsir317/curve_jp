@@ -27,6 +27,7 @@ sealed interface StudyDestination {
     data class StarterReview(val focus: String? = null) : StudyDestination
     data class StarterConcepts(val highlightId: String? = null) : StudyDestination
     data class N5Study(val readingEnabled: Boolean) : StudyDestination
+    data class CourseStudy(val level: CourseLevel) : StudyDestination
     data object RegularReading : StudyDestination
     data object FixedListening : StudyDestination
 }
@@ -141,6 +142,7 @@ class CurveAppState(context: Context) {
                     put("minutes", profile.minutes)
                     put("domains", buildJsonArray { profile.domains.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
                     put("showLearningActivity", profile.showLearningActivity)
+                    profile.startingLevel?.let { put("startingLevel", it) }
                 },
             )
             applyAccount(res.account)

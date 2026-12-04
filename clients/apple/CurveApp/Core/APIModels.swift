@@ -15,11 +15,41 @@ struct Account: Decodable, Equatable {
     let profile: Profile?
 }
 
+enum LearningStartingLevel: String, Codable, CaseIterable, Identifiable {
+    case beginner
+    case N5
+    case N4
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .beginner: return "从假名入门"
+        case .N5: return "已会假名，从 N5 开始"
+        case .N4: return "已学过 N5，从 N4 开始"
+        }
+    }
+}
+
 struct Profile: Codable, Equatable {
     let goals: [String]
     let minutes: Int
     let domains: [String]
     let showLearningActivity: Bool
+    let startingLevel: LearningStartingLevel?
+
+    init(
+        goals: [String],
+        minutes: Int,
+        domains: [String],
+        showLearningActivity: Bool,
+        startingLevel: LearningStartingLevel? = nil
+    ) {
+        self.goals = goals
+        self.minutes = minutes
+        self.domains = domains
+        self.showLearningActivity = showLearningActivity
+        self.startingLevel = startingLevel
+    }
 }
 
 enum LearningGoal: String, CaseIterable, Identifiable {
@@ -54,6 +84,7 @@ struct KanaChartEntry: Decodable, Equatable, Identifiable {
     let hiragana: String
     let katakana: String
     let reading: String
+    let inputKey: String?
     let hiraganaOrigin: String
     let katakanaOrigin: String
     let audio: String
@@ -69,17 +100,27 @@ struct KanaChartEntry: Decodable, Equatable, Identifiable {
 
 // MARK: - Kana Study (/api/v1/study & /api/v1/katakana)
 
+struct KanaBudget: Decodable, Equatable {
+    let remainingSeconds: Int
+    let exhausted: Bool
+    let extraReviewAvailable: Bool
+}
+
 struct KanaStudyState: Decodable, Equatable {
     let day: String
     let starterEnabled: Bool
+    let starterReviewEnabled: Bool?
     let katakanaEligible: Bool
     let n5StudyEnabled: Bool?
+    let n4StudyEnabled: Bool?
+    let n3StudyEnabled: Bool?
     let regularMaterialEnabled: Bool?
     let enabled: Bool?
     let eligible: Bool?
     let due: Int
     let newItems: Int
     let dailyCompleted: Bool
+    let kanaBudget: KanaBudget?
     let exitResult: KanaExitResult?
     let lesson: KanaLesson?
     let progress: KanaProgress
@@ -618,9 +659,102 @@ struct N5State: Decodable, Equatable {
     let day: String?
     let budgetMinutes: Int?
     let katakanaPending: Bool?
+    let remainingNewItems: Int?
     let progress: Progress?
     let session: Session?
     let resources: [Resource]?
+}
+
+// MARK: - N4 & N3 Course Study (/api/v1/n4-study, /api/v1/n3-study)
+
+enum CourseLevel: String, Hashable {
+    case n4 = "N4"
+    case n3 = "N3"
+
+    var endpoint: String { self == .n3 ? "/n3-study" : "/n4-study" }
+    var title: String { self == .n3 ? "N3 文字课程" : "N4 课程" }
+    var isTextOnly: Bool { self == .n3 }
+}
+
+struct CourseStudyState: Decodable, Equatable {
+    struct LessonRef: Decodable, Equatable, Identifiable {
+        let id: String
+        let title: String
+        let status: String // locked | ready | active | done
+    }
+    struct Module: Decodable, Equatable, Identifiable {
+        let id: String
+        let title: String
+        let lessons: [LessonRef]
+    }
+    struct NewStudyQuota: Decodable, Equatable {
+        let remaining: Int
+        let nextLessonSize: Int
+    }
+    struct Session: Decodable, Equatable {
+        let id: String
+        let mode: String // lesson | review
+        let lessonId: String?
+        let title: String
+        let cursor: Int
+        let total: Int
+        let step: CourseStudyStep
+    }
+
+    let phase: String // locked | ready | active | done
+    let modules: [Module]
+    let due: Int
+    let newStudy: NewStudyQuota?
+    let session: Session?
+}
+
+struct CourseExample: Decodable, Equatable {
+    let text: String
+    let reading: String
+    let meaning: String
+    let role: String?
+    let audio: String?
+}
+
+struct CourseCard: Decodable, Equatable, Identifiable {
+    let id: String
+    let kind: String // vocabulary | grammar | contrast | scene
+    let title: String
+    let reading: String?
+    let explanation: String
+    let importance: String? // high | normal | low
+    let zhTrap: String?
+    let pointIds: [String]?
+    let audio: String?
+    let examples: [CourseExample]
+}
+
+struct CourseAudioClip: Decodable, Equatable {
+    let role: String?
+    let audio: String
+}
+
+struct CourseQuestion: Decodable, Equatable, Identifiable {
+    let id: String
+    let kind: String // choice | text | reading
+    let prompt: String
+    let options: [String]?
+    let audio: String?
+    let audioClips: [CourseAudioClip]?
+}
+
+struct CourseStudyFeedback: Decodable, Equatable {
+    let correct: Bool
+    let message: String
+    let accepted: [String]?
+}
+
+struct CourseStudyStep: Decodable, Equatable, Identifiable {
+    let id: String
+    let kind: String // card | question
+    let card: CourseCard?
+    let question: CourseQuestion?
+    let feedback: CourseStudyFeedback?
 }
 
 struct N5Step: Decodable, Equatable, Identifiable {

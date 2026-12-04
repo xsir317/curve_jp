@@ -33,6 +33,7 @@ struct ProfileFormSection: View {
     let existingProfile: Profile?
     var onSaved: (() -> Void)? = nil
 
+    @State private var selectedStartingLevel: LearningStartingLevel? = nil
     @State private var selectedGoals: Set<String> = []
     @State private var minutesText: String = "10"
     @State private var domainsText: String = ""
@@ -42,6 +43,51 @@ struct ProfileFormSection: View {
 
     var body: some View {
         CurvePanel {
+            if let confirmedLevel = existingProfile?.startingLevel {
+                HStack(spacing: 6) {
+                    Text("学习起点")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(CurveTheme.ink)
+                    Text("·")
+                        .foregroundStyle(CurveTheme.muted)
+                    Text(confirmedLevel.label)
+                        .font(.system(size: 15))
+                        .foregroundStyle(CurveTheme.accent)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("学习起点")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(CurveTheme.ink)
+                    Text("学习起点仅需确认一次。选 N4 后，也可以学习 N5。")
+                        .font(.system(size: 13))
+                        .foregroundStyle(CurveTheme.muted)
+                    VStack(spacing: 8) {
+                        ForEach(LearningStartingLevel.allCases) { level in
+                            let selected = selectedStartingLevel == level
+                            Button {
+                                selectedStartingLevel = level
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                                        .font(.system(size: 15))
+                                    Text(level.label)
+                                        .font(.system(size: 15))
+                                    Spacer()
+                                }
+                                .foregroundStyle(selected ? CurveTheme.accent : CurveTheme.ink)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 44)
+                                .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(selected ? CurveTheme.accentTint : CurveTheme.paper))
+                                .overlay(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).stroke(selected ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(appState.busy)
+                        }
+                    }
+                }
+            }
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Text("学习目的")
@@ -155,11 +201,13 @@ struct ProfileFormSection: View {
 
     private func syncFromProfile() {
         if let profile = existingProfile {
+            selectedStartingLevel = profile.startingLevel
             selectedGoals = Set(profile.goals)
             minutesText = String(profile.minutes)
             domainsText = profile.domains.joined(separator: "、")
             showLearningActivity = profile.showLearningActivity
         } else if selectedGoals.isEmpty {
+            selectedStartingLevel = .beginner
             selectedGoals = ["hobby"]
             minutesText = "15"
         }
@@ -168,6 +216,10 @@ struct ProfileFormSection: View {
     private func save() {
         errorMessage = ""
         savedBanner = false
+        if existingProfile == nil && selectedStartingLevel == nil {
+            errorMessage = "请选择学习起点。"
+            return
+        }
         guard !selectedGoals.isEmpty else {
             errorMessage = "请至少选择一项学习目的。"
             return
@@ -188,7 +240,8 @@ struct ProfileFormSection: View {
             goals: orderedGoals,
             minutes: minutes,
             domains: Array(domains.prefix(12)),
-            showLearningActivity: existingProfile != nil ? showLearningActivity : false
+            showLearningActivity: existingProfile != nil ? showLearningActivity : false,
+            startingLevel: existingProfile?.startingLevel == nil ? selectedStartingLevel : nil
         )
 
         Task {

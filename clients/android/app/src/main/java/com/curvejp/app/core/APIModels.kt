@@ -30,7 +30,18 @@ data class Profile(
     val minutes: Int,
     val domains: List<String>,
     val showLearningActivity: Boolean = false,
+    val startingLevel: String? = null,
 )
+
+enum class LearningStartingLevel(val id: String, val label: String, val detail: String) {
+    BEGINNER("beginner", "零基础", "从平假名和起步课开始。"),
+    N5("N5", "已有 N5 基础", "开放正式 N5 日课，用于巩固和复习。"),
+    N4("N4", "已有 N4 基础", "开放 N4 正式课程，同时保留 N5 入口。");
+
+    companion object {
+        fun fromId(id: String?): LearningStartingLevel? = entries.find { it.id == id }
+    }
+}
 
 enum class LearningGoal(val id: String, val label: String) {
     JLPT("jlpt", "考级"),
@@ -60,6 +71,7 @@ data class KanaChartEntry(
     val hiragana: String,
     val katakana: String,
     val reading: String,
+    val inputKey: String? = null,
     val hiraganaOrigin: String,
     val katakanaOrigin: String,
     val audio: String,
@@ -76,17 +88,28 @@ data class KanaChartEntry(
 // MARK: - Kana Study
 
 @Serializable
+data class KanaBudget(
+    val remainingSeconds: Int,
+    val exhausted: Boolean,
+    val extraReviewAvailable: Boolean,
+)
+
+@Serializable
 data class KanaStudyState(
     val day: String,
     val starterEnabled: Boolean,
+    val starterReviewEnabled: Boolean? = null,
     val katakanaEligible: Boolean,
     val n5StudyEnabled: Boolean? = null,
+    val n4StudyEnabled: Boolean? = null,
+    val n3StudyEnabled: Boolean? = null,
     val regularMaterialEnabled: Boolean? = null,
     val enabled: Boolean? = null,
     val eligible: Boolean? = null,
     val due: Int,
     val newItems: Int,
     val dailyCompleted: Boolean,
+    val kanaBudget: KanaBudget? = null,
     val exitResult: KanaExitResult? = null,
     val lesson: KanaLesson? = null,
     val progress: KanaProgress,
@@ -532,6 +555,7 @@ data class N5State(
     val day: String? = null,
     val budgetMinutes: Int? = null,
     val katakanaPending: Boolean? = null,
+    val remainingNewItems: Int? = null,
     val progress: Progress? = null,
     val session: Session? = null,
     val resources: List<Resource>? = null,
@@ -678,3 +702,93 @@ data class ContentIssueResponse(val saved: Boolean = true)
 
 @Serializable
 data class ReplayRecordResponse(val recorded: Boolean = true)
+
+// MARK: - N4 / N3 Course Study
+
+enum class CourseLevel(val id: String, val title: String, val endpoint: String, val isTextOnly: Boolean) {
+    N4("N4", "N4 课程", "/n4-study", false),
+    N3("N3", "N3 课程（纯文本预览）", "/n3-study", true),
+}
+
+@Serializable
+data class CourseStudyState(
+    val phase: String,
+    val day: String? = null,
+    val due: Int = 0,
+    val newStudy: NewStudyQuota? = null,
+    val modules: List<Module> = emptyList(),
+    val session: Session? = null,
+) {
+    @Serializable
+    data class NewStudyQuota(val remaining: Int, val nextLessonSize: Int)
+
+    @Serializable
+    data class Module(val id: String, val title: String, val lessons: List<LessonSummary> = emptyList())
+
+    @Serializable
+    data class LessonSummary(val id: String, val title: String, val status: String)
+
+    @Serializable
+    data class Session(
+        val id: String,
+        val mode: String,
+        val lessonId: String? = null,
+        val title: String,
+        val cursor: Int,
+        val total: Int,
+        val step: CourseStudyStep,
+    )
+}
+
+@Serializable
+data class CourseExample(
+    val text: String,
+    val reading: String,
+    val meaning: String,
+    val audio: String? = null,
+    val role: String? = null,
+)
+
+@Serializable
+data class CourseCard(
+    val kind: String,
+    val id: String,
+    val title: String,
+    val reading: String? = null,
+    val importance: String? = null,
+    val zhTrap: String? = null,
+    val explanation: String,
+    val audio: String? = null,
+    val examples: List<CourseExample> = emptyList(),
+)
+
+@Serializable
+data class CourseAudioClip(
+    val audio: String,
+    val role: String? = null,
+)
+
+@Serializable
+data class CourseQuestion(
+    val kind: String,
+    val prompt: String,
+    val options: List<String>? = null,
+    val audio: String? = null,
+    val audioClips: List<CourseAudioClip>? = null,
+)
+
+@Serializable
+data class CourseStudyFeedback(
+    val correct: Boolean,
+    val message: String,
+    val accepted: List<String>? = null,
+)
+
+@Serializable
+data class CourseStudyStep(
+    val id: String,
+    val kind: String,
+    val card: CourseCard? = null,
+    val question: CourseQuestion? = null,
+    val feedback: CourseStudyFeedback? = null,
+)

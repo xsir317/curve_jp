@@ -102,6 +102,7 @@ private fun MainShellScreen(appState: CurveAppState) {
             is StudyDestination.StarterReview -> StarterReviewScreen(appState, activeStudy.focus) { appState.exitStudy() }
             is StudyDestination.StarterConcepts -> StarterConceptsScreen(appState) { appState.exitStudy() }
             is StudyDestination.N5Study -> N5StudyScreen(appState, activeStudy.readingEnabled) { appState.exitStudy() }
+            is StudyDestination.CourseStudy -> CourseStudyScreen(appState, activeStudy.level) { appState.exitStudy() }
             is StudyDestination.RegularReading -> RegularReadingScreen(appState) { appState.exitStudy() }
             is StudyDestination.FixedListening -> FixedListeningScreen(appState) { appState.exitStudy() }
         }
