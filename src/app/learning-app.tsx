@@ -188,6 +188,7 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
   const { due, newItems, lesson, progress, dailyCompleted } = study;
   const active = lesson?.question != null;
   const canBegin = active || due > 0 || (!dailyCompleted && newItems > 0);
+  const canStartExit = progress.levelReady && !progress.exitPassed && !active;
   const exitLabel = katakana ? "片假名入门验证" : "平假名阶段测试";
   const startLabel = active ? (lesson.mode === "exit" ? (katakana ? "继续入门验证" : "继续阶段测试") : "继续学习")
     : due > 0 && (dailyCompleted || newItems === 0) ? "开始复习" : "开始学习";
@@ -206,10 +207,11 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
       {canBegin
         ? <button className={primary ? "button full primary" : "button full"} type="button" disabled={busy} onClick={() => onStart(false)}>{busy ? "请稍等…" : startLabel}</button>
         : <>
-          <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>
+          {(dailyCompleted || !canStartExit) &&
+            <p className="muted">{dailyCompleted ? "今天这一节已完成。" : "今天暂时没有要练的字。"}</p>}
           {dailyCompleted && !katakana && <Link className="button full" href="/media">看看日语影视推荐</Link>}
         </>}
-      {progress.levelReady && !progress.exitPassed && !active && (
+      {canStartExit && (
         <>
           <button className="button full" type="button" disabled={busy} onClick={() => onStart(true)}>{exitLabel}</button>
           <p className="muted">20 题中答对至少 18 题即可通过。</p>
@@ -343,6 +345,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   const [sessionVersion, setSessionVersion] = useState(0);
   const [dataVersion, setDataVersion] = useState(0);
   const requestInProgress = useRef(false);
+  const studyRefresh = useRef<AbortController | null>(null);
   const username = account?.username;
   const hasProfile = Boolean(account?.profile);
   const showLearningActivity = account?.profile?.showLearningActivity === true;
@@ -359,8 +362,9 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   }, [sessionVersion]);
 
   useEffect(() => {
-    if (!username || !hasProfile || !studyEndpoint || inLesson) return;
+    if (!username || !hasProfile || !studyEndpoint || inLesson || requestInProgress.current) return;
     const controller = new AbortController();
+    studyRefresh.current = controller;
     void requestApi<DashboardStudyState>(studyEndpoint, undefined, controller.signal)
       .then((state) => {
         if (controller.signal.aborted) return;
@@ -368,7 +372,10 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
         setStudyError("");
       })
       .catch((cause: Error) => { if (!controller.signal.aborted) setStudyError(cause.message); });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      studyRefresh.current = null;
+    };
   }, [username, hasProfile, studyEndpoint, inLesson, dataVersion]);
 
   useEffect(() => {
@@ -447,6 +454,8 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
   function start(exit: boolean) {
     if (!studyEndpoint) return;
     void run(async () => {
+      // A dashboard response started before this write can still describe the previous lesson.
+      studyRefresh.current?.abort();
       const { state } = await requestApi<{ state: DashboardStudyState }>(
         studyEndpoint, { action: "start", ...(exit ? { mode: "exit" } : {}) },
       );

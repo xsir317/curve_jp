@@ -78,6 +78,20 @@ test("阶段测试可参加时出现，随后保留通过状态", () => {
   assert.match(studyPage("exit"), /<h1>平假名阶段测试<\/h1>/u);
 });
 
+test("阶段测试可参加时，今日页直接提示测试安排", () => {
+  const state = studyState();
+  const { total } = state.progress;
+  const progress = { ...state.progress, levelReady: true, recognitionVerified: total, listeningVerified: total };
+  const page = renderToStaticMarkup(createElement(Today, {
+    study: { ...state, progress },
+    minutes: 10,
+    busy: false,
+    onStart() {},
+  }));
+  assert.match(page, /<button[^>]*>平假名阶段测试<\/button>.*20 题中答对至少 18 题即可通过/u);
+  assert.doesNotMatch(page, /今天暂时没有要练的字/u);
+});
+
 test("输入帮助跟随答题提示，答题按钮紧邻输入区", () => {
   const page = studyPage("listen");
   assert.match(page, /键入听到的假名<\/label>.*<summary>小假名怎么输入？<\/summary>.*<input[^>]+id="lesson-answer".*<div class="study-actions">.*不知道.*确认/u);
