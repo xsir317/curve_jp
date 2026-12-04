@@ -296,6 +296,22 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 2026-11-30 本地演练通过。实际生产镜像完成邀请注册、学习、MP3 分段读取和认证限流检查。在线备份后，停用应用并恢复到新文件，再启动时能登录同一测试用户并从听辨断点继续。原库保留。Curve 站点配置通过 Caddy 2.11.9 本地校验。
 
+### 2026-12-05 N3 正式文字包隔离演练
+
+候选为提交 `0be33791ff8ca0f3e5f163fcc08d0cd4c684d569` 构建的 `curve-web:0be33791ff8c`（`linux/amd64`）。OCI manifest 为 `sha256:a3de6aaed19df85b98fed6456dfd2e54ff1cb92eba3373c5bd02976fcc91ff90`。回退演练使用本地留存的上一版生产镜像 `curve-web:e002ffd588d2` 和对应的 Compose 配置。镜像摘要已对照上线记录核验。演练在本机回环端口运行，使用独立 Compose 项目和测试卷，生产环境未切换。 [上一版生产记录](#2026-12-04-web-品牌图标上线)
+
+- N3 正式文字包 r1 含 41 个模块、204 课、2,213 张卡和 2,313 道练习。重建后 SQLite 和署名文件的摘要一致，容器的 `node` 用户通过只读挂载加载正式包。邀请试用入口、网页署名与判分通过检查，`published` 范围和匿名请求的访问限制也通过。 [内容清单](../content-archive/n3/manifest-r1.json)
+- 使用上一版生产镜像和测试账号生成 v13 学员库，完成在线备份并还原到隔离副本。备份 SHA-256 为 `b4f26107f2944765a2ba217c3067044516f6e7f851572871067a58bad23cc391`。升级到 v14 后，N5 r8 与 N4 r1 的原答题断点、会话和音频均通过验证，N3 可开课、判分和重试。基础录音独立挂载后，公开假名录音与旧版的 GET、HEAD 和 Range 对照通过。
+- 回退沿用 v14 学员库。上一版继续记录了 N5 和 N4 的新作答，N3 的会话、答案及共用日额度保留。再次载入候选后，三个级别均可继续学习。各阶段 SQLite 完整性检查通过，外键异常为 0。该演练使用合成账号备份，实际切换前仍按常规发布流程备份当时的生产学员库。 [发布步骤](release.md#切换验收与回滚)
+
+| 本地待传输产物 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `curve-n3-r1.tar.gz` | 1,984,916 | `514fe9aa31fc4a9d7ba621cfed13d28bea037a85e75fc8132496cb2dff26c865` |
+| `curve-web-0be33791ff8c.delta.zip` | 22,678,845 | `04d59dda9e8a8fa19c8405883a443221b183d0d77f6879244694d9f80f229c2a` |
+| `curve-web-0be33791ff8c.tar` | 829,006,336 | `37ef0f56219b29e2163ae71dc534193ff73ad1a4eda8bd67d4d58cf32cc4962d` |
+
+差量已用上一版已核验的归档重建，重建结果与完整候选镜像归档的 SHA-256 一致。正式切换还需选择基础录音的独立版本目录，保留现用 N5、N4 和历史录音。 [N3 正式包](release.md#n3-文字课程包)
+
 ### 首次接入与回滚
 
 1. 在共享主机的 `/opt/curve` 放置镜像、已校验的基础录音目录与 [生产 Compose](../compose.production.yaml)。用 Curve 专用发布环境文件指定 `CURVE_IMAGE` 和 `CURVE_LEGACY_AUDIO_SOURCE`，保留 `127.0.0.1:18082` 回源。启动后确认健康接口和匿名学习接口能正确响应。
@@ -317,7 +333,7 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 ```bash
 export DOCKER_HOST=unix:///var/run/docker.sock
-unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH CURVE_CONTENT_SCOPE CURVE_LEGACY_AUDIO_SOURCE
+unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH CURVE_CONTENT_SCOPE CURVE_LEGACY_AUDIO_SOURCE CURVE_N3_CONTENT_SOURCE
 compose=(docker compose -p curve-production --project-directory /opt/curve
   --env-file /opt/curve/release.env -f /opt/curve/compose.production.yaml)
 "${compose[@]}" ps web
