@@ -13,12 +13,9 @@ export const n3SourcePaths = {
 
 const n3Staging = "docs/content-staging/n3";
 const expansion = `${n3Staging}/draft/expansion`;
-const previewWordPaths = new Set([
-  `${expansion}/09-m01.md`, `${expansion}/10-m03.md`, `${expansion}/11-m07.md`, `${expansion}/12-m08.md`,
-]);
 const additionalWordPaths = [
   ...Array.from({ length: 8 }, (_, index) => `${expansion}/0${index + 1}-m0${index + 1}.md`),
-  ...previewWordPaths,
+  `${expansion}/09-m01.md`, `${expansion}/10-m03.md`, `${expansion}/11-m07.md`, `${expansion}/12-m08.md`,
   ...Array.from({ length: 16 }, (_, index) => `${expansion}/full/${index + 13}-vocabulary.md`),
 ];
 const kanjiPaths = Array.from({ length: 5 }, (_, index) => `${expansion}/full/kanji-0${index + 1}.md`);
@@ -110,8 +107,7 @@ const narrativePatterns = new Map([
 ]);
 
 function reviewedRow(source: string, line: number, firstRound: string): N3Review {
-  // These four volumes are authorized for development preview with their review status intact.
-  if (!firstRoundStatuses.has(firstRound) && !(previewWordPaths.has(source) && firstRound === "待复核")) {
+  if (!firstRoundStatuses.has(firstRound)) {
     throw new Error(`${source} 第 ${line} 行的首轮复核结果「${firstRound}」不允许导入。`);
   }
   return { source, line, firstRound };

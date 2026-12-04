@@ -6,6 +6,7 @@ import test from "node:test";
 import { readFullN3Sources, readN3Sources, readN3Words } from "../tools/n3-course-sources.ts";
 
 const vocabularyIndex = "docs/content-staging/n3/vocabulary.md";
+const ninthVocabularyVolume = "docs/content-staging/n3/draft/expansion/09-m01.md";
 const fullVocabulary = "docs/content-staging/n3/draft/expansion/full/13-vocabulary.md";
 const firstKanjiVolume = "docs/content-staging/n3/draft/expansion/full/kanji-01.md";
 
@@ -16,7 +17,12 @@ test("N3 full sources resolve every reference word and reviewed kanji with row p
   assert.equal(base.length, 196);
   assert.equal(sources.additionalWords.length, 1473);
   assert.equal(new Set([...base, ...sources.additionalWords].map((word) => word.owner)).size, 1669);
-  assert.equal(sources.additionalWords.filter((word) => word.source.firstRound === "待复核").length, 64);
+  const samasu = sources.additionalWords.find((word) => word.owner === "cc270e7f06");
+  assert.ok(samasu);
+  assert.equal(samasu.source.firstRound, "已修订");
+  assert.equal(samasu.collocation, "目を覚ます");
+  assert.match(samasu.meaning, /使人从睡眠中恢复清醒。.*「目を覚ます」表示自己醒来/u);
+  assert.match(samasu.examples[0].text, /子供は目を覚ましました/u);
   assert.equal(sources.additionalWords.find((word) => word.title === "夜明け")?.examples.length, 0);
   assert.equal(sources.additionalWords.find((word) => word.title === "徹夜")?.importance, "low");
   const trainPass = sources.additionalWords.find((word) => word.owner === "dad6329f85");
@@ -48,6 +54,12 @@ test("N3 full sources reject unapproved rows, incomplete coverage, and invalid N
       mkdirSync(dirname(copy), { recursive: true });
       copyFileSync(path, copy);
     }
+    const ninthPath = join(root, ninthVocabularyVolume);
+    const ninth = readFileSync(ninthPath, "utf8");
+    writeFileSync(ninthPath, ninth.replace("| 已修订 |", "| 待复核 |"));
+    assert.throws(() => readFullN3Sources(root), /09-m01\.md 第 \d+ 行.*待复核/u);
+    writeFileSync(ninthPath, ninth);
+
     const wordPath = join(root, fullVocabulary);
     const words = readFileSync(wordPath, "utf8");
     writeFileSync(wordPath, words.replace("| 正确 |", "| 待复核 |"));
