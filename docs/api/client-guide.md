@@ -1,6 +1,6 @@
 # Curve 客户端接入与交互
 
-本文面向受邀开发 Curve 原生客户端的团队。Curve 服务端负责学习资格、判分、调度、进度和内容权限。网页版和原生客户端使用同一账号，从同一课次续学。示例使用本地 v1，线上部署状态见发布记录。 [OpenAPI 规范](openapi.yaml) · [外观约定](client-appearance.md) · [发布记录](../operations.md#curve)
+本文面向受邀开发 Curve 原生客户端的团队。Curve 服务端负责学习资格、判分、调度、进度和内容权限。网页版和原生客户端使用同一账号，从同一课次续学。示例使用本地 v1，线上部署状态见发布记录。 [OpenAPI 规范](openapi.yaml) · [外观约定](client-appearance.md) · [原生客户端待整改问题](native-client-review.md) · [发布记录](../operations.md#curve)
 
 ## 联调环境与会话
 
