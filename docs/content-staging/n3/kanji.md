@@ -2,6 +2,8 @@
 
 下表核对了固定快照的 387 个来源字形，并标出已有词卡的例词。优先随词学习读音，并按既有知识点对照和复用。「本轮拟教读音」只说明相应例词中的读音，复合熟字和整词发音应按上下文核对。其余字形、固有词多读和正式读音 ID 留待独立复核。 [词卡例句](draft/vocabulary.md) · [Curve 汉字读音模型](../../architecture.md#21-知识点item) · [上游字形快照](https://raw.githubusercontent.com/evanclan/OpenJLPT/0d1d3410bec90bd4098a7c72de820543cb4f707c/data/json/kanji/n3.json)
 
+下表保留首轮的候选记录。全量待审读音及整词例证见 [汉字读音分册](draft/expansion/full/README.md#汉字读音分册)。
+
 | 来源字形 | 本轮拟教读音 | 词卡例词 |
 | --- | --- | --- |
 | 政 | 待核 | — |
