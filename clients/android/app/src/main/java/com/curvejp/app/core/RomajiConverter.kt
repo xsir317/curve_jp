@@ -117,8 +117,11 @@ object RomajiConverter {
                         i++
                         continue
                     }
+                    sb.append(ch)
+                    i++
+                    continue
                 }
-                sb.append(ch)
+                sb.append(convertScript("ん", script))
                 i++
                 continue
             }
@@ -142,6 +145,23 @@ object RomajiConverter {
         }
         return sb.toString()
     }
+}
+
+object KanaTypingHelper {
+    private val inputKeys = mapOf(
+        "じ" to "ji",
+        "ジ" to "ji",
+        "ぢ" to "di",
+        "ヂ" to "di",
+        "ず" to "zu",
+        "ズ" to "zu",
+        "づ" to "du",
+        "ヅ" to "du",
+        "を" to "wo",
+        "ヲ" to "wo",
+    )
+
+    fun inputKey(kana: String?): String? = if (kana != null) inputKeys[kana] else null
 }
 
 data class AnswerDiffSegment(

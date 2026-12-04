@@ -12,8 +12,16 @@ final class CurveCoreTests: XCTestCase {
         XCTAssertEqual(RomajiConverter.preview("xtu"), "っ")
         XCTAssertEqual(RomajiConverter.preview("ltu"), "っ")
         XCTAssertEqual(RomajiConverter.preview("konnichiwa"), "こんにちわ")
-        XCTAssertEqual(RomajiConverter.preview("kan"), "かn") // trailing 'n' stays pending in IME preview
+        XCTAssertEqual(RomajiConverter.preview("annai"), "あんない")
+        XCTAssertEqual(RomajiConverter.preview("nin"), "にん")
+        XCTAssertEqual(RomajiConverter.preview("ninn"), "にん")
+        XCTAssertEqual(RomajiConverter.preview("nina"), "にな")
+        XCTAssertEqual(RomajiConverter.preview("kan"), "かん")
         XCTAssertEqual(RomajiConverter.preview("kan'"), "かん")
+        XCTAssertEqual(RomajiConverter.preview("nin", script: .katakana), "ニン")
+        XCTAssertEqual(KanaTypingHelper.inputKey(for: "を"), "wo")
+        XCTAssertEqual(KanaTypingHelper.inputKey(for: "ぢ"), "di")
+        XCTAssertNil(KanaTypingHelper.inputKey(for: "あ"))
     }
 
     func testRomajiToKatakanaPreview() {
@@ -79,15 +87,65 @@ final class CurveCoreTests: XCTestCase {
         XCTAssertTrue(decoded.starterEnabled)
     }
 
+    func testDecodeN4AndN3CourseStudyStateJSON() throws {
+        let json = """
+        {
+          "phase": "active",
+          "modules": [
+            {
+              "id": "n3-m01",
+              "title": "第 1 单元",
+              "lessons": [
+                { "id": "n3-l01", "title": "基础句型", "status": "active" }
+              ]
+            }
+          ],
+          "due": 3,
+          "newStudy": { "remaining": 20, "nextLessonSize": 8 },
+          "session": {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "mode": "lesson",
+            "lessonId": "n3-l01",
+            "title": "基础句型",
+            "cursor": 0,
+            "total": 4,
+            "step": {
+              "id": "22222222-2222-2222-2222-222222222222",
+              "kind": "card",
+              "card": {
+                "id": "c1",
+                "kind": "vocabulary",
+                "title": "勉強",
+                "reading": "べんきょう",
+                "explanation": "学习",
+                "importance": "high",
+                "zhTrap": "不是中文的勉强",
+                "examples": []
+              }
+            }
+          }
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(CourseStudyState.self, from: json)
+        XCTAssertEqual(decoded.phase, "active")
+        XCTAssertEqual(decoded.due, 3)
+        XCTAssertEqual(decoded.newStudy?.remaining, 20)
+        XCTAssertEqual(decoded.session?.step.card?.importance, "high")
+        XCTAssertEqual(decoded.session?.step.card?.zhTrap, "不是中文的勉强")
+    }
+
     func testLocalServerEndToEndFlow() async throws {
         let client = CurveAPIClient(baseURLString: "http://127.0.0.1:3000")
         let healthy = (try? await client.checkHealth()) ?? false
         try XCTSkipUnless(healthy, "Local Curve server not running on 127.0.0.1:3000")
 
-        // 1. Public kana chart
+        // 1. Public kana chart (including homophonic inputKey metadata)
         let chart: KanaChart = try await client.get("/kana")
         XCTAssertFalse(chart.basic.isEmpty)
         XCTAssertEqual(chart.nasal.hiragana, "ん")
+        let allCells = (chart.basic + chart.marked).flatMap { $0.cells.compactMap { $0 } }
+        XCTAssertEqual(allCells.first(where: { $0.hiragana == "ぢ" })?.inputKey, "di")
+        XCTAssertEqual(allCells.first(where: { $0.hiragana == "を" })?.inputKey, "wo")
 
         // 2. Login demo account
         let session: SessionResponse = try await client.post("/session", body: [
@@ -98,9 +156,13 @@ final class CurveCoreTests: XCTestCase {
         XCTAssertEqual(session.account?.username, "demo")
         XCTAssertNotNil(session.account?.profile)
 
-        // 3. Fetch study & progress
+        // 3. Fetch study, progress & N4 course state
         let study: KanaStudyState = try await client.get("/study")
         XCTAssertGreaterThan(study.progress.total, 0)
+        XCTAssertNotNil(study.kanaBudget)
+
+        let n4: CourseStudyState = try await client.get("/n4-study")
+        XCTAssertFalse(n4.phase.isEmpty)
 
         let overview: LearningOverview = try await client.get("/progress")
         XCTAssertGreaterThan(overview.phases.kana.total, 0)

@@ -216,6 +216,9 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                                 CurveMetricTile("当前已掌握", "${p.mastered} / ${p.total}", Modifier.weight(1f))
                             }
                         }
+                        if (s.remainingNewItems == 0) {
+                            Text("今日新学额度已用完，可以继续做已安排的复习。", fontSize = 14.sp, color = palette.muted)
+                        }
                         if (s.phase == "ready") {
                             CurvePrimaryButton(if (busy) "请稍等…" else "开始日课", enabled = !busy, onClick = {
                                 submit(buildJsonObject { put("action", "start") })

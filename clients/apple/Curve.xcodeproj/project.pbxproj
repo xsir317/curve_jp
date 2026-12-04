@@ -18,6 +18,7 @@
 		4430C03DE820F23BD093F959 /* ServerEnvironmentCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57537D8E3CD3AAD78113620E /* ServerEnvironmentCard.swift */; };
 		457762EFCA970F1CB38585B3 /* KanaChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EB11879A652C4DA1FF136BA /* KanaChartView.swift */; };
 		46CC5897F8D76D85FB0EB64D /* KatakanaHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D678403D0CDBCE92679EA477 /* KatakanaHomeView.swift */; };
+		62EBF5E8A75DC1EAD35CA1C8 /* CourseStudyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E09BEFD11C85BA56E19329 /* CourseStudyView.swift */; };
 		6D3551CD7976B37CAF3B0061 /* StarterReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F76B2FC052A5A8750F5A4A5 /* StarterReviewView.swift */; };
 		732A216C9347FE0BAC77D0B1 /* ProgressOverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 630A63EAD8DE0985EA54AD58 /* ProgressOverviewView.swift */; };
 		73E7B2F4B79B90C759F369D5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A3724DCD7AE83273A89D60CD /* Assets.xcassets */; };
@@ -61,6 +62,7 @@
 		630A63EAD8DE0985EA54AD58 /* ProgressOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressOverviewView.swift; sourceTree = "<group>"; };
 		78C6113D3C39B1F5B1A3FBE6 /* N5StudyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = N5StudyView.swift; sourceTree = "<group>"; };
 		7B2C66B96561D59BAFD7D260 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		83E09BEFD11C85BA56E19329 /* CourseStudyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseStudyView.swift; sourceTree = "<group>"; };
 		8483B6A81764D23EC4C1A7DD /* AccessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessView.swift; sourceTree = "<group>"; };
 		8B88C3C3BE8873FD58FE5146 /* RomajiConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomajiConverter.swift; sourceTree = "<group>"; };
 		9ABEB70E3CE436A3FF4505F0 /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIModels.swift; sourceTree = "<group>"; };
@@ -80,6 +82,7 @@
 		162CF26BFE9A56C2666349C0 /* Regular */ = {
 			isa = PBXGroup;
 			children = (
+				83E09BEFD11C85BA56E19329 /* CourseStudyView.swift */,
 				D258283BE7D95EDB074CA2C8 /* FixedListeningView.swift */,
 				78C6113D3C39B1F5B1A3FBE6 /* N5StudyView.swift */,
 				EA27ACE4F9AD315ADFF90DAC /* RegularReadingView.swift */,
@@ -319,6 +322,7 @@
 				7D125DEE6033FD79E4A82116 /* AccessView.swift in Sources */,
 				79C864527A3C5A5D516867B3 /* AppState.swift in Sources */,
 				E4ED3D4B3F42C401EF5683F8 /* AudioPlayerService.swift in Sources */,
+				62EBF5E8A75DC1EAD35CA1C8 /* CourseStudyView.swift in Sources */,
 				AEEF6B6B1533939D52C187A2 /* CurveAPIClient.swift in Sources */,
 				EB4C8FC19F138476D48BA71D /* CurveApp.swift in Sources */,
 				94F9B09A2747ACF4E96D6EA4 /* CurveComponents.swift in Sources */,

@@ -56,6 +56,7 @@ import com.curvejp.app.core.KanaReadingFocus
 import com.curvejp.app.core.KanaStudyFeedback
 import com.curvejp.app.core.KanaStudyResult
 import com.curvejp.app.core.KanaStudyState
+import com.curvejp.app.core.KanaTypingHelper
 import com.curvejp.app.core.MainTab
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.core.StudyDestination
@@ -94,6 +95,17 @@ fun KanaStudyScreen(
     val question = feedback?.question ?: state.lesson?.question
     val position = feedback?.position ?: state.lesson?.position ?: 1
     val exitResult = if (initialMode == "exit") state.exitResult else null
+    val isInlineTypedFeedback = feedback != null &&
+        feedback?.question?.kind in listOf("read", "listen", "word", "exit")
+    val nextActionLabel = when {
+        state.lesson?.question != null -> "下一题"
+        exitResult != null -> "查看结果"
+        else -> "查看小结"
+    }
+    val offerStarterChoice = !katakana &&
+        exitResult?.passed == true &&
+        state.kanaBudget?.exhausted == true &&
+        state.starterEnabled
 
     val title = when {
         question != null -> when (question.kind) {
@@ -113,8 +125,10 @@ fun KanaStudyScreen(
         shownAtMs = System.currentTimeMillis()
     }
 
+    // Only contrast choice auto-advances on correct; typed questions wait inline for manual tap.
     LaunchedEffect(feedback) {
-        if (feedback?.result?.correct == true) {
+        val fb = feedback ?: return@LaunchedEffect
+        if (fb.result.correct && fb.question.kind == "contrast") {
             delay(1000)
             feedback = null
         }
@@ -169,13 +183,25 @@ fun KanaStudyScreen(
                         if (question.kind == "exit" && position == 1) {
                             Text("20 题答对 18 题即可通过。", fontSize = 14.sp, color = palette.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                         }
-                        if (feedback != null) {
+                        if (feedback != null && !isInlineTypedFeedback) {
                             KanaFeedbackCard(appState, feedback!!) {
                                 appState.audio.stop()
                                 feedback = null
                             }
                         } else {
-                            KanaQuestionBody(appState, question, katakana, pending, ::submitAnswer)
+                            KanaQuestionBody(
+                                appState = appState,
+                                q = question,
+                                katakana = katakana,
+                                busy = pending,
+                                inlineFeedback = if (isInlineTypedFeedback) feedback else null,
+                                continueLabel = nextActionLabel,
+                                onContinue = {
+                                    appState.audio.stop()
+                                    feedback = null
+                                },
+                                onAnswer = ::submitAnswer,
+                            )
                         }
                         if (errorMessage.isNotEmpty()) {
                             Text(errorMessage, fontSize = 14.sp, color = palette.incorrect)
@@ -190,7 +216,15 @@ fun KanaStudyScreen(
                                 color = if (exitResult.passed) palette.correct else palette.ink,
                             )
                             CurveMetricTile("读对", "${exitResult.correct} / ${exitResult.total}", Modifier.fillMaxWidth())
-                            CurvePrimaryButton(if (katakana) "返回片假名" else "返回今日", onClick = onExit)
+                            if (offerStarterChoice) {
+                                Text("今天练到这里，也可以现在去开始起步课第 1 课。", fontSize = 14.sp, color = palette.muted)
+                                CurvePrimaryButton("今天先到这里", onClick = onExit)
+                                CurveSecondaryButton("去开始第 1 课", onClick = {
+                                    appState.openStudy(StudyDestination.StarterLesson)
+                                })
+                            } else {
+                                CurvePrimaryButton(if (katakana) "返回片假名" else "返回今日", onClick = onExit)
+                            }
                         }
                     }
                     else -> {
@@ -212,6 +246,9 @@ private fun KanaQuestionBody(
     q: KanaQuestion,
     katakana: Boolean,
     busy: Boolean,
+    inlineFeedback: ActiveKanaFeedback?,
+    continueLabel: String,
+    onContinue: () -> Unit,
     onAnswer: (String?) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
@@ -258,7 +295,18 @@ private fun KanaQuestionBody(
                         Text(q.prompt, style = CurveType.textbookKana(104f), color = palette.ink)
                     }
                     if (q.reading != null) {
-                        Text(q.reading, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = palette.accent)
+                        val inputKey = KanaTypingHelper.inputKey(q.prompt)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (inputKey != null) "读音 ${q.reading}" else q.reading,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent,
+                            )
+                            if (inputKey != null) {
+                                Text("键入 $inputKey", fontSize = 14.sp, color = palette.muted)
+                            }
+                        }
                     }
                     if (q.audio != null) {
                         CurveAudioControls(appState.audio, listOf(q.audio), label = "播放")
@@ -326,7 +374,7 @@ private fun KanaQuestionBody(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (listening) {
-                    if (q.audio != null) CurveAudioControls(appState.audio, listOf(q.audio), autoPlay = true)
+                    if (q.audio != null) CurveAudioControls(appState.audio, listOf(q.audio), autoPlay = inlineFeedback == null)
                 } else if (q.prompt != null) {
                     if (q.kind == "read") {
                         Text(q.prompt, style = CurveType.textbookKana(98f), color = palette.ink)
@@ -352,9 +400,65 @@ private fun KanaQuestionBody(
                     script = if (katakana) RomajiConverter.Script.KATAKANA else RomajiConverter.Script.HIRAGANA,
                     showInputGuide = q.kind != "exit",
                     resetKey = q.id,
+                    inlineResult = inlineFeedback?.let { fb ->
+                        CurveInlineAnswerResult(
+                            correct = fb.result.correct,
+                            submitted = fb.raw.orEmpty(),
+                            continueLabel = continueLabel,
+                            onContinue = onContinue,
+                        )
+                    },
+                    inlineDetail = inlineFeedback?.let { fb ->
+                        { KanaInlineFeedbackDetails(appState, fb) }
+                    },
                     onAnswer = onAnswer,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun KanaInlineFeedbackDetails(appState: CurveAppState, fb: ActiveKanaFeedback) {
+    val palette = LocalCurvePalette.current
+    CurvePanel {
+        Text(
+            text = when {
+                fb.result.correct -> "✓ 答对了"
+                !fb.raw.isNullOrEmpty() -> "✕ 读音有出入"
+                else -> "来看一下答案"
+            },
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (fb.result.correct) palette.correct else palette.incorrect,
+        )
+
+        if (!fb.result.correct && !fb.raw.isNullOrEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("你的答案", fontSize = 14.sp, color = palette.muted, modifier = Modifier.width(68.dp))
+                AnswerDiffText(fb.raw, fb.result.answer)
+            }
+        }
+
+        if (!fb.result.correct) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("正确答案", fontSize = 14.sp, color = palette.muted, modifier = Modifier.width(68.dp))
+                if (!fb.raw.isNullOrEmpty()) {
+                    AnswerDiffText(fb.result.answer, fb.raw)
+                } else {
+                    Text(fb.result.answer, style = CurveType.japanese(18f), color = palette.ink)
+                }
+            }
+        }
+
+        if (fb.result.readingFocus != null) {
+            ReadingFocusCard(appState, fb.result.readingFocus)
+        } else if (!fb.result.correct && fb.result.hint != null) {
+            Text(fb.result.hint, fontSize = 15.sp, color = palette.ink)
+        }
+
+        if (!fb.result.correct && fb.result.audio != null) {
+            CurveAudioControls(appState.audio, listOf(fb.result.audio), autoPlay = true)
         }
     }
 }
@@ -483,13 +587,13 @@ fun KatakanaHomeScreen(appState: CurveAppState, onExit: () -> Unit) {
                                 onExit()
                                 appState.selectedTab = MainTab.SETTINGS
                             },
-                            onStart = { isExit ->
+                            onStart = { mode ->
                                 scope.launch {
                                     starting = true
                                     try {
                                         val body = buildJsonObject {
                                             put("action", "start")
-                                            if (isExit) put("mode", "exit")
+                                            mode.apiValue?.let { put("mode", it) }
                                         }
                                         val res: KanaStudyResult = appState.api.post("/katakana", body)
                                         study = res.state
@@ -591,6 +695,7 @@ fun KanaChartScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("* 字源有异说。「ン」一说来自古代鼻音记号。", fontSize = 12.sp, color = palette.muted)
                         Text("「は」作话题助词时读 wa，「へ」作方向助词时读 e。", fontSize = 12.sp, color = palette.muted)
+                        Text("标准日语里，「じ／ぢ」同音，「ず／づ」同音。词语按实际拼写输入。", fontSize = 12.sp, color = palette.muted)
                     }
                 }
             }
@@ -633,7 +738,7 @@ private fun KanaTableSection(title: String, rows: List<KanaChartRow>, appState: 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(64.dp)
+                                .height(72.dp)
                                 .background(palette.paper.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
                         )
                     }
@@ -654,7 +759,7 @@ private fun KanaChartCell(entry: KanaChartEntry, appState: CurveAppState) {
         border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) palette.accent else palette.line),
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(72.dp)
             .clickable { appState.audio.play(entry.audio, rate = 1.0f, key = key) },
     ) {
         Column(
@@ -672,7 +777,14 @@ private fun KanaChartCell(entry: KanaChartEntry, appState: CurveAppState) {
                     Text(KanaChartEntry.shortOrigin(entry.katakanaOrigin), fontSize = 9.sp, color = palette.muted)
                 }
             }
-            Text(entry.reading, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = palette.accent)
+            if (entry.inputKey != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("读音 ${entry.reading}", fontSize = 8.sp, fontWeight = FontWeight.Medium, color = palette.accent, lineHeight = 10.sp)
+                    Text("键入 ${entry.inputKey}", fontSize = 8.sp, color = palette.muted, lineHeight = 10.sp)
+                }
+            } else {
+                Text(entry.reading, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = palette.accent)
+            }
         }
     }
 }
@@ -729,8 +841,9 @@ private fun printKanaChartA4(context: Context, chart: KanaChart) {
                             val x = startX + 18f + cIdx * (cellW + 3f)
                             canvas.drawRect(x, y, x + cellW, y + cellH, borderPaint)
                             canvas.drawText("${entry.hiragana} ${entry.katakana}", x + 12f, y + 17f, textPaint)
+                            val readingSuffix = if (entry.inputKey != null) "${entry.reading}/${entry.inputKey}" else entry.reading
                             canvas.drawText(
-                                "${KanaChartEntry.shortOrigin(entry.hiraganaOrigin)}/${KanaChartEntry.shortOrigin(entry.katakanaOrigin)} ${entry.reading}",
+                                "${KanaChartEntry.shortOrigin(entry.hiraganaOrigin)}/${KanaChartEntry.shortOrigin(entry.katakanaOrigin)} $readingSuffix",
                                 x + 6f,
                                 y + 34f,
                                 smallPaint,
@@ -743,7 +856,7 @@ private fun printKanaChartA4(context: Context, chart: KanaChart) {
             drawGrid("清音", chart.basic, 26f, 68f)
             drawGrid("浊音和半浊音", chart.marked, 435f, 68f)
             canvas.drawText("拨音：${chart.nasal.hiragana} / ${chart.nasal.katakana} (${chart.nasal.reading})", 435f, 340f, textPaint)
-            canvas.drawText("* 字源有异说。「は」作话题助词读 wa，「へ」作方向助词读 e。", 435f, 366f, smallPaint)
+            canvas.drawText("* 字源有异说。「は」作话题助词读 wa，「へ」作方向助词读 e。「じ／ぢ」「ず／づ」同音。", 435f, 366f, smallPaint)
 
             doc.finishPage(page)
             FileOutputStream(destination.fileDescriptor).use { out ->

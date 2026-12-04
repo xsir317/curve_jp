@@ -243,19 +243,30 @@ struct CurveAudioControls: View {
     }
 }
 
-// MARK: - Japanese Answer Form with Live Romaji Preview & Small Kana Guide
+// MARK: - Japanese Answer Form with Live Romaji Preview, Inline Feedback & Small Kana Guide
 
-struct CurveAnswerForm: View {
+struct CurveInlineAnswerResult {
+    let correct: Bool
+    let submittedKana: String?
+    let continueLabel: String
+    let onContinue: () -> Void
+}
+
+struct CurveAnswerForm<InlineDetails: View>: View {
     let instruction: String
     let busy: Bool
     var script: RomajiConverter.Script = .hiragana
     var showInputGuide: Bool = true
     var resetKey: String = ""
+    var inlineResult: CurveInlineAnswerResult? = nil
     let onAnswer: (String?) -> Void
+    @ViewBuilder let inlineDetails: () -> InlineDetails
 
     @State private var input: String = ""
     @State private var showGuide: Bool = false
     @FocusState private var focused: Bool
+
+    private var answered: Bool { inlineResult != nil }
 
     private var preview: String {
         let converted = RomajiConverter.preview(input, script: script)
@@ -266,6 +277,13 @@ struct CurveAnswerForm: View {
         script == .katakana ? ("ァ", "ャ", "ッ") : ("ぁ", "ゃ", "っ")
     }
 
+    private var borderColor: Color {
+        if let res = inlineResult {
+            return res.correct ? CurveTheme.correct : CurveTheme.incorrect
+        }
+        return focused ? CurveTheme.accent : CurveTheme.muted.opacity(0.6)
+    }
+
     var body: some View {
         VStack(spacing: 10) {
             Text(instruction)
@@ -273,7 +291,7 @@ struct CurveAnswerForm: View {
                 .foregroundStyle(CurveTheme.muted)
                 .multilineTextAlignment(.center)
 
-            if showInputGuide {
+            if showInputGuide && !answered {
                 DisclosureGroup(isExpanded: $showGuide) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("用日语输入法的罗马字布局，或直接在答题框键入。单独输入小假名时，先按 x 或小写 l。例如 xa 或 la 输入「\(smallKana.a)」，xya 或 lya 输入「\(smallKana.ya)」。")
@@ -303,7 +321,7 @@ struct CurveAnswerForm: View {
                 .autocorrectionDisabled(true)
                 .submitLabel(.done)
                 .focused($focused)
-                .disabled(busy)
+                .disabled(busy || answered)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 50)
                 .background(
@@ -312,49 +330,82 @@ struct CurveAnswerForm: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
-                        .stroke(focused ? CurveTheme.accent : CurveTheme.muted.opacity(0.6), lineWidth: focused ? 1.5 : 1)
+                        .stroke(borderColor, lineWidth: (focused || answered) ? 1.5 : 1)
                 )
                 .onSubmit {
                     submitInput()
                 }
 
-            Text(preview.isEmpty ? " " : preview)
-                .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
-                .foregroundStyle(CurveTheme.accent)
-                .frame(minHeight: 22)
-
-            HStack(spacing: 10) {
-                Button("不知道") {
-                    onAnswer(nil)
+            if let result = inlineResult {
+                if let kana = result.submittedKana, !kana.isEmpty {
+                    Text(kana)
+                        .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
+                        .foregroundStyle(CurveTheme.accent)
                 }
-                .buttonStyle(CurveSecondaryButtonStyle())
-                .disabled(busy)
-                .frame(maxWidth: 130)
+                inlineDetails()
+                Button(result.continueLabel, action: result.onContinue)
+                    .buttonStyle(CurvePrimaryButtonStyle())
+            } else {
+                Text(preview.isEmpty ? " " : preview)
+                    .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
+                    .foregroundStyle(CurveTheme.accent)
+                    .frame(minHeight: 22)
 
-                Button(busy ? "正在确认…" : "确认") {
-                    submitInput()
+                HStack(spacing: 10) {
+                    Button("不知道") {
+                        onAnswer(nil)
+                    }
+                    .buttonStyle(CurveSecondaryButtonStyle())
+                    .disabled(busy)
+                    .frame(maxWidth: 130)
+
+                    Button(busy ? "正在确认…" : "确认") {
+                        submitInput()
+                    }
+                    .buttonStyle(CurvePrimaryButtonStyle())
+                    .disabled(busy)
                 }
-                .buttonStyle(CurvePrimaryButtonStyle())
-                .disabled(busy)
             }
         }
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                focused = true
+            if !answered {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    focused = true
+                }
             }
         }
         .onChange(of: resetKey) { _, _ in
             input = ""
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                focused = true
+                if !answered { focused = true }
             }
         }
     }
 
     private func submitInput() {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !busy else { return }
+        guard !trimmed.isEmpty, !busy, !answered else { return }
         onAnswer(trimmed)
+    }
+}
+
+extension CurveAnswerForm where InlineDetails == EmptyView {
+    init(
+        instruction: String,
+        busy: Bool,
+        script: RomajiConverter.Script = .hiragana,
+        showInputGuide: Bool = true,
+        resetKey: String = "",
+        onAnswer: @escaping (String?) -> Void
+    ) {
+        self.instruction = instruction
+        self.busy = busy
+        self.script = script
+        self.showInputGuide = showInputGuide
+        self.resetKey = resetKey
+        self.inlineResult = nil
+        self.onAnswer = onAnswer
+        self.inlineDetails = { EmptyView() }
     }
 }
 

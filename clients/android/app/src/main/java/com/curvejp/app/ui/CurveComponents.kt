@@ -349,6 +349,13 @@ fun CurveAudioControls(
     }
 }
 
+data class CurveInlineAnswerResult(
+    val correct: Boolean,
+    val submitted: String? = null,
+    val continueLabel: String = "下一题",
+    val onContinue: () -> Unit,
+)
+
 @Composable
 fun CurveAnswerForm(
     instruction: String,
@@ -356,15 +363,19 @@ fun CurveAnswerForm(
     script: RomajiConverter.Script = RomajiConverter.Script.HIRAGANA,
     showInputGuide: Boolean = true,
     resetKey: String = "",
+    inlineResult: CurveInlineAnswerResult? = null,
+    inlineDetail: (@Composable () -> Unit)? = null,
     onAnswer: (String?) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
     var input by remember(resetKey) { mutableStateOf("") }
     var guideExpanded by remember(resetKey) { mutableStateOf(false) }
 
-    val preview = remember(input, script) {
-        val converted = RomajiConverter.preview(input, script)
-        if (converted == input) "" else converted
+    val isLocked = busy || inlineResult != null
+    val displayedInput = inlineResult?.submitted ?: input
+    val preview = remember(displayedInput, script) {
+        val converted = RomajiConverter.preview(displayedInput, script)
+        if (converted == displayedInput) "" else converted
     }
     val smallA = if (script == RomajiConverter.Script.KATAKANA) "ァ" else "ぁ"
     val smallYa = if (script == RomajiConverter.Script.KATAKANA) "ャ" else "ゃ"
@@ -372,9 +383,15 @@ fun CurveAnswerForm(
 
     fun submit() {
         val trimmed = input.trim()
-        if (trimmed.isNotEmpty() && !busy) {
+        if (trimmed.isNotEmpty() && !isLocked) {
             onAnswer(trimmed)
         }
+    }
+
+    val borderColor = when {
+        inlineResult == null -> palette.muted.copy(alpha = 0.6f)
+        inlineResult.correct -> palette.correct
+        else -> palette.incorrect
     }
 
     Column(
@@ -384,7 +401,7 @@ fun CurveAnswerForm(
     ) {
         Text(instruction, fontSize = 15.sp, color = palette.muted, textAlign = TextAlign.Center)
 
-        if (showInputGuide) {
+        if (showInputGuide && inlineResult == null) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = (if (guideExpanded) "▾ " else "▸ ") + "小假名怎么输入？",
@@ -423,9 +440,9 @@ fun CurveAnswerForm(
         }
 
         OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
-            enabled = !busy,
+            value = displayedInput,
+            onValueChange = { if (!isLocked) input = it },
+            enabled = !isLocked,
             singleLine = true,
             placeholder = {
                 Text("输入假名或罗马字", color = palette.muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -440,8 +457,11 @@ fun CurveAnswerForm(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = palette.paper,
                 unfocusedContainerColor = palette.paper,
-                focusedBorderColor = palette.accent,
-                unfocusedBorderColor = palette.muted.copy(alpha = 0.6f),
+                disabledContainerColor = palette.paper,
+                focusedBorderColor = if (inlineResult != null) borderColor else palette.accent,
+                unfocusedBorderColor = borderColor,
+                disabledBorderColor = borderColor,
+                disabledTextColor = palette.ink,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -452,19 +472,30 @@ fun CurveAnswerForm(
             color = palette.accent,
         )
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CurveSecondaryButton(
-                text = "不知道",
-                onClick = { onAnswer(null) },
-                enabled = !busy,
-                modifier = Modifier.weight(1f),
-            )
+        if (inlineDetail != null) {
+            inlineDetail()
+        }
+
+        if (inlineResult != null) {
             CurvePrimaryButton(
-                text = if (busy) "正在确认…" else "确认",
-                onClick = { submit() },
-                enabled = !busy,
-                modifier = Modifier.weight(2f),
+                text = inlineResult.continueLabel,
+                onClick = inlineResult.onContinue,
             )
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CurveSecondaryButton(
+                    text = "不知道",
+                    onClick = { onAnswer(null) },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                )
+                CurvePrimaryButton(
+                    text = if (busy) "正在确认…" else "确认",
+                    onClick = { submit() },
+                    enabled = !busy,
+                    modifier = Modifier.weight(2f),
+                )
+            }
         }
     }
 }

@@ -88,6 +88,11 @@ struct N5StudyView: View {
                             .foregroundStyle(CurveTheme.accent)
                             .underline()
                         }
+                        if state.remainingNewItems == 0 {
+                            Text("今日新学额度已用完，可以继续做已安排的复习。")
+                                .font(.system(size: 14))
+                                .foregroundStyle(CurveTheme.muted)
+                        }
                         if let progress = state.progress {
                             HStack(spacing: 10) {
                                 CurveMetricTile(title: "已学知识点", value: "\(progress.covered) / \(progress.total)")

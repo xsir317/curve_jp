@@ -23,7 +23,7 @@ struct AccessView: View {
                 Text("Curve")
                     .font(CurveTheme.brandFont)
                     .foregroundStyle(CurveTheme.accent)
-                Text("从平假名开始")
+                Text("开始学日语")
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(CurveTheme.ink)
                 HStack(spacing: 4) {

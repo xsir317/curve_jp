@@ -1,7 +1,25 @@
 import Foundation
 
-/// Live romaji-to-kana preview converter modeled after wanakana's IME mode.
-/// The client submits raw text to the Curve server, which performs authoritative grading.
+/// Typing key hint for homophonic kana (matching src/domain/kana-typing.ts).
+enum KanaTypingHelper {
+    private static let typingKeys: [String: String] = [
+        "じ": "ji", "ジ": "ji",
+        "ぢ": "di", "ヂ": "di",
+        "ず": "zu", "ズ": "zu",
+        "づ": "du", "ヅ": "du",
+        "を": "wo", "ヲ": "wo",
+    ]
+
+    static func inputKey(for form: String?) -> String? {
+        guard let form else { return nil }
+        return typingKeys[form]
+    }
+}
+
+/// Live romaji-to-kana preview converter aligned with src/domain/japanese-input.ts.
+/// - Trailing 'n' or 'nn' previews immediately as ん/ン (e.g., "nin" and "ninn" -> "にん").
+/// - Continuing with a vowel re-parses the full string so "nina" -> "にな" and "annai" -> "あんない".
+/// - The client still submits raw text to the Curve server, which performs authoritative grading.
 enum RomajiConverter {
     enum Script {
         case hiragana
@@ -81,7 +99,7 @@ enum RomajiConverter {
                 continue
             }
 
-            // Handle 'nn': if followed by a vowel or 'y' (e.g. konnichiwa), consume only first 'n' -> ん
+            // Handle 'nn': if followed by a vowel or 'y' (e.g. konnichiwa, annai), consume only first 'n' -> ん
             if lower == "n" && i + 1 < chars.count && Character(chars[i + 1].lowercased()) == "n" {
                 result.append(convertScript("ん", to: script))
                 if i + 2 < chars.count {
@@ -105,7 +123,6 @@ enum RomajiConverter {
                     i += 1
                     continue
                 }
-                // tch -> っ + ch
                 if lower == "t" && nextLower == "c" && i + 2 < chars.count && Character(chars[i + 2].lowercased()) == "h" {
                     result.append(convertScript("っ", to: script))
                     i += 1
@@ -126,22 +143,21 @@ enum RomajiConverter {
             }
             if matched { continue }
 
-            // Handle 'n' followed by a non-vowel/non-y consonant -> ん
+            // Handle single 'n':
+            // - followed by non-vowel/non-y consonant -> ん
+            // - at end of romaji run or end of input -> immediately preview as ん (aligned with wanakana + client-guide)
             if lower == "n" {
-                if i + 1 < chars.count {
-                    let nextLower = Character(chars[i + 1].lowercased())
-                    if nextLower.isASCII && nextLower.isLetter && !vowelsAndY.contains(nextLower) && nextLower != "n" {
-                        result.append(convertScript("ん", to: script))
-                        i += 1
-                        continue
-                    }
-                    if !(nextLower.isASCII && nextLower.isLetter) && nextLower != "'" {
-                        result.append(convertScript("ん", to: script))
-                        i += 1
-                        continue
-                    }
+                if i + 1 >= chars.count {
+                    result.append(convertScript("ん", to: script))
+                    i += 1
+                    continue
                 }
-                // At end of string in IME preview mode: keep trailing 'n' pending
+                let nextLower = Character(chars[i + 1].lowercased())
+                if !vowelsAndY.contains(nextLower) && nextLower != "n" {
+                    result.append(convertScript("ん", to: script))
+                    i += 1
+                    continue
+                }
                 result.append(ch)
                 i += 1
                 continue
@@ -157,7 +173,6 @@ enum RomajiConverter {
         guard script == .katakana else { return hiragana }
         var scalars = String.UnicodeScalarView()
         for scalar in hiragana.unicodeScalars {
-            // Hiragana U+3041...U+3096 -> Katakana U+30A1...U+30F6 (+0x60)
             if scalar.value >= 0x3041 && scalar.value <= 0x3096,
                let katakana = UnicodeScalar(scalar.value + 0x60) {
                 scalars.append(katakana)

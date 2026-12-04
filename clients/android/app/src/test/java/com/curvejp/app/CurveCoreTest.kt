@@ -1,20 +1,24 @@
 package com.curvejp.app
 
 import com.curvejp.app.core.AnswerDiffSegment
+import com.curvejp.app.core.CourseStudyState
 import com.curvejp.app.core.CurveAPIClient
 import com.curvejp.app.core.KanaChart
 import com.curvejp.app.core.KanaStudyResult
 import com.curvejp.app.core.KanaStudyState
+import com.curvejp.app.core.KanaTypingHelper
 import com.curvejp.app.core.LearningOverview
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.core.ServerEnvironment
 import com.curvejp.app.core.SessionResponse
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -31,8 +35,77 @@ class CurveCoreTest {
         assertEquals("っ", RomajiConverter.preview("xtu"))
         assertEquals("っ", RomajiConverter.preview("ltu"))
         assertEquals("こんにちわ", RomajiConverter.preview("konnichiwa"))
-        assertEquals("かn", RomajiConverter.preview("kan"))
+        assertEquals("あんない", RomajiConverter.preview("annai"))
+        assertEquals("にん", RomajiConverter.preview("nin"))
+        assertEquals("にん", RomajiConverter.preview("ninn"))
+        assertEquals("にな", RomajiConverter.preview("nina"))
+        assertEquals("かん", RomajiConverter.preview("kan"))
         assertEquals("かん", RomajiConverter.preview("kan'"))
+        assertEquals("ji", KanaTypingHelper.inputKey("じ"))
+        assertEquals("di", KanaTypingHelper.inputKey("ぢ"))
+        assertEquals("zu", KanaTypingHelper.inputKey("ず"))
+        assertEquals("du", KanaTypingHelper.inputKey("づ"))
+        assertEquals("wo", KanaTypingHelper.inputKey("を"))
+        assertNull(KanaTypingHelper.inputKey("あ"))
+    }
+
+    @Test
+    fun decodeN4AndN3CourseStudyStateJSON() {
+        val json = Json { ignoreUnknownKeys = true }
+        val raw = """
+            {
+              "phase": "active",
+              "day": "2026-04-20",
+              "due": 2,
+              "newStudy": { "remaining": 15, "nextLessonSize": 4 },
+              "modules": [
+                {
+                  "id": "m1",
+                  "title": "模块一",
+                  "lessons": [
+                    { "id": "m1-l1", "title": "第一课", "status": "done" },
+                    { "id": "m1-l2", "title": "第二课", "status": "ready" }
+                  ]
+                }
+              ],
+              "session": {
+                "id": "sess-1",
+                "mode": "lesson",
+                "lessonId": "m1-l2",
+                "title": "第二课",
+                "cursor": 0,
+                "total": 4,
+                "step": {
+                  "id": "step-1",
+                  "kind": "card",
+                  "card": {
+                    "kind": "vocabulary",
+                    "id": "v1",
+                    "title": "案内",
+                    "reading": "あんない",
+                    "importance": "high",
+                    "zhTrap": "日语的「案内」指引导、带路，不是中文的案件。",
+                    "explanation": "引导、介绍。",
+                    "examples": []
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val decoded = json.decodeFromString<CourseStudyState>(raw)
+        assertEquals("active", decoded.phase)
+        assertEquals(2, decoded.due)
+        assertEquals(15, decoded.newStudy?.remaining)
+        assertEquals(1, decoded.modules.size)
+        assertEquals("high", decoded.session?.step?.card?.importance)
+        assertEquals(0, decoded.session?.step?.card?.examples?.size)
+        assertNotNull(decoded.session?.step?.card?.zhTrap)
+
+        val locked = json.decodeFromString<CourseStudyState>("""{"phase":"locked","modules":[],"due":0}""")
+        assertEquals("locked", locked.phase)
+        assertNull(locked.day)
+        assertEquals(0, locked.due)
+        assertTrue(locked.modules.isEmpty())
     }
 
     @Test
@@ -79,6 +152,9 @@ class CurveCoreTest {
         val chart: KanaChart = client.get("/kana")
         assertFalse(chart.basic.isEmpty())
         assertEquals("ん", chart.nasal.hiragana)
+        val allCells = (chart.basic + chart.marked).flatMap { it.cells }.filterNotNull()
+        assertEquals("di", allCells.find { it.hiragana == "ぢ" }?.inputKey)
+        assertEquals("wo", allCells.find { it.hiragana == "を" }?.inputKey)
 
         val session: SessionResponse = client.post(
             "/session",
@@ -93,6 +169,10 @@ class CurveCoreTest {
 
         val study: KanaStudyState = client.get("/study")
         assertTrue(study.progress.total > 0)
+        assertNotNull(study.kanaBudget)
+
+        val n4: CourseStudyState = client.get("/n4-study")
+        assertTrue(n4.phase.isNotEmpty())
 
         val overview: LearningOverview = client.get("/progress")
         assertTrue(overview.phases.kana.total > 0)

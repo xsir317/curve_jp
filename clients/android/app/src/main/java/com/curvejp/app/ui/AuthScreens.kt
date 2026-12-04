@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.curvejp.app.core.CurveAPIClient
 import com.curvejp.app.core.CurveAppState
 import com.curvejp.app.core.LearningGoal
+import com.curvejp.app.core.LearningStartingLevel
 import com.curvejp.app.core.Profile
 import com.curvejp.app.core.ServerEnvironment
 import com.curvejp.app.theme.CurveDimens
@@ -87,7 +88,7 @@ fun AccessScreen(appState: CurveAppState) {
         CenteredPageColumn {
             Spacer(Modifier.height(12.dp))
             Text("Curve", style = CurveType.brand, color = palette.accent)
-            Text("从平假名开始", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.ink)
+            Text("开始学日语", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.ink)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("登录后继续学日语，或使用邀请码注册。", fontSize = 15.sp, color = palette.muted)
             }
@@ -264,10 +265,60 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
     var showActivity by remember(existing) {
         mutableStateOf(existing?.showLearningActivity ?: false)
     }
+    val existingStartingLevel = LearningStartingLevel.fromId(existing?.startingLevel)
+    var startingLevel by remember(existing) {
+        mutableStateOf(existingStartingLevel)
+    }
     var errorMessage by remember { mutableStateOf("") }
     var savedNotice by remember { mutableStateOf(false) }
 
     CurvePanel {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("学习起点", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+            if (existingStartingLevel != null) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(CurveDimens.ControlRadius),
+                    color = palette.paper,
+                    border = BorderStroke(1.dp, palette.line),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(existingStartingLevel.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        Text(existingStartingLevel.detail, fontSize = 13.sp, color = palette.muted)
+                    }
+                }
+            } else {
+                LearningStartingLevel.entries.forEach { level ->
+                    val selected = startingLevel == level
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(CurveDimens.ControlRadius),
+                        color = if (selected) palette.accentTint else palette.paper,
+                        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) palette.accent else palette.line),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !appState.busy) { startingLevel = level },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                (if (selected) "✓ " else "") + level.label,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) palette.accent else palette.ink,
+                            )
+                            Text(level.detail, fontSize = 13.sp, color = palette.muted)
+                        }
+                    }
+                }
+            }
+            Text("学习起点仅需确认一次。选 N4 后，也可以学习 N5。", fontSize = 13.sp, color = palette.muted)
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("学习目的", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
             Text("可多选", fontSize = 13.sp, color = palette.muted)
@@ -344,6 +395,10 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
             onClick = {
                 errorMessage = ""
                 savedNotice = false
+                if (existingStartingLevel == null && startingLevel == null) {
+                    errorMessage = "请选择学习起点。"
+                    return@CurvePrimaryButton
+                }
                 if (selectedGoals.isEmpty()) {
                     errorMessage = "请至少选择一项学习目的。"
                     return@CurvePrimaryButton
@@ -367,6 +422,7 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
                                 minutes = mins,
                                 domains = domains,
                                 showLearningActivity = if (existing != null) showActivity else false,
+                                startingLevel = if (existingStartingLevel == null) startingLevel?.id else null,
                             ),
                         )
                         savedNotice = true
