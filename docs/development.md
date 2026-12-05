@@ -109,6 +109,14 @@ docker compose run --rm -T tools node tools/export-n3-question-review.ts .local/
 
 导出文件必须使用新路径，以便保留已回填的复核结论。省略最后的对照包参数时，导出教学包中标记待复核的全量题。 [r3 外部复核表](reviews/2026-12-05-n3-r3-question-review.md)
 
+送 r4 补审时，分别用线上 r2 和已复核的 r3 与候选演练。脚本会额外检查「誠に」旧快照按原题号和内容版本完成作答，复习沿用知识点并取到候选题号。
+
+```powershell
+docker compose run --rm -T tools node tools/rehearse-n3-question-revision.ts .local/n3-r2-approved .local/n3-r4-followup
+docker compose run --rm -T tools node tools/rehearse-n3-question-revision.ts .local/n3-r3-final-review .local/n3-r4-followup
+docker compose run --rm -T tools node tools/export-n3-question-review.ts .local/n3-r4-followup .local/n3-r4-review-rebuilt.md .local/n3-r3-final-review r3..r4
+```
+
 ### 学习库退役跨镜像验收
 
 用[跨镜像验收脚本](../tools/rehearse-study-bridge.mjs)在四个一次性容器里运行 `seed`、`advance`、`rollback`、`verify`。容器分别使用原镜像、候选、原镜像和候选，挂载同一组审定内容。每个容器以 `/before.sqlite` 只读挂载上一轮快照，用 `/scratch/curve.sqlite` 进行写入。调用时在步骤后传预期数据库版本。脚本将独立 SQLite 快照写入标准输出，验收概要写入标准错误。

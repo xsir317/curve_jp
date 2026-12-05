@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { toHiragana } from "wanakana";
 import {
   N3_CONTENT_BATCH_ID, N3_COURSE_MANIFEST, N3_COURSE_NOTICE, N3_COURSE_RECORD_ID, N3_COURSE_SQLITE,
   N3CourseManifestSchema, n3StudyCourseRecord,
@@ -21,7 +22,8 @@ import {
   type N3FullSources, type N3Kanji, type N3Sources, type N3Word,
 } from "./n3-course-sources.ts";
 import { n3HomophoneContextSource, n3MeaningPrompt } from "./n3-homophone-context.ts";
-import { learnerVocabularyGloss } from "./n3-vocabulary-gloss.ts";
+import { learnerVocabularyFeedback } from "./n3-vocabulary-feedback.ts";
+import { choiceVocabularyGloss, learnerVocabularyGloss } from "./n3-vocabulary-gloss.ts";
 
 export { readFullN3Sources, readN3Sources };
 
@@ -67,7 +69,7 @@ const vocabularyThemes = [
 const kanjiKinds = { on: "音读", kun: "训读", contextual: "词中读音" } as const;
 const kanjiSlots = ["N3-V04", "N3-V10", "N3-V16", "N3-V22", "N3-V28"];
 const kanjiPrompts = new Map([
-  ["居", "这里用「おります」的辞书形，表示自己或己方的人在某处。"],
+  ["居", "这里是自谦说法，表示自己或己方人员在某处。"],
   ["怒", "按日常说法「先生に怒られた」里用的读法来填。"],
   ["抱", "这里表示心里产生疑问，如「疑問を抱く」。"],
   ["降", "这里说的是下雨或下雪。"],
@@ -269,9 +271,14 @@ function meaningPhrases(fragments: string[]) {
 }
 
 const meaningDistractorSources = new Map([
-  // 期間：現在・当時・最中・延期・やがて
-  ["c18796bfd9", new Set(["3030916eee", "0197af118e", "40b4a7cb92", "25232583e5", "eb2bf568d9"])],
+  // 期間：現在・当時・最中・延期・やがて・一瞬・次々
+  ["c18796bfd9", new Set(["3030916eee", "0197af118e", "40b4a7cb92", "25232583e5", "eb2bf568d9",
+    "fc1d99931b", "9edfc06f0c"])],
 ]);
+
+const overlappingMeaningPairs = [
+  ["52049336a2", "637071aa35"], // 大半・大部分
+] as const;
 
 function meaningDistractors(word: N3Word, meaning: string, words: readonly N3Word[], count: number): string[] {
   const curated = meaningDistractorSources.get(word.owner);
@@ -280,6 +287,7 @@ function meaningDistractors(word: N3Word, meaning: string, words: readonly N3Wor
   const nearby = candidates.filter(({ source }) => source.source === word.source.source &&
     Math.abs(source.line - word.source.line) <= 18);
   const alternatives: string[] = [];
+  const usedSources = new Set([word.owner]);
   const usedFragments = meaningFragments(meaning);
   const usedPhrases = new Set(meaningPhrases(usedFragments));
   const seed = Number.parseInt(reviewedContentDigest(word.owner).slice(0, 8), 16);
@@ -287,13 +295,16 @@ function meaningDistractors(word: N3Word, meaning: string, words: readonly N3Wor
     for (let index = 0; index < pool.length; index++) {
       const other = pool[(seed + index) % pool.length];
       if (other.title === word.title || other.reading === word.reading) continue;
-      const candidate = learnerVocabularyGloss(other.meaning);
+      if (overlappingMeaningPairs.some(([left, right]) =>
+        (other.owner === left && usedSources.has(right)) || (other.owner === right && usedSources.has(left)))) continue;
+      const candidate = choiceVocabularyGloss(learnerVocabularyGloss(other.meaning));
       if (candidate === meaning || alternatives.includes(candidate)) continue;
       const fragments = meaningFragments(candidate);
       const phrases = meaningPhrases(fragments);
       if (!fragments.length || fragments.some((option) => usedFragments.some((used) =>
         option.includes(used) || used.includes(option))) || phrases.some((phrase) => usedPhrases.has(phrase))) continue;
       alternatives.push(candidate);
+      usedSources.add(other.owner);
       usedFragments.push(...fragments);
       phrases.forEach((phrase) => usedPhrases.add(phrase));
       if (alternatives.length === count) return alternatives;
@@ -343,6 +354,7 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
   }
   const grammarReview = supplemental && unit.reviewPointId?.startsWith("g.");
   const meaning = learnerVocabularyGloss(sourceMeaning);
+  const feedbackMeaning = learnerVocabularyFeedback(sourceMeaning);
   if (!meaning) throw new Error(`N3 词卡「${title}」缺少可见义项。`);
   const questions: N3Question[] = [];
   if (!grammarReview && /\p{Script=Han}/u.test(title)) {
@@ -350,7 +362,7 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
     const accepted = alternative ? [reading, alternative] : [reading];
     const clue = readingClue(word, meaning, accepted);
     const feedback = [`可读作${accepted.map((answer) => `「${answer}」`).join("或")}。`];
-    if (meaning !== sourceMeaning) feedback.push(sourceMeaning);
+    if (meaning !== sourceMeaning) feedback.push(feedbackMeaning);
     questions.push({
       ...common, id: questionId(questionOwner, 2), kind: "reading", dimension: "读音",
       prompt: [`「${title}」的假名读音是什么？`, clue].filter(Boolean).join("\n"),
@@ -359,15 +371,16 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
   }
   if (zhRelation !== "同形同义" || grammarReview) {
     const id = questionId(questionOwner, 1);
-    const distractors = meaningDistractors(word, meaning, words, grammarReview ? 3 : 9);
+    const choiceMeaning = choiceVocabularyGloss(meaning);
+    const distractors = meaningDistractors(word, choiceMeaning, words, grammarReview ? 3 : 9);
     if (distractors.length < (grammarReview ? 3 : 4)) throw new Error(`N3 词卡「${title}」缺少不同的辨义选项。`);
     const seed = Number.parseInt(reviewedContentDigest(owner).slice(0, 8), 16);
     const options = distractors.slice(0, 3);
-    options.splice(seed % 4, 0, meaning);
+    options.splice(seed % 4, 0, choiceMeaning);
     questions.push({
       ...common, id, kind: "choice", dimension: grammarReview ? "理解" : "知义",
       prompt: grammarReview ? `这里的「${word.collocation}」用到了哪个意思？` : n3MeaningPrompt(id, title, reading),
-      options, accepted: [meaning], feedback: [sourceMeaning, word.zhTrap].filter(Boolean).join("\n"),
+      options, accepted: [choiceMeaning], feedback: [feedbackMeaning, learnerVocabularyFeedback(word.zhTrap ?? "")].filter(Boolean).join("\n"),
       ...(!grammarReview ? { distractors } : {}),
       ...(importance === "low" || grammarReview ? { evidence: "weak" } : {}),
     });
@@ -383,12 +396,19 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
   return questions;
 }
 
+export function n3KanjiReadingPrompt({ glyph, reading, example }: N3Kanji, clue?: string): string {
+  if (clue && toHiragana(clue.normalize("NFKC"), { passRomaji: true }).includes(toHiragana(reading))) {
+    throw new Error(`N3 汉字「${glyph}」的读音线索直接给出了答案。`);
+  }
+  const prompt = `「${example.form}」中的「${glyph}」读什么？只填写这个字在本词中的假名。`;
+  return clue ? `${prompt}\n${clue}` : prompt;
+}
+
 function kanjiQuestion(owner: string, item: N3Kanji, unit: Unit): N3Question {
   const { glyph, reading, example } = item;
   return {
     id: questionId(owner, 1), cardId: unit.card.id, item: unit.card.pointIds![0], kind: "reading", dimension: "读音",
-    prompt: [`「${example.form}」中的「${glyph}」读什么？只填写这个字在本词中的假名。`, kanjiPrompts.get(glyph)]
-      .filter(Boolean).join("\n"),
+    prompt: n3KanjiReadingPrompt(item, kanjiPrompts.get(glyph)),
     accepted: [reading], feedback: `「${example.form}」读作「${example.reading}」，其中「${glyph}」读「${reading}」。`,
   };
 }

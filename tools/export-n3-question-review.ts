@@ -92,6 +92,7 @@ function displayFields({ card, lesson, question }: ReviewRow) {
 
 export function buildN3QuestionRevisionMarkdown(
   baseline: N3Course, candidate: N3Course, sources: ReadonlyMap<string, string>, batchVersion: string,
+  labels = { baseline: "r2", candidate: "r3" },
 ) {
   const original = questionRows(baseline);
   const updated = questionRows(candidate);
@@ -130,26 +131,30 @@ export function buildN3QuestionRevisionMarkdown(
   const removed = original.filter(({ question }) => !matchedIds.has(question.id));
   const markdown = [
     "# N3 题库修订外部复核表", "",
-    `r2 对照版本 \`${baseline.version}\`。r3 候选版本 \`${candidate.version}\`。候选批次 \`${batchVersion}\`。`, "",
+    `${labels.baseline} 对照版本 \`${baseline.version}\`。${labels.candidate} 候选版本 \`${candidate.version}\`。候选批次 \`${batchVersion}\`。`, "",
     `修订 ${revised} 道，新增 ${added} 道，移除 ${removed.length} 道。表中包含题干、答案、选项池、反馈或题号等实际变动的题目。`, "",
     "请在最后一栏按题号填写「通过」「需要修改」及具体意见。请核对题干和选项没有编写备注或直接提示答案，同音词语境能区分考查词义，接受答案与实际题意一致。动态干扰项池列出了可能抽取的全部选项。", "",
   ];
-  appendModuleRows(markdown, groups, ["课次／词卡", "题目 ID", "变动", "r3 候选题面、判分与反馈", "r2 变动前内容", "源文稿", "外部复核结论"]);
-  if (removed.length) markdown.push("## 移除的 r2 题目", "", markdownRow(["课次／词卡", "r2 题目 ID", "题干", "外部复核结论"]),
+  appendModuleRows(markdown, groups, ["课次／词卡", "题目 ID", "变动", `${labels.candidate} 候选题面、判分与反馈`,
+    `${labels.baseline} 变动前内容`, "源文稿", "外部复核结论"]);
+  if (removed.length) markdown.push(`## 移除的 ${labels.baseline} 题目`, "",
+    markdownRow(["课次／词卡", `${labels.baseline} 题目 ID`, "题干", "外部复核结论"]),
     markdownRow(["---", "---", "---", "---"]), ...removed.map(({ lesson, card, question }) =>
       markdownRow([`${lesson} ${card}`, question.id, question.prompt, ""])), "");
   return markdown.join("\n");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [directory, output, baseline, ...extraArguments] = process.argv.slice(2);
-  if (!directory || !output || extraArguments.length) {
-    throw new Error("用法：node tools/export-n3-question-review.ts <N3 教学包目录> <新 Markdown 文件> [对照包目录]");
+  const [directory, output, baseline, revisions, ...extraArguments] = process.argv.slice(2);
+  const versions = revisions?.match(/^(r[1-9]\d*)\.\.(r[1-9]\d*)$/u);
+  if (!directory || !output || extraArguments.length || (revisions && !versions)) {
+    throw new Error("用法：node tools/export-n3-question-review.ts <N3 教学包目录> <新 Markdown 文件> [对照包目录 [r3..r4]]");
   }
   const candidate = loadN3CoursePackage(directory);
   const sources = reviewSources(directory, candidate, !baseline);
   const markdown = baseline
-    ? buildN3QuestionRevisionMarkdown(loadN3CoursePackage(baseline).course, candidate.course, sources, candidate.manifest.batchVersion)
+    ? buildN3QuestionRevisionMarkdown(loadN3CoursePackage(baseline).course, candidate.course, sources,
+      candidate.manifest.batchVersion, versions ? { baseline: versions[1], candidate: versions[2] } : undefined)
     : fullReview(candidate, sources);
   writeFileSync(output, markdown, { encoding: "utf8", flag: "wx" });
 }

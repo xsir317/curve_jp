@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { loadN3CoursePackage } from "../src/content/n3-course.ts";
 import type { N3Course, N3Question } from "../src/domain/n4-study.ts";
 import { openDatabase } from "../src/server/database.ts";
+import { recordFormalStudyEncounter, saveFormalStudySession } from "../src/server/formal-study-store.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
 import { N3StudyService } from "../src/server/n3-study.ts";
 
 const [baseline, candidate, ...extra] = process.argv.slice(2);
 if (!baseline || !candidate || extra.length) {
-  throw new Error("用法：node tools/rehearse-n3-question-revision.ts <r2 教学包目录> <r3 候选目录>");
+  throw new Error("用法：node tools/rehearse-n3-question-revision.ts <对照教学包目录> <候选教学包目录>");
 }
 
 const oldCourse = loadN3CoursePackage(baseline).course;
@@ -47,6 +48,38 @@ function reachMeaning(service: N3StudyService, user: string, lessonId: string, q
   return { session, step: session.step };
 }
 
+function rehearseRetainedVocabularyIdentity(database: ReturnType<typeof openDatabase>, currentService: N3StudyService) {
+  const user = "n3-makoto-history";
+  const item = "w.n3.n3-local-makoto";
+  const lesson = oldLessons.find(({ questions }) => questions.some((question) => question.item === item));
+  const question = lesson?.questions.find((entry) => entry.item === item && entry.dimension === "读音");
+  assert.ok(lesson && question);
+  const id = "n3-makoto-historical-lesson";
+  const stepId = "n3-makoto-historical-reading";
+  recordFormalStudyEncounter(database, { userId: user, level: "N3", targetId: question.cardId, occurredAt: "2026-12-05T03:00:00Z" });
+  saveFormalStudySession(database, user, "N3", { id, cursor: 0, day: null, feedback: null,
+    plan: JSON.stringify({ version: oldCourse.version, mode: "lesson", lessonId: lesson.id, title: lesson.title,
+      steps: [{ id: stepId, kind: "question", question }] }) });
+
+  const saved = currentService.view(user).session;
+  assert.equal(saved?.id, id);
+  assert.ok(saved.step.kind === "question" && saved.step.question.id === question.id);
+  const answer = { sessionId: id, stepId, attemptId: "makoto-kept-reading", answer: question.accepted[0], elapsedMs: 250 };
+  const result = currentService.answer(user, answer);
+  assert.ok(result.session?.step.kind === "question" && result.session.step.feedback?.correct);
+  currentService.next(user, answer);
+  const attempt = readLearnerEvents(database, user).find((event) => event.kind === "attempt" && event.questionId === question.id);
+  assert.ok(attempt?.kind === "attempt");
+  assert.equal(attempt.contentVersion, oldCourse.version);
+  assert.ok(attempt.evidence && "item" in attempt.evidence);
+  assert.equal(attempt.evidence.item, item);
+  const currentQuestions = newLessons.flatMap(({ questions }) => questions).filter((entry) => entry.item === item);
+  assert.deepEqual(currentQuestions.map(({ id: questionId }) => questionId).sort(), ["n3-66f0a4d12b-01", "n3-66f0a4d12b-02"]);
+  const latest = currentService.reviewCandidates(user).filter(({ question: entry }) => entry.item === item);
+  assert.deepEqual(latest.map(({ question: entry }) => entry.id).sort(),
+    currentQuestions.filter(({ evidence }) => evidence !== "weak").map(({ id: questionId }) => questionId).sort());
+}
+
 const database = openDatabase(":memory:");
 try {
   const time = { clock: () => new Date("2026-12-05T03:00:00Z") };
@@ -74,8 +107,9 @@ try {
     assert.equal(attempts.length, 1);
     assert.equal(attempts[0].contentVersion, version);
   }
+  rehearseRetainedVocabularyIdentity(database, currentService);
   console.log(JSON.stringify({ oldVersion: oldCourse.version, newVersion: newCourse.version,
-    lessons: newLessons.length, cards: teachingIds(newCourse).length, oldSnapshot: true, newGrading: true }));
+    lessons: newLessons.length, cards: teachingIds(newCourse).length, oldSnapshot: true, newGrading: true, retainedVocabularyIdentity: true }));
 } finally {
   database.close();
 }

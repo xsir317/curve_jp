@@ -19,3 +19,7 @@ export function learnerVocabularyGloss(meaning: string, keep = (_text: string) =
   return clauses.map(({ text, separator }, index) =>
     text + (index < clauses.length - 1 || separator === "。" ? separator : "")).join("");
 }
+
+export function choiceVocabularyGloss(gloss: string): string {
+  return gloss.replace(/[\s。．.,，、；;：:！？!?]+$/u, "");
+}

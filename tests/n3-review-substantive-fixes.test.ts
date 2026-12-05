@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildFullN3Content, readFullN3Sources } from "../tools/build-n3-course.ts";
+import { toHiragana } from "wanakana";
+import { buildFullN3Content, n3KanjiReadingPrompt, readFullN3Sources } from "../tools/build-n3-course.ts";
 import { readN3Words } from "../tools/n3-course-sources.ts";
 
 const sources = readFullN3Sources();
@@ -42,4 +43,34 @@ test("誠に的本地来源编号用于出题，保留既有词卡和知识点�
     ["n3-66f0a4d12b-02", "w.n3.n3-local-makoto", "读音"],
     ["n3-66f0a4d12b-01", "w.n3.n3-local-makoto", "知义"],
   ]);
+});
+
+test("居的汉字题保留已审例词并只接受该字的假名", () => {
+  const question = questions.find(({ id }) => id === "n3-kanji-居-お-01");
+  assert.ok(question);
+  assert.deepEqual(question.accepted, ["お"]);
+  const [prompt, clue] = question.prompt.split("\n");
+  assert.match(prompt, /居る.*只填写这个字在本词中的假名/u);
+  assert.match(clue, /自己或己方/u);
+  assert.ok(!toHiragana(clue.normalize("NFKC"), { passRomaji: true }).includes("お"), clue);
+  assert.match(question.feedback ?? "", /おる/u);
+});
+
+test("汉字题生成器拒绝直接展示目标读音的平假名、片假名和半角假名线索", () => {
+  const item = sources.kanji.find(({ glyph }) => glyph === "居");
+  assert.ok(item);
+  for (const clue of ["这里读「おる」。", "这里读「オル」。", "这里读「ｵﾙ」。"]) {
+    assert.throws(() => n3KanjiReadingPrompt(item, clue), /居.*读音线索.*答案/u);
+  }
+});
+
+test("N3 汉字题的附加线索不包含目标读音", () => {
+  const kanjiCards = new Set(cards.filter(({ kind }) => kind === "kanji").map(({ id }) => id));
+  const kanjiQuestions = questions.filter(({ cardId }) => kanjiCards.has(cardId));
+  assert.ok(kanjiQuestions.length > 0);
+  for (const question of kanjiQuestions) {
+    const clue = question.prompt.split("\n").slice(1).join("\n");
+    const kana = toHiragana(clue.normalize("NFKC"), { passRomaji: true });
+    assert.ok(question.accepted.every((answer) => !kana.includes(answer)), `${question.id} ${clue}`);
+  }
 });

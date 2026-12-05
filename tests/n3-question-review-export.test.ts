@@ -50,3 +50,12 @@ test("N3 对照包含只改动态候选的题，并明确记录没有配对的�
   assert.match(report, /\| added \| 新增 \|/u);
   assert.match(report, /\| removed \|/u);
 });
+
+test("后续题库补审可明确标注已经复核的基线和新候选", () => {
+  const old = question("n3-same");
+  const updated = { ...old, feedback: "这里读作「まことに」。" };
+  const report = buildN3QuestionRevisionMarkdown(course("original", [old]), course("candidate", [updated]),
+    new Map([[updated.id, "word.md:4"]]), "batch", { baseline: "r3", candidate: "r4" });
+  assert.match(report, /r3 对照版本 `original`。r4 候选版本 `candidate`/u);
+  assert.match(report, /r4 候选题面、判分与反馈 \| r3 变动前内容/u);
+});

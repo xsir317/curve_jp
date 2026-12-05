@@ -31,7 +31,7 @@ test("N3 meaning questions from each reviewed homophone group give distinct kana
       const target = `【${reading}】`;
       assert.equal(instruction, `文中的${target}是什么意思？`, id);
       assert.equal(extra, undefined, id);
-      assert.match(context, /^[\p{Script=Hiragana}\p{Script=Katakana}ー・、。！？「」【】 ]+$/u, id);
+      assert.match(context, /^[\p{Script=Hiragana}\p{Script=Katakana}ー・、。！？「」【】]+$/u, `${id} uses continuous Japanese writing`);
       assert.equal(context.match(/【[^】]+】/gu)?.join(""), target, `${id} marks only the tested reading`);
       assert.match(context.replace(target, ""), /[\p{Script=Hiragana}\p{Script=Katakana}]/u, id);
       assert.ok(!groupContexts.has(context), `${id} distinguishes ${reading} from the other meanings`);
