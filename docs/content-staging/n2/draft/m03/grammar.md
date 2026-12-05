@@ -1,6 +1,6 @@
 # N2-M03 因果与依据 · 语法
 
-v0.1 · 2026-12-05 · 待外审。涵盖 M03 的 15 个来源键，共 18 项拟教用法。编号用于定位本批讲解和练习。样稿已涵盖的用法沿用知识点，本批补写例句与场景。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [N2-G09 至 G11](../grammar-01.md#m03-因果与依据) · [N2-G22、G23](../grammar-02.md#m06-立场与比较)
+v0.2 · 2026-12-05 · 18 项拟教用法均通过首轮外审。复核定位的用例出处已更新，待差异复核。样稿已涵盖的用法沿用知识点，本批补写例句与场景；11 项「拟产出」各有对应接续题。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [N2-G09 至 G11](../grammar-01.md#m03-因果与依据) · [N2-G22、G23](../grammar-02.md#m06-立场与比较) · [题稿](questions.md)
 
 「识别」侧重读懂事实、判断和语气。「拟产出」在给定语境中练习指定构式。遇到两种形式都自然的语境，结合上下文判断含义，或明确指定练习形式。
 
@@ -39,6 +39,6 @@ v0.1 · 2026-12-05 · 待外审。涵盖 M03 的 15 个来源键，共 18 项拟
 
 ## 复核定位
 
-- G01 至 G03 复查依据、底本、行动路线或方针三种功能的交叠与区别。G04、G05 分别复查渠道和贯穿时段的义项。G06、G07 核对「指導のもとで」「合意のもとに」及变体的自然度。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [国际交流基金「交流活動を通じて日本語を学ぶ」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/hint/201308.html) · [越谷市「合意のもとに」用例](https://www.city.koshigaya.saitama.jp/kurashi_shisei/kosodate/kyoikuiin/kyoikuiinkaigi/koshigaya_kyoikuiinkaikaigiroku_files_teireikai20170427.pdf#page=8) · [栃木市「合意のもとで」用例](https://www.city.tochigi.lg.jp/uploaded/attachment/49073.pdf#page=16)
+- G01 至 G03 复查依据、底本、行动路线或方针三种功能的交叠与区别。G04、G05 分别复查渠道和贯穿时段的义项。G06、G07 核对「指導のもとで」「合意のもとに」及变体的自然度。越谷市会议录第 8 页的就学地点说明使用「合意のもとに」，三木市公开的募金通知第 3 页「留意点」使用「自治会の合意のもとで」。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [国际交流基金「交流活動を通じて日本語を学ぶ」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/hint/201308.html) · [越谷市教育委员会会议录第 8 页](https://www.city.koshigaya.saitama.jp/kurashi_shisei/kosodate/kyoikuiin/kyoikuiinkaigi/koshigaya_kyoikuiinkaikaigiroku_files_teireikai20170427.pdf#page=8) · [三木市公开募金通知第 3 页](https://www.city.miki.lg.jp/uploaded/attachment/44089.pdf#page=3)
 - G08 至 G14 复查证据推断、程度过强、单项负因、原因推测、强调理由和评价语气。尤其核对「だけあって」的正面情境和「だけに」的感受加深情境，以及允许两种形式的语境。 [N2 M03 样稿](../grammar-01.md#m03-因果与依据) · [国际交流基金「ばかり」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/bn/dw_pdfs/nkt62n.pdf#page=12) · [国立国语研究所「だけ」](https://mmsrv.ninjal.ac.jp/kamus/data/item382.html) · [N3 语法草稿](../../../n3/draft/grammar.md) · [N5 语法知识点](../../../n5/full/documents/grammar.md)
 - G15、G16 复查按条件调整和回应具体请求的题目线索。G17 与「にかかわらず」对读，G18 核对活动前的准备义及面向对象义的范围。 [N2 M02 语法草稿](../m02/grammar.md#l01-资格与规则) · [N3 词卡「貯金」](../../../n3/draft/vocabulary.md#m05-范围程度数量)
