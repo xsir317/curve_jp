@@ -13,7 +13,9 @@
 | `pop.jlpt.jp` | 5 | 域名解析失败或请求超时 |
 | `ftp.jlpt.jp` | 2 | TLS 证书主机名校验失败 |
 
-52 处引用对应 37 个独立请求。同一 PDF 的多个 `#page` 共用一次下载，题目仍按各自页码核对。13 处旧主机引用的同路径 `www` 版也返回维护页，`samplequestions` 版未取得文件。主办方已公告 JLPT 官网暂时关闭。上述结果反映本次可达性，旧主机是否永久停用尚无证据。 [国际交流基金公告](https://www.jpf.go.jp/j/information/2026/notice_jlpt20261127.html)
+52 处引用对应 37 个独立请求。同一 PDF 的多个 `#page` 共用一次下载，题目仍按各自页码核对。13 处旧主机引用的同路径 `www` 版也返回维护页，`samplequestions` 版未取得文件。上述结果反映本次可达性，旧主机是否永久停用尚无证据。
+
+国际交流基金公告称，2026-11-25 在 JLPT 官网发现第三方未经授权访问的迹象，官网暂时关闭，待确认安全后恢复。12 月 1 日更新的公告未给出恢复日期。12 月 5 日再查时，官方问题集目录仍跳转到维护页。 [国际交流基金公告](https://www.jpf.go.jp/j/information/2026/notice_jlpt20261127.html)
 
 本轮从 JLPT 官方域名下的公开索引复核了下表的题面与正答。可直接打开的主办方刊行物目录确认两册的出版和选题来源。教学参照分别用来核读音、词义、接续或用法。入库时，样题出现记录仍按册次、题号和角色引用。 [国际交流基金刊行物目录](https://www.jpf.go.jp/j/publish/japanese/index.html) · [JEES 试题 FAQ](https://info.jees-jlpt.jp/faq/test_papers.html)
 
@@ -78,6 +80,10 @@ JLPT 主站上的其余引用包括题型说明、FAQ、问题集目录及 N2、
 ## 国际交流基金教材库复测
 
 下午曾返回 503 的三页本轮均返回 200，释义和例句正文可读，已审稿件可继续引用。 [「をはじめ」](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00050/ja/render.do) · [「といっても」](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00020/ja/render.do) · [「に限って／に限り／に限らず」](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00059/ja/render.do)
+
+## 下次复查
+
+2027-01-05 10:00（北京时间）复查一次。先确认主办方公告和官方问题集目录，再抽查一份题卷与一份正答表。若官网仍关闭，记录当次结果，继续使用已补的教学参照。保留原卷定位供后续回查，内容整理照常推进。
 
 ## 原文件恢复后
 
