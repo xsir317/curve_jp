@@ -14,24 +14,16 @@ import { migrateLearningStart } from "./db-migrations/012-learning-start.ts";
 import { migrateFormalStudyQuota } from "./db-migrations/013-formal-study-quota.ts";
 import { migrateN3Study } from "./db-migrations/014-n3-study.ts";
 import { migrateFormalStudy } from "./db-migrations/015-formal-study.ts";
-import { catchUpLearnerEvents } from "./learner-events.ts";
-import { legacyStudyBridgeEnabled } from "./legacy-study-bridge.ts";
-import { catchUpRegularReadingEvents } from "./regular-material-events.ts";
+import { retireStudyBridge } from "./db-migrations/016-retire-study-bridge.ts";
 
 const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints, migrateStarterReviewSessions,
   migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog, migrateRegularPractice, migrateN5StudySessions, migrateN4Study,
-  migrateLearningStart, migrateFormalStudyQuota, migrateN3Study, migrateFormalStudy];
+  migrateLearningStart, migrateFormalStudyQuota, migrateN3Study, migrateFormalStudy, retireStudyBridge];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();
   for (let index = Number(row?.user_version); index < migrations.length; index++) {
     migrations[index](database);
     database.exec(`PRAGMA user_version = ${index + 1}`);
-  }
-
-  // A rollback to the transition image after migration 016 uses the canonical stores.
-  if (legacyStudyBridgeEnabled(database)) {
-    catchUpLearnerEvents(database);
-    catchUpRegularReadingEvents(database);
   }
 }

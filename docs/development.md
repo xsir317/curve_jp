@@ -98,6 +98,12 @@ docker compose run --rm -T -e NODE_ENV=production -e CURVE_DB_PATH=:memory: `
 
 全量测试的三个挂载用例需要 `CURVE_N5_CURRICULUM_CHECK_DIR` 和 `CURVE_N4_MEDIA_CHECK_DIR`。未挂载时分别跳过 N5 正式目录核验、N4 样卡与 N5 目录交叉核对和 N4 审定录音包验收。可将同一组恢复目录通过这两个环境变量传给 `npm test`。
 
+### 学习库退役跨镜像验收
+
+用[跨镜像验收脚本](../tools/rehearse-study-bridge.mjs)在四个一次性容器里运行 `seed`、`advance`、`rollback`、`verify`。容器分别使用原镜像、候选、原镜像和候选，挂载同一组审定内容。每个容器以 `/before.sqlite` 只读挂载上一轮快照，用 `/scratch/curve.sqlite` 进行写入。调用时在步骤后传预期数据库版本。脚本将独立 SQLite 快照写入标准输出，验收概要写入标准错误。
+
+验收使用独立测试账号覆盖假名错答原文与去重、起步课版本与断点、N5 至 N3 的续学与判分。v16 场景在回退步骤仍使用 v16 学员库，由已验收的过渡镜像写入。最后以候选打开该副本，确认回退写入可读，并检查完整性和外键。[发布门槛](release.md#学习库兼容层退役)
+
 ## 启动学习应用
 
 先按前文安装锁定依赖，再启动网页和生成单次邀请码。

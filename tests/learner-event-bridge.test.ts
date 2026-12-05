@@ -6,6 +6,7 @@ import { appendLearnerAttempt, appendLearnerMilestone, appendStarterConceptEvent
   readLearnerEvents } from "../src/server/learner-events.ts";
 import { StarterReplay } from "../src/server/starter-replay.ts";
 import { StarterStudy } from "../src/server/starter-study.ts";
+import { openDatabaseWithStudyBridge } from "./fixtures/study-bridge.ts";
 
 const userId = "learner";
 const occurredAt = "2026-12-05T03:00:00Z";
@@ -15,12 +16,14 @@ const attempt = {
   submission: { kind: "typed", value: "  ぜ  " },
 } as const;
 
-for (const legacyEnabled of [true, false]) {
-  test(`无镜像触发器时假名和起步课流程直接写公共日志（兼容写入${legacyEnabled ? "开启" : "关闭"}）`, () => {
-    using database = openDatabase(":memory:");
-    database.exec("DROP TRIGGER IF EXISTS mirror_legacy_learner_event");
-    if (legacyEnabled) database.exec("PRAGMA user_version = 15");
-    else database.exec("PRAGMA user_version = 16; DROP TABLE IF EXISTS learner_event_log");
+for (const legacyTablePresent of [true, false]) {
+  test(`假名和起步课流程只写公共日志（旧日志表${legacyTablePresent ? "存在" : "已归档"}）`, () => {
+    using database = legacyTablePresent ? openDatabaseWithStudyBridge(":memory:") : openDatabase(":memory:");
+    if (legacyTablePresent) database.exec("DROP TRIGGER mirror_legacy_learner_event");
+    else {
+      assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 16);
+      assert.equal(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log'").get(), undefined);
+    }
     database.prepare(`INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script)
       VALUES ('kana-exit', ?, '2026-12-05', 'exit', '[]', 0, 'katakana')`).run(userId);
 
@@ -55,31 +58,7 @@ for (const legacyEnabled of [true, false]) {
     assert.deepEqual(first.audioVersions, attempt.audioVersions);
     assert.equal(exit.kind, "exit_passed");
     assert.equal(exit.script, "katakana");
-    if (legacyEnabled) {
-      const legacyAttempts = database.prepare("SELECT target_id FROM learner_event_log ORDER BY seq").all();
-      assert.equal(legacyAttempts.length, rows.length);
-      assert.equal(database.prepare("SELECT changes() AS changes").get()?.changes, 0);
-    }
+    const originalLedger = legacyTablePresent ? "learner_event_log" : "retired_learner_event_log";
+    assert.equal(database.prepare(`SELECT count(*) AS total FROM ${originalLedger}`).get()?.total, 0);
   });
 }
-
-test("兼容镜像写入中途失败时回滚首条事件，旧版重试无法覆盖原始错答", () => {
-  using database = openDatabase(":memory:");
-  database.exec(`PRAGMA user_version = 15;
-    CREATE TRIGGER reject_test_mirror BEFORE INSERT ON learner_event_log BEGIN
-      SELECT RAISE(ABORT, 'test mirror rejection');
-    END`);
-  assert.throws(() => appendLearnerAttempt(database, { ...attempt, audioVersions: [...attempt.audioVersions] }), /test mirror rejection/u);
-  assert.deepEqual(readLearnerEvents(database, userId), []);
-
-  database.exec("DROP TRIGGER reject_test_mirror");
-  assert.equal(appendLearnerAttempt(database, { ...attempt, audioVersions: [...attempt.audioVersions] }), true);
-  const retried = database.prepare(`INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, correct)
-    VALUES (?, 'attempt', 'kana', ?, ?, 1) ON CONFLICT(user_id, kind, source, target_id) DO NOTHING`)
-    .run(userId, attempt.attemptId, occurredAt);
-  assert.equal(retried.changes, 0);
-  const [first] = readLearnerEvents(database, userId);
-  assert.equal(first.kind, "attempt");
-  assert.deepEqual(first.submission, attempt.submission);
-  assert.equal(first.correct, false);
-});

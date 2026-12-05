@@ -83,8 +83,7 @@ test("v14 正式课程断点、已有额度及学习事件由备份恢复并升�
     const backfilled = readLearnerEvents(upgraded, user).find(({ kind }) => kind === "study_card_encountered");
     assert.deepEqual(backfilled && [backfilled.occurredAt, backfilled.day], [timestamp, day]);
 
-    saveFormalStudySession(upgraded, user, "N4", { ...n4, day, cursor: 1, feedback: '{"correct":true}' });
-    assert.equal(upgraded.prepare("SELECT cursor FROM n4_study_sessions WHERE user_id = ?").get(user)?.cursor, 1);
+    upgraded.prepare("UPDATE formal_study_sessions SET day = ? WHERE user_id = ? AND scope = 'N4'").run(day, user);
   } finally {
     upgraded.close();
   }
@@ -113,19 +112,11 @@ test("v14 正式课程断点、已有额度及学习事件由备份恢复并升�
   }
 });
 
-test("过渡数据库直接保存公共课次，并在旧会话触发器停用时仍保留回退快照", (context) => {
+test("正式课即使在旧表仍存在时也只写公共课次和里程碑", (context) => {
   const database = legacyDatabaseV14(":memory:");
   context.after(() => database.close());
   migrateFormalStudy(database);
-  database.exec(`
-    PRAGMA user_version = 15;
-    DROP TRIGGER n5_study_sessions_sync_insert;
-    DROP TRIGGER n5_study_sessions_sync_update;
-    DROP TRIGGER n4_study_sessions_sync_insert;
-    DROP TRIGGER n4_study_sessions_sync_update;
-    DROP TRIGGER n3_study_sessions_sync_insert;
-    DROP TRIGGER n3_study_sessions_sync_update;
-  `);
+  database.exec("PRAGMA user_version = 15");
   for (const [scope, table] of [["N5", "n5_study_sessions"], ["N4", "n4_study_sessions"], ["N3", "n3_study_sessions"]] as const) {
     const plan = '{"steps":[]}';
     const snapshot = { id: `snapshot-${scope}`, day, plan, cursor: 0, feedback: null };
@@ -135,22 +126,20 @@ test("过渡数据库直接保存公共课次，并在旧会话触发器停用�
     const next = { ...snapshot, day: scope === "N5" ? day : null, cursor: 1, feedback: '{"correct":true}' };
     saveFormalStudySession(database, user, scope, next);
     assert.deepEqual({ ...readFormalStudySession(database, user, scope) }, { ...next, day });
-    assert.deepEqual({ ...database.prepare(`SELECT id, plan, cursor, feedback FROM ${table} WHERE user_id = ?`).get(user) },
-      { id: next.id, plan, cursor: next.cursor, feedback: next.feedback });
+    assert.equal(database.prepare(`SELECT id FROM ${table} WHERE user_id = ?`).get(user), undefined);
   }
+  assert.ok(recordFormalStudyEncounter(database, { userId: user, level: "N4", targetId: "card", occurredAt: timestamp }));
+  assert.ok(recordFormalStudyCompletion(database, { userId: user, level: "N3", targetId: "lesson", occurredAt: timestamp }));
+  assert.deepEqual(readFormalStudyEncounters(database, user, "N4"), new Set(["card"]));
+  assert.deepEqual(readFormalStudyCompletions(database, user, "N3"), new Set(["lesson"]));
+  assert.equal(database.prepare("SELECT card_id FROM n4_study_exposures").get(), undefined);
+  assert.equal(database.prepare("SELECT lesson_id FROM n3_study_lessons").get(), undefined);
 });
 
-test("在停桥的 v16 数据库中正式课断点、额度及进度直接写公共表", (context) => {
+test("016 迁移归档旧表后，正式课断点、额度及进度直接写公共表", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  database.exec(`
-    PRAGMA user_version = 16;
-    DROP TABLE IF EXISTS n5_study_sessions;
-    DROP TABLE IF EXISTS n4_study_sessions;
-    DROP TABLE IF EXISTS n3_study_sessions;
-    DROP TABLE IF EXISTS n4_study_exposures;
-    DROP TABLE IF EXISTS n3_study_lessons;
-  `);
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 16);
   for (const scope of ["N5", "N4", "N3"] as const) {
     const plan = '{"steps":[{"step":{"kind":"learn"}}]}';
     const snapshot = { id: `snapshot-${scope}`, day, plan, cursor: 0, feedback: null };
@@ -165,6 +154,11 @@ test("在停桥的 v16 数据库中正式课断点、额度及进度直接写公
   assert.ok(recordFormalStudyCompletion(database, { userId: user, level: "N3", targetId: "lesson", occurredAt: timestamp }));
   assert.deepEqual(readFormalStudyEncounters(database, user, "N4"), new Set(["card"]));
   assert.deepEqual(readFormalStudyCompletions(database, user, "N3"), new Set(["lesson"]));
+  for (const table of ["n5_study_sessions", "n4_study_sessions", "n3_study_sessions", "n4_study_exposures",
+    "n3_study_exposures", "n4_study_lessons", "n3_study_lessons"]) {
+    assert.equal(database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = ?").get(table), undefined);
+    assert.equal(database.prepare(`SELECT count(*) AS total FROM retired_${table}`).get()?.total, 0);
+  }
 });
 
 test("新级别与共用复习直接使用同一套存储，里程碑幂等且能导出", (context) => {

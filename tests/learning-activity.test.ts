@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openDatabase } from "../src/server/database.ts";
 import { catchUpLearnerEvents } from "../src/server/learner-events.ts";
 import { readLearningActivity, readTodayLearningActivity } from "../src/server/learning-activity.ts";
+import { openDatabaseWithStudyBridge } from "./fixtures/study-bridge.ts";
 
 function legacyStudyDatabase() {
-  const database = openDatabase(":memory:");
+  const database = openDatabaseWithStudyBridge(":memory:");
   database.exec(`
     INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count)
       VALUES ('lesson', 'learner', '2026-11-30', 'daily', '[]', 0), ('other', 'other', '2026-12-02', 'daily', '[]', 0);

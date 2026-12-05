@@ -7,6 +7,7 @@ import { openDatabase } from "../src/server/database.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { LearningCycle } from "../src/server/learning.ts";
 import { StarterStudy } from "../src/server/starter-study.ts";
+import { openDatabaseWithStudyBridge } from "./fixtures/study-bridge.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
 
@@ -658,33 +659,28 @@ test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题�
     const daily = learner.start(user, 5).lesson;
     assert.ok(daily);
 
-    const addEvidence = database.prepare(`
-      INSERT INTO learning_answers (user_id, session_id, question_id, evidence_json, response_ms)
-      VALUES (?, ?, ?, ?, 1000)
+    const insertEvidence = database.prepare(`
+      INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, payload_json)
+      VALUES (?, 'attempt', 'kana', ?, ?, json_object('correct', NULL, 'evidence', json(?)))
     `);
+    const addEvidence = (id: string, item: string, dim: "认读" | "听辨", ts: string, outcome: "pass" | "fail" = "pass") => {
+      insertEvidence.run(user, id, ts, JSON.stringify({ user, item, dim, outcome, evidence: "strong", modality: "typed", ts }));
+    };
     const earlier = "2026-09-01T01:00:00.000Z";
     for (const item of catalog.knowledgePoints) {
       if (item.type !== "kana" || !/^[ぁ-ゖ]$/u.test(item.form)) continue;
-      for (const dim of ["认读", "听辨"]) {
+      for (const dim of ["认读", "听辨"] as const) {
         if (item.id === "k.あ" && dim === "听辨") continue;
-        addEvidence.run(user, daily.id, `${item.id}-${dim}`, JSON.stringify({
-          user, item: item.id, dim, outcome: "pass", evidence: "strong", modality: "typed", ts: earlier,
-        }));
+        addEvidence(`${item.id}-${dim}`, item.id, dim, earlier);
       }
     }
     database.prepare("UPDATE learning_sessions SET cursor = step_count WHERE id = ?").run(daily.id);
-    catchUpLearnerEvents(database);
     const almostReady = learner.view(user, 5).progress;
     assert.equal(almostReady.recognitionVerified, almostReady.total);
     assert.equal(almostReady.listeningVerified, almostReady.total - 1);
     assert.throws(() => learner.start(user, 5, "exit"), /阶段测试/);
-    addEvidence.run(user, daily.id, "k.あ-听辨", JSON.stringify({
-      user, item: "k.あ", dim: "听辨", outcome: "pass", evidence: "strong", modality: "typed", ts: earlier,
-    }));
-    addEvidence.run(user, daily.id, "missed-after-practice", JSON.stringify({
-      user, item: "k.あ", dim: "听辨", outcome: "fail", evidence: "strong", modality: "typed", ts: now.toISOString(),
-    }));
-    catchUpLearnerEvents(database);
+    addEvidence("k.あ-听辨", "k.あ", "听辨", earlier);
+    addEvidence("missed-after-practice", "k.あ", "听辨", now.toISOString(), "fail");
     const before = learner.view(user, 5).progress;
     assert.ok(before.recognition < before.total);
     assert.ok(before.listening < before.total);
@@ -731,7 +727,7 @@ test("平假名两个维度曾答对即可参加出口测试，20 题对 18 题�
 });
 
 test("历史出口测试按已保存的通过结果显示", (context) => {
-  const database = openDatabase(":memory:");
+  const database = openDatabaseWithStudyBridge(":memory:");
   context.after(() => database.close());
   const now = new Date("2026-12-01T01:00:00Z");
   const learner = new LearningCycle(database, loadContent(), () => now);

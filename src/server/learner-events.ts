@@ -4,7 +4,6 @@ import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
 import { isUsableMasteryEvidence } from "./formal-mastery-evidence.ts";
 import type { KanaScript } from "./kana-study.ts";
-import { legacyStudyBridgeEnabled } from "./legacy-study-bridge.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 
 type AttemptSource = "kana" | "starter";
@@ -128,7 +127,7 @@ const ungradedAttempt: AttemptPayload = {
   sentence: null, sessionId: null, questionKind: null, lessonId: null, stage: null, contentVersion: null, audioVersions: [],
 };
 
-type LegacyCompatibleEvent = {
+type LearnerEventWrite = {
   userId: string;
   kind: "attempt" | Milestone | LearnerSupplementEvent["kind"];
   source: AttemptSource;
@@ -137,39 +136,13 @@ type LegacyCompatibleEvent = {
   payload: Partial<AttemptPayload> & { script?: KanaScript };
 };
 
-function appendLegacyCompatibleEvent(database: DatabaseSync, { userId, kind, source, targetId, occurredAt,
-  payload }: LegacyCompatibleEvent) {
-  const insert = () => database.prepare(`
+function appendLearnerEvent(database: DatabaseSync, { userId, kind, source, targetId, occurredAt,
+  payload }: LearnerEventWrite) {
+  return database.prepare(`
     INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, payload_json)
     VALUES (?, ?, ?, ?, ?, ?)
     ${keepFirstWrite}
   `).run(userId, kind, source, targetId, occurredAt, JSON.stringify(payload)).changes !== 0;
-
-  if (!legacyStudyBridgeEnabled(database)) return insert();
-  database.exec("SAVEPOINT append_learner_event");
-  try {
-    const inserted = insert();
-    if (inserted) {
-      // The prior image deduplicates against the old row before touching the common ledger.
-      const legacyKind = kind === "exit_passed" || kind === "starter_completed" ? kind : "attempt";
-      const { correct = null, responseMs = null, reviewDue = false, strength = null, evidence = null, sentence = null,
-        sessionId = null, questionKind = null, lessonId = null, stage = null, contentVersion = null, audioVersions = [] } = payload;
-      database.prepare(`
-        INSERT INTO learner_event_log
-          (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
-           evidence_json, sentence_json, session_id, question_kind, lesson_id, stage, content_version, audio_versions_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ${keepFirstWrite}
-      `).run(userId, legacyKind, source, targetId, occurredAt, correct === null ? null : Number(correct), responseMs,
-        Number(reviewDue), strength, evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
-        sessionId, questionKind, lessonId, stage, contentVersion, audioVersions.length ? JSON.stringify(audioVersions) : null);
-    }
-    database.exec("RELEASE append_learner_event");
-    return inserted;
-  } catch (error) {
-    database.exec("ROLLBACK TO append_learner_event; RELEASE append_learner_event");
-    throw error;
-  }
 }
 
 export function starterAttemptId(lessonId: string, version: number) {
@@ -182,7 +155,7 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
     contentVersion, audioVersions, submission,
   } = input;
   const strength = evidence && "evidence" in evidence ? evidence.evidence : source === "starter" ? "weak" : null;
-  return appendLegacyCompatibleEvent(database, { userId, source, kind: "attempt", targetId: attemptId, occurredAt,
+  return appendLearnerEvent(database, { userId, source, kind: "attempt", targetId: attemptId, occurredAt,
     payload: { correct, responseMs, reviewDue: Boolean(reviewDue), strength, evidence: evidence ?? null, sentence: sentence ?? null,
       sessionId: kana?.sessionId ?? null, questionKind: kana?.questionKind ?? null,
       lessonId: sentence?.lessonId ?? starterLessonId ?? null, stage: sentence?.stage ?? null,
@@ -254,7 +227,7 @@ export function appendFormalStudyDeclaration(database: DatabaseSync, { userId, i
 export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,
   event?: Extract<LearnerEvent, { kind: "concept_read" | "concept_reshown" }>) {
   // Concept checkpoints and reading events share the learner log. They are not graded practice attempts.
-  appendLegacyCompatibleEvent(database, { userId: user, kind: event?.kind ?? "concept_checkpoint", source: "starter",
+  appendLearnerEvent(database, { userId: user, kind: event?.kind ?? "concept_checkpoint", source: "starter",
     targetId: key, occurredAt, payload: event ? { evidence: EventSchema.parse(event) } : {} });
 }
 
@@ -264,13 +237,13 @@ export function appendStarterEvidenceEvent(database: DatabaseSync, key: string, 
   const payload = kind === "attempt"
     ? { ...ungradedAttempt, evidence, strength: "evidence" in event ? event.evidence : null, lessonId: lessonId ?? null }
     : { evidence, lessonId: lessonId ?? null };
-  appendLegacyCompatibleEvent(database, { userId: event.user, kind, source: "starter", targetId: key,
+  appendLearnerEvent(database, { userId: event.user, kind, source: "starter", targetId: key,
     occurredAt: event.ts, payload });
 }
 
 export function appendStarterDialoguePlayback(database: DatabaseSync, userId: string, lessonId: string,
   contentVersion: string, occurredAt: string) {
-  appendLegacyCompatibleEvent(database, { userId, kind: "starter_dialogue_played", source: "starter",
+  appendLearnerEvent(database, { userId, kind: "starter_dialogue_played", source: "starter",
     targetId: `starter-dialogue-playback:${contentVersion}`, occurredAt, payload: { lessonId, contentVersion } });
 }
 
@@ -320,7 +293,7 @@ export function appendLearnerMilestone(database: DatabaseSync, { userId, kind, t
   const session = kind === "exit_passed" ? database.prepare("SELECT kana_script FROM learning_sessions WHERE user_id = ? AND id = ?")
     .get(userId, targetId) as { kana_script: KanaScript } | undefined : undefined;
   const payload = kind === "exit_passed" ? { script: session?.kana_script ?? "hiragana" as const } : {};
-  appendLegacyCompatibleEvent(database, { userId, kind, source: milestoneSource(kind), targetId, occurredAt, payload });
+  appendLearnerEvent(database, { userId, kind, source: milestoneSource(kind), targetId, occurredAt, payload });
 }
 
 export function readLearnerMilestoneTargets(database: DatabaseSync, userId: string, kind: Milestone) {

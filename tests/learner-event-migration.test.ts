@@ -16,22 +16,24 @@ import {
   appendLearnerAttempt, appendLearnerMilestone, appendRegularLearnerEvent, appendStarterConceptEvent, appendStarterEvidenceEvent,
   readKanaExitTargets, readLearnerEvidence, readLearnerEvents, starterAttemptId,
 } from "../src/server/learner-events.ts";
+import { openDatabaseWithStudyBridge } from "./fixtures/study-bridge.ts";
 
 test("启动迁移一次性建立各业务表及索引，无需先构造业务服务", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 15);
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 16);
   const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all();
   assert.deepEqual(tables.map(({ name }) => name), [
     "account_invites", "account_profiles", "account_sessions", "account_users", "content_issue_reports", "formal_study_allocations",
     "formal_study_daily_plans", "formal_study_sessions",
-    "kana_audio_deliveries", "learner_event_log", "learner_event_log_v2", "learning_answers", "learning_sessions",
-    "n3_study_exposures", "n3_study_lessons", "n3_study_sessions", "n4_study_exposures", "n4_study_lessons",
-    "n4_study_sessions", "n5_study_sessions", "regular_materials",
-    "regular_practice_responses", "starter_review_sessions", "starter_study_answers",
+    "kana_audio_deliveries", "learner_event_log_v2", "learning_answers", "learning_sessions",
+    "regular_materials", "regular_practice_responses", "retired_learner_event_log", "retired_n3_study_exposures",
+    "retired_n3_study_lessons", "retired_n3_study_sessions", "retired_n4_study_exposures", "retired_n4_study_lessons",
+    "retired_n4_study_sessions", "retired_n5_study_sessions", "starter_review_sessions", "starter_study_answers",
     "starter_study_progress", "starter_word_checkpoints",
   ]);
-  assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_kana_session'").get());
+  assert.equal(database.prepare("SELECT tbl_name FROM sqlite_schema WHERE name = 'learner_event_log_kana_session'").get()?.tbl_name,
+    "retired_learner_event_log");
   assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log_v2_kana_session'").get());
 });
 
@@ -50,7 +52,7 @@ test("旧资料随数据库升级保留，新学习活动可见性默认为关�
   legacy.close();
   const upgraded = openDatabase(path);
   try {
-    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 15);
+    assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 16);
     assert.deepEqual({ ...upgraded.prepare(`
       SELECT goals, minutes, domains, show_learning_activity, starting_level FROM account_profiles WHERE user_id = 'old-user'
     `).get() }, { goals: '["jlpt"]', minutes: 12, domains: '["日常"]', show_learning_activity: 0, starting_level: null });
@@ -59,7 +61,7 @@ test("旧资料随数据库升级保留，新学习活动可见性默认为关�
   }
 });
 
-test("升级导入旧作答和已完成课程，回退期间新增的记录在重开时补齐一次", (context) => {
+test("历史作答和旧镜像回退期间的新增记录在 v16 退役时补齐，后续重开不再扫描旧练习表", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-events-backfill-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const path = join(directory, "curve.sqlite");
@@ -87,7 +89,7 @@ test("升级导入旧作答和已完成课程，回退期间新增的记录在�
   `).run(JSON.stringify(evidence), JSON.stringify(evidence));
   legacy.close();
 
-  let upgraded = openDatabase(path);
+  let upgraded = openDatabaseWithStudyBridge(path);
   try {
     const events = readLearnerEvents(upgraded, "learner");
     assert.equal(events.length, 6);
@@ -140,8 +142,13 @@ test("升级导入旧作答和已完成课程，回退期间新增的记录在�
   for (let reopen = 0; reopen < 2; reopen++) {
     upgraded = openDatabase(path);
     try {
+      assert.equal(upgraded.prepare("PRAGMA user_version").get()?.user_version, 16);
       assert.deepEqual(readLearnerEvents(upgraded, "learner").filter((event) => event.kind === "attempt")
         .map((event) => event.attemptId), ["exit-answer", "first", "second", "starter.01:2", "rollback-answer", "starter.01:9"]);
+      if (reopen === 0) {
+        upgraded.exec(`INSERT INTO learning_answers (user_id, session_id, question_id, feedback_json, response_ms)
+          VALUES ('learner', 'session', 'scratch-only-after-retirement', '{"correct":true}', 320)`);
+      }
     } finally {
       upgraded.close();
     }
@@ -227,7 +234,7 @@ test("已有旧版日志保持原序号，回退时旧版直接写入也进入�
   `);
   prior.close();
 
-  const upgraded = openDatabase(path);
+  const upgraded = openDatabaseWithStudyBridge(path);
   appendRegularLearnerEvent(upgraded, { userId: "learner", materialId: "reading", kind: "reading_completed",
     targetId: "reading", occurredAt: "2026-12-02T08:00:00Z" });
   upgraded.close();

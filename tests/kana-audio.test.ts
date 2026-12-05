@@ -61,11 +61,12 @@ test("回退命令补全旧镜像兼容路径，保留课次、事件和快照�
     const readSessions = () => database.prepare(`
       SELECT id, user_id, day, mode, cursor, step_count, exit_passed FROM learning_sessions ORDER BY rowid
     `).all();
-    const readEvents = () => database.prepare("SELECT * FROM learner_event_log ORDER BY seq").all();
+    const readEvents = () => database.prepare("SELECT * FROM learner_event_log_v2 ORDER BY seq").all();
     const snapshots = () => database.prepare("SELECT steps_json FROM learning_sessions ORDER BY rowid").all()
       .map(({ steps_json }) => String(steps_json));
     const sessions = readSessions();
     const events = readEvents();
+    assert.equal(events.length, 1);
 
     const convert = () => {
       const run = spawnSync(process.execPath, ["src/server/prepare-audio-rollback.ts", path], { encoding: "utf8" });

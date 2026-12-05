@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openDatabase } from "../src/server/database.ts";
 
-test("过渡版可以在生产回退时启动已退役桥接的 v16 数据库", (context) => {
+test("已退役桥接的 v16 学员库可重新打开", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-no-bridge-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const path = join(directory, "curve.sqlite");
   const before = openDatabase(path);
-  before.exec("DROP TABLE learner_event_log; PRAGMA user_version = 16");
+  assert.equal(before.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'learner_event_log'").get(), undefined);
   before.close();
 
   using after = openDatabase(path);

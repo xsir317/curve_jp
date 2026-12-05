@@ -10,6 +10,7 @@ import { appendLearnerAttempt, appendLearnerMilestone, appendRegularLearnerEvent
 import { configuredRegularMaterial, createRegularMaterialService } from "../src/server/regular-material.ts";
 import { RegularMaterialService } from "../src/server/regular-material-service.ts";
 import type { RegularMaterial } from "../src/server/regular-material-scope.ts";
+import { openDatabaseWithStudyBridge } from "./fixtures/study-bridge.ts";
 
 const generated: RegularMaterial = {
   kind: "dialogue",
@@ -199,11 +200,11 @@ test("阅读事件保存首次作答、实际接触和当课目标，续做和�
   assert.deepEqual(readLearnerEvidence(database, user), []);
 });
 
-test("重新开库后收回旧预览的答题和已读记录，不推断历史目标或时间", (context) => {
+test("退役迁移补录旧预览的答题和已读记录，不推断历史目标或时间", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-regular-events-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const filename = join(directory, "preview.sqlite");
-  const prior = openDatabase(filename);
+  const prior = openDatabaseWithStudyBridge(filename);
   const accounts = new Accounts(prior);
   const user = accounts.register({ username: "regular-old", password: "regular-test-password", inviteCode: accounts.createInvite() }).userId;
   const original = { ...generated, itemIds: ["w.水.1", "w.お茶.1"], incidentalItemIds: ["w.お茶.1"] };
