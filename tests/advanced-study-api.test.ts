@@ -24,8 +24,8 @@ const lessons = {
   N1: { courseId: "n1", title: "顕著", reading: "けんちょ", meaning: "显著" },
 } as const;
 
-function fixture(context: TestContext, { omitted, status = "approved", corrupt = false }: {
-  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean;
+function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false }: {
+  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean; supplemented?: boolean;
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "curve-advanced-study-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -40,6 +40,14 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
       questions: [{ id: `${courseId}-question`, cardId, item, kind: "reading", prompt: `${title}怎么读`,
         accepted: [reading], dimension: "读音", feedback: `「${title}」读作「${reading}」。` }],
     }] }];
+    if (supplemented && level === "N2") {
+      const lesson = modules[0].lessons[0];
+      modules.push({ id: "N2-X01", title: "复核过的词汇增补", lessons: [{
+        ...lesson, id: "N2-X01-L01",
+        cards: lesson.cards.map((card) => ({ ...card, id: "N2-X01-V01" })),
+        questions: lesson.questions.map((question) => ({ ...question, id: "N2-X01-Q01", cardId: "N2-X01-V01" })),
+      }] });
+    }
     const content = { version: reviewedContentDigest(modules), modules };
     const course = { review: { status }, content };
     const point = { review: { status, source: "外审样例" }, content: {
@@ -69,6 +77,7 @@ test("高级文字课程必须同时包含完整且通过摘要校验的两级�
   assert.deepEqual(getAdvancedCourseLevels({ NODE_ENV: "production", CURVE_ADVANCED_CONTENT_DB: file }), []);
   assert.deepEqual(getAdvancedCourseLevels({ NODE_ENV: "test" }), []);
   assert.equal(courses.N2.modules[0].lessons[0].cards[0].zhRelation, "无对应");
+  assert.equal(Object.hasOwn(courses.N2.modules[0].lessons[0].cards[0], "zhTrap"), false);
   assert.equal(courses.N1.modules[0].lessons[0].questions[0].answerMode, "kana");
   assert.throws(() => loadAdvancedCourses(fixture(context, { omitted: "N1" })), /N1/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { status: "draft" })), /已审核/u);
@@ -146,6 +155,10 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
     assert.ok(getFormalStudyServices()[courseId]?.reviewCandidates(userId).some(({ question }) => question.level === level));
   }
   assert.equal(getFormalStudyServices().n1?.view(learners.N2.userId).phase, "ready");
+  process.env.CURVE_ADVANCED_CONTENT_DB = fixture(context, { supplemented: true });
+  const withSupplement = getFormalStudyServices();
+  assert.equal(withSupplement.n2?.view(learners.N2.userId).modules[1].lessons[0].status, "ready");
+  assert.equal(withSupplement.n1?.view(learners.N2.userId).phase, "ready");
   const progress = await getProgress(request("progress", learners.N1.token));
   assert.equal(progress.status, 200);
   assert.equal((await progress.json()).formalStudy.dimensions.find(({ dimension }: { dimension: string }) => dimension === "读音").assessed, 1);

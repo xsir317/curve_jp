@@ -26,7 +26,9 @@ function cardRelations(points: readonly KnowledgePoint[]): Pick<FormalStudyCard,
   return {
     ...(confusable.length && { confusable }),
     ...(composedOf.length && { composedOf }),
-    ...(points.length === 1 && word.type === "word" && { zhRelation: word.zh_relation, zhTrap: word.zh_trap }),
+    ...(points.length === 1 && word.type === "word" && {
+      zhRelation: word.zh_relation, ...(word.zh_trap && { zhTrap: word.zh_trap }),
+    }),
   };
 }
 

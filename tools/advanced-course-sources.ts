@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export type AdvancedLevel = "N2" | "N1";
@@ -86,6 +87,7 @@ export type AdvancedModuleSource = Location & {
   kanji: AdvancedKanjiSource[];
   materials: AdvancedMaterialSource[];
   questions: AdvancedQuestionSource[];
+  receipt?: string;
 };
 
 type Line = Location & { text: string; lessonCode?: string; heading?: string };
@@ -116,8 +118,9 @@ function readDraft(root: string, sourceFile: string, moduleId: string): Draft {
   readFileSync(resolve(root, sourceFile), "utf8").split(/\r?\n/u).forEach((raw, index) => {
     const text = raw.trim();
     const sourceLine = index + 1;
-    if (text.startsWith("## ")) {
-      const lesson = /^## (?:M\d{2}-)?(L\d{2})\s+(.+)$/u.exec(text);
+    const supplementLesson = moduleId.includes("-X") && /^### (L\d{2})\s+(.+)$/u.exec(text);
+    if (text.startsWith("## ") || supplementLesson) {
+      const lesson = supplementLesson || /^## (?:M\d{2}-)?(L\d{2})\s+(.+)$/u.exec(text);
       lessonCode = lesson?.[1];
       heading = undefined;
       if (lesson) lessons.push({ sourceFile, sourceLine, id: `${moduleId}-${lesson[1]}`, title: lesson[2] });
@@ -189,21 +192,23 @@ function readGrammar(draft: Draft, moduleId: string): AdvancedGrammarSource[] {
   });
 }
 
+function vocabularyEntry(row: TableRow, moduleId: string): AdvancedVocabularySource {
+  const [, form, rawReadings, pos, rawPriority, cardType, meaning, note, text, exampleReading, zh, source] = row.cells;
+  const readings = rawReadings.split("／");
+  if (!form || readings.some((reading) => !exactKana.test(reading)) || !pos || !meaning || !source ||
+      (cardType !== "语境卡" && cardType !== "简卡" && cardType !== "跨级复现")) {
+    invalid(row, "词形、读音、词性、义项或卡型不符。");
+  }
+  const hasExample = [text, exampleReading, zh].some(blank);
+  return {
+    ...item(row, moduleId, "V"), form, reading: readings[0], readings, pos, priority: priorityValue(row, rawPriority), cardType,
+    meaning, note: blank(note), ...(hasExample ? { example: example(row, text, exampleReading, zh) } : {}),
+    source, sourceIds: [...source.matchAll(/\x60([a-f0-9]{10}|V\d+)\x60/gu)].map(([, id]) => id),
+  };
+}
+
 function readVocabulary(draft: Draft, moduleId: string): AdvancedVocabularySource[] {
-  return matchingRows(draft, "编号", [12]).map((row) => {
-    const [, form, rawReadings, pos, rawPriority, cardType, meaning, note, text, exampleReading, zh, source] = row.cells;
-    const readings = rawReadings.split("／");
-    if (!form || readings.some((reading) => !exactKana.test(reading)) || !pos || !meaning || !source ||
-        (cardType !== "语境卡" && cardType !== "简卡" && cardType !== "跨级复现")) {
-      invalid(row, "词形、读音、词性、义项或卡型不符。");
-    }
-    const hasExample = [text, exampleReading, zh].some(blank);
-    return {
-      ...item(row, moduleId, "V"), form, reading: readings[0], readings, pos, priority: priorityValue(row, rawPriority), cardType,
-      meaning, note: blank(note), ...(hasExample ? { example: example(row, text, exampleReading, zh) } : {}),
-      source, sourceIds: [...source.matchAll(/\x60([a-f0-9]{10}|V\d+)\x60/gu)].map(([, id]) => id),
-    };
-  });
+  return matchingRows(draft, "编号", [12]).map((row) => vocabularyEntry(row, moduleId));
 }
 
 function readKanji(draft: Draft, moduleId: string): AdvancedKanjiSource[] {
@@ -343,7 +348,8 @@ function readQuestions(draft: Draft, module: Omit<AdvancedModuleSource, "questio
   return matchingRows(draft, "题号", [6]).map((row) => {
     const [, sourceTarget, sourceType, value, answer, feedback] = row.cells;
     if (!types.has(sourceType) || !feedback) invalid(row, `题型「${sourceType}」未知或缺作答反馈。`);
-    const references = targetReferences(row, sourceTarget).map((reference) => `${moduleId}-${reference}`);
+    const localTarget = sourceTarget.startsWith(`${moduleId}-`) ? sourceTarget.slice(moduleId.length + 1) : sourceTarget;
+    const references = targetReferences(row, localTarget).map((reference) => `${moduleId}-${reference}`);
     const targetIds: string[] = [];
     const materialIds = new Set<string>();
     const materialSentenceIds: string[] = [];
@@ -402,4 +408,82 @@ export function readAdvancedCourseSources(level: AdvancedLevel, root = process.c
     const moduleDir = `docs/content-staging/${level.toLowerCase()}/draft/${moduleCode}`;
     return readModule((file) => readDraft(root, `${moduleDir}/${file}`, moduleId), moduleId);
   });
+}
+
+function supplementPaths(level: AdvancedLevel, volume: string) {
+  if (!/^\d{2}$/u.test(volume)) throw new Error(`无效词汇册编号：${volume}。`);
+  const directory = `docs/content-staging/${level.toLowerCase()}`;
+  return { source: `${directory}/supplements/vocab-${volume}.md`, inventory: `${directory}/vocab/${volume}.md` };
+}
+
+export function readAdvancedVocabularySupplement(level: AdvancedLevel, volume: string, root = process.cwd()): AdvancedModuleSource {
+  const moduleId = `${level}-X${volume}`;
+  const { source, inventory } = supplementPaths(level, volume);
+  const draft = readDraft(root, source, moduleId);
+  const first = draft.lines[0];
+  const title = first?.text.match(new RegExp(`^# ${moduleId} (.+)$`, "u"))?.[1];
+  if (!title) invalid({ sourceFile: source, sourceLine: 1 }, `词汇增补模块缺标题 ${moduleId}。`);
+  const sourceId = (value: string) => value.replace(/^\x60|\x60$/gu, "");
+  const original = readDraft(root, inventory, moduleId).tables.find(({ header }) => header.cells[0] === "来源 ID");
+  const candidates = new Map(original?.rows.map(({ cells: [id, form, reading] }) => [sourceId(id), { form, reading }]));
+  const selected = new Set<string>();
+  const dispositions = matchingRows(draft, "来源 ID", [5]);
+  const covered = new Set<string>();
+  for (const row of dispositions) {
+    const [rawId, form, reading, disposition, reason] = row.cells;
+    const id = sourceId(rawId);
+    const candidate = candidates.get(id);
+    if (!candidate || covered.has(id) || candidate.form !== form || candidate.reading !== reading ||
+        !blank(disposition) || !blank(reason)) invalid(row, `来源编号、词形、读音或处置不符：${id}。`);
+    covered.add(id);
+    if (disposition === "新增送审") selected.add(id);
+  }
+  if (!candidates.size || covered.size !== candidates.size) invalid(first, "逐条处置未覆盖本册全部来源编号。");
+  const vocabulary = matchingRows(draft, "教学号", [12]).map((row) => {
+    const [id, rawId, ...fields] = row.cells;
+    const entryId = sourceId(rawId);
+    const candidate = candidates.get(entryId);
+    const entry = vocabularyEntry({ ...row, cells: [id, ...fields, `\x60${entryId}\x60`] }, moduleId);
+    if (!selected.delete(entryId) || !candidate || entry.form !== candidate.form || entry.reading !== candidate.reading ||
+        (entry.cardType === "语境卡" && !entry.example)) invalid(row, `${id} 未对应新增送审词形或缺语境例句。`);
+    return entry;
+  });
+  if (!vocabulary.length || selected.size || new Set(vocabulary.map(({ id }) => id)).size !== vocabulary.length) {
+    invalid(first, "新增送审词与教学卡编号未一一对应。");
+  }
+  const module = { ...here(first), id: moduleId, title, lessons: draft.lessons, vocabulary, grammar: [], kanji: [], materials: [] };
+  const questions = readQuestions(draft, module);
+  if (!module.lessons.length || new Set(questions.map(({ id }) => id)).size !== questions.length ||
+      module.lessons.some(({ id }, index) => {
+        const cards = vocabulary.filter(({ lessonId }) => lessonId === id).length;
+        return id !== `${moduleId}-L0${index + 1}` || !cards || cards > 40 || !questions.some(({ lessonId }) => lessonId === id);
+      }) || vocabulary.some(({ lessonId }) => !module.lessons.some(({ id }) => lessonId === id))) {
+    invalid(first, "增补课次须按顺序编排，每课有词卡及练习，题号唯一。");
+  }
+  return { ...module, questions };
+}
+
+type SupplementApproval = { volume: string; receipt: string; sourceSha256: string; receiptSha256: string };
+
+function markdownDigest(root: string, file: string) {
+  return createHash("sha256").update(readFileSync(resolve(root, file), "utf8").replace(/\r\n/gu, "\n")).digest("hex");
+}
+
+export function readApprovedAdvancedSupplements(level: AdvancedLevel, root = process.cwd()): AdvancedModuleSource[] {
+  const registry = `docs/content-staging/${level.toLowerCase()}/supplements/approved.json`;
+  if (!existsSync(resolve(root, registry))) return [];
+  const approvals: unknown = JSON.parse(readFileSync(resolve(root, registry), "utf8"));
+  if (!Array.isArray(approvals)) throw new Error(`${registry} 须为已通过外审的册次清单。`);
+  const seen = new Set<string>();
+  return (approvals as SupplementApproval[]).map((approval) => {
+    if (!approval || typeof approval.volume !== "string" || seen.has(approval.volume) ||
+        typeof approval.receipt !== "string" || !/^docs\/reviews\/[a-z0-9-]+\.md$/u.test(approval.receipt) ||
+        !existsSync(resolve(root, approval.receipt)) || markdownDigest(root, approval.receipt) !== approval.receiptSha256) {
+      throw new Error(`${registry} 有重复册次或缺少匹配的外审回执。`);
+    }
+    const { source } = supplementPaths(level, approval.volume);
+    if (markdownDigest(root, source) !== approval.sourceSha256) throw new Error(`${source} 的外审稿本摘要不符。`);
+    seen.add(approval.volume);
+    return { ...readAdvancedVocabularySupplement(level, approval.volume, root), receipt: approval.receipt };
+  }).sort((left, right) => left.id.localeCompare(right.id));
 }

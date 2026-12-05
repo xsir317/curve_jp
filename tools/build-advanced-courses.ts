@@ -12,7 +12,7 @@ import { createReviewedContentBatch, importReviewedContentBatch, reviewedContent
 import { ExplanationSchema, KnowledgePointSchema, MaterialSchema, type KnowledgePoint } from "../src/domain/content.ts";
 import { N3CourseSchema, type N3Card, type N3Course, type N3Question } from "../src/domain/n4-study.ts";
 import { resolveAdvancedPointIds } from "./advanced-course-identity.ts";
-import { readAdvancedCourseSources, type AdvancedLevel, type AdvancedMaterialSource,
+import { readAdvancedCourseSources, readAdvancedVocabularySupplement, readApprovedAdvancedSupplements, type AdvancedLevel, type AdvancedMaterialSource,
   type AdvancedModuleSource, type AdvancedQuestionSource } from "./advanced-course-sources.ts";
 
 type Baseline = NonNullable<Parameters<typeof resolveAdvancedPointIds>[1]>;
@@ -20,6 +20,8 @@ type CardAndPoint = { card: N3Card; point?: KnowledgePoint };
 const importance = { 优先: "high", 常规: "normal", 低优先: "low" } as const;
 const kanjiKind = { on: "音读", kun: "训读", contextual: "词中读音" } as const;
 const receiptPath = "docs/content-staging/n2-n1-review.md";
+const moduleReceipt = (module: AdvancedModuleSource) =>
+  module.receipt ?? `docs/reviews/2026-12-05-${module.id.toLowerCase()}-review.md`;
 
 function plainText(value: string) {
   return value.replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1").replace(/[`*]/gu, "");
@@ -79,7 +81,7 @@ function lessonQuestion(question: AdvancedQuestionSource, cards: ReadonlyMap<str
 
 function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointIds: ReadonlyMap<string, string>,
   points: Set<string>, records: ReviewedRecord[]) {
-  const receipt = `docs/reviews/2026-12-05-${module.id.toLowerCase()}-review.md`;
+  const receipt = moduleReceipt(module);
   const units = new Map<string, CardAndPoint>();
   const cardsByLesson = new Map<string, N3Card[]>();
   const questionsByLesson = new Map<string, N3Question[]>();
@@ -176,7 +178,9 @@ function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointId
 }
 
 export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline) {
-  const sources = advancedStudyLevels.map((level) => ({ level, modules: readAdvancedCourseSources(level, root) }));
+  const sources = advancedStudyLevels.map((level) => ({
+    level, modules: [...readAdvancedCourseSources(level, root), ...readApprovedAdvancedSupplements(level, root)],
+  }));
   const { pointIds, unresolved } = resolveAdvancedPointIds(sources.flatMap(({ modules }) => modules), baseline ?? {});
   const records: ReviewedRecord[] = [];
   const points = new Set<string>();
@@ -184,7 +188,7 @@ export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline) 
   const courses = {} as Record<AdvancedLevel, N3Course>;
   for (const { level, modules } of sources) {
     for (const module of modules) {
-      const receipt = `docs/reviews/2026-12-05-${module.id.toLowerCase()}-review.md`;
+      const receipt = moduleReceipt(module);
       if (!existsSync(resolve(root, receipt))) throw new Error(`${module.id} 缺少外审回执。`);
       [module, ...module.grammar, ...module.vocabulary, ...module.kanji, ...module.materials, ...module.questions]
         .forEach(({ sourceFile }) => provenance.add(sourceFile));
@@ -223,8 +227,18 @@ export function writeAdvancedDatabase(file: string, batch: ReviewedContentBatch)
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values } = parseArgs({ options: { db: { type: "string" }, n3: { type: "string" }, n4: { type: "string" } } });
+function main() {
+  const { values } = parseArgs({ options: { db: { type: "string" }, n3: { type: "string" }, n4: { type: "string" },
+    "check-supplement": { type: "string", multiple: true } } });
+  if (values["check-supplement"]) {
+    for (const check of values["check-supplement"]) {
+      const match = /^(N2|N1)\/(\d{2})$/u.exec(check);
+      if (!match) throw new Error(`请使用例如 N2/01 的册次格式：${check}。`);
+      const { id, lessons, vocabulary, questions } = readAdvancedVocabularySupplement(match[1] as AdvancedLevel, match[2]);
+      process.stdout.write(`${id}：${lessons.length} 课、${vocabulary.length} 张词卡、${questions.length} 道题。\n`);
+    }
+    return;
+  }
   if (!values.db || !values.n3 || !values.n4) throw new Error("需指定 --db、--n3（内容包目录）和 --n4（course.json）。");
   const n3 = loadN3CoursePackage(values.n3).formalCourse;
   const n4 = N4CoursePackage.parse(JSON.parse(readFileSync(values.n4, "utf8"))).course;
@@ -240,3 +254,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   writeFileSync(`${values.db}.manifest.json`, `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify({ ...report, inserted })}\n`);
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

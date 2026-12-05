@@ -6,7 +6,7 @@ import test from "node:test";
 import { loadAdvancedCourses } from "../src/content/advanced-course.ts";
 import { buildAdvancedContent, writeAdvancedDatabase } from "../tools/build-advanced-courses.ts";
 
-test("把全部已定稿 16 批导入独立内容库，重导结果幂等", (context) => {
+test("已定稿基础 16 批在增补版仍保留原课次和题号，重导结果幂等", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-advanced-course-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const file = join(directory, "course.sqlite");
@@ -16,8 +16,9 @@ test("把全部已定稿 16 批导入独立内容库，重导结果幂等", (con
   const loaded = loadAdvancedCourses(file);
   for (const [level, cardCount, questionCount] of [["N2", 454, 390], ["N1", 459, 411]] as const) {
     const course = loaded[level];
-    assert.equal(course.modules.length, 8);
-    const lessons = course.modules.flatMap(({ lessons }) => lessons);
+    const core = course.modules.filter(({ id }) => id.startsWith(`${level}-M`));
+    assert.equal(core.length, 8);
+    const lessons = core.flatMap(({ lessons }) => lessons);
     assert.equal(lessons.length, 24);
     assert.equal(lessons.flatMap(({ cards }) => cards).length, cardCount);
     assert.equal(lessons.flatMap(({ questions }) => questions).length, questionCount);
