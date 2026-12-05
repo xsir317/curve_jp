@@ -30,6 +30,7 @@ type N3Review = { source: string; line: number; firstRound?: string; reviewLine?
 type SourceEntry = { owner: string; title: string; examples: N3TextExample[]; source: N3Review };
 export type N3Word = SourceEntry & {
   reading: string; pos: string; meaning: string; collocation: string;
+  questionSourceId?: string;
   importance: N3Importance; zhTrap?: string; zhRelation: "同形近义" | "同形异义" | "同形同义" | "无对应";
 };
 export type N3Grammar = SourceEntry & {
@@ -98,6 +99,8 @@ const sceneReviewColumns = ["材料", "正文行数", "题数", "结论", "意�
 const optional = (field: string) => field === "—" ? "" : field;
 const firstRoundStatuses = new Set(["正确", "已修订"]);
 const kana = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
+const localMakotoSourceId = "66f0a4d12b";
+const localMakotoOwner = "n3-local-makoto";
 const grammarTitles = new Map([
   ["kenjougo-tokushu-mousu", "謙譲語「申す」"],
   ["reru-rareru-passive", "直接被动（〜れる／〜られる）"],
@@ -135,8 +138,12 @@ export function readN3Words(markdown: string): N3Word[] {
 }
 
 function vocabularyOwner(sourceId: string, title: string): string | undefined {
-  return sourceId.match(/`([0-9a-f]{10})`/u)?.[1] ??
-    (sourceId === "增补" && title === "誠に" ? "n3-local-makoto" : undefined);
+  const id = sourceId.match(/`([0-9a-f]{10})`/u)?.[1];
+  if (id === localMakotoSourceId || sourceId.endsWith("（本地增补）")) {
+    // Keep the existing course, card and point identifiers while giving exercises a source ID.
+    return sourceId === `\`${localMakotoSourceId}\`（本地增补）` && title === "誠に" ? localMakotoOwner : undefined;
+  }
+  return id;
 }
 
 function readWords(markdown: string, source: string): N3Word[] {
@@ -155,6 +162,7 @@ function readWords(markdown: string, source: string): N3Word[] {
       [requireExample(text, exampleReading, zh, owner)];
     return {
       owner, title, reading, pos, meaning, collocation: optional(collocation), importance: importance(priority), examples,
+      ...(owner === localMakotoOwner ? { questionSourceId: localMakotoSourceId } : {}),
       zhTrap: reminder?.[3], zhRelation, source: reviewedRow(source, line, status),
     };
   });
@@ -164,7 +172,7 @@ function validateVocabulary(markdown: string, base: N3Word[], additional: N3Word
   const indexed = tableRows(markdown, vocabularyIndexColumns);
   const index = new Map<string, { title: string; reading: string; importance: N3Importance }>();
   for (const { cells: [owner, title, reading, priority], line } of indexed) {
-    if (!/^[0-9a-f]{10}$/u.test(owner) || index.has(owner) || !title || !kana.test(reading)) {
+    if (!/^[0-9a-f]{10}$/u.test(owner) || owner === localMakotoSourceId || index.has(owner) || !title || !kana.test(reading)) {
       throw new Error(`${vocabularyIndexPath} 第 ${line} 行的来源编号「${owner}」或词形读音不符。`);
     }
     index.set(owner, { title, reading, importance: importance(priority) });
@@ -175,8 +183,7 @@ function validateVocabulary(markdown: string, base: N3Word[], additional: N3Word
 
   const crossLevel = new Map<string, { title: string; reading: string }>();
   for (const { cells: [title, reading, reference], line } of tableRows(markdown, crossLevelColumns)) {
-    const sourceId = reference === "固定快照未命中主词形和主读音" ? "增补" : reference;
-    const owner = vocabularyOwner(sourceId, title);
+    const owner = vocabularyOwner(reference, title);
     if (!owner || crossLevel.has(owner) || index.has(owner)) {
       throw new Error(`${vocabularyIndexPath} 第 ${line} 行的跨级词来源编号「${reference}」不符。`);
     }

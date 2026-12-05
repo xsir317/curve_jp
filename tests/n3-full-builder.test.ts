@@ -73,7 +73,7 @@ test("全量 N3 原样保留首批课程，并为余下词汇和汉字读音编�
   });
 });
 
-test("N3 词汇先验证汉字词的读音，知义只给假名，并复用定稿例句做部分重点词产出", () => {
+test("N3 词汇先验证汉字词的读音，知义用目标假名或假名语境，部分重点词复用定稿例句做产出", () => {
   const sources = readFullN3Sources();
   const { course } = buildFullN3Content(sources);
   const questions = course.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions));
@@ -93,7 +93,11 @@ test("N3 词汇先验证汉字词的读音，知义只给假名，并复用定�
     if (word.zhRelation === "同形同义") {
       assert.equal(meaning, undefined, word.title);
     } else {
-      assert.equal(meaning?.prompt, `「${word.reading}」在本课学的是哪一个意思？`, word.title);
+      assert.ok(
+        meaning?.prompt === `「${word.reading}」在本课学的是哪一个意思？`
+          || meaning?.prompt.endsWith(`\n文中的【${word.reading}】是什么意思？`),
+        word.title,
+      );
       assert.ok((meaning?.distractors?.length ?? 0) > 3, word.title);
       assert.ok(!meaning?.distractors?.includes(word.meaning), word.title);
       assert.equal(new Set(meaning?.distractors).size, meaning?.distractors?.length, word.title);

@@ -48,9 +48,10 @@ test("载入 N3 的八个模块、简卡和文字判分，保留跨级知识点"
 
 test("N3 构建拒绝无法匹配的内容归属和重复编课", () => {
   const sources = readN3Sources();
-  const absentOwner = sources.lessons.replace(/\b[0-9a-f]{10}\b/u, "0000000000");
+  const firstLessonOwner = /(^\| n3-[\w-]+ \| [^|\n]+ \| )([0-9a-f]{10})\b/mu;
+  const absentOwner = sources.lessons.replace(firstLessonOwner, (_, prefix) => `${prefix}0000000000`);
   assert.throws(() => buildN3Content({ ...sources, lessons: absentOwner }), /0000000000/u);
-  const repeated = sources.lessons.replace(/\b([0-9a-f]{10})\b/u, "$1, $1");
+  const repeated = sources.lessons.replace(firstLessonOwner, "$1$2, $2");
   assert.throws(() => buildN3Content({ ...sources, lessons: repeated }), /重复/u);
 });
 

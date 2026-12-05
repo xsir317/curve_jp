@@ -98,6 +98,17 @@ docker compose run --rm -T -e NODE_ENV=production -e CURVE_DB_PATH=:memory: `
 
 全量测试的三个挂载用例需要 `CURVE_N5_CURRICULUM_CHECK_DIR` 和 `CURVE_N4_MEDIA_CHECK_DIR`。未挂载时分别跳过 N5 正式目录核验、N4 样卡与 N5 目录交叉核对和 N4 审定录音包验收。可将同一组恢复目录通过这两个环境变量传给 `npm test`。
 
+### N3 题库修订验收与复核导出
+
+用与 `content-archive/n3/manifest-r2.json` 一致的发布包，以及新生成的 r3 候选。演练脚本使用内存学习库，核对课程、词卡和知识点，并验证 r2 课次在 r3 上续做时保留原有选项、判分和作答版本。r3 新开课次走新版候选池。
+
+```powershell
+docker compose run --rm -T tools node tools/rehearse-n3-question-revision.ts .local/n3-r2-approved .local/n3-r3-final-review
+docker compose run --rm -T tools node tools/export-n3-question-review.ts .local/n3-r3-final-review .local/n3-r3-review-rebuilt.md .local/n3-r2-approved
+```
+
+导出文件必须使用新路径，以便保留已回填的复核结论。省略最后的对照包参数时，导出教学包中标记待复核的全量题。 [r3 外部复核表](reviews/2026-12-05-n3-r3-question-review.md)
+
 ### 学习库退役跨镜像验收
 
 用[跨镜像验收脚本](../tools/rehearse-study-bridge.mjs)在四个一次性容器里运行 `seed`、`advance`、`rollback`、`verify`。容器分别使用原镜像、候选、原镜像和候选，挂载同一组审定内容。每个容器以 `/before.sqlite` 只读挂载上一轮快照，用 `/scratch/curve.sqlite` 进行写入。调用时在步骤后传预期数据库版本。脚本将独立 SQLite 快照写入标准输出，验收概要写入标准错误。

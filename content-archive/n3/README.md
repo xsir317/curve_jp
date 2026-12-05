@@ -50,3 +50,9 @@ services:
 ```
 
 先在支持动态备选项的候选程序上验收 r2。保留 r1 目录，退回 r2 之前的程序时同时恢复 r1 挂载，供该程序按原内容格式读取。已排课的判分、选项和续学断点由会话快照固定。
+
+## r3 外部复核候选
+
+[候选清单](manifest-r3-candidate.json)固定送复核的题库版本及文件摘要。该版本用于本地判分和送审。教学包的 `status=approved` 允许在隔离生产模式加载，题目的外部复核仍待回填。 [r3 外部复核表](../../docs/reviews/2026-12-05-n3-r3-question-review.md)
+
+在首次提交 `manifest-r3-candidate.json` 所在的源码版本重建，沿用 r1 的 Linux amd64 和固定 Node 镜像。使用 r1 重建命令，将 `--package` 指向本次新建的目录，并用 r3 候选清单核对整个 `manifest.json`、SQLite 和署名文件。 [跨版本验收与复核导出](../../docs/development.md#n3-题库修订验收与复核导出)

@@ -2,7 +2,7 @@
 
 按模块和课次顺序学习。本批编入已整理的 196 张词卡、136 个语法用法、13 组辨析和 8 篇场景。先学对应的词义和构式，再练辨认、接续或限定产出。场景作为模块末课的阅读练习。
 
-词汇栏沿用文稿来源 ID，「誠に」使用本批编号 `n3-local-makoto`。每个词卡和教学用法在课表中各有一个位置。低优先词随场景或词义主题编入，只安排辨义。简卡可直接学习词形、读音和释义。 [词卡](../../docs/content-staging/n3/draft/vocabulary.md) · [语法](../../docs/content-staging/n3/draft/grammar.md) · [练习与判分](questions.md)
+词汇栏沿用文稿来源 ID。「誠に」的课表、词卡和知识点沿用既有标识 `n3-local-makoto`，题号使用本地增补来源编号 `66f0a4d12b`。每个词卡和教学用法在课表中各有一个位置。低优先词随场景或词义主题编入，只安排辨义。简卡可直接学习词形、读音和释义。 [词卡](../../docs/content-staging/n3/draft/vocabulary.md) · [语法](../../docs/content-staging/n3/draft/grammar.md) · [练习与判分](questions.md)
 
 ## N3-M01 经验变化及时间
 
