@@ -15,6 +15,7 @@ import { migrateFormalStudyQuota } from "./db-migrations/013-formal-study-quota.
 import { migrateN3Study } from "./db-migrations/014-n3-study.ts";
 import { migrateFormalStudy } from "./db-migrations/015-formal-study.ts";
 import { catchUpLearnerEvents } from "./learner-events.ts";
+import { legacyStudyBridgeEnabled } from "./legacy-study-bridge.ts";
 import { catchUpRegularReadingEvents } from "./regular-material-events.ts";
 
 const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints, migrateStarterReviewSessions,
@@ -28,7 +29,9 @@ export function migrateDatabase(database: DatabaseSync) {
     database.exec(`PRAGMA user_version = ${index + 1}`);
   }
 
-  // Older application builds still write their original tables after a rollback.
-  catchUpLearnerEvents(database);
-  catchUpRegularReadingEvents(database);
+  // A rollback to the transition image after migration 016 uses the canonical stores.
+  if (legacyStudyBridgeEnabled(database)) {
+    catchUpLearnerEvents(database);
+    catchUpRegularReadingEvents(database);
+  }
 }

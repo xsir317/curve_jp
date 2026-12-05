@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { N3CourseSchema, N4CourseSchema, type N3Course, type N4Course } from "../src/domain/n4-study.ts";
-import { RateLimitError } from "../src/server/access-limits.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { migrateN5StudySessions } from "../src/server/db-migrations/010-n5-study-sessions.ts";
 import { migrateFormalStudyQuota } from "../src/server/db-migrations/013-formal-study-quota.ts";
@@ -165,19 +164,16 @@ test("N3 升级保留旧额度和索引，添加 N3 预留后同日仍能写入 
   context.after(() => database.close());
   migrateN5StudySessions(database);
   migrateFormalStudyQuota(database);
-  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N5", sessionId: "n5-before-upgrade", count: 20 });
-  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N4", sessionId: "n4-before-upgrade", count: 10 });
-  const request = { user: learner, now: firstDay, level: "N3" as const, sessionId: "n3-after-upgrade", count: 6 };
-  assert.throws(() => reserveFormalStudy(database, request), /CHECK constraint failed/u);
+  const saveLegacyAllocation = (id: string, level: string, amount: number) => database.prepare(`
+    INSERT INTO formal_study_allocations (session_id, user_id, day, level, new_targets) VALUES (?, ?, ?, ?, ?)
+  `).run(id, learner, "2026-12-04", level, amount);
+  saveLegacyAllocation("n5-before-upgrade", "N5", 20);
+  saveLegacyAllocation("n4-before-upgrade", "N4", 10);
+  assert.throws(() => saveLegacyAllocation("n3-after-upgrade", "N3", 6), /CHECK constraint failed/u);
   migrateN3Study(database);
   assert.ok(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'formal_study_allocations_user_day'").get());
-  assert.equal(formalStudyRemaining(database, learner, firstDay), 10);
-  assert.throws(() => reserveFormalStudy(database, { ...request, count: 11 }), RateLimitError);
-  reserveFormalStudy(database, request);
-  reserveFormalStudy(database, request);
-  assert.equal(formalStudyRemaining(database, learner, firstDay), 4);
-  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N4", sessionId: "n4-during-rollback", count: 4 });
-  assert.equal(formalStudyRemaining(database, learner, firstDay), 0);
-  assert.deepEqual(database.prepare("SELECT level FROM formal_study_allocations ORDER BY rowid").all().map(({ level }) => level),
-    ["N5", "N4", "N3", "N4"]);
+  saveLegacyAllocation("n3-after-upgrade", "N3", 6);
+  saveLegacyAllocation("n4-during-rollback", "N4", 4);
+  assert.deepEqual(database.prepare("SELECT level, new_targets FROM formal_study_allocations ORDER BY rowid").all()
+    .map(({ level, new_targets }) => [level, new_targets]), [["N5", 20], ["N4", 10], ["N3", 6], ["N4", 4]]);
 });

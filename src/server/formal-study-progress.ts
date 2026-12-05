@@ -1,5 +1,6 @@
 import { MasteryDimensionSchema, type MasteryDimension } from "../domain/content.ts";
 import type { FormalStudyProgress } from "../domain/study.ts";
+import { isUsableMasteryEvidence } from "./formal-mastery-evidence.ts";
 import type { LearnerLogEvent } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 
@@ -30,9 +31,7 @@ export function buildFormalStudyProgress(events: readonly LearnerLogEvent[], use
     if (event.kind !== "attempt" || !/^n[1-5]-study$/u.test(event.source)) return [];
     const attempt = event.evidence;
     if (!attempt || !("outcome" in attempt) || attempt.evidence !== "strong" || attempt.outcome === "hint") return [];
-    // Earlier N3 logs lack the question ID needed to distinguish direct-gloss questions from contextual ones.
-    if (event.source === "n3-study" && attempt.dim === "知义" && !event.questionId) return [];
-    return [attempt];
+    return isUsableMasteryEvidence(attempt, event) ? [attempt] : [];
   });
   const results = new Map<string, Map<MasteryDimension, boolean>>();
   const counts = new Map<MasteryDimension, FormalStudyProgress["dimensions"][number]>();

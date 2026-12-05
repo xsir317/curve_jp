@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GET } from "../src/app/api/v1/progress/route.ts";
+import r1 from "../content-archive/n3/manifest-r1.json" with { type: "json" };
 import type { MasteryDimension } from "../src/domain/content.ts";
 import type { LearningOverviewResult } from "../src/domain/study.ts";
 import { Accounts } from "../src/server/accounts.ts";
@@ -26,6 +27,7 @@ test("进度接口并列正式课的独立能力证据，只比较同一批已�
     outcome: "pass" | "fail", questionId?: string, evidence: "strong" | "weak" = "strong") => {
     appendStudyAttempt(database, source, {
       userId, attemptId: `${item}:${dim}:${source}`, day: studyDay(now), sessionId: "progress-fixture", questionId,
+      contentVersion: source === "n3-study" ? r1.version : undefined,
       reviewDue: false, submission: { kind: "typed", value: "sample" },
       evidence: { user: userId, item, dim, ts: now.toISOString(), outcome, evidence, modality: "typed" },
     });
@@ -36,7 +38,7 @@ test("进度接口并列正式课的独立能力证据，只比较同一批已�
   }
   add("n4-study", "word.a", "读音", "pass", "shared-reading");
   add("n5-study", "word.c", "听辨", "pass");
-  add("n3-study", "word.legacy-gloss", "知义", "pass");
+  add("n3-study", "word.legacy-gloss", "知义", "pass", "n3-c18796bfd9-01");
   add("n3-study", "word.weak", "知义", "pass", "weak-gloss", "weak");
 
   const progress = await GET(new Request("http://curve.test/api/v1/progress", { headers: { cookie: `curve_session=${token}` } }));

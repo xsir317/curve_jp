@@ -6,6 +6,7 @@ import { loadN5StudyCurriculum } from "../src/content/n5-study-curriculum.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { FixedListening } from "../src/server/fixed-listening.ts";
+import { readFormalStudySession } from "../src/server/formal-study-store.ts";
 import { appendLearnerMilestone, readLearnerEvents } from "../src/server/learner-events.ts";
 import { N5StudyService } from "../src/server/n5-study.ts";
 
@@ -48,8 +49,8 @@ try {
     }
     let state = service.start(user);
     if (today === 0) assert.ok(state.session && state.session.estimatedSeconds <= 1200);
-    const row = db.prepare("SELECT plan FROM n5_study_sessions WHERE user_id = ?").get(user);
-    const plan = row && JSON.parse(String(row.plan)) as { steps: { grading?: { accepted: string[] } }[] };
+    const row = readFormalStudySession(db, user, "N5");
+    const plan = row && JSON.parse(row.plan) as { steps: { grading?: { accepted: string[] } }[] };
     while (state.session) {
       const { id, completed, step } = state.session;
       const answer = plan && plan.steps[completed].grading?.accepted[0];

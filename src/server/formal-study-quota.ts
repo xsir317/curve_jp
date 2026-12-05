@@ -11,8 +11,8 @@ export function formalStudyRemaining(database: DatabaseSync, user: string, now: 
   const { used } = database.prepare(`
     SELECT
       (SELECT coalesce(sum(new_targets), 0) FROM formal_study_allocations WHERE user_id = ? AND day = ?) +
-      (SELECT count(*) FROM n5_study_sessions AS session, json_each(session.plan, '$.steps') AS step
-        WHERE session.user_id = ? AND session.day = ? AND json_extract(step.value, '$.step.kind') = 'learn'
+      (SELECT count(*) FROM formal_study_sessions AS session, json_each(session.plan, '$.steps') AS step
+        WHERE session.user_id = ? AND session.scope = 'N5' AND session.day = ? AND json_extract(step.value, '$.step.kind') = 'learn'
           AND NOT EXISTS (SELECT 1 FROM formal_study_allocations WHERE session_id = session.id)) AS used
   `).get(user, day, user, day) as { used: number };
   return Math.max(0, dailyLimit - used);

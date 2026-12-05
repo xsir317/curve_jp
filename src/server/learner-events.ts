@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
+import { isUsableMasteryEvidence } from "./formal-mastery-evidence.ts";
 import type { KanaScript } from "./kana-study.ts";
+import { legacyStudyBridgeEnabled } from "./legacy-study-bridge.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 
 type AttemptSource = "kana" | "starter";
@@ -120,7 +122,55 @@ type EventRow = {
 };
 
 const keepFirstWrite = "ON CONFLICT(user_id, kind, source, target_id) DO NOTHING";
-export const starterPlaybackEventPrefix = "starter-dialogue-playback:";
+
+const ungradedAttempt: AttemptPayload = {
+  correct: null, responseMs: null, reviewDue: false, strength: null, evidence: null,
+  sentence: null, sessionId: null, questionKind: null, lessonId: null, stage: null, contentVersion: null, audioVersions: [],
+};
+
+type LegacyCompatibleEvent = {
+  userId: string;
+  kind: "attempt" | Milestone | LearnerSupplementEvent["kind"];
+  source: AttemptSource;
+  targetId: string;
+  occurredAt: string;
+  payload: Partial<AttemptPayload> & { script?: KanaScript };
+};
+
+function appendLegacyCompatibleEvent(database: DatabaseSync, { userId, kind, source, targetId, occurredAt,
+  payload }: LegacyCompatibleEvent) {
+  const insert = () => database.prepare(`
+    INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, payload_json)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ${keepFirstWrite}
+  `).run(userId, kind, source, targetId, occurredAt, JSON.stringify(payload)).changes !== 0;
+
+  if (!legacyStudyBridgeEnabled(database)) return insert();
+  database.exec("SAVEPOINT append_learner_event");
+  try {
+    const inserted = insert();
+    if (inserted) {
+      // The prior image deduplicates against the old row before touching the common ledger.
+      const legacyKind = kind === "exit_passed" || kind === "starter_completed" ? kind : "attempt";
+      const { correct = null, responseMs = null, reviewDue = false, strength = null, evidence = null, sentence = null,
+        sessionId = null, questionKind = null, lessonId = null, stage = null, contentVersion = null, audioVersions = [] } = payload;
+      database.prepare(`
+        INSERT INTO learner_event_log
+          (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
+           evidence_json, sentence_json, session_id, question_kind, lesson_id, stage, content_version, audio_versions_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ${keepFirstWrite}
+      `).run(userId, legacyKind, source, targetId, occurredAt, correct === null ? null : Number(correct), responseMs,
+        Number(reviewDue), strength, evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
+        sessionId, questionKind, lessonId, stage, contentVersion, audioVersions.length ? JSON.stringify(audioVersions) : null);
+    }
+    database.exec("RELEASE append_learner_event");
+    return inserted;
+  } catch (error) {
+    database.exec("ROLLBACK TO append_learner_event; RELEASE append_learner_event");
+    throw error;
+  }
+}
 
 export function starterAttemptId(lessonId: string, version: number) {
   return `${lessonId}:${version}`;
@@ -132,35 +182,12 @@ export function appendLearnerAttempt(database: DatabaseSync, input: AttemptWrite
     contentVersion, audioVersions, submission,
   } = input;
   const strength = evidence && "evidence" in evidence ? evidence.evidence : source === "starter" ? "weak" : null;
-  const write = () => database.prepare(`
-    INSERT INTO learner_event_log
-      (user_id, kind, source, target_id, occurred_at, correct, response_ms, review_due, strength,
-       evidence_json, sentence_json, session_id, question_kind, lesson_id, stage, content_version, audio_versions_json)
-    VALUES (?, 'attempt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ${keepFirstWrite}
-  `).run(userId, source, attemptId, occurredAt, Number(correct), responseMs, Number(Boolean(reviewDue)), strength,
-    evidence ? JSON.stringify(evidence) : null, sentence ? JSON.stringify(sentence) : null,
-    kana?.sessionId ?? null, kana?.questionKind ?? null, sentence?.lessonId ?? starterLessonId ?? null, sentence?.stage ?? null,
-    contentVersion ?? null, audioVersions?.length ? JSON.stringify(audioVersions) : null).changes !== 0;
-
-  if (!submission || (submission.kind === "typed" && correct)) return write();
-  database.exec("SAVEPOINT append_attempt_submission");
-  try {
-    const inserted = write();
-    if (inserted) {
-      // The legacy write mirrors to v2. Extra fields stay in v2 for old binary compatibility.
-      const result = database.prepare(`
-        UPDATE learner_event_log_v2 SET payload_json = json_set(payload_json, '$.submission', json(?))
-        WHERE user_id = ? AND source = ? AND kind = 'attempt' AND target_id = ?
-      `).run(JSON.stringify(submission), userId, source, attemptId);
-      if (result.changes !== 1) throw new Error("作答事件未写入学习日志。");
-    }
-    database.exec("RELEASE append_attempt_submission");
-    return inserted;
-  } catch (error) {
-    database.exec("ROLLBACK TO append_attempt_submission; RELEASE append_attempt_submission");
-    throw error;
-  }
+  return appendLegacyCompatibleEvent(database, { userId, source, kind: "attempt", targetId: attemptId, occurredAt,
+    payload: { correct, responseMs, reviewDue: Boolean(reviewDue), strength, evidence: evidence ?? null, sentence: sentence ?? null,
+      sessionId: kana?.sessionId ?? null, questionKind: kana?.questionKind ?? null,
+      lessonId: sentence?.lessonId ?? starterLessonId ?? null, stage: sentence?.stage ?? null,
+      contentVersion: contentVersion ?? null, audioVersions: audioVersions ?? [],
+      ...(submission && (submission.kind === "choice" || !correct) && { submission }) } });
 }
 
 type StudyAttemptWrite = {
@@ -227,20 +254,24 @@ export function appendFormalStudyDeclaration(database: DatabaseSync, { userId, i
 export function appendStarterConceptEvent(database: DatabaseSync, user: string, key: string, occurredAt: string,
   event?: Extract<LearnerEvent, { kind: "concept_read" | "concept_reshown" }>) {
   // Concept checkpoints and reading events share the learner log. They are not graded practice attempts.
-  database.prepare(`
-    INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, evidence_json)
-    VALUES (?, 'attempt', 'starter', ?, ?, ?)
-    ${keepFirstWrite}
-  `).run(user, key, occurredAt, event ? JSON.stringify(EventSchema.parse(event)) : null);
+  appendLegacyCompatibleEvent(database, { userId: user, kind: event?.kind ?? "concept_checkpoint", source: "starter",
+    targetId: key, occurredAt, payload: event ? { evidence: EventSchema.parse(event) } : {} });
 }
 
 export function appendStarterEvidenceEvent(database: DatabaseSync, key: string, event: LearnerEvent, lessonId?: string) {
-  database.prepare(`
-    INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, strength, evidence_json, lesson_id)
-    VALUES (?, 'attempt', 'starter', ?, ?, ?, ?, ?)
-    ${keepFirstWrite}
-  `).run(event.user, key, event.ts, "evidence" in event ? event.evidence : null,
-    JSON.stringify(EventSchema.parse(event)), lessonId ?? null);
+  const kind = "kind" in event ? event.kind : "attempt";
+  const evidence = EventSchema.parse(event);
+  const payload = kind === "attempt"
+    ? { ...ungradedAttempt, evidence, strength: "evidence" in event ? event.evidence : null, lessonId: lessonId ?? null }
+    : { evidence, lessonId: lessonId ?? null };
+  appendLegacyCompatibleEvent(database, { userId: event.user, kind, source: "starter", targetId: key,
+    occurredAt: event.ts, payload });
+}
+
+export function appendStarterDialoguePlayback(database: DatabaseSync, userId: string, lessonId: string,
+  contentVersion: string, occurredAt: string) {
+  appendLegacyCompatibleEvent(database, { userId, kind: "starter_dialogue_played", source: "starter",
+    targetId: `starter-dialogue-playback:${contentVersion}`, occurredAt, payload: { lessonId, contentVersion } });
 }
 
 export function appendRegularLearnerEvent(database: DatabaseSync,
@@ -286,11 +317,10 @@ function milestoneSource(kind: Milestone): AttemptSource {
 }
 
 export function appendLearnerMilestone(database: DatabaseSync, { userId, kind, targetId, occurredAt }: MilestoneWrite) {
-  database.prepare(`
-    INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at)
-    VALUES (?, ?, ?, ?, ?)
-    ${keepFirstWrite}
-  `).run(userId, kind, milestoneSource(kind), targetId, occurredAt);
+  const session = kind === "exit_passed" ? database.prepare("SELECT kana_script FROM learning_sessions WHERE user_id = ? AND id = ?")
+    .get(userId, targetId) as { kana_script: KanaScript } | undefined : undefined;
+  const payload = kind === "exit_passed" ? { script: session?.kana_script ?? "hiragana" as const } : {};
+  appendLegacyCompatibleEvent(database, { userId, kind, source: milestoneSource(kind), targetId, occurredAt, payload });
 }
 
 export function readLearnerMilestoneTargets(database: DatabaseSync, userId: string, kind: Milestone) {
@@ -382,13 +412,20 @@ export function iterateLearnerEvents(database: DatabaseSync) {
 
 export function readLearnerEvidence(database: DatabaseSync, userId: string, item?: string): LearnerEvent[] {
   const rows = database.prepare(`
-    SELECT source, json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
+    SELECT source, CASE WHEN source = 'n3-study' THEN json_extract(payload_json, '$.contentVersion') END AS contentVersion,
+      CASE WHEN source = 'n3-study' THEN json_extract(payload_json, '$.questionId') END AS questionId,
+      json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
     WHERE user_id = ? AND kind IN ('attempt', 'concept_read', 'concept_reshown', 'declare_mastered')
       AND json_extract(payload_json, '$.evidence') IS NOT NULL
       ${item === undefined ? "" : "AND json_extract(payload_json, '$.evidence.item') = ?"}
     ORDER BY seq
-  `).all(userId, ...(item === undefined ? [] : [item])) as { evidence: string; source: string }[];
-  return rows.map(({ evidence, source }) => decodeEvidence(JSON.parse(evidence), source));
+  `).all(userId, ...(item === undefined ? [] : [item])) as {
+    evidence: string; source: string; contentVersion: string | null; questionId: string | null;
+  }[];
+  return rows.flatMap((row) => {
+    const event = decodeEvidence(JSON.parse(row.evidence), row.source);
+    return isUsableMasteryEvidence(event, row) ? [event] : [];
+  });
 }
 
 export function catchUpLearnerEvents(database: DatabaseSync) {

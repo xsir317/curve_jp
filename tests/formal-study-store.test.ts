@@ -21,6 +21,7 @@ import { migrateN4Study } from "../src/server/db-migrations/011-n4-study.ts";
 import { migrateLearningStart } from "../src/server/db-migrations/012-learning-start.ts";
 import { migrateFormalStudyQuota } from "../src/server/db-migrations/013-formal-study-quota.ts";
 import { migrateN3Study } from "../src/server/db-migrations/014-n3-study.ts";
+import { migrateFormalStudy } from "../src/server/db-migrations/015-formal-study.ts";
 import { formalStudyRemaining, reserveFormalStudy } from "../src/server/formal-study-quota.ts";
 import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
 import {
@@ -34,17 +35,22 @@ const user = "learner";
 const timestamp = "2026-12-04T17:02:03.000Z";
 const day = "2026-12-05";
 
+function legacyDatabaseV14(filename: string) {
+  const database = new DatabaseSync(filename);
+  for (const migrate of [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints,
+    migrateStarterReviewSessions, migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog, migrateRegularPractice,
+    migrateN5StudySessions, migrateN4Study, migrateLearningStart, migrateFormalStudyQuota, migrateN3Study]) migrate(database);
+  database.exec("PRAGMA user_version = 14");
+  return database;
+}
+
 test("v14 正式课程断点、已有额度及学习事件由备份恢复并升级后续接，旧镜像写入同步到共用记录", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-formal-migration-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const originalPath = join(directory, "curve-v14.sqlite");
   const snapshot = join(directory, "curve-v14-backup.sqlite");
   const path = join(directory, "curve-restored.sqlite");
-  const old = new DatabaseSync(originalPath);
-  for (const migrate of [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints,
-    migrateStarterReviewSessions, migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog, migrateRegularPractice,
-    migrateN5StudySessions, migrateN4Study, migrateLearningStart, migrateFormalStudyQuota, migrateN3Study]) migrate(old);
-  old.exec("PRAGMA user_version = 14");
+  const old = legacyDatabaseV14(originalPath);
   const n5 = { id: "legacy-n5", day, plan: '{"steps":[{"step":{"kind":"learn"}}]}', cursor: 1, feedback: '{"correct":false}' };
   const n4 = { id: "legacy-n4", day: null, plan: '{"mode":"lesson","steps":[{"id":"old-step"}]}', cursor: 0, feedback: null };
   old.prepare("INSERT INTO n5_study_sessions VALUES (?, ?, ?, ?, ?, ?)").run(user, n5.id, day, n5.plan, n5.cursor, n5.feedback);
@@ -55,12 +61,15 @@ test("v14 正式课程断点、已有额度及学习事件由备份恢复并升�
   const evidence = { user, ts: timestamp, item: "w.明日.1", dim: "读音", outcome: "fail", evidence: "strong", modality: "typed" } as const;
   appendStudyAttempt(old, "n4-study", { userId: user, attemptId: "old-answer", day, sessionId: n4.id, evidence,
     reviewDue: false, submission: { kind: "typed", value: "あた" }, contentVersion: "r1" });
-  reserveFormalStudy(old, { user, now: new Date(timestamp), level: "N4", sessionId: n4.id, count: 2 });
+  old.prepare("INSERT INTO formal_study_allocations (session_id, user_id, day, level, new_targets) VALUES (?, ?, ?, ?, ?)")
+    .run(n4.id, user, day, "N4", 2);
   old.close();
   await backupDatabase(originalPath, snapshot, [directory]);
   await restoreDatabase(snapshot, path, [directory]);
 
-  const upgraded = openDatabase(path);
+  const upgraded = new DatabaseSync(path);
+  migrateFormalStudy(upgraded);
+  upgraded.exec("PRAGMA user_version = 15");
   try {
     assert.deepEqual({ ...readFormalStudySession(upgraded, user, "N5") }, n5);
     assert.deepEqual({ ...readFormalStudySession(upgraded, user, "N4") }, n4);
@@ -83,12 +92,13 @@ test("v14 正式课程断点、已有额度及学习事件由备份恢复并升�
   const previousImage = new DatabaseSync(path);
   previousImage.prepare("UPDATE n4_study_sessions SET cursor = 2 WHERE user_id = ?").run(user);
   previousImage.prepare("INSERT INTO n3_study_exposures VALUES (?, ?, ?)").run(user, "card-rollback", timestamp);
-  reserveFormalStudy(previousImage, { user, now: new Date(timestamp), level: "N5", sessionId: n5.id, count: 1 });
+  previousImage.prepare("INSERT INTO formal_study_allocations (session_id, user_id, day, level, new_targets) VALUES (?, ?, ?, ?, ?)")
+    .run(n5.id, user, day, "N5", 1);
   const nextDay = "2026-12-06";
   previousImage.prepare("UPDATE n5_study_sessions SET day = ?, cursor = 2, feedback = NULL WHERE user_id = ?").run(nextDay, user);
   previousImage.close();
 
-  const reopened = openDatabase(path);
+  const reopened = new DatabaseSync(path);
   try {
     assert.equal(readFormalStudySession(reopened, user, "N4")?.cursor, 2);
     assert.equal(readFormalStudySession(reopened, user, "N4")?.day, day);
@@ -101,6 +111,60 @@ test("v14 正式课程断点、已有额度及学习事件由备份恢复并升�
   } finally {
     reopened.close();
   }
+});
+
+test("过渡数据库直接保存公共课次，并在旧会话触发器停用时仍保留回退快照", (context) => {
+  const database = legacyDatabaseV14(":memory:");
+  context.after(() => database.close());
+  migrateFormalStudy(database);
+  database.exec(`
+    PRAGMA user_version = 15;
+    DROP TRIGGER n5_study_sessions_sync_insert;
+    DROP TRIGGER n5_study_sessions_sync_update;
+    DROP TRIGGER n4_study_sessions_sync_insert;
+    DROP TRIGGER n4_study_sessions_sync_update;
+    DROP TRIGGER n3_study_sessions_sync_insert;
+    DROP TRIGGER n3_study_sessions_sync_update;
+  `);
+  for (const [scope, table] of [["N5", "n5_study_sessions"], ["N4", "n4_study_sessions"], ["N3", "n3_study_sessions"]] as const) {
+    const plan = '{"steps":[]}';
+    const snapshot = { id: `snapshot-${scope}`, day, plan, cursor: 0, feedback: null };
+    saveFormalStudySession(database, user, scope, snapshot);
+    assert.deepEqual({ ...readFormalStudySession(database, user, scope) }, snapshot);
+
+    const next = { ...snapshot, day: scope === "N5" ? day : null, cursor: 1, feedback: '{"correct":true}' };
+    saveFormalStudySession(database, user, scope, next);
+    assert.deepEqual({ ...readFormalStudySession(database, user, scope) }, { ...next, day });
+    assert.deepEqual({ ...database.prepare(`SELECT id, plan, cursor, feedback FROM ${table} WHERE user_id = ?`).get(user) },
+      { id: next.id, plan, cursor: next.cursor, feedback: next.feedback });
+  }
+});
+
+test("在停桥的 v16 数据库中正式课断点、额度及进度直接写公共表", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  database.exec(`
+    PRAGMA user_version = 16;
+    DROP TABLE IF EXISTS n5_study_sessions;
+    DROP TABLE IF EXISTS n4_study_sessions;
+    DROP TABLE IF EXISTS n3_study_sessions;
+    DROP TABLE IF EXISTS n4_study_exposures;
+    DROP TABLE IF EXISTS n3_study_lessons;
+  `);
+  for (const scope of ["N5", "N4", "N3"] as const) {
+    const plan = '{"steps":[{"step":{"kind":"learn"}}]}';
+    const snapshot = { id: `snapshot-${scope}`, day, plan, cursor: 0, feedback: null };
+    saveFormalStudySession(database, user, scope, snapshot);
+    assert.deepEqual({ ...readFormalStudySession(database, user, scope) }, snapshot);
+  }
+  assert.equal(formalStudyRemaining(database, user, new Date(timestamp)), 39);
+  reserveFormalStudy(database, { user, now: new Date(timestamp), level: "N4", sessionId: "snapshot-N4", count: 3 });
+  assert.equal(formalStudyRemaining(database, user, new Date(timestamp)), 36);
+
+  assert.ok(recordFormalStudyEncounter(database, { userId: user, level: "N4", targetId: "card", occurredAt: timestamp }));
+  assert.ok(recordFormalStudyCompletion(database, { userId: user, level: "N3", targetId: "lesson", occurredAt: timestamp }));
+  assert.deepEqual(readFormalStudyEncounters(database, user, "N4"), new Set(["card"]));
+  assert.deepEqual(readFormalStudyCompletions(database, user, "N3"), new Set(["lesson"]));
 });
 
 test("新级别与共用复习直接使用同一套存储，里程碑幂等且能导出", (context) => {
@@ -127,8 +191,6 @@ test("新级别与共用复习直接使用同一套存储，里程碑幂等且�
     assert.deepEqual(readFormalStudyCompletions(database, user, "N2"), new Set(["lesson-1"]));
     assert.deepEqual(readFormalStudyEncounters(database, "another-learner", "N4"), new Set());
     assert.deepEqual(readLearnerEvidence(database, user), []);
-    assert.equal(database.prepare("SELECT seen_at FROM n4_study_exposures WHERE user_id = ? AND card_id = ?")
-      .get(user, "card-7")?.seen_at, timestamp);
   } finally {
     database.close();
   }

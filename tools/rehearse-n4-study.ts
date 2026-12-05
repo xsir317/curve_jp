@@ -13,6 +13,7 @@ import { N4StudyService } from "../src/server/n4-study.ts";
 import { N5StudyService } from "../src/server/n5-study.ts";
 import { studyDay } from "../src/server/learning-activity.ts";
 import { formalStudyRemaining } from "../src/server/formal-study-quota.ts";
+import { readFormalStudySession } from "../src/server/formal-study-store.ts";
 
 const pkg = getN4CoursePackage();
 const n5Directory = process.argv[2];
@@ -181,7 +182,9 @@ try {
   assert.equal(evidence.filter(({ evidence }) => evidence && "dim" in evidence && evidence.evidence === "weak").length >= 14, true);
   assert.equal(files.size, 1406, "当前步骤能访问每一处已审录音引用。");
   const { id: n5SessionId, completed, step: n5Step } = n5Original.session;
-  const n5Plan = JSON.parse(String(db.prepare("SELECT plan FROM n5_study_sessions WHERE user_id = ?").get(user)?.plan));
+  const n5Snapshot = readFormalStudySession(db, user, "N5");
+  assert.ok(n5Snapshot, "原 N5 会话仍保存在共用会话表。");
+  const n5Plan = JSON.parse(n5Snapshot.plan);
   let n5State = n5Step.question
     ? n5.answer(user, { attemptId: randomUUID(), sessionId: n5SessionId, questionId: n5Step.question.id,
       answer: n5Plan.steps[completed].grading.accepted[0], elapsedMs: 713 })

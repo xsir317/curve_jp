@@ -4,7 +4,7 @@ import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
 import type { StarterReplayItem, StarterReplayState } from "../domain/study.ts";
 import { getDatabase } from "./database.ts";
-import { starterPlaybackEventPrefix } from "./learner-events.ts";
+import { appendStarterDialoguePlayback } from "./learner-events.ts";
 import { createStarterAudioLookup } from "./starter-study.ts";
 
 type Dialogue = Omit<StarterReplayItem, "playedAt"> & { version: string };
@@ -40,12 +40,7 @@ export class StarterReplay {
     const started = this.#database.prepare("SELECT 1 FROM starter_study_progress WHERE user_id = ? AND lesson_id = ?")
       .get(user, lessonId);
     if (!started) throw new StarterReplayError("请先打开这节起步课。");
-    // Keep writing the previous table so an older image can replay the same dialogue.
-    this.#database.prepare(`
-      INSERT INTO learner_event_log (user_id, kind, source, target_id, occurred_at, lesson_id, content_version)
-      VALUES (?, 'attempt', 'starter', ?, ?, ?, ?)
-      ON CONFLICT (user_id, kind, source, target_id) DO NOTHING
-    `).run(user, starterPlaybackEventPrefix + dialogue.version, this.#clock().toISOString(), lessonId, dialogue.version);
+    appendStarterDialoguePlayback(this.#database, user, lessonId, dialogue.version, this.#clock().toISOString());
   }
 
   view(user: string): StarterReplayState {
