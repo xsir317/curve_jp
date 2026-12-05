@@ -28,7 +28,7 @@ foreach ($entry in @($archive.sqlite, $archive.attribution)) {
 
 ### r1 证据清理记录
 
-历史程序按 r1 课程版本和题号过滤 1,450 道直接知义题的作答。若需复现旧程序行为，使用提交 `9116435` 内的 `src/content/n3-r1-evidence-exclusions.json` 和生成脚本 `tools/export-n3-r1-evidence-exclusions.ts`。清理对象是该批内容唯一留下旧作答和课次的首发验收账号。r1 教学包仍可按上面的版本独立恢复验证。
+历史程序按 r1 课程版本和题号过滤 1,450 道直接知义题的作答。若需复现旧程序行为，使用提交 `9116435` 内的 `src/content/n3-r1-evidence-exclusions.json` 和生成脚本 `tools/export-n3-r1-evidence-exclusions.ts`。清理对象是该批内容唯一留下旧作答和课次的首发验收账号。r1 教学包仍可按上面的版本独立恢复验证。 [生产清理与退役记录](../../docs/operations.md#2026-12-05-清理-n3-r1-首发验收记录与过滤)
 
 ## r2 词汇题型整改
 
