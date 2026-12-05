@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { loadAdvancedCourses } from "../src/content/advanced-course.ts";
+import { buildAdvancedContent, writeAdvancedDatabase } from "../tools/build-advanced-courses.ts";
+
+test("把全部已定稿 16 批导入独立内容库，重导结果幂等", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "curve-advanced-course-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "course.sqlite");
+  const { batch } = buildAdvancedContent();
+  assert.equal(writeAdvancedDatabase(file, batch), batch.records.length);
+  assert.equal(writeAdvancedDatabase(file, batch), 0);
+  const loaded = loadAdvancedCourses(file);
+  for (const [level, cardCount, questionCount] of [["N2", 454, 390], ["N1", 459, 411]] as const) {
+    const course = loaded[level];
+    assert.equal(course.modules.length, 8);
+    const lessons = course.modules.flatMap(({ lessons }) => lessons);
+    assert.equal(lessons.length, 24);
+    assert.equal(lessons.flatMap(({ cards }) => cards).length, cardCount);
+    assert.equal(lessons.flatMap(({ questions }) => questions).length, questionCount);
+  }
+  const questions = loaded.N2.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions));
+  const reorder = questions.find(({ id }) => id === "N2-M01-Q05");
+  assert.ok(reorder);
+  assert.ok(reorder.accepted.includes("DBAC"));
+  assert.match(reorder.prompt, /A 何を優先/u);
+  const table = questions.find(({ id }) => id === "N2-M08-Q40");
+  assert.match(table?.prompt ?? "", /前日までに申し込んでください/u);
+  assert.match(table?.prompt ?? "", /D室　／　17:00～19:00　／　必要/u);
+  assert.doesNotMatch(table?.prompt ?? "", /参考译文|最迟应在使用日前/u);
+  const n1Cards = loaded.N1.modules.flatMap(({ lessons }) => lessons.flatMap(({ cards }) => cards));
+  const n2Cards = loaded.N2.modules.flatMap(({ lessons }) => lessons.flatMap(({ cards }) => cards));
+  const shared = n2Cards.find(({ id }) => id === "card.n2-m01-v11")?.pointIds?.[0];
+  const timeAndRoute = n1Cards.find(({ id }) => id === "card.n1-m08-v03");
+  assert.equal(timeAndRoute?.pointIds?.length, 2);
+  assert.equal(timeAndRoute.pointIds?.[0], shared);
+  const durationQuestion = loaded.N1.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions))
+    .find(({ id }) => id === "N1-M08-Q14");
+  assert.equal(durationQuestion?.item, shared);
+});

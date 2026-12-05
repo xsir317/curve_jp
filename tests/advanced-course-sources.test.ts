@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { readAdvancedCourseSources } from "../tools/advanced-course-sources.ts";
+
+test("N2 与 N1 的定稿源保留完整的课次、教学行、材料和题目", () => {
+  for (const [level, expected] of [
+    ["N2", [146, 191, 93, 84, 390]],
+    ["N1", [153, 189, 93, 120, 411]],
+  ] as const) {
+    const modules = readAdvancedCourseSources(level);
+    assert.equal(modules.length, 8);
+    const counts = [0, 0, 0, 0, 0];
+    const allIds = new Set<string>();
+    for (const module of modules) {
+      assert.equal(module.lessons.length, 3);
+      const lessonIds = new Set(module.lessons.map(({ id }) => id));
+      const sentences = module.materials.flatMap(({ sentences }) => sentences);
+      const rows = [...module.grammar, ...module.vocabulary, ...module.kanji, ...sentences, ...module.questions];
+      for (const row of rows) {
+        assert.ok(lessonIds.has(row.lessonId), row.id);
+        assert.ok(row.sourceLine > 0);
+        assert.ok(!allIds.has(row.id), row.id);
+        allIds.add(row.id);
+      }
+      [module.grammar.length, module.vocabulary.length, module.kanji.length, sentences.length, module.questions.length]
+        .forEach((count, index) => { counts[index] += count; });
+    }
+    assert.deepEqual(counts, expected);
+  }
+});
+
+test("明确区分接续输入、全文重组与星位选择，保留审定反馈", () => {
+  const [n2] = readAdvancedCourseSources("N2");
+  const input = n2.questions.find(({ id }) => id === "N2-M01-Q04")!;
+  assert.equal(input.kind, "text");
+  assert.deepEqual(input.expected, ["確認した", "かくにんした"]);
+  assert.deepEqual(input.targetIds, ["N2-M01-G04"]);
+  assert.equal(input.lessonId, "N2-M01-L01");
+  assert.match(input.feedback, /完成后才能做后项/);
+  const reordered = n2.questions.find(({ id }) => id === "N2-M01-Q05")!;
+  assert.equal(reordered.kind, "reorder");
+  assert.deepEqual(reordered.expected, ["D→B→A→C"]);
+  assert.deepEqual(reordered.options.map(({ id }) => id), ["A", "B", "C", "D"]);
+  const labelledReading = readAdvancedCourseSources("N2")[2].questions.find(({ id }) => id === "N2-M03-Q29")!;
+  assert.equal(labelledReading.sourceType, "读音");
+  assert.equal(labelledReading.kind, "choice");
+  assert.equal(labelledReading.options.find(({ id }) => id === labelledReading.expected[0])?.text, "ちょうさ");
+  const star = readAdvancedCourseSources("N1")[2].questions.find(({ id }) => id === "N1-M03-Q50")!;
+  assert.equal(star.kind, "choice");
+  assert.deepEqual(star.expected, ["A"]);
+  assert.match(star.prompt, /★/);
+  const shikou = readAdvancedCourseSources("N1")[0].vocabulary.find(({ id }) => id === "N1-M01-V07")!;
+  assert.equal(shikou.reading, "しこう");
+  assert.deepEqual(shikou.readings, ["しこう", "せこう"]);
+  const fukkyuu = readAdvancedCourseSources("N1")[4].kanji.find(({ id }) => id === "N1-M05-K11")!;
+  assert.equal(fukkyuu.reading, "ふく");
+  assert.equal(fukkyuu.readingLabel, "音读 ふく（词中促音化）");
+  assert.deepEqual(fukkyuu.examples, [{ form: "復旧", reading: "ふっきゅう" }]);
+});
+
+test("阅读题关联实际分句、子材料、对话说话者和附表", () => {
+  const modules = readAdvancedCourseSources("N2");
+  const m08 = modules[7];
+  const passage = m08.materials[2];
+  assert.equal(passage.id, "N2-M08-R03");
+  assert.equal(passage.sentences.length, 6);
+  assert.equal(passage.sentences[3].role, "佐藤");
+  assert.match(passage.sentences[5].text, /一組二人まで/);
+  assert.deepEqual(passage.attachments[0].rows[2], ["C室", "17:30～19:00", "不要", "3人"]);
+  const question = m08.questions.find(({ id }) => id === "N2-M08-Q38")!;
+  assert.deepEqual(question.materialIds, [passage.id]);
+  assert.deepEqual(question.materialSentenceIds, passage.sentences.map(({ id }) => id));
+  assert.equal(question.lessonId, "N2-M08-L03");
+  const combined = m08.questions.find(({ id }) => id === "N2-M08-Q37")!;
+  assert.deepEqual(combined.materialIds, ["N2-M08-R01", "N2-M08-R02"]);
+  assert.equal(combined.lessonId, "N2-M08-L02");
+  assert.match(modules[6].materials[0].sentences[0].role ?? "", /\S/u);
+  const n1 = readAdvancedCourseSources("N1");
+  assert.match(n1[7].materials[1].sentences[3].heading ?? "", /資料 B/);
+  const fromA = n1[4].questions.find(({ id }) => id === "N1-M05-Q44")!;
+  assert.match(fromA.prompt, /^資料 A の来場者/);
+  assert.equal(fromA.options.length, 3);
+});
+
+test("导入拒绝未定义的选项答案并报告源文件、行号和题号", (context) => {
+  const root = mkdtempSync(join(tmpdir(), "curve-advanced-source-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const relative = "docs/content-staging/n2/draft";
+  cpSync(relative, join(root, relative), { recursive: true });
+  const relativeFile = `${relative}/m01/questions.md`;
+  const file = join(root, relativeFile);
+  const original = readFileSync(file, "utf8");
+  const sourceLine = original.split(/\r?\n/u).findIndex((line) => line.startsWith("| N2-M01-Q01 |")) + 1;
+  writeFileSync(file, original.replace(/(\| N2-M01-Q01 \|[^\r\n]+?) \| A \|/u, "$1 | F |"), "utf8");
+  assert.throws(
+    () => readAdvancedCourseSources("N2", root),
+    (error: unknown) => error instanceof Error &&
+      error.message.includes(`${relativeFile}:${sourceLine}`) && error.message.includes("N2-M01-Q01"),
+  );
+});

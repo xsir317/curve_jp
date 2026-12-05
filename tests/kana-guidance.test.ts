@@ -286,6 +286,28 @@ test("今日只在启用开发课程时显示 N3 文字课程入口", () => {
   assert.match(page(true), /href="\/n4"/u);
 });
 
+test("开发文字课程按开放级别显示入口并优先显示已选起点", () => {
+  const page = (n2StudyEnabled = false, n1StudyEnabled = false) => renderToStaticMarkup(createElement(Today, {
+    study: { ...studyState(), n5StudyEnabled: true, n3StudyEnabled: true, n2StudyEnabled, n1StudyEnabled },
+    startingLevel: "N1", minutes: 10, busy: false, onStart() {},
+  }));
+  assert.doesNotMatch(page(), /href="\/(?:n1|n2)"/u);
+  assert.match(page(true), /href="\/n2"[^>]*>进入 N2 文字课程<\/a>/u);
+  assert.doesNotMatch(page(true), /href="\/n1"/u);
+  assert.match(page(true, true), /class="button primary full" href="\/n1"[^>]*>进入 N1 文字课程<\/a>/u);
+  assert.ok(page(true, true).indexOf('href="/n1"') < page(true, true).indexOf('href="/regular/study"'));
+});
+
+test("加载开发课程时可在首次设置选择 N2 与 N1，默认选项保持原范围", () => {
+  const profile = (advancedLevels?: ("N2" | "N1")[]) => renderToStaticMarkup(createElement(ProfileForm, {
+    profile: null, busy: false, error: "", onSubmit() {}, advancedLevels,
+  }));
+  assert.doesNotMatch(profile(), /value="(?:N1|N2)"/u);
+  for (const level of ["N2", "N1"]) {
+    assert.ok(profile(["N2", "N1"]).includes(`name="startingLevel" value="${level}"`));
+  }
+});
+
 test("初次确认学习起点时需要按自己的程度选择，保存后只展示所选起点", () => {
   const form = (profile: Profile | null) => renderToStaticMarkup(createElement(ProfileForm, {
     profile, busy: false, error: "", onSubmit() {},

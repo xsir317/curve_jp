@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test, type TestContext } from "node:test";
+import { GET as getN1, POST as postN1 } from "../src/app/api/v1/n1-study/route.ts";
+import { GET as getN2, POST as postN2 } from "../src/app/api/v1/n2-study/route.ts";
+import { POST as saveProfile } from "../src/app/api/v1/profile/route.ts";
+import { GET as getProgress } from "../src/app/api/v1/progress/route.ts";
+import { GET as getToday } from "../src/app/api/v1/study/route.ts";
+import { getAdvancedCourseLevels, loadAdvancedCourses } from "../src/content/advanced-course.ts";
+import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest } from "../src/content/reviewed-content-db.ts";
+import type { N3Course } from "../src/domain/n4-study.ts";
+import type { N4StudyState } from "../src/domain/n4-study-session.ts";
+import { Accounts } from "../src/server/accounts.ts";
+import { getDatabase } from "../src/server/database.ts";
+import { getFormalStudyServices } from "../src/server/formal-study-services.ts";
+import { readLearnerEvents } from "../src/server/learner-events.ts";
+
+const lessons = {
+  N2: { courseId: "n2", title: "見通し", reading: "みとおし", meaning: "前景" },
+  N1: { courseId: "n1", title: "顕著", reading: "けんちょ", meaning: "显著" },
+} as const;
+
+function fixture(context: TestContext, { omitted, status = "approved", corrupt = false }: {
+  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean;
+} = {}) {
+  const directory = mkdtempSync(join(tmpdir(), "curve-advanced-study-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "advanced.sqlite");
+  const records = Object.entries(lessons).filter(([level]) => level !== omitted).flatMap(([level, row]) => {
+    const { courseId, title, meaning, reading } = row;
+    const cardId = `${courseId}-card`;
+    const item = `${courseId}-point`;
+    const modules: N3Course["modules"] = [{ id: `${courseId}-module`, title: "文字模块", lessons: [{
+      id: `${courseId}-lesson`, title: "文字课程", cards: [{ id: cardId, kind: "vocabulary", title,
+        explanation: meaning, reading, pointIds: [item], examples: [] }],
+      questions: [{ id: `${courseId}-question`, cardId, item, kind: "reading", prompt: `${title}怎么读`,
+        accepted: [reading], dimension: "读音", feedback: `「${title}」读作「${reading}」。` }],
+    }] }];
+    const content = { version: reviewedContentDigest(modules), modules };
+    const course = { review: { status }, content };
+    const point = { review: { status, source: "外审样例" }, content: {
+      id: item, levels: [level], type: "word", form: title, reading, sense: meaning, usage: [], corpus_freq: {},
+      zh_relation: "无对应", explanation_id: `${courseId}-explanation`, relations: { prereq: [], confusable: [] },
+    } };
+    return [
+      { kind: "course", id: courseId, version: reviewedContentDigest(course), payload: course },
+      { kind: "point", id: item, version: corrupt ? "invalid" : reviewedContentDigest(point), payload: point },
+    ];
+  });
+  const batch = createReviewedContentBatch("advanced-text-courses", ["test fixture"], records);
+  const db = new DatabaseSync(file);
+  try {
+    assert.equal(importReviewedContentBatch(db, batch), records.length);
+    assert.equal(importReviewedContentBatch(db, batch), 0);
+  } finally {
+    db.close();
+  }
+  return file;
+}
+
+test("高级文字课程必须同时包含完整且通过摘要校验的两级已审内容", (context) => {
+  const file = fixture(context);
+  const courses = loadAdvancedCourses(file);
+  assert.deepEqual(getAdvancedCourseLevels({ NODE_ENV: "test", CURVE_ADVANCED_CONTENT_DB: file }), ["N2", "N1"]);
+  assert.deepEqual(getAdvancedCourseLevels({ NODE_ENV: "production", CURVE_ADVANCED_CONTENT_DB: file }), []);
+  assert.deepEqual(getAdvancedCourseLevels({ NODE_ENV: "test" }), []);
+  assert.equal(courses.N2.modules[0].lessons[0].cards[0].zhRelation, "无对应");
+  assert.equal(courses.N1.modules[0].lessons[0].questions[0].answerMode, "kana");
+  assert.throws(() => loadAdvancedCourses(fixture(context, { omitted: "N1" })), /N1/u);
+  assert.throws(() => loadAdvancedCourses(fixture(context, { status: "draft" })), /已审核/u);
+  assert.throws(() => loadAdvancedCourses(fixture(context, { corrupt: true })), /摘要/u);
+});
+
+test("开发挂载后允许确认高级起点、按级开始和续做、移除挂载后可在同一学员库恢复续做", async (context) => {
+  const file = fixture(context);
+  const original = { NODE_ENV: process.env.NODE_ENV, CURVE_DB_PATH: process.env.CURVE_DB_PATH,
+    CURVE_CONTENT_SCOPE: process.env.CURVE_CONTENT_SCOPE, CURVE_ADVANCED_CONTENT_DB: process.env.CURVE_ADVANCED_CONTENT_DB };
+  context.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, { NODE_ENV: "test", CURVE_DB_PATH: ":memory:", CURVE_CONTENT_SCOPE: "trial" });
+  delete process.env.CURVE_ADVANCED_CONTENT_DB;
+  const database = getDatabase();
+  const accounts = new Accounts(database);
+  const register = (username: string) => accounts.register({ username, password: "local-test-password",
+    inviteCode: accounts.createInvite() });
+  const learners = { N2: register("adv-n2"), N1: register("adv-n1") };
+  const request = (path: string, token: string, value?: object) => new Request(`http://curve.test/api/v1/${path}`, {
+    headers: { cookie: `curve_session=${token}`, ...(value && { "content-type": "application/json" }) },
+    ...(value && { method: "POST", body: JSON.stringify(value) }),
+  });
+  const profile = { goals: ["jlpt"], minutes: 15, domains: [] };
+  const confirm = (level: "N2" | "N1") => saveProfile(request("profile", learners[level].token, { ...profile, startingLevel: level }));
+  assert.equal((await confirm("N2")).status, 400);
+  process.env.CURVE_ADVANCED_CONTENT_DB = file;
+  Object.assign(process.env, { NODE_ENV: "production" });
+  assert.equal((await confirm("N2")).status, 400);
+  Object.assign(process.env, { NODE_ENV: "test" });
+  for (const level of ["N2", "N1"] as const) {
+    const response = await confirm(level);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).account.profile.formalStartingLevel, level);
+  }
+  const n2 = await (await getToday(request("study", learners.N2.token))).json();
+  assert.equal(n2.n2StudyEnabled, true);
+  assert.equal(n2.n1StudyEnabled, undefined);
+  const n1 = await (await getToday(request("study", learners.N1.token))).json();
+  assert.equal(n1.n2StudyEnabled, true);
+  assert.equal(n1.n1StudyEnabled, true);
+  assert.equal((await (await getN1(request("n1-study", learners.N2.token))).json()).phase, "locked");
+
+  for (const [level, get, post] of [["N2", getN2, postN2], ["N1", getN1, postN1]] as const) {
+    const { token, userId } = learners[level];
+    const { courseId, reading } = lessons[level];
+    const path = `${courseId}-study`;
+    const state = async (response: Response): Promise<N4StudyState> => {
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const opened = (await state(await post(request(path, token, { action: "start", lessonId: `${courseId}-lesson` })))).session;
+    assert.ok(opened?.step.kind === "card");
+    const exercise = (await state(await post(request(path, token, { action: "next", sessionId: opened.id, stepId: opened.step.id })))).session;
+    assert.ok(exercise?.step.kind === "question");
+    assert.equal(exercise.step.question.audio, undefined);
+    assert.doesNotMatch(JSON.stringify(exercise.step.question), /"accepted"/u);
+    delete process.env.CURVE_ADVANCED_CONTENT_DB;
+    assert.equal((await get(request(path, token))).status, 404);
+    process.env.CURVE_ADVANCED_CONTENT_DB = file;
+    assert.deepEqual((await state(await get(request(path, token)))).session, exercise);
+    const input = { sessionId: exercise.id, stepId: exercise.step.id };
+    const answer = { action: "answer", ...input, attemptId: randomUUID(), elapsedMs: 550, answer: reading };
+    const answered = (await state(await post(request(path, token, answer)))).session;
+    assert.ok(answered?.step.kind === "question" && answered.step.feedback?.correct);
+    assert.deepEqual((await state(await post(request(path, token, answer)))).session, answered);
+    const finished = await state(await post(request(path, token, { action: "next", ...input })));
+    assert.equal(finished.modules[0].lessons[0].status, "done");
+    assert.deepEqual(readLearnerEvents(database, userId).filter(({ source }) => source === path).map(({ kind }) => kind),
+      ["study_card_encountered", "attempt", "study_lesson_completed"]);
+    assert.ok(getFormalStudyServices()[courseId]?.reviewCandidates(userId).some(({ question }) => question.level === level));
+  }
+  assert.equal(getFormalStudyServices().n1?.view(learners.N2.userId).phase, "ready");
+  const progress = await getProgress(request("progress", learners.N1.token));
+  assert.equal(progress.status, 200);
+  assert.equal((await progress.json()).formalStudy.dimensions.find(({ dimension }: { dimension: string }) => dimension === "读音").assessed, 1);
+  Object.assign(process.env, { NODE_ENV: "production" });
+  const hidden = await getN1(request("n1-study", learners.N1.token));
+  assert.equal(hidden.status, 404);
+  const productionToday = await (await getToday(request("study", learners.N1.token))).json();
+  assert.equal(productionToday.n2StudyEnabled, undefined);
+  assert.equal(productionToday.n1StudyEnabled, undefined);
+});

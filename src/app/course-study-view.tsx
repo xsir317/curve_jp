@@ -122,11 +122,11 @@ function CourseList({ state, disabled, start }: {
   </section>;
 }
 
-export function CourseStudyView({ level }: { level: "N3" | "N4" | "review" }) {
+export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | "review" }) {
   const mixed = level === "review";
-  const textOnly = level === "N3";
-  const endpoint = mixed ? "/formal-review" : textOnly ? "/n3-study" : "/n4-study";
-  const title = mixed ? "今日复习" : textOnly ? "N3 文字课程" : "N4 课程";
+  const textOnly = level !== "N4" && !mixed;
+  const endpoint: `/${string}` = mixed ? "/formal-review" : `/${level.toLowerCase()}-study`;
+  const title = mixed ? "今日复习" : `${level} ${textOnly ? "文字课程" : "课程"}`;
   const [state, setState] = useState<N4StudyState | null>(null);
   const [failure, setFailure] = useState<{ message: string; retry?: N4StudyAction } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -205,7 +205,7 @@ export function CourseStudyView({ level }: { level: "N3" | "N4" | "review" }) {
         }}>重新加载</button>
       </section>}
       {state?.phase === "locked" && <section className="panel stack">
-        <h2 ref={heading} tabIndex={-1}>{mixed ? "正式课程复习暂未开放" : textOnly ? "N3 课程暂未开放" : "完成 N5 正式日课后开放 N4"}</h2>
+        <h2 ref={heading} tabIndex={-1}>{mixed ? "正式课程复习暂未开放" : textOnly ? `${level} 课程暂未开放` : "完成 N5 正式日课后开放 N4"}</h2>
         <Link className="button full" href="/">返回今日</Link>
       </section>}
       {session && step && <section className="panel stack" key={step.id}>

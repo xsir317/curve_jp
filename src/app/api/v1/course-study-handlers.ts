@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FormalStudyLevel } from "../../../domain/formal-study.ts";
 import type { N4StudyState } from "../../../domain/n4-study-session.ts";
 import { json, requestJson, RequestError, route } from "../../../server/http.ts";
 import { CourseStudyError, type CourseStudyService } from "../../../server/formal-lesson-study.ts";
@@ -18,7 +19,7 @@ const Action = z.discriminatedUnion("action", [
 ]);
 
 export function courseStudyHandlers(
-  level: "N4" | "N3" | "review",
+  level: Exclude<FormalStudyLevel, "N5"> | "review",
   getService: () => CourseStudyService | null,
   closedState?: () => N4StudyState,
   getSharedReview?: () => CourseStudyService,

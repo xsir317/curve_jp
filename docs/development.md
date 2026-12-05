@@ -199,6 +199,32 @@ docker exec curve-n3-preview npm run invite:create
 
 `CURVE_N3_CONTENT_DB` 由本地开发服务读取。生产邀请试用使用独立的已审文字包和只读挂载。 [N3 文字课程发布](release.md#n3-文字课程包)
 
+### N2 和 N1 文字课程本地验收
+
+开发版 r1 将两级各八个已外审模块导入独立内容库。N2 有 24 课、454 张卡、390 道题，N1 有 24 课、459 张卡、411 道题。内容库保留词卡、语法、汉字、例句、材料和题目及其审定出处。新课使用同一学员库、课次断点和跨级复习预算。 [r1 清单](../content-archive/advanced/manifest-development-r1.json) · [分册与复审范围](kanban.md#n2-与-n1-制作及入库清单)
+
+```powershell
+docker compose run --rm -T tools node tools/build-advanced-courses.ts `
+  --db=.local/advanced-n2-n1/development-r1.sqlite `
+  --n3=.local/n3-r5-delivery `
+  --n4=.local/n4-reviewed-media-2026-12-04/course.json
+docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r1.sqlite
+docker compose run --rm -d --name curve-advanced-preview --publish 127.0.0.1:3102:3000 `
+  -v /workspace/.next -v curve_advanced_preview_data:/advanced-preview-data `
+  -e CURVE_DB_PATH=/advanced-preview-data/learners.sqlite `
+  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r1.sqlite `
+  -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r5-delivery `
+  -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 `
+  -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue web
+docker exec curve-advanced-preview npm run invite:create
+```
+
+在 [本地预览](http://localhost:3102/) 注册后选择 N1 起点，可从「今日」进入两级。选择 N2 时可在完成本级后进入 N1。有 N3 结业记录的学员可以接着学 N2。开发内容库在非生产运行模式下显式挂载。相同版本重复导入会复用数据库记录。内容更新写到新路径，回退时卸载或换回上一个内容库并重启，学员库卷保留。 [API 与入口](api/client-guide.md#n2-和-n1-开发环境文字课程)
+
+已验证全部 801 道题的投放与判分、两级共用预算、22 道跨级复习题去重、次日沿原断点续学。通过本地 HTTP 验证新账号选 N1、两级页面和目录、开课、判分、刷新、重复作答和进度读取。挂载已审 N4 录音和 N5 r7 内容运行 482 项项目测试，全部通过。
+
+用旧 N3 开发卷的 SQLite 在线备份做隔离验收。副本从 v14 升到 v16，保留三份账号资料、三条历史事件和三条 N3 会话，三条会话都实际续做。卸载高级内容包后仍可续做 N3，重新挂载后恢复原 N2 会话。副本的完整性及外键检查通过。
+
 ### N5 全量日课验收
 
 在 `trial` 设置 `CURVE_REGULAR_MATERIAL=1` 并挂载 r7 正式教学包。从「今日」进入「N5 日课」，地址为 `/regular/study`。日课使用本地的已审教学内容和录音。实时阅读另用下节的百炼配置。[教学覆盖](content.md#n5-日课接入)

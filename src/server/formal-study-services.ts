@@ -1,3 +1,4 @@
+import { getAdvancedStudyService } from "./advanced-study.ts";
 import { getDatabase } from "./database.ts";
 import { CourseStudyService } from "./formal-lesson-study.ts";
 import { FormalStudySchedule } from "./formal-study-schedule.ts";
@@ -9,12 +10,14 @@ export function getFormalStudyServices() {
   const n5 = getN5StudyService();
   const n4 = getN4StudyService();
   const n3 = getN3StudyService();
-  const active = [n5, n4, n3].filter((service) => service !== null);
+  const n2 = getAdvancedStudyService("N2");
+  const n1 = getAdvancedStudyService("N1");
+  const active = [n5, n4, n3, n2, n1].filter((service) => service !== null);
   const database = getDatabase();
   const schedule = new FormalStudySchedule(database, (user) => active.flatMap((service) => service.reviewCandidates(user)),
     (level, reference) => level === "N4" ? n4?.audioVersion(reference) : undefined);
   for (const service of active) service.useSchedule(schedule);
   const review = new CourseStudyService(database, "review", undefined, { eligible: (user) => active.some((service) => service.isEligible(user)) });
   review.useSchedule(schedule);
-  return { n5, n4, n3, review };
+  return { n5, n4, n3, n2, n1, review };
 }

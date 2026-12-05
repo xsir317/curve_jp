@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { startsAtOrAbove } from "../../../../domain/learning-start.ts";
+import { getAdvancedStudyService } from "../../../../server/advanced-study.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
 import { getN4StudyService } from "../../../../server/n4-study.ts";
@@ -34,6 +35,18 @@ function n3Available(userId: string) {
   }
 }
 
+function advancedAvailable(userId: string) {
+  try {
+    return {
+      ...(getAdvancedStudyService("N2")?.isEligible(userId) && { n2StudyEnabled: true }),
+      ...(getAdvancedStudyService("N1")?.isEligible(userId) && { n1StudyEnabled: true }),
+    };
+  } catch (error) {
+    console.error("无法加载高级开发课程。", error);
+    return {};
+  }
+}
+
 export function kanaStudyHandlers(script: KanaScript) {
   function learner(request: Request) {
     const { userId, profile } = requireSession(request);
@@ -50,7 +63,9 @@ export function kanaStudyHandlers(script: KanaScript) {
       const n5StudyEnabled = n5Available && (getN5StudyService()?.isEligible(userId) ?? false);
       const n4StudyEnabled = script === "hiragana" && n4Available(userId);
       const n3StudyEnabled = script === "hiragana" && n3Available(userId);
+      const advanced = script === "hiragana" ? advancedAvailable(userId) : {};
       return json({ ...state, n5StudyEnabled, n4StudyEnabled, ...(n3StudyEnabled && { n3StudyEnabled }),
+        ...advanced,
         regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
     POST: route(async (request: Request) => {

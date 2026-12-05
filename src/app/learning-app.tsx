@@ -29,6 +29,8 @@ const STARTING_LEVELS = {
   N3: "已学过 N4，从 N3 开始",
 };
 
+type AdvancedLevel = "N2" | "N1";
+
 function startingLevelLabel(level: LearningStartingLevel) {
   return level in STARTING_LEVELS ? STARTING_LEVELS[level as keyof typeof STARTING_LEVELS] : `从 ${level} 开始`;
 }
@@ -36,6 +38,7 @@ function startingLevelLabel(level: LearningStartingLevel) {
 type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
 type DashboardStudyState = StudyState & {
   eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean; n4StudyEnabled?: boolean; n3StudyEnabled?: boolean;
+  n2StudyEnabled?: boolean; n1StudyEnabled?: boolean;
 };
 type KanaStartMode = "daily" | "exit" | "extra-review";
 type KanaPlanProps = {
@@ -113,11 +116,12 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
   );
 }
 
-export function ProfileForm({ profile, busy, error, onSubmit }: {
+export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [] }: {
   profile: Profile | null;
   busy: boolean;
   error: string;
   onSubmit: (data: Profile) => void;
+  advancedLevels?: readonly AdvancedLevel[];
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,10 +149,10 @@ export function ProfileForm({ profile, busy, error, onSubmit }: {
           <legend>学习起点</legend>
           <p className="field-note" id="learning-start-help">学习起点仅需确认一次。选 N4 后，也可以学习 N5。</p>
           <div className="goal-choices">
-            {Object.entries(STARTING_LEVELS).map(([level, label]) => (
+            {[...Object.keys(STARTING_LEVELS) as (keyof typeof STARTING_LEVELS)[], ...advancedLevels].map((level) => (
               <label key={level}>
                 <input type="radio" name="startingLevel" value={level} required={!profile} />
-                {label}
+                {startingLevelLabel(level)}
               </label>
             ))}
           </div>
@@ -240,22 +244,24 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
   const exhausted = study.kanaBudget?.exhausted;
   const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
   const advancedStart = startsAtOrAbove(props.startingLevel, "N5");
-  const prioritizeN3 = props.startingLevel === "N3" && study.n3StudyEnabled;
-  const prioritizeN4 = props.startingLevel === "N4" && study.n4StudyEnabled;
+  const courses = ([
+    ["N4", study.n4StudyEnabled, "N4 课程"],
+    ["N3", study.n3StudyEnabled, "N3 文字课程"],
+    ["N2", study.n2StudyEnabled, "N2 文字课程"],
+    ["N1", study.n1StudyEnabled, "N1 文字课程"],
+  ] as const).filter(([, enabled]) => enabled);
+  const prioritizeCourse = courses.some(([level]) => level === props.startingLevel);
   const phaseSummary = advancedStart ? `学习起点 · ${props.startingLevel}` : progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
     ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
-  const n4Entry = study.n4StudyEnabled && (
-    <section className="panel learning-overview learning-entry" aria-labelledby="n4-study-entry-heading">
-      <h2 id="n4-study-entry-heading">N4 课程</h2>
-      <Link className={prioritizeN4 ? "button primary full" : "button full"} href="/n4">进入 N4 课程</Link>
-    </section>
-  );
-  const n3Entry = study.n3StudyEnabled && (
-    <section className="panel learning-overview learning-entry" aria-labelledby="n3-study-entry-heading">
-      <h2 id="n3-study-entry-heading">N3 文字课程</h2>
-      <Link className={prioritizeN3 ? "button primary full" : "button full"} href="/n3">进入 N3 文字课程</Link>
-    </section>
-  );
+  const courseEntries = courses.map(([level, , title]) => {
+    const route = level.toLowerCase();
+    const heading = `${route}-study-entry-heading`;
+    const primary = level === props.startingLevel;
+    return { primary, entry: <section key={level} className="panel learning-overview learning-entry" aria-labelledby={heading}>
+      <h2 id={heading}>{title}</h2>
+      <Link className={primary ? "button primary full" : "button full"} href={`/${route}`}>进入 {title}</Link>
+    </section> };
+  });
 
   return (
     <>
@@ -263,12 +269,11 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
-      {prioritizeN3 && n3Entry}
-      {prioritizeN4 && n4Entry}
+      {courseEntries.filter(({ primary }) => primary).map(({ entry }) => entry)}
       {study.n5StudyEnabled && (
         <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
           <h2 id="n5-study-entry-heading">N5 日课</h2>
-          <Link className={prioritizeN4 || prioritizeN3 ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
+          <Link className={prioritizeCourse ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
         </section>
       )}
       {showRegular && (
@@ -294,8 +299,7 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
       )}
       {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
       {!progress.kanaGraduated && <KanaPlan {...props} />}
-      {!prioritizeN4 && n4Entry}
-      {!prioritizeN3 && n3Entry}
+      {courseEntries.filter(({ primary }) => !primary).map(({ entry }) => entry)}
     </>
   );
 }
@@ -354,7 +358,9 @@ function LearningNav({ screen, placement }: { screen: Screen; placement: "deskto
   );
 }
 
-export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?: WordPracticeDimension }) {
+export function LearningApp({ screen, wordFocus, advancedLevels }: {
+  screen: Screen; wordFocus?: WordPracticeDimension; advancedLevels?: readonly AdvancedLevel[];
+}) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [study, setStudy] = useState<DashboardStudyState | null>(null);
@@ -507,7 +513,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
         <p className="brand"><BrandMark /></p>
         <h1>学习安排</h1>
         <p className="page-intro">选择学习起点和每天可以投入的时间。</p>
-        <ProfileForm profile={null} busy={busy} error={error} onSubmit={saveProfile} />
+        <ProfileForm profile={null} busy={busy} error={error} onSubmit={saveProfile} advancedLevels={advancedLevels} />
         <div className="settings-actions">
           <button className="button minimal" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
         </div>
@@ -541,7 +547,7 @@ export function LearningApp({ screen, wordFocus }: { screen: Screen; wordFocus?:
       <main className="dashboard">
         {screen === "settings" ? <>
           <header className="dashboard-title"><h1>设置</h1><p className="muted">{account.username}</p></header>
-          <ProfileForm profile={account.profile} busy={busy} error={error} onSubmit={saveProfile} />
+          <ProfileForm profile={account.profile} busy={busy} error={error} onSubmit={saveProfile} advancedLevels={advancedLevels} />
           <div className="settings-actions">
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
           </div>

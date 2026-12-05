@@ -577,12 +577,96 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
         "500": {$ref: "#/components/responses/UnexpectedError"}
 
+  /api/v1/n2-study:
+    get:
+      operationId: getN2Study
+      summary: "查看 N2 开发文字课程"
+      tags: ["正式课程"]
+      description: "仅在开发环境挂载已审文字内容时开放。未达到学习资格时返回 phase=locked。"
+      responses:
+        "200":
+          description: "课次目录和当前学习快照。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N3StudyState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateN2Study
+      summary: "开始或续做 N2 开发文字课程"
+      tags: ["正式课程"]
+      description: "沿用 N3 文字课的开课、判分、揭晓和续学协议。跨级复习使用 /api/v1/formal-review。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/N3StudyCommand"}
+      responses:
+        "200":
+          description: "活动步骤、反馈或完成状态。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N3StudyState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
+  /api/v1/n1-study:
+    get:
+      operationId: getN1Study
+      summary: "查看 N1 开发文字课程"
+      tags: ["正式课程"]
+      description: "仅在开发环境挂载已审文字内容时开放。未达到学习资格时返回 phase=locked。"
+      responses:
+        "200":
+          description: "课次目录和当前学习快照。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N3StudyState"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+    post:
+      operationId: updateN1Study
+      summary: "开始或续做 N1 开发文字课程"
+      tags: ["正式课程"]
+      description: "沿用 N3 文字课的开课、判分、揭晓和续学协议。跨级复习使用 /api/v1/formal-review。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/N3StudyCommand"}
+      responses:
+        "200":
+          description: "活动步骤、反馈或完成状态。"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/N3StudyState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/AuthRequired"}
+        "403": {$ref: "#/components/responses/ForbiddenOrigin"}
+        "404": {$ref: "#/components/responses/Unavailable"}
+        "409": {$ref: "#/components/responses/StateConflict"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/UnsupportedType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500": {$ref: "#/components/responses/UnexpectedError"}
+
   /api/v1/formal-review:
     get:
       operationId: getFormalReview
       summary: "查看正式课程的跨级到期复习"
       tags: ["正式课程"]
-      description: "从账号已可学的 N5、N4 和 N3 中安排到期项，与各级正课共用北京时间当天的正式学习时间预算。"
+      description: "从账号已可学的正式课程中安排到期项，与各级正课共用北京时间当天的正式学习时间预算。N2、N1 只在开发文字包已挂载时参与安排。"
       responses:
         "200":
           description: "按共享预算返回今天可安排的题量、到期积压或正在进行的快照。没有可用正式课程时返回 phase=locked。"
@@ -1650,11 +1734,11 @@ components:
         startingLevel:
           type: string
           enum: [beginner, N5, N4]
-          description: "学员已确认的起点，N3 起点账号在此返回 N4 供旧客户端读取。旧账号未确认时省略。"
+          description: "学员已确认的起点，N3 至 N1 起点账号在此返回 N4 供旧客户端读取。旧账号未确认时省略。"
         formalStartingLevel:
           type: string
           enum: [N3, N2, N1]
-          description: "高级别学员的实际起点，若存在则优先使用。N3 是目前开放的最高起点，N2、N1 是保留值。"
+          description: "高级别学员的实际起点，若存在则优先使用。N2 和 N1 只在开发文字包已挂载时可新选。"
 
     SessionCommand:
       oneOf:
@@ -1699,8 +1783,8 @@ components:
         showLearningActivity: {type: boolean}
         startingLevel:
           type: string
-          enum: [beginner, N5, N4, N3]
-          description: "学员确认的起点。账号第一次提交时记录，之后编辑资料时保留。选择 N3 后，兼容响应字段 startingLevel 为 N4，实际起点由 formalStartingLevel 返回。"
+          enum: [beginner, N5, N4, N3, N2, N1]
+          description: "账号第一次明确提交时记录。N2、N1 只在开发文字包已挂载时接收。选择 N3 至 N1 后，兼容响应字段 startingLevel 为 N4，实际起点由 formalStartingLevel 返回。"
       additionalProperties: false
 
     KanaChart:
@@ -1845,6 +1929,8 @@ components:
             n5StudyEnabled: {type: boolean, description: "N5 日课启用且当前学员已选择正式起点，或已通过平假名测试及核心起步课时为 true。"}
             n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或 N3，或已完成 N5 正式日课时为 true。"}
             n3StudyEnabled: {type: boolean, description: "N3 课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
+            n2StudyEnabled: {type: boolean, description: "N2 开发文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
+            n1StudyEnabled: {type: boolean, description: "N1 开发文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
             regularMaterialEnabled: {type: boolean}
 
     N3StudyCommand:
@@ -2009,7 +2095,7 @@ components:
                 id: {type: string}
                 kind: {enum: [choice, text, reading]}
                 prompt: {type: string, description: "原样显示文本，保留换行、目标标记【】及假名连写。场景题开头可包含原文段落。"}
-                level: {type: string, enum: [N5, N4, N3], description: "正式复习题目的来源级别，可用作题目标签。"}
+                level: {type: string, enum: [N5, N4, N3, N2, N1], description: "正式复习题目的来源级别，可用作题目标签。"}
                 hint: {type: string, description: "题目的可选提示。"}
                 options:
                   type: array
