@@ -5,5 +5,8 @@
 - [N5 全量文稿与复核表](n5/full/README.md)
 - [N4 教学范围与文字稿](n4/README.md)
 - [N3 教学范围与首轮文稿](n3/README.md)
+- [N2 教学范围与首轮外审稿](n2/README.md)
+- [N1 教学范围与首轮外审稿](n1/README.md)
+- [N2／N1 外审约定](n2-n1-review.md) · [官方能力与样题证据](n2-n1-evidence.md)
 
 复核表按条目标识与正文版本收回意见。外部评审和试验记录见 [评审目录](../reviews/)。
