@@ -69,18 +69,20 @@ try {
 
 接口中的 ID、步骤版本、正确项和解锁条件以当前响应为准。重新打开页面、切换设备或恢复网络时先读取状态，更新后再操作。
 
-确认学习起点时随 `POST /profile` 发送 `startingLevel`，可选 `beginner`、`N5`、`N4`、`N3`。第一个明确提交的起点随账号保存。读取资料时优先读取可选的 `formalStartingLevel`。选择 N3 的资料在此字段返回 `N3`，兼容字段 `startingLevel` 返回 `N4`。未确认的账号沿用假名入门路径，也可在设置中提交一次。自选正式级别后，该级及此前已上线的级别可供学习。已开放入口以学员状态返回的标记为准。
+确认学习起点时随 `POST /profile` 发送 `startingLevel`，可选 `beginner`、`N5`、`N4`、`N3`。第一个明确提交的起点随账号保存。读取账号资料时用 `profile.formalStartingLevel ?? profile.startingLevel` 显示实际起点。选择 N3 的账号返回 `formalStartingLevel: "N3"` 和 `startingLevel: "N4"`，后一字段供旧版读取。未确认的账号沿用假名入门路径，也可在设置中提交一次。N2、N1 目前没有学习入口。
+
+按 `GET /study` 的 `n5StudyEnabled`、`n4StudyEnabled` 和可选 `n3StudyEnabled` 显示相应入口，`n3StudyEnabled` 缺省时关闭。内容已挂载时，N5 支持自选 N5 及以上起点，假名入门账号在平假名测试和核心起步课通过后开放。N4 支持自选 N4 或 N3、完成 N5 正式课程的账号。N3 支持自选 N3、完成 N4 的账号及既有 N3 会话。开课或续学条件以各级接口返回的状态为准。
 
 | 入口 | 接口与呈现 |
 | --- | --- |
-| 今日与设置 | `GET /session` 读取账号及资料，`POST /profile` 写学习目的、时间和兴趣。使用 `GET /study` 读取待复习与待新学量、当前课次、出口及阶段能力。N5 和 N4 入口分别由 `n5StudyEnabled`、`n4StudyEnabled` 控制。只有开启学习活动时才展示活动数据，今日活动可由 `GET /progress?view=today` 读取。 |
+| 今日与设置 | `GET /session` 读取账号及资料，`POST /profile` 写学习目的、时间和兴趣。使用 `GET /study` 读取待复习与待新学量、当前课次、出口及阶段能力。只有开启学习活动时才展示活动数据，今日活动可由 `GET /progress?view=today` 读取。 |
 | 学习总览 | `GET /progress` 读取各阶段、掌握量、活动以及可复习信息。扩展字段 `formalStudy` 提供正式课程经过独立作答验证的分维度表现。 |
 | 平假名与片假名 | `GET /study`、`GET /katakana` 读取各自状态。开考、续学和判分见[假名课次与测试](#假名课次与测试)。 |
 | 五十音图 | `GET /kana` 无需登录。按 `basic`、`marked`、`nasal` 展示清音、浊音及半浊音、拨音。保留 `cells` 的空格位置，每格展示平假名、片假名、字源和读音。出现 `inputKey` 时另标为键入方式，使用 `audio` 播放。 |
 | 起步课 | `GET /starter` 读取资格、进度与当前课次，按步骤类型呈现先听、对照、练习、讲解和小结。推进、重读、查阅和作答使用最新的 `lessonId`、`version`。当前课内的内容问题通过 `POST /content-issues` 举报，带当前课次和版本。 |
 | 起步课手册、复习、回放 | `/starter-concepts` 读取讲解与自查并保存阅读记录。`/starter-review` 恢复到期复习、呈现作答或掌握声明。`/starter-replay` 读取已开放的回放，完整听完起步课对话后提交原样的录音列表。 |
 | N5 日课 | `GET /n5-study` 按 `phase` 显示从锁定、可开始、进行中到已完成的状态。答题使用当前 `sessionId`、`questionId`，揭晓和继续使用当前 `stepId`。提示与参考答案按返回的反馈展示。 |
-| N4 课程 | `GET /n4-study` 返回模块、课次状态和续学位置。根据 `newStudy` 和课次状态提供开课入口。 |
+| N4 课程 | `GET /n4-study` 返回模块、课次状态和续学位置。根据 `newStudy` 和课次状态开放同路径 `POST` 的 `start`，提交当前 `lessonId`。 |
 | N3 文字课程 | `n3StudyEnabled: true` 时，在「今日」显示入口。通过 `GET /n3-study` 读取模块和续学状态，按下节的文字课程动作提交。 |
 | 正式课程到期复习 | `GET /formal-review` 查看或续做正式课程的跨级复习。使用 `due` 显示今日可安排项数。网页的 N4、N3 课程页均提供「查看今日复习」。 |
 | 常规期阅读与练习 | `/regular-material` 读取准备、可读、进行中和完成状态。`prepare` 与 `complete` 可能返回 `202`，材料准备时轮询 GET，状态改变后停止。`/regular-practice` 为当前材料提供可用的产出、修改和追问入口。 |
@@ -91,19 +93,27 @@ try {
 ## N3 文字课程
 
 - 已挂载 N3 正式内容的邀请试用环境中，自选 N3 或已完成 N4 的学员可以学习，已从旧版开始的 N3 学习也可继续。开发预览开放给已完成设置的账号。`GET /study` 仅在当前可学时返回 `n3StudyEnabled: true`。课程已启用但学员暂未达到条件时，`GET /n3-study` 返回 `phase: locked`。课程未启用时该接口返回 `404`。
-- `GET /n3-study` 读取当前状态。开始新课向同一路径 POST `start` 和 `lessonId`，到期项使用 `review`。答题和推进沿用最新的 `session.id` 及 `session.step.id`。同次答题的 `attemptId` 在网络重试时复用。
-- `card` 为教学卡，词汇简卡可以有空 `examples`，中文词义提醒来自可选的 `zhTrap`。`kanji` 卡用 `title` 显示字形，用 `reading` 和 `examples` 展示例词里采用的读音。题目含日文阅读材料时，保留 `question.prompt` 的换行。展示文字选择、读音和键入题。判分后按 `feedback` 展示结果，`reveal` 取参考答案，`next` 继续。
+- `GET /n3-study` 读取当前状态。开始或恢复新课向同一路径提交 `{"action":"start","lessonId":"当前课次 ID"}`。旧版在同一路径发送的 `review` 可以继续使用。新的「今日复习」统一使用 `/formal-review`。
+- `card` 为教学卡，词汇简卡可以有空 `examples`，中文词义提醒来自可选的 `zhTrap`。`kanji` 卡用 `title` 显示字形，用 `reading` 和 `examples` 展示例词里采用的读音。选择、读音和键入题按服务端返回的 `question.kind` 呈现。保留 `question.prompt`、可选 `question.hint` 和 `feedback.message` 的文本及换行。例如同音辨义题里的 `【】` 标记目标读音，随语境原样显示。允许界面随宽度自然换行，保持原有段落、字符和词的连写。判分后按 `session.step.feedback` 展示结果，答错后可重答，或通过 `reveal` 查看参考答案，答对或揭晓后用 `next` 继续。
+- N3 r5 继续使用现有 v1 请求和响应结构。题面、选项和判分来自服务端保存的课次快照，已开始的旧版本课次可照原题续学。按当前快照展示选项的顺序并提交所选字符串。客户端只在本课次内使用收到的题目，不按 `question.id` 跨课次缓存题目或答案。学员库的历史表归档由服务端维护。
 - N3 的词汇、语法和汉字读音计入正式课程的新学额度。课次断点随账号保存，认读等与既有知识点相同的能力沿用学习证据。开课条件和复习安排见[正式课程到期复习和预算](#正式课程到期复习和预算)。
 
 ## 正式课程到期复习和预算
 
 - `GET /formal-review` 的 `modules` 为空数组。当前账号没有可用的正式课程时返回 `phase: locked`。常规预算内还有可安排的到期项时返回 `ready`。`due` 是还能按常规预算安排的项数，`outstandingDue` 若返回，包含常规预算暂时排不下的到期项。`lowImportanceDue` 若返回，表示其中低优先项的数量。`done` 时保留延期项的说明。`active` 时优先用 `session` 续做原计划。
-- 开始时向同一路径提交 `{"action":"review"}`。仍有进行中的复习时会返回原课次。`answer`、`reveal` 和 `next` 与 N4、N3 课程使用相同命令，提交当前 `session.id` 和 `session.step.id`。同一次作答重试沿用原 `attemptId` 和请求体。复习题按当前步骤给出的 `kind`、提示 `hint`、选项和音频呈现。存在 `level` 时可用作题目来源标签。选择题提交所选字符串，读音和键入题提交原始输入。
+- 开始时向同一路径提交 `{"action":"review"}`。仍有进行中的复习时会返回原课次。复习题按 `session.step.question` 的 `kind`、`prompt`、可选 `hint`、选项和音频呈现。`session.step.question.level` 出现时表示该题来自 `N5`、`N4` 或 `N3`，可用作题目旁的来源标签。沿用启动或恢复该复习的接口提交后续动作。
 - `extraReviewAvailable: true` 时，可在跨级复习页显示「再练一组」。学员主动点击后提交 `{"action":"extra-review"}`。常规时间排不下更多到期项时，服务端允许每个北京时间自然日主动加练一组，估时上限取每日时间与 5 分钟中的较小值。已创建的加练也沿用同一课次快照续做。
 - 混合复习中的录音使用步骤返回的 `/api/formal-review/audio/{asset}`。请求使用同一登录 Cookie，录音由当前复习步骤开放。可用 `GET`、`HEAD` 和单段 `Range`，范围请求返回 `206`，无效范围返回 `416`。
-- N5、N4、N3 与跨级复习共用账号在北京时间当日的正式学习时间预算。同一知识点的同一能力只安排一次，先为到期复习分配时间。现有日课和各级课程接口仍可续做原计划，按各自格式呈现。新安排从共享预算预留一次。
+- N5、N4、N3 与跨级复习共用账号在北京时间当日的一份正式学习时间预算。同一知识点的同一能力只安排一次，先为到期复习分配时间。按当前入口返回的 `due` 展示，它们来自同一份预算。各级正课继续使用 `/n5-study`、`/n4-study`、`/n3-study`。旧 N4、N3 同级 `review` 请求仍可用，也从共享预算安排。
 - N4、N3 返回 `newStudy` 时，`remaining` 是正式课程共用的剩余新学额度，`nextLessonSize` 是下一课需要的项数。超过剩余额度或 `timeAvailable: false` 时，根据服务端状态提示当天的开始或续做条件。长课暂停时 `continuing: true`、`nextLessonSize: 0`。时间可用后，按原 `lessonId` 发送 `start` 恢复同一课次，续学不会重复预留新学额度。
 - 正式课程的教学步骤返回 `canDeclareMastered: true` 时显示「已完全掌握」。用户确认后向当前课程接口提交 `declare`、`sessionId` 和 `stepId`，再呈现返回的新步骤。服务端会跳过针对该已掌握项的当前练习，并按掌握声明规则安排抽查。独立考查要求仍按自己的学习记录处理。
+
+### 正式课程作答、续学和客户端验收
+
+- N4、N3 和跨级复习的 `answer` 提交 `sessionId`、当前 `stepId`、新 UUID `attemptId`、`answer` 和整数毫秒 `elapsedMs`。N5 作答用 `questionId`，其 `next`、`reveal` 和 `declare` 仍用 `stepId`。选择题提交响应中的完整选项字符串，读音和键入题提交用户确认的原始输入，转写和判分由服务端处理。
+- 同一次作答超时或未收到响应时，用原 `attemptId` 和原请求体重发。学员实际重答才使用新 `attemptId`。恢复页面、换设备或收到过期状态的 `409` 时，从当前接口 GET 最新 `session`、题面、选项和反馈，按返回的断点继续。合并连续点击，写入期间忽略早于本次作答的状态响应。
+- 联调分别核对新旧资料读取和锁定入口，确认跨级复习一轮可出现多个来源，重复开始能回到同一课次，恢复后仍看到原题和相同顺序的选项。验证普通预算用完时显示延期提示，`extraReviewAvailable: true` 时能主动加练，已完成加练的当天不再提供新组。
+- 用既有 N3 课次切换设备并完成原题，再从新的课次验证日文段落、`【】`、无空格假名语境及反馈。也覆盖 POST 已写入但响应丢失时的重复提交、答错后的主动重答、过期步骤 `409` 后的恢复，以及受保护复习音频的登录态和 Range 播放。
 
 ### 正式课程能力进度
 

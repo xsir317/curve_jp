@@ -469,7 +469,7 @@ paths:
       operationId: updateN5Study
       summary: "开始、继续、揭示或作答 N5 日课"
       tags: ["N5 日课"]
-      description: "新计划从正式课程的共享每日时间预算预留。一次作答生成一个 UUID attemptId，网络结果不明时用同一个 ID 和请求体重试。next/reveal 使用当前 session.id 和 session.step.id。已过期课次返回冲突时重新获取 GET。"
+      description: "N5 日课沿用本接口和独立的命令字段，新计划从正式课程的共享每日时间预算预留。answer 使用当前 session.id 及 question.id，一次作答生成一个 UUID attemptId，网络结果不明时用同一个 ID 和请求体重试。next、reveal 和 declare 使用当前 session.id 和 session.step.id。已过期课次返回冲突时重新获取 GET。"
       requestBody:
         required: true
         content:
@@ -512,7 +512,7 @@ paths:
       operationId: updateN4Study
       summary: "开课、复习或完成 N4 课程步骤"
       tags: ["正式课程"]
-      description: "新学和复习共用正式课程预算。复习动作在本接口返回 N4 题。使用 `/api/v1/formal-review` 开始跨级复习。"
+      description: "N4 正课用本接口提交 start 和 lessonId。既有 review 动作仍可用，安排 N4 到期题，并与其他级别共用正式课程预算。使用 `/api/v1/formal-review` 开始跨级复习。"
       requestBody:
         required: true
         content:
@@ -539,7 +539,7 @@ paths:
       operationId: getN3Study
       summary: "查看 N3 文字课程"
       tags: ["N3 文字课程"]
-      description: "开发预览开放给已完成设置的账号。生产配置须挂载已审 N3 内容包，学员自选 N3 或完成 N4 后可学，既有 N3 会话可续做。"
+      description: "开发预览开放给已完成设置的账号。生产配置须挂载已审 N3 内容包，学员自选 N3 或完成 N4 后可学，既有 N3 会话可续做。保存的会话沿用原题面及选项顺序。r5 的文字内容使用同一响应结构。"
       responses:
         "200":
           description: "返回课次目录、可安排复习数量及当前活动步骤。已启用但学员尚未达到条件时返回 phase=locked。"
@@ -555,7 +555,7 @@ paths:
       operationId: updateN3Study
       summary: "开课、复习或完成 N3 课程步骤"
       tags: ["N3 文字课程"]
-      description: "新学和复习共用正式课程预算。复习动作在本接口返回 N3 题。作答生成 UUID attemptId，重试沿用同一个 ID 和请求体。刷新后用 GET 返回的 session.id 和 session.step.id 继续。"
+      description: "N3 正课用本接口提交 start 和 lessonId。既有 review 动作仍可用，安排 N3 到期题，并与其他级别共用正式课程预算。跨级复习使用 `/api/v1/formal-review`。作答生成 UUID attemptId，重试沿用同一个 ID 和请求体。刷新或遇到过期步骤的 409 时，用 GET 返回的 session.id、session.step.id 和当前快照继续。"
       requestBody:
         required: true
         content:
@@ -582,6 +582,7 @@ paths:
       operationId: getFormalReview
       summary: "查看正式课程的跨级到期复习"
       tags: ["正式课程"]
+      description: "从账号已可学的 N5、N4 和 N3 中安排到期项，与各级正课共用北京时间当天的正式学习时间预算。"
       responses:
         "200":
           description: "按共享预算返回今天可安排的题量、到期积压或正在进行的快照。没有可用正式课程时返回 phase=locked。"
@@ -596,7 +597,7 @@ paths:
       operationId: updateFormalReview
       summary: "开始或续做正式课程的跨级复习"
       tags: ["正式课程"]
-      description: "review 开始复习或返回在途快照。服务端开放再练一组时，extra-review 以剩余到期题开启一次主动加练。answer、next、reveal 使用当前 session.id 和 session.step.id。作答重试沿用原 attemptId 和请求体。"
+      description: "review 开始复习或返回在途快照。GET 返回 extraReviewAvailable=true 时，学员可用 extra-review 开启一组剩余到期题。answer、next、reveal 使用当前 session.id 和 session.step.id。作答重试沿用原 attemptId 和请求体。刷新或遇到过期步骤的 409 时，重新 GET 当前快照。"
       requestBody:
         required: true
         content:
@@ -1653,7 +1654,7 @@ components:
         formalStartingLevel:
           type: string
           enum: [N3, N2, N1]
-          description: "高级别学员的实际起点，若存在则优先使用。邀请试用目前开放 N3。"
+          description: "高级别学员的实际起点，若存在则优先使用。N3 是目前开放的最高起点，N2、N1 是保留值。"
 
     SessionCommand:
       oneOf:
@@ -1699,7 +1700,7 @@ components:
         startingLevel:
           type: string
           enum: [beginner, N5, N4, N3]
-          description: "学员确认的起点。账号第一次提交时记录，之后编辑资料时保留。"
+          description: "学员确认的起点。账号第一次提交时记录，之后编辑资料时保留。选择 N3 后，兼容响应字段 startingLevel 为 N4，实际起点由 formalStartingLevel 返回。"
       additionalProperties: false
 
     KanaChart:
@@ -1841,9 +1842,9 @@ components:
         - type: object
           required: [n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled]
           properties:
-            n5StudyEnabled: {type: boolean}
+            n5StudyEnabled: {type: boolean, description: "N5 日课启用且当前学员已选择正式起点，或已通过平假名测试及核心起步课时为 true。"}
             n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或 N3，或已完成 N5 正式日课时为 true。"}
-            n3StudyEnabled: {type: boolean, description: "N3 课程启用且当前学员有资格进入时返回 true。"}
+            n3StudyEnabled: {type: boolean, description: "N3 课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
             regularMaterialEnabled: {type: boolean}
 
     N3StudyCommand:
@@ -1876,9 +1877,9 @@ components:
             action: {const: answer}
             sessionId: {type: string, format: uuid}
             stepId: {type: string, format: uuid}
-            attemptId: {type: string, format: uuid}
-            answer: {type: string, maxLength: 600}
-            elapsedMs: {type: integer, minimum: 0, maximum: 86400000}
+            attemptId: {type: string, format: uuid, description: "新作答使用新 UUID，同一次作答的网络重试沿用原值及原请求体。"}
+            answer: {type: string, maxLength: 600, description: "选择题提交当前 options 中所选的完整字符串。读音和键入题提交用户确认的原始输入。"}
+            elapsedMs: {type: integer, minimum: 0, maximum: 86400000, description: "作答耗时，单位毫秒。"}
 
     FormalReviewCommand:
       oneOf:
@@ -1948,6 +1949,7 @@ components:
             timeAvailable: {type: boolean, const: false, description: "当前正式课程的剩余时间不足以开始或续做下一步。"}
         session:
           type: object
+          description: "服务端保存的课次快照。重新打开或切换设备时以 GET 返回的步骤、题面和选项为准。"
           required: [id, mode, title, cursor, total, step]
           properties:
             id: {type: string, format: uuid}
@@ -2006,11 +2008,12 @@ components:
               properties:
                 id: {type: string}
                 kind: {enum: [choice, text, reading]}
-                prompt: {type: string, description: "场景题开头包含原文段落。保留换行。"}
-                level: {type: string, enum: [N5, N4, N3], description: "跨级复习题目的来源级别。"}
+                prompt: {type: string, description: "原样显示文本，保留换行、目标标记【】及假名连写。场景题开头可包含原文段落。"}
+                level: {type: string, enum: [N5, N4, N3], description: "正式复习题目的来源级别，可用作题目标签。"}
                 hint: {type: string, description: "题目的可选提示。"}
                 options:
                   type: array
+                  description: "当前快照中的选项及顺序。提交所选字符串，跨课次重新读取选项。"
                   items: {type: string}
                 audio: {type: string, format: uri-reference}
                 audioClips:
@@ -2026,7 +2029,7 @@ components:
               required: [correct, message]
               properties:
                 correct: {type: boolean}
-                message: {type: string}
+                message: {type: string, description: "展示原文及其中的换行。"}
                 accepted:
                   type: array
                   items: {type: string}
