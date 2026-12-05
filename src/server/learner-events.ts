@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import { EventSchema, type LearnerEvent } from "../domain/learner.ts";
-import { isUsableMasteryEvidence } from "./formal-mastery-evidence.ts";
 import type { KanaScript } from "./kana-study.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 
@@ -385,20 +384,13 @@ export function iterateLearnerEvents(database: DatabaseSync) {
 
 export function readLearnerEvidence(database: DatabaseSync, userId: string, item?: string): LearnerEvent[] {
   const rows = database.prepare(`
-    SELECT source, CASE WHEN source = 'n3-study' THEN json_extract(payload_json, '$.contentVersion') END AS contentVersion,
-      CASE WHEN source = 'n3-study' THEN json_extract(payload_json, '$.questionId') END AS questionId,
-      json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
+    SELECT source, json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
     WHERE user_id = ? AND kind IN ('attempt', 'concept_read', 'concept_reshown', 'declare_mastered')
       AND json_extract(payload_json, '$.evidence') IS NOT NULL
       ${item === undefined ? "" : "AND json_extract(payload_json, '$.evidence.item') = ?"}
     ORDER BY seq
-  `).all(userId, ...(item === undefined ? [] : [item])) as {
-    evidence: string; source: string; contentVersion: string | null; questionId: string | null;
-  }[];
-  return rows.flatMap((row) => {
-    const event = decodeEvidence(JSON.parse(row.evidence), row.source);
-    return isUsableMasteryEvidence(event, row) ? [event] : [];
-  });
+  `).all(userId, ...(item === undefined ? [] : [item])) as { source: string; evidence: string }[];
+  return rows.map(({ source, evidence }) => decodeEvidence(JSON.parse(evidence), source));
 }
 
 export function catchUpLearnerEvents(database: DatabaseSync) {

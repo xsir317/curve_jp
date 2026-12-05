@@ -1,6 +1,5 @@
 import { MasteryDimensionSchema, type MasteryDimension } from "../domain/content.ts";
 import type { FormalStudyProgress } from "../domain/study.ts";
-import { isUsableMasteryEvidence } from "./formal-mastery-evidence.ts";
 import type { LearnerLogEvent } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 
@@ -31,7 +30,7 @@ export function buildFormalStudyProgress(events: readonly LearnerLogEvent[], use
     if (event.kind !== "attempt" || !/^n[1-5]-study$/u.test(event.source)) return [];
     const attempt = event.evidence;
     if (!attempt || !("outcome" in attempt) || attempt.evidence !== "strong" || attempt.outcome === "hint") return [];
-    return isUsableMasteryEvidence(attempt, event) ? [attempt] : [];
+    return [attempt];
   });
   const results = new Map<string, Map<MasteryDimension, boolean>>();
   const counts = new Map<MasteryDimension, FormalStudyProgress["dimensions"][number]>();

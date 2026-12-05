@@ -38,7 +38,7 @@ test("进度接口并列正式课的独立能力证据，只比较同一批已�
   }
   add("n4-study", "word.a", "读音", "pass", "shared-reading");
   add("n5-study", "word.c", "听辨", "pass");
-  add("n3-study", "word.legacy-gloss", "知义", "pass", "n3-c18796bfd9-01");
+  add("n3-study", "w.n3.c18796bfd9", "知义", "pass", "n3-c18796bfd9-01");
   add("n3-study", "word.weak", "知义", "pass", "weak-gloss", "weak");
 
   const progress = await GET(new Request("http://curve.test/api/v1/progress", { headers: { cookie: `curve_session=${token}` } }));
@@ -47,6 +47,7 @@ test("进度接口并列正式课的独立能力证据，只比较同一批已�
   assert.deepEqual(result.formalStudy, {
     dimensions: [
       { dimension: "听辨", assessed: 1, mastered: 1 },
+      { dimension: "知义", assessed: 1, mastered: 1 },
       { dimension: "读音", assessed: 2, mastered: 2 },
       { dimension: "产出", assessed: 2, mastered: 0 },
     ],

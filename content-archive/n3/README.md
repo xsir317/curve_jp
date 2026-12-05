@@ -26,15 +26,9 @@ foreach ($entry in @($archive.sqlite, $archive.attribution)) {
 
 内容包按版本整目录只读挂载。切换和回退步骤见[独立内容发布](../../docs/release.md#独立内容发布)。学员数据另由应用数据卷保存。
 
-### r1 掌握证据排除清单
+### r1 证据清理记录
 
-[排除清单](../../src/content/n3-r1-evidence-exclusions.json)从上述已校验内容包提取 1,450 道在题干中同时给出汉字和读音的直接知义题。学习事件、选项以及已有证据原样导出。计算掌握与到期复习时按 `n3-study`、r1 课程版本和题号匹配清单，旧事件没有独立题号时读取 `n3-study:<题号>` 的上下文。同样属于 r1 的合格题及后来版本的同编号题仍按各自证据计算。
-
-重建时给生成工具一个新输出路径，再将内容与仓库清单比对。该工具直接复用正式包摘要校验与复习题资格规则。
-
-```powershell
-docker compose run --rm -T tools node tools/export-n3-r1-evidence-exclusions.ts .local/n3-r1 .local/n3-r1-evidence-exclusions.rebuilt.json
-```
+历史程序按 r1 课程版本和题号过滤 1,450 道直接知义题的作答。若需复现旧程序行为，使用提交 `9116435` 内的 `src/content/n3-r1-evidence-exclusions.json` 和生成脚本 `tools/export-n3-r1-evidence-exclusions.ts`。清理对象是该批内容唯一留下旧作答和课次的首发验收账号。r1 教学包仍可按上面的版本独立恢复验证。
 
 ## r2 词汇题型整改
 
