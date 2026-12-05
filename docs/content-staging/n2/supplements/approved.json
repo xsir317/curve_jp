@@ -1,0 +1,20 @@
+[
+  {
+    "volume": "01",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-diff-review.md",
+    "sourceSha256": "0347babce8e852f6b85e3407579801b348e880be53972c0f151e10860af8f825",
+    "receiptSha256": "dc332a34d5213c65de77332f8f01fb19d0ee96c39c80138c4eb9a419a7827704"
+  },
+  {
+    "volume": "02",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-diff-review.md",
+    "sourceSha256": "e86c20a8900df5da8d4f2d8f423dc218714829b08c950d3f630cda6560734152",
+    "receiptSha256": "dc332a34d5213c65de77332f8f01fb19d0ee96c39c80138c4eb9a419a7827704"
+  },
+  {
+    "volume": "03",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-diff-review.md",
+    "sourceSha256": "5be19612e673573978a4ebf29d5c63cc7be400efa600975f845803556ba19e7a",
+    "receiptSha256": "dc332a34d5213c65de77332f8f01fb19d0ee96c39c80138c4eb9a419a7827704"
+  }
+]

@@ -72,7 +72,7 @@ N5 全量内容、N4 首批 49 课和 N3 全量文字课程已进入邀请试用
 
 ### N2 与 N1 制作及入库清单
 
-N2、N1 各八批文字稿已完成逐批外审。当前送审 N2 词汇 01–03 册的逐条处置和词卡增补，对照已定稿模块查漏。稿件、回执与修订通过 `master` 上的提交交接。 [N2 模块](content-staging/n2/README.md#课程骨架) · [N1 模块](content-staging/n1/README.md#课程骨架) · [外审回传格式](content-staging/n2-n1-review.md#回传格式)
+N2、N1 各八批文字稿已完成逐批外审。N2 词汇 01–03 册已完成差异复审并进入开发版 r2，接续制作 04–06 册。稿件、回执与修订通过 `master` 上的提交交接。 [N2 模块](content-staging/n2/README.md#课程骨架) · [N1 模块](content-staging/n1/README.md#课程骨架) · [外审回传格式](content-staging/n2-n1-review.md#回传格式)
 
 #### 逐批产出与外审
 
@@ -103,8 +103,8 @@ N2、N1 各八批文字稿已完成逐批外审。当前送审 N2 词汇 01–03
 
 词汇、汉字按来源册逐条盘点，教学归属按义项、读音和模块确定。记录采用及所在批次、跨级复用、低优先识别或暂缓的理由。已生成全部册次的对账及首批复核意见，以下各项待回填逐条决定和外审。两库未匹配的 641 条在对应册核查异写、读音和分词。 [N2 盘点](content-staging/n2/coverage-review.md) · [N1 盘点](content-staging/n1/coverage-review.md) · [筛选和先修约定](content-staging/n2-n1-review.md#词频与优先级)
 
-- [ ] **N2 词汇 01–03 册。** 首轮确认 689 项正确、2 项须改，已按回执修订并补两道练习。现为 9 课、63 张词卡、38 道题，待差异复审后入库。 [修订答复](content-staging/n2/supplements/README.md#v02-修订答复)
-- [ ] N2 词汇 04–06 册。
+- [x] **N2 词汇 01–03 册。** 按差异复审更正 03 册末行的处置计数，9 课、63 张词卡和 38 道题已入开发版 r2。已验收新版开课与判分、学员断点、回退和重复导入。 [定稿答复](content-staging/n2/supplements/README.md#v02-修订答复) · [开发版 r2 清单](../content-archive/advanced/manifest-development-r2.json)
+- [ ] **N2 词汇 04–06 册。** 起草逐条处置、增补课和练习，完成后交外审。
 - [ ] N2 词汇 07–09 册。
 - [ ] [N2 汉字](content-staging/n2/kanji.md) 01–02 册。
 - [ ] [N1 词汇](content-staging/n1/vocabulary.md) 01–04 册。
