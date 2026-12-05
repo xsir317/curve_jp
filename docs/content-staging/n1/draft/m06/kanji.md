@@ -1,6 +1,6 @@
 # N1-M06 汉字读音 · 立场与比较
 
-v0.2 · 2026-12-05 · 12 项首轮外审均正确。用旧校舍改造公告、通行条件和试用记录练整词读音。「相場」的官方读音考点在词汇大题 1 第 6 题，本批 Q31 为自编。 [N1 样题登记](../../../n2-n1-evidence.md#n1-样本) · [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
+v0.2 定稿 · 2026-12-05 · 12 项首轮外审均正确。用旧校舍改造公告、通行条件和试用记录练整词读音。「相場」的官方读音考点在词汇大题 1 第 6 题，本批 Q31 为自编。 [N1 样题登记](../../../n2-n1-evidence.md#n1-样本) · [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
