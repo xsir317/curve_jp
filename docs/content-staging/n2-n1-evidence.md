@@ -13,7 +13,7 @@
 
 ## 样本如何登记
 
-2012 年第一册和 2018 年第二册各从改版后实际出过的题中选录约一次考试的题量。年份表示问题集出版时间。表中按卷内大题和作答编号定位，题型、词形和用法均从官方域名下 PDF 的索引版本摘记，有关作答另与正答表对照。2026-12-05 查阅时，部分直链暂跳转维护提示。 [官方问题集目录][workbooks] · [站点维护提示](https://www.jlpt.jp/maintenance.html)
+2012 年第一册和 2018 年第二册各从改版后实际出过的题中选录约一次考试的题量。年份表示问题集出版时间。表中按卷内大题和作答编号定位，题型、词形和用法均从官方域名下 PDF 的索引版本摘记，有关作答另与正答表对照。2026-12-05 复测时，JLPT 站的原卷和正答表均未能下载。旧域名引用改指核查记录，可在对应册次查原卷定位及当前可用的读音、词义和用法参照。 [国际交流基金刊行物目录](https://www.jpf.go.jp/j/publish/japanese/index.html) · [来源链接核查](jlpt-link-follow-up.md)
 
 | 角色 | 记录范围 |
 | --- | --- |
@@ -63,14 +63,14 @@
 [sections]: https://jlpt.jp/sp/e/guideline/testsections.html
 [workbooks]: https://www.jlpt.jp/cn/samples/sampleindex.html?mode=pc
 [n2-18-v]: https://www.jlpt.jp/samples/sample2018/pdf/N2V.pdf#page=3
-[n2-18-g]: https://ns.jlpt.jp/samples/sample2018/pdf/N2G.pdf#page=1
+[n2-18-g]: jlpt-link-follow-up.md#n2-2018
 [n2-18-order]: https://www.jlpt.jp/samples/sample2018/pdf/N2G.pdf#page=3
-[n2-18-a]: https://ns.jlpt.jp/samples/sample2018/pdf/N2answer.pdf#page=1
+[n2-18-a]: jlpt-link-follow-up.md#n2-2018
 [n2-12-v]: https://www.jlpt.jp/samples/sample2012/pdf/N2V.pdf#page=3
-[n2-12-g]: https://ns.jlpt.jp/samples/sample2012/pdf/N2G.pdf#page=1
-[n2-12-a]: https://ns.jlpt.jp/samples/sample2012/pdf/N2answer.pdf#page=1
-[n1-18-v]: https://pop.jlpt.jp/samples/sample2018/pdf/N1V.pdf#page=3
-[n1-18-g]: https://pop.jlpt.jp/samples/sample2018/pdf/N1G.pdf#page=1
-[n1-18-order]: https://pop.jlpt.jp/samples/sample2018/pdf/N1G.pdf#page=3
+[n2-12-g]: jlpt-link-follow-up.md#n2-2012
+[n2-12-a]: jlpt-link-follow-up.md#n2-2012
+[n1-18-v]: jlpt-link-follow-up.md#n1-2018
+[n1-18-g]: jlpt-link-follow-up.md#n1-2018
+[n1-18-order]: jlpt-link-follow-up.md#n1-2018
 [n1-18-a]: https://www.jlpt.jp/samples/sample2018/pdf/N1answer.pdf#page=1
-[n1-12-v]: https://ftp.jlpt.jp/samples/sample2012/pdf/N1V.pdf#page=3
+[n1-12-v]: jlpt-link-follow-up.md#n1-2012

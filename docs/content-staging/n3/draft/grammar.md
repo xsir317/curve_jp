@@ -195,8 +195,8 @@
 
 ### 初稿补充的安排
 
-- 「お〜ください」用官方问题集出现的形式补公共场合指示。「申す」复用 N4 的 `kenjougo`，由礼貌自我介绍练具体动词。「〜ていただけないでしょうか」接 N4 的请求卡。 [2018 年 N3 官方问题集文法第 6、7 题](https://pop.jlpt.jp/samples/sample2018/pdf/N3G.pdf#page=3) · [N4 敬语知识点](../../n4/knowledge-points.md#授受请求与敬语) · [文化厅《敬语的基本》](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/keigo/chapter2/detail.html)
-- 「たばかり」、间接疑问「か」、「ようになる」及公共通知里的直接被动态列入复用，分别与事件阶段、信息转述、程度变化、公告阅读合练。 [N3 官方样题文法](https://www.jlpt.jp/samples/pdf/N3-mondai.pdf#page=7) · [2018 年 N3 官方问题集直接被动](https://pop.jlpt.jp/samples/sample2018/pdf/N3G.pdf#page=3) · [2018 年 N3 官方问题集句序题](https://ftp.jlpt.jp/samples/sample2018/pdf/N3G.pdf#page=7)
+- 「お〜ください」用官方问题集出现的形式补公共场合指示。「申す」复用 N4 的 `kenjougo`，由礼貌自我介绍练具体动词。「〜ていただけないでしょうか」接 N4 的请求卡。 [2018 年 N3 文法第 6、7 题定位](../../jlpt-link-follow-up.md#n3-2018) · [N4 敬语知识点](../../n4/knowledge-points.md#授受请求与敬语) · [文化厅《敬語の基本》](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/keigo/chapter2/detail.html)
+- 「たばかり」、间接疑问「か」、「ようになる」及公共通知里的直接被动态列入复用，分别与事件阶段、信息转述、程度变化、公告阅读合练。 [N3 样题登记](../evidence.md#文法与听读任务) · [2018 年 N3 文法第 5、18 题定位](../../jlpt-link-follow-up.md#n3-2018) · [国际交流基金《受身文》](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/grammar/201407.html) · [国际交流基金「ようになる」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/grammar/201310.html)
 - 「さえ〜ば」的条件作用及接续以国際交流基金教材的用法说明为复核依据，本课考查能让结果成立的条件。 [国際交流基金「さえ…ば」](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00040/ja/render.do)
 - N4 的四项识别里，「うちに」「ずに」「について」「によると」已转成本级接续和理解练习。原来已具备可验收身份的同一用法仍沿用已有知识点。 [N4 增补表](../../n4/README.md)
 - 「に伴って」仅作为公告阅读中的识别补充，与「につれて」「に従って」对照。课程排序凭材料需要，保留 OpenJLPT N2 来源级别。 [上游 N2 快照](https://raw.githubusercontent.com/evanclan/OpenJLPT/0d1d3410bec90bd4098a7c72de820543cb4f707c/data/json/grammar/n2.json)
