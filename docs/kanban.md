@@ -107,7 +107,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字第 01
 - [x] **N2 词汇 04–06 册。** 已按差异复审统一「流石」词性标签，9 课、64 张词卡和 37 道题已入开发版 r3 并验收。 [定稿](content-staging/n2/supplements/review-04-06.md) · [差异复审回执](reviews/2026-12-05-n2-supplements-04-06-recheck.md)
 - [x] **N2 词汇 07–09 册。** 已按首轮回执修正「身份／身分」提醒及五项建议，9 课、64 张词卡和 36 道题已入开发版 r3 并验收。 [定稿](content-staging/n2/supplements/review-07-09.md) · [首轮外审回执](reviews/2026-12-05-n2-supplements-07-09-review.md)
 - [x] **N2 汉字 01 册。** 首轮外审通过 199 字逐条处置。3 课、18 个整词认读目标和 12 道练习已入开发版 r3，通过网页开课、判分、续学和回退验收。 [定稿](content-staging/n2/supplements/kanji-01.md) · [开发验收](development.md#n2-和-n1-文字课程本地验收) · [外审回执](reviews/2026-12-06-n2-kanji-01-review.md)
-- [ ] [N2 汉字 02 册](content-staging/n2/kanji/02.md)。
+- [ ] **N2 汉字 02 册。** 已逐字核对 199 字，拟增补 3 课、18 个整词认读目标和 12 道练习。已通过来源、课次、例词和题目校验，待外审。 [送审稿](content-staging/n2/supplements/kanji-02.md)
 - [ ] [N1 词汇](content-staging/n1/vocabulary.md) 01–04 册。
 - [ ] N1 词汇 05–08 册。
 - [ ] N1 词汇 09–12 册。
