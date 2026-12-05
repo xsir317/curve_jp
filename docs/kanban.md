@@ -68,7 +68,7 @@ N5 全量内容、N4 首批 49 课和 N3 全量文字课程已进入邀请试用
 | 阶段 | 剩余工作 |
 |---|---|
 | N4 后续增补 | 核对词频依据、暂缓的词汇和语法候选，并圈定独立汉字读音和概念卡范围。 [范围盘点](content-staging/n4/draft/README.md#交付前盘点) |
-| N2／N1 教学内容 | 两级 M01、N2-M02 至 N2-M06 已复查定稿。N2-M07 首轮 108 项中 107 项正确，G15 接续和其余 5 条建议已处理，待差异复审。 [制作及入库清单](#n2-与-n1-制作及入库清单) · [v0.3 处理记录](content-staging/n2-n1-review.md#v03-处理记录) |
+| N2／N1 教学内容 | N2-M01 至 N2-M07、N1-M01 已复查定稿。N2-M08 为下一制作批次。 [制作及入库清单](#n2-与-n1-制作及入库清单) · [v0.3 处理记录](content-staging/n2-n1-review.md#v03-处理记录) |
 
 ### N2 与 N1 制作及入库清单
 
@@ -88,7 +88,7 @@ N5 全量内容、N4 首批 49 课和 N3 全量文字课程已进入邀请试用
 | N2-M04 | 判断与推量。报告里的风险、把握程度和时间参照点 | [22 个语法用法、24 张词卡、12 项读音、3 份材料、54 道题](content-staging/n2/draft/m04/README.md#文稿与覆盖) | [首轮 122 项正确，后续 6 项处理全部通过](reviews/2026-12-05-n2-m04-review.md) | [v0.2 定稿，外审确认](content-staging/n2/draft/m04/README.md#外审回执) |
 | N2-M05 | 范围与程度。比较优惠对象、费用和适用时间 | [17 个语法用法、24 张词卡、12 项读音、3 份材料、50 道题](content-staging/n2/draft/m05/README.md#文稿与覆盖) | [首轮 113 项中 112 项正确，后续 3 项处理全部通过](reviews/2026-12-05-n2-m05-review.md) | [v0.2 定稿，外审确认](content-staging/n2/draft/m05/README.md#外审回执) |
 | N2-M06 | 立场与比较。对读评价和对同一事项的回复 | [15 个语法用法、24 张词卡、12 项读音、3 份材料、47 道题](content-staging/n2/draft/m06/README.md#文稿与覆盖) | [首轮 108 项正确，5 条建议的处理全部通过](reviews/2026-12-05-n2-m06-review.md) | [v0.2 定稿，外审确认](content-staging/n2/draft/m06/README.md#外审回执) |
-| N2-M07 | 语体与人际。窗口接待、邮件请求和拒绝，复现敬语 | [15 个语法用法、24 张词卡、12 项读音、3 份材料、47 道题](content-staging/n2/draft/m07/README.md#文稿与覆盖) | [首轮 108 项中 107 项正确，G15 需改，另有 5 条建议](reviews/2026-12-05-n2-m07-review.md) | [v0.2 已修订，待差异复审](content-staging/n2/draft/m07/README.md#v02-修订答复) |
+| N2-M07 | 语体与人际。窗口接待、邮件请求和拒绝，复现敬语 | [15 个语法用法、24 张词卡、12 项读音、3 份材料、47 道题](content-staging/n2/draft/m07/README.md#文稿与覆盖) | [首轮 108 项中 107 项正确，后续 6 项处理全部通过](reviews/2026-12-05-n2-m07-review.md) | [v0.2 定稿，外审确认](content-staging/n2/draft/m07/README.md#外审回执) |
 | N2-M08 | 篇章与信息整合。从通知、报告或附表提取条件、归纳要点 | 待产出 | 待外审 | 待定稿 |
 | N1-M01 | 时间与进程。梳理制度调整或事件演进中的阶段与转折 | [稿件与覆盖](content-staging/n1/draft/m01/README.md#文稿与覆盖) | [首轮 92 项，v0.2 复查全部落实](reviews/2026-12-05-n1-m01-review.md) | [v0.2 定稿，外审确认](content-staging/n1/draft/m01/README.md#外审回执) |
 | N1-M02 | 条件与让步。读懂反事实、条款的例外和论证的限制 | 待产出 | 待外审 | 待定稿 |
