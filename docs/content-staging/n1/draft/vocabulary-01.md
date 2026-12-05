@@ -49,4 +49,5 @@ v0.2 · 共 20 张卡。编号是本稿复核标识，来源栏保留固定快�
 - V12 的「施行」在法规语境有两种读法。需要考单一读音时，另加足够线索或保留两种可接受答案。 [《大辞泉》「施行」](https://kotobank.jp/word/%E6%96%BD%E8%A1%8C-72999)
 - V17 只复习既有义项。V16、V17 及 V01 的样本角色均为读音，词义说明按本稿单独复核。 [N3「賢い」来源稿](../../n3/draft/expansion/full/15-vocabulary.md)
 
-- 「中断する」同时适用于「工事が中断する」和「工事を中断する」。V11 以常见名词搭配「措置を取る」为练习目标，「措置する」的词性另标。 [《大辞泉》「中断」](https://kotobank.jp/word/%E4%B8%AD%E6%96%AD-97392) · [「制約」](https://kotobank.jp/word/%E5%88%B6%E7%B4%84-546519) · [「措置」](https://kotobank.jp/word/%E6%8E%AA%E7%BD%AE-554545)
+- 「中断する」同时适用于「工事が中断する」和「工事を中断する」。 [《大辞泉》「中断」](https://kotobank.jp/word/%E4%B8%AD%E6%96%AD-97392) · [「制約」](https://kotobank.jp/word/%E5%88%B6%E7%B4%84-546519)
+- V11 练习名词搭配「措置を取る」。v0.3 增补行政文件的动词搭配「必要な予算を措置する（安排所需预算）」，供识别。 [《大辞泉》「措置」](https://kotobank.jp/word/%E6%8E%AA%E7%BD%AE-554545) · [日本财务省预算资料](https://www.mof.go.jp/policy/budget/budger_workflow/budget/fy2021/seifuan2021/08.pdf#page=3)
