@@ -1,6 +1,6 @@
 # N2-M04 汉字读音 · 判断与推量
 
-v0.2 · 2026-12-05 · 12 项读音均通过首轮外审。用判断风险、调整安排和回顾决定时会遇到的整词练读音。N1 候选字形按本课所用读音提前认读，已经学过的读音随词复现。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) · [《常用漢字表》PDF](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf)
+v0.2 · 2026-12-05 · 定稿。12 项读音均通过首轮外审。用判断风险、调整安排和回顾决定时会遇到的整词练读音。N1 候选字形按本课所用读音提前认读，已经学过的读音随词复现。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) · [《常用漢字表》PDF](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
