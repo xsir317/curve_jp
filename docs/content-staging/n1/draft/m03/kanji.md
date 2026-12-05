@@ -1,6 +1,6 @@
 # N1-M03 汉字读音 · 因果与依据
 
-v0.2 · 2026-12-05 · 12 项首轮外审均正确。从动线说明、历史记载和评论里认读整词。已教字音、候选读音和课内出处分开标记。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
+v0.2 定稿 · 2026-12-05 · 12 项首轮外审均正确。从动线说明、历史记载和评论里认读整词。已教字音、候选读音和课内出处分开标记。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
