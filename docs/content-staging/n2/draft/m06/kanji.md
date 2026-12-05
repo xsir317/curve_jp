@@ -1,6 +1,6 @@
 # N2-M06 汉字读音 · 立场与比较
 
-v0.2 · 2026-12-05 · 12 项均通过首轮外审，K11 补了字音复现标注。用词卡、例句和市民中心的阅读材料练整词读音。来源栏标明已教字音或整词的复现，以及本批提前认读的字音。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) · [《常用漢字表》PDF](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf)
+v0.2 · 2026-12-05 · 定稿。12 项均通过外审。用词卡、例句和市民中心的阅读材料练整词读音。来源栏标明已教字音或整词的复现，以及本批提前认读的字音。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) · [《常用漢字表》PDF](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
