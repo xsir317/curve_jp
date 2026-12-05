@@ -47,6 +47,13 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
         cards: lesson.cards.map((card) => ({ ...card, id: "N2-X01-V01" })),
         questions: lesson.questions.map((question) => ({ ...question, id: "N2-X01-Q01", cardId: "N2-X01-V01" })),
       }] });
+      modules.push({ id: "N2-K01", title: "复核过的汉字增补", lessons: [{
+        id: "N2-K01-L01", title: "整词认读",
+        cards: [{ id: "N2-K01-K01", kind: "kanji", title: "券", reading: "けん", explanation: "入场券",
+          examples: [{ text: "入場券", reading: "にゅうじょうけん", meaning: "入场券" }] }],
+        questions: [{ id: "N2-K01-Q01", cardId: "N2-K01-K01", item: "N2-K01-K01", kind: "reading",
+          prompt: "入場券怎么读", accepted: ["にゅうじょうけん"], dimension: "读音", feedback: "「入場券」读作「にゅうじょうけん」。" }],
+      }] });
     }
     const content = { version: reviewedContentDigest(modules), modules };
     const course = { review: { status }, content };

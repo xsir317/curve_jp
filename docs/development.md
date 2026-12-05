@@ -201,31 +201,31 @@ docker exec curve-n3-preview npm run invite:create
 
 ### N2 和 N1 文字课程本地验收
 
-开发版 r2 在 r1 的八个基础模块之后追加 N2 第 01–03 册定稿。N2 有 33 课、517 张卡、428 道题，N1 有 24 课、459 张卡、411 道题。内容库保留词卡、语法、汉字、例句、材料和题目及审定出处。新课使用同一学员库、课次断点和跨级复习预算。 [r2 清单](../content-archive/advanced/manifest-development-r2.json) · [r1 清单](../content-archive/advanced/manifest-development-r1.json) · [分册与复审范围](kanban.md#n2-与-n1-制作及入库清单)
+开发版 r3 编入 N2 词汇第 01–09 册和汉字第 01 册定稿。N2 有 54 课、663 张卡、513 道题，N1 有 24 课、459 张卡、411 道题。内容库保存文字教学卡、例词、材料、题目和审定出处。新课使用同一学员库、课次断点和跨级复习预算。 [r3 清单](../content-archive/advanced/manifest-development-r3.json) · [r2 清单](../content-archive/advanced/manifest-development-r2.json) · [r1 清单](../content-archive/advanced/manifest-development-r1.json)
 
 ```powershell
 docker compose run --rm -T tools node tools/build-advanced-courses.ts `
-  --db=.local/advanced-n2-n1/development-r2.sqlite `
+  --db=.local/advanced-n2-n1/development-r3.sqlite `
   --n3=.local/n3-r5-delivery `
   --n4=.local/n4-reviewed-media-2026-12-04/course.json
-docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r2.sqlite
+docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r3.sqlite
 docker compose run --rm -d --name curve-advanced-preview --publish 127.0.0.1:3102:3000 `
   -v /workspace/.next -v curve_advanced_preview_data:/advanced-preview-data `
   -e CURVE_DB_PATH=/advanced-preview-data/learners.sqlite `
-  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r2.sqlite `
+  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r3.sqlite `
   -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r5-delivery `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 `
   -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue web
 docker exec curve-advanced-preview npm run invite:create
 ```
 
-在 [本地预览](http://localhost:3102/) 注册后选择 N1 起点，可从「今日」进入两级。选择 N2 时可在完成八个基础主题模块后进入 N1，词汇增补课仍可继续学。有 N3 结业记录的学员可以接着学 N2。开发内容库在非生产运行模式下显式挂载。相同版本重复导入会复用数据库记录。内容更新写到新路径，回退时卸载或换回上一个内容库并重启，学员库卷保留。 [API 与入口](api/client-guide.md#n2-和-n1-开发环境文字课程)
+在 [本地预览](http://localhost:3102/) 注册后选择 N1 起点，可从「今日」进入两级。选择 N2 时可在完成八个基础主题模块后进入 N1，并继续学习 N2 词汇和汉字增补课。有 N3 结业记录的学员可以接着学 N2。开发内容库在非生产运行模式下显式挂载。内容更新写到新路径，回退时换回上一版内容库并重启，沿用原学员库卷。 [API 与入口](api/client-guide.md#n2-和-n1-开发环境文字课程)
 
-r2 实测全部 839 道题的投放与判分、两级共用预算、22 道跨级复习题去重和次日续学。切换前以 SQLite 在线备份留存学员库。独立恢复副本保留原有 N1、N2 两个会话及四条历史事件，实测 r1 与 r2 来回切换后保留断点和 N1 开课资格。网页验收通过新增课开课、判分和刷新续学。常用开发预览已加载 r2，并在原学员卷上通过完整性和外键检查。相同版本重导新增 0 条，内容库 SHA-256 一致。遇到回退需要，可按相同命令挂回 `development-r1.sqlite`，继续使用原学员卷。
+r3 实测 78 课、924 道题的投放与判分、两级共用预算、22 道跨级复习题去重和次日续学。独立学员库备份副本保留原有 N1、N2 两个会话及四条历史事件，经过 r2、r3 来回切换仍可续学，已取得的 N1 开课资格可继续使用。隔离网页验收通过汉字增补课开课、判分、刷新与重提。常用开发预览已加载 r3，原学员库完整性和外键检查通过。r3 内容库重导新增 0 条，SHA-256 一致。需要回退时可将常用开发预览挂回 `development-r2.sqlite`，原学员卷照常使用。
 
 用旧 N3 开发卷的 SQLite 在线备份做隔离验收。副本从 v14 升到 v16，保留三份账号资料、三条历史事件和三条 N3 会话，三条会话都实际续做。卸载高级内容包后仍可续做 N3，重新挂载后恢复原 N2 会话。副本的完整性及外键检查通过。
 
-增补送审稿可用 `node tools/build-advanced-courses.ts --check-supplement=N2/01` 核对来源覆盖、课次和判分字段。外审回执齐备后，在该级 `supplements/approved.json` 登记册次 `volume`、仓库相对路径 `receipt`、定稿稿本的 `sourceSha256` 和回执的 `receiptSha256`。两份 Markdown 的 SHA-256 按 UTF-8、LF 计算。正常构建按登记的册次追加课次，复用原有导航、会话及调度。已有基础课的课次和题号继续沿用。
+词汇送审稿用 `node tools/build-advanced-courses.ts --check-supplement=N2/01` 校验，汉字稿用 `--check-kanji-supplement=N2/01` 校验。外审通过后，在该级 `supplements/approved.json` 登记册次 `volume`、仓库相对路径 `receipt`、稿本 `sourceSha256` 和回执 `receiptSha256`。汉字条目另记 `kind: "kanji"`。两份 Markdown 的 SHA-256 按 UTF-8、LF 计算。构建依次追加已登记的词汇和汉字课，沿用已有课次、题号及学员会话。
 
 ### N5 全量日课验收
 

@@ -12,8 +12,8 @@ import { createReviewedContentBatch, importReviewedContentBatch, reviewedContent
 import { ExplanationSchema, KnowledgePointSchema, MaterialSchema, type KnowledgePoint } from "../src/domain/content.ts";
 import { N3CourseSchema, type N3Card, type N3Course, type N3Question } from "../src/domain/n4-study.ts";
 import { resolveAdvancedPointIds } from "./advanced-course-identity.ts";
-import { readAdvancedCourseSources, readAdvancedVocabularySupplement, readApprovedAdvancedSupplements, type AdvancedLevel, type AdvancedMaterialSource,
-  type AdvancedModuleSource, type AdvancedQuestionSource } from "./advanced-course-sources.ts";
+import { readAdvancedCourseSources, readAdvancedKanjiSupplement, readAdvancedVocabularySupplement, readApprovedAdvancedSupplements,
+  type AdvancedLevel, type AdvancedMaterialSource, type AdvancedModuleSource, type AdvancedQuestionSource } from "./advanced-course-sources.ts";
 
 type Baseline = NonNullable<Parameters<typeof resolveAdvancedPointIds>[1]>;
 type CardAndPoint = { card: N3Card; point?: KnowledgePoint };
@@ -229,13 +229,20 @@ export function writeAdvancedDatabase(file: string, batch: ReviewedContentBatch)
 
 function main() {
   const { values } = parseArgs({ options: { db: { type: "string" }, n3: { type: "string" }, n4: { type: "string" },
-    "check-supplement": { type: "string", multiple: true } } });
-  if (values["check-supplement"]) {
-    for (const check of values["check-supplement"]) {
-      const match = /^(N2|N1)\/(\d{2})$/u.exec(check);
-      if (!match) throw new Error(`请使用例如 N2/01 的册次格式：${check}。`);
-      const { id, lessons, vocabulary, questions } = readAdvancedVocabularySupplement(match[1] as AdvancedLevel, match[2]);
-      process.stdout.write(`${id}：${lessons.length} 课、${vocabulary.length} 张词卡、${questions.length} 道题。\n`);
+    "check-supplement": { type: "string", multiple: true }, "check-kanji-supplement": { type: "string", multiple: true } } });
+  const checks = [
+    ...(values["check-supplement"] ?? []).map((volume) => ({ volume, kanji: false })),
+    ...(values["check-kanji-supplement"] ?? []).map((volume) => ({ volume, kanji: true })),
+  ];
+  if (checks.length) {
+    for (const { volume, kanji } of checks) {
+      const match = /^(N2|N1)\/(\d{2})$/u.exec(volume);
+      if (!match) throw new Error(`请使用例如 N2/01 的册次格式：${volume}。`);
+      const level = match[1] as AdvancedLevel;
+      const module = kanji ? readAdvancedKanjiSupplement(level, match[2], process.cwd(), { allowPending: true })
+        : readAdvancedVocabularySupplement(level, match[2]);
+      const cards = kanji ? `${module.kanji.length} 个汉字认读目标` : `${module.vocabulary.length} 张词卡`;
+      process.stdout.write(`${module.id}：${module.lessons.length} 课、${cards}、${module.questions.length} 道题。\n`);
     }
     return;
   }

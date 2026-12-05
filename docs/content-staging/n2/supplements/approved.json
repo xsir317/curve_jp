@@ -16,5 +16,48 @@
     "receipt": "docs/reviews/2026-12-05-n2-supplements-diff-review.md",
     "sourceSha256": "5be19612e673573978a4ebf29d5c63cc7be400efa600975f845803556ba19e7a",
     "receiptSha256": "dc332a34d5213c65de77332f8f01fb19d0ee96c39c80138c4eb9a419a7827704"
+  },
+  {
+    "volume": "04",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-04-06-recheck.md",
+    "sourceSha256": "c2f89d6ef41aeca1dc1ad2347e88c148a8e5bc7a91ba1ae991a3922593a8f180",
+    "receiptSha256": "d6b05ac07b343b728032e272704ae4de4d2c58da2b2ac4b0963b251a7ccca965"
+  },
+  {
+    "volume": "05",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-04-06-recheck.md",
+    "sourceSha256": "399465eccf26ed50c15895bd375d1e49fb4bae287b5ec26f2a191574d8959ca2",
+    "receiptSha256": "d6b05ac07b343b728032e272704ae4de4d2c58da2b2ac4b0963b251a7ccca965"
+  },
+  {
+    "volume": "06",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-04-06-recheck.md",
+    "sourceSha256": "0eaa755884a739c9ebe0c23bebd09ebee987c04d2f4b7296abf99ca3d1e058a6",
+    "receiptSha256": "d6b05ac07b343b728032e272704ae4de4d2c58da2b2ac4b0963b251a7ccca965"
+  },
+  {
+    "volume": "07",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-07-09-review.md",
+    "sourceSha256": "c4f4c83e15eef2d6e99d4962bf2b41c4d9adddd9aa1bbf7d5db2f937a9774eaf",
+    "receiptSha256": "4c3a363aeafe45990aa9eed2ad52ea5ae30c1ee08848778c49a104dee3b43b0d"
+  },
+  {
+    "volume": "08",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-07-09-review.md",
+    "sourceSha256": "5229c3805091f49842539af5472bf2c7d2a64cc03dc107ca6cf0d9b78c518d34",
+    "receiptSha256": "4c3a363aeafe45990aa9eed2ad52ea5ae30c1ee08848778c49a104dee3b43b0d"
+  },
+  {
+    "volume": "09",
+    "receipt": "docs/reviews/2026-12-05-n2-supplements-07-09-review.md",
+    "sourceSha256": "0ce35419da4b952cc9fbe18a43dd2fe9d81861282184e8216b2fc2b2196fd788",
+    "receiptSha256": "4c3a363aeafe45990aa9eed2ad52ea5ae30c1ee08848778c49a104dee3b43b0d"
+  },
+  {
+    "volume": "01",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n2-kanji-01-review.md",
+    "sourceSha256": "fc10942bd3695bddd8f46859d6ee89398379220b5483ff59b3c43b296bc9d5b1",
+    "receiptSha256": "dda3a1aecbf173977000217a864f20bdcee71bb2feebf2763e6cad52f25432c7"
   }
 ]

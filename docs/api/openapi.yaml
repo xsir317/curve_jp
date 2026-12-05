@@ -624,7 +624,7 @@ paths:
       operationId: getN1Study
       summary: "查看 N1 开发文字课程"
       tags: ["正式课程"]
-      description: "仅在开发环境挂载已审文字内容时开放。未达到学习资格时返回 phase=locked。"
+      description: "仅在开发环境挂载已审文字内容时开放。完成 N2 八个基础主题模块后即可进入 N1。未达到学习资格时返回 phase=locked。"
       responses:
         "200":
           description: "课次目录和当前学习快照。"
