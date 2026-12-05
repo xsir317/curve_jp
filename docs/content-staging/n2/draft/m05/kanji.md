@@ -1,10 +1,10 @@
 # N2-M05 汉字读音 · 范围与程度
 
-v0.2 · 2026-12-05 · 首轮 11 项正确，K01 的语境已对齐例句，待复核。用展览说明里的整词练读音，按对象与适用范围、时段与计费、范围边界与判断分课。已教读音随词复现。本课用到的提前认读项在来源栏标明。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) · [《常用漢字表》PDF](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf)
+v0.2 · 2026-12-05 · 定稿。12 项均通过外审，K01 的语境经差异复审确认。用展览说明里的整词练读音，按对象与适用范围、时段与计费、范围边界与判断分课。已教读音随词复现。本课用到的提前认读项在来源栏标明。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) · [《常用漢字表》PDF](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| N2-M05-K01 | L01 | 象 | 音读 しょう | 対象（たいしょう） | 在 G01 第二句的「市外の方も対象です」中复现整词读音，识别常规预约的适用对象。 | [N2 字册 01](../../kanji/01.md) · [N3 词卡 `5171ce1b55`](../../../n3/draft/vocabulary.md#m06-对比关联话题) · [G01](grammar.md#l01-对象与适用范围) | 语境待复核 |
+| N2-M05-K01 | L01 | 象 | 音读 しょう | 対象（たいしょう） | 在 G01 第二句的「市外の方も対象です」中复现整词读音，识别常规预约的适用对象。 | [N2 字册 01](../../kanji/01.md) · [N3 词卡 `5171ce1b55`](../../../n3/draft/vocabulary.md#m06-对比关联话题) · [G01](grammar.md#l01-对象与适用范围) | 正确 |
 | N2-M05-K02 | L01 | 般 | 词中读音 ぱん | 全般（ぜんぱん） | 「展覧会全般」覆盖展览的各方面。字册列音读「はん」，本词中的「ぱん」带半浊音。 | [N2 字册 01](../../kanji/01.md) · [V07](vocabulary.md#l01-对象与适用范围) · [《大辞泉》「全般」](https://kotobank.jp/word/%E5%85%A8%E8%88%AC-551110) | 正确 |
 | N2-M05-K03 | L01 | 齢 | 音读 れい | 年齢（ねんれい） | 在「年齢を問わず」里复现读音。这句说各年龄均可入场，须知随后按年龄分档收费。 | [N2 字册 01](../../kanji/01.md) · [N3 词卡 `3acd232764`](../../../n3/draft/expansion/06-m06.md#词卡) · [V01](vocabulary.md#l01-对象与适用范围) · [R01-1](materials.md#l01-对象与适用范围) | 正确 |
 | N2-M05-K04 | L01 | 除 | 训读 のぞ | 除いて（のぞいて） | 在「工作室を除いて」中复现「除く」的训读。这里说馆内除了手工工作室之外都可以拍照。 | [N3 字册 03](../../../n3/draft/expansion/full/kanji-03.md) · [N3 训读词卡 `27fcc1be98`](../../../n3/draft/expansion/full/25-vocabulary.md#词卡) · [G04](grammar.md#l01-对象与适用范围) · [R01-3](materials.md#l01-对象与适用范围) | 正确 |
