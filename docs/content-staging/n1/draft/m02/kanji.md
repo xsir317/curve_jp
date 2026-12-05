@@ -1,6 +1,6 @@
 # N1-M02 汉字读音 · 条件与让步
 
-v0.2 · 2026-12-05 · 12 项首轮外审均正确。沿着申请通知、内部备忘录和两份意见练整词读音。来源栏标明已教字音、候选词或公开样本的定位。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
+v0.2 定稿 · 2026-12-05 · 12 项首轮外审均正确。沿着申请通知、内部备忘录和两份意见练整词读音。来源栏标明已教字音、候选词或公开样本的定位。 [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
