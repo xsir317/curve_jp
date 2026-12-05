@@ -1,6 +1,6 @@
 # N2-K01 办事告示、设施操作与调查资料
 
-v0.1 外审稿。本批拟设 3 课、18 个整词认读目标和 12 道练习。字形来自第 01 册，拟教读音只对应列出的整词。课内说明按需区分易混词或常用写法。例句和题目为自编。 [第 01 册来源](../kanji/01.md) · [N2 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html)
+v0.2 定稿。本批设 3 课、18 个整词认读目标和 12 道练习。字形来自第 01 册，拟教读音只对应列出的整词。课内说明按需区分易混词或常用写法。练习题及题面例句均为自编。 [第 01 册来源](../kanji/01.md) · [N2 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) · [首轮外审回执](../../../reviews/2026-12-06-n2-kanji-01-review.md)
 
 ## 拟教汉字读音
 
@@ -8,34 +8,34 @@ v0.1 外审稿。本批拟设 3 课、18 个整词认读目标和 12 道练习�
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 首轮外审 | 差异复审 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N2-K01-K01 | L01 | 券 | 音读 けん | 入場券（にゅうじょうけん） | 入场券、门票。 | 复现「每张票」的收费语境。 [N2 M05 G10](../draft/m05/grammar.md#l02-时段与计费) | — | — |
-| N2-K01-K02 | L01 | 禁 | 音读 きん | 禁煙（きんえん） | 「館内は禁煙です」表示馆内禁止吸烟。与指可吸烟地点的「喫煙所」区分。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K03 | L01 | 印 | 音读 いん | 押印（おういん） | 盖章。表格中若说明「署名または押印」，可以按说明签名或盖章。 | 复现「印刷」的同一音读，转入文书认读。 [N3 词卡](../../n3/draft/vocabulary.md) · [特许厅的手续用例](https://www.jpo.go.jp/system/process/shutugan/madoguchi/info/shomei_kakunin.html) | — | — |
-| N2-K01-K04 | L01 | 署 | 音读 しょ | 署名（しょめい） | 签名。 | 复现「确认内容后签名」的手续例句。 [N2 首轮语法稿 G04](../draft/grammar-01.md) · [厚生劳动省多语言用语集](https://www.mhlw.go.jp/yougosyu/traditional_chinese/index.html) | — | — |
-| N2-K01-K05 | L01 | 札 | 音读 さつ | 改札（かいさつ） | 车站里的检票；「改札を出る」说的是出检票口。单独的「札」作标牌等意思时可读「ふだ」。 | 和词汇第 02 册待编排的「改札」对照。 [词汇第 02 册](vocab-02.md#逐条处置) | — | — |
-| N2-K01-K06 | L01 | 税 | 音读 ぜい | 税込み（ぜいこみ） | 含税。标签也常写「税込」。 | [国税厅的含税价格标示用例](https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6902.htm) | — | — |
+| N2-K01-K01 | L01 | 券 | 音读 けん | 入場券（にゅうじょうけん） | 入场券、门票。 | 复现「每张票」的收费语境。 [N2 M05 G10](../draft/m05/grammar.md#l02-时段与计费) | 正确 | — |
+| N2-K01-K02 | L01 | 禁 | 音读 きん | 禁煙（きんえん） | 「館内は禁煙です」表示馆内禁止吸烟。与指可吸烟地点的「喫煙所」区分。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
+| N2-K01-K03 | L01 | 印 | 音读 いん | 押印（おういん） | 盖章。表格中若说明「署名または押印」，可以按说明签名或盖章。 | 复现「印刷」的同一音读，转入文书认读。 [N3 词卡](../../n3/draft/vocabulary.md) · [特许厅的手续用例](https://www.jpo.go.jp/system/process/shutugan/madoguchi/info/shomei_kakunin.html) | 正确 | — |
+| N2-K01-K04 | L01 | 署 | 音读 しょ | 署名（しょめい） | 签名。 | 复现「确认内容后签名」的手续例句。 [N2 首轮语法稿 G04](../draft/grammar-01.md) · [厚生劳动省多语言用语集](https://www.mhlw.go.jp/yougosyu/traditional_chinese/index.html) | 正确 | — |
+| N2-K01-K05 | L01 | 札 | 音读 さつ | 改札（かいさつ） | 车站里的检票；「改札を出る」说的是出检票口。单独的「札」作标牌等意思时可读「ふだ」。 | 和词汇第 02 册待编排的「改札」对照。 [词汇第 02 册](vocab-02.md#逐条处置) | 正确 | — |
+| N2-K01-K06 | L01 | 税 | 音读 ぜい | 税込み（ぜいこみ） | 含税。标签也常写「税込」。 | [国税厅的含税价格标示用例](https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6902.htm) | 正确 | — |
 
 ### L02 读设施与设备提示
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 首轮外审 | 差异复审 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N2-K01-K07 | L02 | 圧 | 音读 あつ | 水圧（すいあつ） | 水压。「水圧が弱い」用来描述水压不足。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K08 | L02 | 測 | 音读 そく | 測定（そくてい） | 测定。与词汇第 07 册「距離を測る（はかる）」对照，同一字在两词里的读法不同。 | 「測定」作为认读例词。 [词汇第 05 册](vocab-05.md#逐条处置) · [词汇第 07 册语境卡](vocab-07.md#l02-观察测量及物品操作) | — | — |
-| N2-K01-K09 | L02 | 固 | 音读 こ | 固定（こてい） | 固定，使物件留在指定位置。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K10 | L02 | 温 | 音读 おん | 保温（ほおん） | 保温；「保温モード」是维持温度的模式。「ほ」和「お」分别对应「保」和「温」。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K11 | L02 | 伸 | 音读 しん | 伸縮（しんしゅく） | 伸缩。「伸縮する棒」指长度可以伸长或缩短的杆。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K12 | L02 | 輪 | 音读 りん | 車輪（しゃりん） | 车轮。注意「四輪」中的「輪」同样读「りん」。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
+| N2-K01-K07 | L02 | 圧 | 音读 あつ | 水圧（すいあつ） | 水压。「水圧が弱い」用来描述水压不足。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
+| N2-K01-K08 | L02 | 測 | 音读 そく | 測定（そくてい） | 测定。与词汇第 07 册「距離を測る（はかる）」对照，同一字在两词里的读法不同。 | 「測定」作为认读例词。 [词汇第 05 册](vocab-05.md#逐条处置) · [词汇第 07 册语境卡](vocab-07.md#l02-观察测量及物品操作) | 正确 | — |
+| N2-K01-K09 | L02 | 固 | 音读 こ | 固定（こてい） | 固定，使物件留在指定位置。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
+| N2-K01-K10 | L02 | 温 | 音读 おん | 保温（ほおん） | 保温；「保温モード」是维持温度的模式。「ほ」和「お」分别对应「保」和「温」。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
+| N2-K01-K11 | L02 | 伸 | 音读 しん | 伸縮（しんしゅく） | 伸缩。「伸縮する棒」指长度可以伸长或缩短的杆。同读的「伸びる／延びる」按对象选字。「髪が伸びる」说头发变长，「締め切りが延びる」说截止时间推后。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) · [词汇第 07 册 V04](vocab-07.md#l01-核对通知与申购信息) | 正确 | — |
+| N2-K01-K12 | L02 | 輪 | 音读 りん | 車輪（しゃりん） | 车轮。注意「四輪」中的「輪」同样读「りん」。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
 
 ### L03 读调查报告与图表
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 首轮外审 | 差异复审 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N2-K01-K13 | L03 | 層 | 音读 そう | 年齢層（ねんれいそう） | 年龄层、年龄群体。复现基础课的「年齢」，读音训练落在词尾「層」。 | [N2 M05 K03](../draft/m05/kanji.md) · [日本统计局调查报告用例](https://www.stat.go.jp/info/kenkyu/kokusei/yusiki07/pdf/02sy0104.pdf#page=18) | — | — |
-| N2-K01-K14 | L03 | 均 | 音读 きん | 均等（きんとう） | 均等；「均等に分ける」说的是每组分到一样多。对照「平均」可指算出来的平均值。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K15 | L03 | 述 | 音读 じゅつ | 記述（きじゅつ） | 用文字记述。「自由記述欄」通常由答题人自行用文字填写。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
-| N2-K01-K16 | L03 | 減 | 音读 げん | 減少（げんしょう） | 减少、下降。词汇第 08 册「増やす」用于人为增加数量，可作意思对照。 | [农林水产省调查分析用例](https://www.maff.go.jp/primaff/kanko/project/attach/pdf/231215_R05census.pdf#page=77) · [词汇第 08 册](vocab-08.md#l02-公共场所与安全通知) | — | — |
-| N2-K01-K17 | L03 | 総 | 音读 そう | 総数（そうすう） | 合在一起的总数。报告可写「回答者の総数」，也可按地区分列人数。 | [日本统计局调查报告用例](https://www.stat.go.jp/info/kenkyu/kokusei/yusiki07/pdf/02sy0104.pdf#page=18) | — | — |
-| N2-K01-K18 | L03 | 境 | 音读 きょう | 境界（きょうかい） | 地区或其他范围的分界。「町と町の境」用训读「さかい」。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | — | — |
+| N2-K01-K13 | L03 | 層 | 音读 そう | 年齢層（ねんれいそう） | 年龄层、年龄群体。复现基础课的「年齢」，读音训练落在词尾「層」。 | [N2 M05 K03](../draft/m05/kanji.md) · [日本统计局调查报告用例](https://www.stat.go.jp/info/kenkyu/kokusei/yusiki07/pdf/02sy0104.pdf#page=18) | 正确 | — |
+| N2-K01-K14 | L03 | 均 | 音读 きん | 均等（きんとう） | 均等；「均等に分ける」说的是每组分到一样多。对照「平均」可指算出来的平均值。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
+| N2-K01-K15 | L03 | 述 | 音读 じゅつ | 記述（きじゅつ） | 用文字记述。「自由記述欄」通常由答题人自行用文字填写。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
+| N2-K01-K16 | L03 | 減 | 音读 げん | 減少（げんしょう） | 减少、下降。词汇第 08 册「増やす」用于人为增加数量，可作意思对照。 | [农林水产省调查分析用例](https://www.maff.go.jp/primaff/kanko/project/attach/pdf/231215_R05census.pdf#page=77) · [词汇第 08 册](vocab-08.md#l02-公共场所与安全通知) | 正确 | — |
+| N2-K01-K17 | L03 | 総 | 音读 そう | 総数（そうすう） | 合在一起的总数。报告可写「回答者の総数」，也可按地区分列人数。 | [日本统计局调查报告用例](https://www.stat.go.jp/info/kenkyu/kokusei/yusiki07/pdf/02sy0104.pdf#page=18) | 正确 | — |
+| N2-K01-K18 | L03 | 境 | 音读 きょう | 境界（きょうかい） | 地区或其他范围的分界。「町と町の境」用训读「さかい」。 | [文化厅音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) | 正确 | — |
 
 ## 送审练习
 
@@ -180,7 +180,7 @@ v0.1 外审稿。本批拟设 3 课、18 个整词认读目标和 12 道练习�
 | 倍 | バイ | — | 按整词待排 | 候选「二倍（にばい）」；数字比较明确倍率。 |
 | 均 | キン | なら.す | 新增送审 | N2-K01-K14 · 音读 きん · 均等（きんとう）。 |
 | 億 | オク | — | 按整词待排 | 候选「一億（いちおく）」；统计金额和位数。 |
-| 圧 | アツ／エン／オウ | お.す／へ.す／おさ.える／お.さえる | 新增送审 | N2-K01-K07 · 音读 あつ · 水圧（すいあつ）。 |
+| 圧 | アツ／エン／オウ | お.す／へ.す／おさ.える／お.さえる | 新增送审 | N2-K01-K07 · 音读 あつ · 水圧（すいあつ）。源音读按固定快照保留。「圧延（あつえん）」的「えん」对应「延」。 [读音校注](../kanji/01.md#圧的读音校注) |
 | 芸 | ゲイ／ウン | う.える／のり／わざ | 按整词待排 | 候选「芸術（げいじゅつ）」；展览公告与专名分开。 |
 | 署 | ショ | — | 新增送审 | N2-K01-K04 · 音读 しょ · 署名（しょめい）。 |
 | 伸 | シン | の.びる／の.ばす／の.べる／の.す | 新增送审 | N2-K01-K11 · 音读 しん · 伸縮（しんしゅく）。 |
@@ -260,6 +260,6 @@ v0.1 外审稿。本批拟设 3 课、18 个整词认读目标和 12 道练习�
 
 本册逐字处置合计 199 字。按整词待排 139 字、新增送审 18 字、本级有目标 19 字、下级同字待核 23 字。
 
-## 外审回传
+## 外审回执
 
-请按「字形＋拟教读音＋整词」或教学号、题号回传。请核对整词实际读音、送假名、异写和已教目标，确认题目选项的唯一性。涉及增加读音时，附例词、使用场景及可核对的出处。 [共同回传格式](../../n2-n1-review.md#回传格式)
+首轮通过 18 个整词认读目标和 12 道题。已按建议补「伸びる／延びる」对照、明确题面例句由本稿自编，并为「圧」补源读法校注。表中「正确」对应回执中的逐卡通过结论。 [首轮外审回执](../../../reviews/2026-12-06-n2-kanji-01-review.md) · [「圧」的读音校注](../kanji/01.md#圧的读音校注)

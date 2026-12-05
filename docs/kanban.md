@@ -72,7 +72,7 @@ N5 全量内容、N4 首批 49 课和 N3 全量文字课程已进入邀请试用
 
 ### N2 与 N1 制作及入库清单
 
-N2、N1 各八批文字稿已完成逐批外审。N2 词汇 01–03 册已进入开发版 r2，04–06 册与 07–09 册已收到回执，汉字第 01 册送审稿已完成。稿件、回执与修订通过 `master` 上的提交交接。 [N2 模块](content-staging/n2/README.md#课程骨架) · [N1 模块](content-staging/n1/README.md#课程骨架) · [外审回传格式](content-staging/n2-n1-review.md#回传格式)
+N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字第 01 册已按回执定稿。稿件、回执与修订通过 `master` 上的提交交接。 [N2 模块](content-staging/n2/README.md#课程骨架) · [N1 模块](content-staging/n1/README.md#课程骨架) · [外审回传格式](content-staging/n2-n1-review.md#回传格式)
 
 #### 逐批产出与外审
 
@@ -104,9 +104,9 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇 01–03 册已进入
 词汇、汉字按来源册逐条盘点，教学归属按义项、读音和模块确定。记录采用及所在批次、跨级复用、低优先识别或暂缓的理由。已生成全部册次的对账及首批复核意见，以下各项待回填逐条决定和外审。两库未匹配的 641 条在对应册核查异写、读音和分词。 [N2 盘点](content-staging/n2/coverage-review.md) · [N1 盘点](content-staging/n1/coverage-review.md) · [筛选和先修约定](content-staging/n2-n1-review.md#词频与优先级)
 
 - [x] **N2 词汇 01–03 册。** 按差异复审更正 03 册末行的处置计数，9 课、63 张词卡和 38 道题已入开发版 r2。已验收新版开课与判分、学员断点、回退和重复导入。 [定稿答复](content-staging/n2/supplements/README.md#v02-修订答复) · [开发版 r2 清单](../content-archive/advanced/manifest-development-r2.json)
-- [ ] **N2 词汇 04–06 册。** 差异复审核对 9 课、64 张词卡和 37 道题。定稿前待改第 04 册「流石」的词性标签，保留连体提示。 [差异复审回执](reviews/2026-12-05-n2-supplements-04-06-recheck.md)
-- [ ] **N2 词汇 07–09 册。** 首轮外审核对 593 条来源词、64 张词卡、36 道题和 9 课，回传 1 处必改和 5 处建议。 [首轮外审回执](reviews/2026-12-05-n2-supplements-07-09-review.md)
-- [ ] **N2 汉字 01 册。** 已逐字对账 199 字，拟增补 3 课、18 个整词认读目标和 12 道练习，待外审。 [送审稿](content-staging/n2/supplements/kanji-01.md)
+- [ ] **N2 词汇 04–06 册。** 已按差异复审统一第 04 册「流石」词性标签并定稿，保留连体提示。9 课、64 张词卡和 37 道题待开发验收。 [定稿](content-staging/n2/supplements/review-04-06.md) · [差异复审回执](reviews/2026-12-05-n2-supplements-04-06-recheck.md)
+- [ ] **N2 词汇 07–09 册。** 已按首轮回执修正「身份／身分」提醒和五项建议并定稿。9 课、64 张词卡和 36 道题待开发验收。 [定稿](content-staging/n2/supplements/review-07-09.md) · [首轮外审回执](reviews/2026-12-05-n2-supplements-07-09-review.md)
+- [ ] **N2 汉字 01 册。** 首轮外审通过 199 字逐条处置、3 课、18 个整词认读目标和 12 道练习。已补辨析及来源说明，定稿待开发验收。 [定稿](content-staging/n2/supplements/kanji-01.md) · [首轮外审回执](reviews/2026-12-06-n2-kanji-01-review.md)
 - [ ] [N2 汉字 02 册](content-staging/n2/kanji/02.md)。
 - [ ] [N1 词汇](content-staging/n1/vocabulary.md) 01–04 册。
 - [ ] N1 词汇 05–08 册。
