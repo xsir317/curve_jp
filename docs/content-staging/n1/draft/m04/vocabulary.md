@@ -1,6 +1,6 @@
 # N1-M04 判断与推量 · 词卡
 
-v0.2 · 2026-12-05 · 首轮 23 张正确，V09「顕著」已补词频出处与查表办法，待差异复审。会话／书面 PMW 按同形同读汇总。复现 N3 词条所用的精确数值由语料原表复算，N3 索引主要记录排序区间或匹配状态。 [语料原表核对](#语料原表核对) · [N1 词汇候选](../../vocabulary.md) · [样稿 N1-V16–V20](../vocabulary-01.md#m04-判断与推量) · [词频与优先级](../../../n2-n1-review.md#词频与优先级)
+v0.2 定稿 · 2026-12-05 · 首轮 23 张正确，V09「顕著」已补词频出处，复审提出的 BCCWJ 版本入口已修正。会话／书面 PMW 按同形同读汇总。复现 N3 词条所用的精确数值由语料原表复算，N3 索引主要记录排序区间或匹配状态。 [语料原表核对](#语料原表核对) · [N1 词汇候选](../../vocabulary.md) · [样稿 N1-V16–V20](../vocabulary-01.md#m04-判断与推量) · [词频与优先级](../../../n2-n1-review.md#词频与优先级)
 
 ## L01 事態と対応
 
@@ -43,7 +43,7 @@ v0.2 · 2026-12-05 · 首轮 23 张正确，V09「顕著」已补词频出处与
 
 ### 语料原表核对
 
-两库的 PMW 都按每百万短单位计算。下载所列版本后，会话表在 `2_cejc_frequencylist_suw_token.tsv` 用 `語彙素` 和 `語彙素読み` 筛选，书面表在 `BCCWJ_frequencylist_suw_ver1_1.tsv` 用 `lemma` 和 `lForm` 筛选。两库分别按同形同读汇总 `frequency` 与 `pmw`，词卡的 PMW 保留到小数点后两位。 [CEJC Ver.2022.09 短单位词表](https://www2.ninjal.ac.jp/conversation/cejc/cejc-wc.html) · [BCCWJ1 Ver.1.1 短单位词表](https://clrd.ninjal.ac.jp/bccwj/freq-list.html) · [原表文件名与校验摘要](../../../n3/evidence.md#普通语料如何用于排序)
+两库的 PMW 都按每百万短单位计算。下载所列版本后，会话表在 `2_cejc_frequencylist_suw_token.tsv` 用 `語彙素` 和 `語彙素読み` 筛选，书面表在 `BCCWJ_frequencylist_suw_ver1_1.tsv` 用 `lemma` 和 `lForm` 筛选。两库分别按同形同读汇总 `frequency` 与 `pmw`，词卡的 PMW 保留到小数点后两位。 [CEJC Ver.2022.09 短单位词表](https://www2.ninjal.ac.jp/conversation/cejc/cejc-wc.html) · [BCCWJ1「中納言」Ver.1.1 短单位词表](https://clrd.ninjal.ac.jp/bccwj/bcc-chu.html) · [原表文件名与校验摘要](../../../n3/evidence.md#普通语料如何用于排序)
 
 | 卡号 | 词形 | 原表读音 | CEJC `frequency` | CEJC `pmw` | BCCWJ `frequency` | BCCWJ `pmw` |
 | --- | --- | --- | --- | --- | --- | --- |
