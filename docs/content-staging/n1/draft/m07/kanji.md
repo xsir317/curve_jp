@@ -1,6 +1,6 @@
 # N1-M07 汉字读音 · 语体与人际
 
-v0.2 · 2026-12-05 · 12 项首轮外审均正确。以公开讲座通告、嘉宾回函和字幕告知记录练整词读音。「人脈」有官方读音考点，本批 Q39 为自编。 [N1 样题登记](../../../n2-n1-evidence.md#n1-样本) · [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
+v0.2 定稿 · 2026-12-05 · 12 项首轮外审均正确。以公开讲座通告、嘉宾回函和字幕告知记录练整词读音。「人脈」有官方读音考点，本批 Q39 为自编。 [N1 样题登记](../../../n2-n1-evidence.md#n1-样本) · [文化厅《常用漢字表の音訓索引》](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
 
 | 复核号 | 课次 | 字形 | 拟教读音 | 例词与词内读音 | 课内用法与辨析 | 来源或复用线索 | 外审 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
