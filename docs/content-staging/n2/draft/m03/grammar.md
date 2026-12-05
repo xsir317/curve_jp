@@ -1,6 +1,6 @@
 # N2-M03 因果与依据 · 语法
 
-v0.2 · 2026-12-05 · 18 项拟教用法均通过首轮外审。复核定位的用例出处已更新，待差异复核。样稿已涵盖的用法沿用知识点，本批补写例句与场景；11 项「拟产出」各有对应接续题。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [N2-G09 至 G11](../grammar-01.md#m03-因果与依据) · [N2-G22、G23](../grammar-02.md#m06-立场与比较) · [题稿](questions.md)
+v0.2 · 2026-12-05 · 18 项拟教用法及用例出处的修订均通过外审。样稿已涵盖的用法沿用知识点，本批补写例句与场景。11 项「拟产出」各有对应接续题。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [N2-G09 至 G11](../grammar-01.md#m03-因果与依据) · [N2-G22、G23](../grammar-02.md#m06-立场与比较) · [题稿](questions.md)
 
 「识别」侧重读懂事实、判断和语气。「拟产出」在给定语境中练习指定构式。遇到两种形式都自然的语境，结合上下文判断含义，或明确指定练习形式。
 
@@ -39,6 +39,12 @@ v0.2 · 2026-12-05 · 18 项拟教用法均通过首轮外审。复核定位的�
 
 ## 复核定位
 
-- G01 至 G03 复查依据、底本、行动路线或方针三种功能的交叠与区别。G04、G05 分别复查渠道和贯穿时段的义项。G06、G07 核对「指導のもとで」「合意のもとに」及变体的自然度。越谷市会议录第 8 页的就学地点说明使用「合意のもとに」，三木市公开的募金通知第 3 页「留意点」使用「自治会の合意のもとで」。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [国际交流基金「交流活動を通じて日本語を学ぶ」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/hint/201308.html) · [越谷市教育委员会会议录第 8 页](https://www.city.koshigaya.saitama.jp/kurashi_shisei/kosodate/kyoikuiin/kyoikuiinkaigi/koshigaya_kyoikuiinkaikaigiroku_files_teireikai20170427.pdf#page=8) · [三木市公开募金通知第 3 页](https://www.city.miki.lg.jp/uploaded/attachment/44089.pdf#page=3)
+- G01 至 G03 复查依据、底本、行动路线或方针三种功能的交叠与区别。G04、G05 分别复查渠道和贯穿时段的义项。G06、G07 核对「指導のもとで」「合意のもとに」及变体的自然度。 [N2 M03 来源索引](../../grammar.md#m03-因果与依据) · [国际交流基金「交流活動を通じて日本語を学ぶ」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/hint/201308.html) · [公开文书用例](#公开文书用例)
 - G08 至 G14 复查证据推断、程度过强、单项负因、原因推测、强调理由和评价语气。尤其核对「だけあって」的正面情境和「だけに」的感受加深情境，以及允许两种形式的语境。 [N2 M03 样稿](../grammar-01.md#m03-因果与依据) · [国际交流基金「ばかり」](https://www.jpf.go.jp/j/project/japanese/teach/tsushin/bn/dw_pdfs/nkt62n.pdf#page=12) · [国立国语研究所「だけ」](https://mmsrv.ninjal.ac.jp/kamus/data/item382.html) · [N3 语法草稿](../../../n3/draft/grammar.md) · [N5 语法知识点](../../../n5/full/documents/grammar.md)
 - G15、G16 复查按条件调整和回应具体请求的题目线索。G17 与「にかかわらず」对读，G18 核对活动前的准备义及面向对象义的范围。 [N2 M02 语法草稿](../m02/grammar.md#l01-资格与规则) · [N3 词卡「貯金」](../../../n3/draft/vocabulary.md#m05-范围程度数量)
+
+### 公开文书用例
+
+- 越谷市教育委员会讨论「就学先」时的原文节录为「保護者と教育委員会で合意のもとに決定していくという流れになっております。」 [会议录第 8 页](https://www.city.koshigaya.saitama.jp/kurashi_shisei/kosodate/kyoikuiin/kyoikuiinkaigi/koshigaya_kyoikuiinkaikaigiroku_files_teireikai20170427.pdf#page=8)
+- 三木市社会福祉协议会的募金通知在「留意点」中写道「このように、自治会の合意のもとで、自治会単位で募金にご協力をいただくことは問題ありません。」 [募金通知第 3 页](https://www.city.miki.lg.jp/uploaded/attachment/44089.pdf#page=3)
+- 春日部市官网在「建築協定とは」一节使用「その全員の合意のもとに、建築物などに関するルールを作り」。 [春日部市「建築協定」で魅力的な街づくり](https://www.city.kasukabe.lg.jp/soshikikarasagasu/kenchikuka/gyomuannai/1/4467.html)
