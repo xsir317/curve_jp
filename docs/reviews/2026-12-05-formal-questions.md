@@ -1,6 +1,6 @@
 # N3 题型整改与外部复核
 
-2026-12-05，项目发起人授权本轮修订题暂按已审状态入库，外部逐题复核后续进行。题目源文本和例句沿用之前通过复核的文稿。修订题的内容记录保留 `review.status=approved`、`review.approvalBasis=project-owner-2026-12-05` 和 `review.externalReview=pending`。
+2026-12-05，项目发起人授权本轮修订题暂按已审状态入库。r2 发布包仍记录当时的 `review.status=approved`、`review.approvalBasis=project-owner-2026-12-05` 和 `review.externalReview=pending`。独立逐题复核已完成，修订意见见文末记录。
 
 ## N3 验收结果
 
@@ -28,9 +28,9 @@ r2 继续使用 41 个模块、204 课和 2,213 张教学卡。以正式 SQLite 
 
 N4 共 123 道选择题。其中 113 道所在的知识点和维度仅有一道题，使用与句子绑定的固定答案。后续外部复核可检查常见理解题是否有可配对的等价语境与干扰项，再提交新的课堂题源。
 
-## 交给复核人的 Markdown
+## 逐题复核结果
 
-仓库中的[逐题复核表](2026-12-05-n3-r2-question-review.md)由已校验的 r2 教学包导出。每题含题目 ID、所在课次、实际题干、全部接受答案、可能抽取的干扰项和审定词汇源位置。外部复核结果按题目 ID 回收。读音题优先查义项和可接受读法，知义题优先查兼容答案和干扰项，产出题优先查空格可填项和接受写法。
+3,122 道改写或新增题的意见已按题目 ID 回填。复核未发现接受读法或知义正解与原卡不一致，共标出 732 道需修订题，其中 728 道因题干或选项带入编写备注，3 道涉及读音线索或例句，1 道涉及题目 ID。另记录 61 组同音词的题干语境问题，部分与上述修订重合。题库修订和回归状态见看板。 [逐题复核与汇总](2026-12-05-n3-r2-question-review.md#外部复核汇总2026-12-05)
 
 ```powershell
 docker compose run --rm -T tools node tools/export-n3-question-review.ts .local/n3-r2-approved .local/n3-r2-question-review-final.md
