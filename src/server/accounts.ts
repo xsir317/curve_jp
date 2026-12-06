@@ -14,7 +14,8 @@ const profileSchema = LearnerProfileSchema.extend({
   minutes: z.number().int().min(1).max(1440),
   showLearningActivity: z.boolean().optional(),
   startingLevel: LearningStartingLevelSchema.optional(),
-});
+  changeStartingLevel: LearningStartingLevelSchema.optional(),
+}).refine(({ startingLevel, changeStartingLevel }) => !startingLevel || !changeStartingLevel);
 
 const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const passwordKeyLength = 64;
@@ -50,6 +51,7 @@ interface ProfileInput {
   domains: readonly string[];
   showLearningActivity?: boolean;
   startingLevel?: LearningStartingLevel;
+  changeStartingLevel?: LearningStartingLevel;
 }
 
 type LoginRow = { id: string; password_salt: string; password_hash: string };
@@ -213,10 +215,12 @@ export class Accounts {
       throw new AccountError("invalid_input", "请检查学习目的、每日学习时间、兴趣领域和学习起点");
     }
 
-    const { user, goals, minutes, domains, showLearningActivity, startingLevel } = parsed.data;
+    const { user, goals, minutes, domains, showLearningActivity, startingLevel, changeStartingLevel } = parsed.data;
     const activity = showLearningActivity === undefined ? null : Number(showLearningActivity);
-    const legacyLevel = startingLevel === "beginner" || startingLevel === "N5" || startingLevel === "N4" ? startingLevel : null;
-    const advancedLevel = startingLevel && !legacyLevel ? startingLevel : null;
+    const selected = changeStartingLevel ?? startingLevel;
+    const legacyLevel = selected === "beginner" || selected === "N5" || selected === "N4" ? selected : null;
+    const advancedLevel = selected && !legacyLevel ? selected : null;
+    const change = Number(changeStartingLevel !== undefined);
     this.db.prepare(`
       INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity, starting_level, formal_starting_level)
       VALUES (?, ?, ?, ?, COALESCE(?, 0), ?, ?)
@@ -225,11 +229,11 @@ export class Accounts {
         minutes = excluded.minutes,
         domains = excluded.domains,
         show_learning_activity = COALESCE(?, account_profiles.show_learning_activity),
-        starting_level = CASE WHEN account_profiles.formal_starting_level IS NULL
+        starting_level = CASE WHEN ? THEN excluded.starting_level WHEN account_profiles.formal_starting_level IS NULL
           THEN COALESCE(account_profiles.starting_level, excluded.starting_level) ELSE account_profiles.starting_level END,
-        formal_starting_level = CASE WHEN account_profiles.starting_level IS NULL
+        formal_starting_level = CASE WHEN ? THEN excluded.formal_starting_level WHEN account_profiles.starting_level IS NULL
           THEN COALESCE(account_profiles.formal_starting_level, excluded.formal_starting_level) ELSE account_profiles.formal_starting_level END
-    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, legacyLevel, advancedLevel, activity);
+    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, legacyLevel, advancedLevel, activity, change, change);
   }
 
   private inTransaction<T>(operation: () => T): T {

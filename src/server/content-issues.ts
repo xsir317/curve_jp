@@ -1,41 +1,68 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import { getDatabase } from "./database.ts";
-import { getStarterStudy, type StarterStudy } from "./starter-study.ts";
+import { getStarterStudy } from "./starter-study.ts";
 
 export const contentIssueKinds = ["audio", "text", "other"] as const;
 
 type ContentIssue = {
-  lessonId: string;
-  version: number;
   kind: (typeof contentIssueKinds)[number];
   note?: string;
+};
+
+type FormalContentTarget = {
+  level: FormalStudyLevel;
+  contentVersion?: string;
+  lessonId?: string;
+  cardId: string;
+  questionId?: string;
 };
 
 export class ContentIssueError extends Error {}
 
 class ContentIssues {
   readonly #database: DatabaseSync;
-  readonly #starter: StarterStudy;
 
-  constructor(database: DatabaseSync, starter: StarterStudy) {
+  constructor(database: DatabaseSync) {
     this.#database = database;
-    this.#starter = starter;
   }
 
-  recordStarter(user: string, input: ContentIssue) {
+  recordStarter(user: string, input: ContentIssue & { lessonId: string; version: number }) {
     const { lessonId, version, kind, note = "" } = input;
-    this.#database.exec("BEGIN IMMEDIATE");
-    try {
-      const target = this.#starter.currentReportTarget(user, lessonId, version);
+    const starter = getStarterStudy();
+    return this.#record(() => {
+      const target = starter.currentReportTarget(user, lessonId, version);
       if (!target) throw new ContentIssueError("课程步骤已切换，请回到当前步骤后再提交。");
       const { step, targetIds } = target;
-      const result = this.#database.prepare(`
+      return this.#database.prepare(`
         INSERT INTO content_issue_reports (user_id, lesson_id, lesson_version, step, kind, target_ids_json, note, reported_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (user_id, lesson_id, lesson_version, kind) DO NOTHING
-      `).run(user, lessonId, version, step, kind, JSON.stringify(targetIds), note, new Date().toISOString());
+      `).run(user, lessonId, version, step, kind, JSON.stringify(targetIds), note, new Date().toISOString()).changes !== 0;
+    });
+  }
+
+  recordFormal(user: string, { sessionId, stepId, kind, note = "" }: ContentIssue & { sessionId: string; stepId: string },
+    resolveTarget: () => FormalContentTarget | undefined) {
+    return this.#record(() => {
+      const target = resolveTarget();
+      if (!target) throw new ContentIssueError("课程步骤已切换，请回到当前步骤后再提交。");
+      return this.#database.prepare(`
+        INSERT INTO formal_content_issue_reports
+          (user_id, level, content_version, lesson_id, card_id, question_id, session_id, step_id, kind, note, reported_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (user_id, session_id, step_id, kind) DO NOTHING
+      `).run(user, target.level, target.contentVersion ?? null, target.lessonId ?? null, target.cardId, target.questionId ?? null,
+        sessionId, stepId, kind, note, new Date().toISOString()).changes !== 0;
+    });
+  }
+
+  #record(write: () => boolean) {
+    this.#database.exec("BEGIN IMMEDIATE");
+    try {
+      const created = write();
       this.#database.exec("COMMIT");
-      return result.changes !== 0;
+      return created;
     } catch (error) {
       this.#database.exec("ROLLBACK");
       throw error;
@@ -46,5 +73,5 @@ class ContentIssues {
 let issues: ContentIssues | undefined;
 
 export function getContentIssues() {
-  return issues ??= new ContentIssues(getDatabase(), getStarterStudy());
+  return issues ??= new ContentIssues(getDatabase());
 }

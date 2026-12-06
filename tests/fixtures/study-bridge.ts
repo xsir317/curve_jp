@@ -14,6 +14,7 @@ import { migrateLearningStart } from "../../src/server/db-migrations/012-learnin
 import { migrateFormalStudyQuota } from "../../src/server/db-migrations/013-formal-study-quota.ts";
 import { migrateN3Study } from "../../src/server/db-migrations/014-n3-study.ts";
 import { migrateFormalStudy } from "../../src/server/db-migrations/015-formal-study.ts";
+import { retireStudyBridge } from "../../src/server/db-migrations/016-retire-study-bridge.ts";
 import { catchUpLearnerEvents } from "../../src/server/learner-events.ts";
 import { catchUpRegularReadingEvents } from "../../src/server/regular-material-events.ts";
 
@@ -34,6 +35,19 @@ export function openDatabaseWithStudyBridge(filename: string) {
     catchUpLearnerEvents(database);
     catchUpRegularReadingEvents(database);
     database.exec("COMMIT");
+    return database;
+  } catch (error) {
+    database.close();
+    throw error;
+  }
+}
+
+export function createV16StudyDatabase(filename: string) {
+  const database = openDatabaseWithStudyBridge(filename);
+  try {
+    database.exec("BEGIN IMMEDIATE;");
+    retireStudyBridge(database);
+    database.exec("PRAGMA user_version = 16; COMMIT;");
     return database;
   } catch (error) {
     database.close();

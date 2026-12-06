@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { startsAtOrAbove } from "../../../../domain/learning-start.ts";
 import { getAdvancedStudyService } from "../../../../server/advanced-study.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
@@ -58,9 +57,7 @@ export function kanaStudyHandlers(script: KanaScript) {
     GET: route((request: Request) => {
       const { userId, profile, cycle } = learner(request);
       const state = cycle.view(userId, profile.minutes);
-      const formalStart = startsAtOrAbove(profile.startingLevel, "N5");
-      const n5Available = formalStart || (state.progress.exitPassed && state.katakanaEligible);
-      const n5StudyEnabled = n5Available && (getN5StudyService()?.isEligible(userId) ?? false);
+      const n5StudyEnabled = getN5StudyService()?.isEligible(userId) ?? false;
       const n4StudyEnabled = script === "hiragana" && n4Available(userId);
       const n3StudyEnabled = script === "hiragana" && n3Available(userId);
       const advanced = script === "hiragana" ? advancedAvailable(userId) : {};

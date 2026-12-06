@@ -7,6 +7,7 @@ import type { N4StudyAction, N4StudyState, N4StudyStep } from "../domain/n4-stud
 import type { CourseCard, N4Example } from "../domain/n4-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
+import { ReportContentIssue } from "./report-content-issue.tsx";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 
@@ -235,6 +236,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         </button>}
         {step.kind === "card" && step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
+        <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} />
       </section>}
       {state && !session && state.phase !== "locked" && <>
         <section className="panel stack">

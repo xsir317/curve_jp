@@ -36,6 +36,7 @@ export type FormalStudyQuestion = {
   cardId: string;
   level: FormalStudyLevel;
   contentVersion: string;
+  lessonId?: string;
   kind: "choice" | "text" | "reading";
   prompt: string;
   hint?: string;

@@ -104,7 +104,7 @@ paths:
       operationId: saveProfile
       summary: "保存学习设置"
       tags: ["账号"]
-      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 会保留既有选择。startingLevel 取账号首次明确提交的值。"
+      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 会保留既有选择。startingLevel 用于首次确认。changeStartingLevel 用于调整后续的新学起点，已有课次可继续。"
       requestBody:
         required: true
         content:
@@ -285,7 +285,7 @@ paths:
       operationId: updateStarter
       summary: "开始、推进或回答起步课"
       tags: ["起步课"]
-      description: "对已开课操作时传入最近一次响应的 lesson.id 和 lesson.version。初次完整播放对话后，用回放接口报告原样音频数组。"
+      description: "对已开课操作时传入最近一次响应的 lesson.id 和 lesson.version。初次完整播放对话后，用回放接口报告原样音频数组。听写判分忽略标点差异，客户端提交原始输入。"
       requestBody:
         required: true
         content:
@@ -918,19 +918,22 @@ paths:
   /api/v1/content-issues:
     post:
       operationId: reportContentIssue
-      summary: "提交当前起步课内容报错"
-      tags: ["起步课"]
-      description: "提交当前课次及其最新步骤版本，从 audio、text、other 中选择类别。note 为可选说明。"
+      summary: "提交当前学习内容的报错"
+      tags: ["起步课", "正式课程"]
+      description: "从 audio、text、other 中选择类别，note 为可选说明。起步课提交当前课次和版本。正式课提交入口范围、当前会话和步骤，服务端从快照定位内容来源。过期步骤返回 409。"
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/ContentIssue"}
-            example:
-              lessonId: starter-lesson
-              version: 1
-              kind: audio
-              note: "例句播放异常"
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/ContentIssue"
+                - $ref: "#/components/schemas/FormalContentIssue"
+            examples:
+              starter:
+                value: {lessonId: starter-lesson, version: 1, kind: audio, note: "例句播放异常"}
+              formal:
+                value: {scope: N2, sessionId: current-session, stepId: current-step, kind: text, note: "请核对读音"}
       responses:
         "200":
           description: "已有相同报错。"
@@ -1766,6 +1769,7 @@ components:
     ProfileUpdate:
       type: object
       required: [goals, minutes, domains]
+      not: {required: [startingLevel, changeStartingLevel]}
       properties:
         goals:
           type: array
@@ -1785,6 +1789,10 @@ components:
           type: string
           enum: [beginner, N5, N4, N3, N2, N1]
           description: "账号第一次明确提交时记录。N2、N1 只在已审文字包已挂载时接收。选择 N3 至 N1 后，兼容响应字段 startingLevel 为 N4，实际起点由 formalStartingLevel 返回。"
+        changeStartingLevel:
+          type: string
+          enum: [beginner, N5, N4, N3, N2, N1]
+          description: "设置中提交新的学习起点，保留既有作答及课次断点。N2、N1 只在相应已审文字包挂载时接收。"
       additionalProperties: false
 
     KanaChart:
@@ -1926,7 +1934,7 @@ components:
         - type: object
           required: [n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled]
           properties:
-            n5StudyEnabled: {type: boolean, description: "N5 日课启用且当前学员已选择正式起点，或已通过平假名测试及核心起步课时为 true。"}
+            n5StudyEnabled: {type: boolean, description: "N5 日课启用且当前学员已选择正式起点、已通过平假名测试及核心起步课，或已开始过 N5 日课时为 true。"}
             n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 至 N1，或已完成 N5 正式日课时为 true。"}
             n3StudyEnabled: {type: boolean, description: "N3 课程启用且学员自选 N3 至 N1、已完成 N4 或已有 N3 会话时返回 true。字段缺省时隐藏入口。"}
             n2StudyEnabled: {type: boolean, description: "N2 文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
@@ -3289,5 +3297,16 @@ components:
         kind:
           type: string
           enum: [audio, text, other]
+        note: {type: string, maxLength: 200}
+      additionalProperties: false
+
+    FormalContentIssue:
+      type: object
+      required: [scope, sessionId, stepId, kind]
+      properties:
+        scope: {type: string, enum: [N5, N4, N3, N2, N1, review]}
+        sessionId: {type: string, minLength: 1, maxLength: 160}
+        stepId: {type: string, minLength: 1, maxLength: 160}
+        kind: {type: string, enum: [audio, text, other]}
         note: {type: string, maxLength: 200}
       additionalProperties: false

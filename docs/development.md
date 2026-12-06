@@ -98,6 +98,19 @@ docker compose run --rm -T -e NODE_ENV=production -e CURVE_DB_PATH=:memory: `
 
 全量测试的三个挂载用例需要 `CURVE_N5_CURRICULUM_CHECK_DIR` 和 `CURVE_N4_MEDIA_CHECK_DIR`。未挂载时分别跳过 N5 正式目录核验、N4 样卡与 N5 目录交叉核对和 N4 审定录音包验收。可将同一组恢复目录通过这两个环境变量传给 `npm test`。
 
+### 邀请试用反馈回归
+
+2026-12-06 使用已恢复的 N5、N4 内容运行 515 项应用测试，全部通过。类型检查和 Next.js 应用构建通过。
+
+起点调整验收覆盖旧客户端保存资料、已选 N3 后改回 N5、N4 调回假名后从「今日」续做原 N5 与 N4 课次，以及学习事件的完整性。报错验收覆盖起步课、N5 教学卡、正式课题目及实际排出的跨级复习题。重复提交只写一条，账号或步骤对不上时拒绝记录。v17 增加 `formal_content_issue_reports` 保存正式课反馈，`content_issue_reports` 继续保存起步课反馈。旧正式课快照缺少的课次或版本字段留空。 [客户端约定](api/client-guide.md#内容报错) · [迁移验收](../tests/legacy-study-bridge.test.ts)
+
+起步课回归覆盖全角及半角标点、纯标点答错、假名长音和罗马字读音符号。启用 r15 候选时可用独立内存学员库验收两级全部 150 课、2,152 道题、跨级复习去重、共用额度及次日续做。旧 r14 开课的两级实际会话已验证可以在候选上沿用原题和断点。 [候选下载与校验](../content-archive/advanced/README.md#r15-读音练习开发候选)
+
+```powershell
+$advancedCandidatePath = '.local/<r15-candidate 解包目录>/advanced-reviewed-r15-candidate.sqlite'
+docker compose run --rm -T tools node tools/rehearse-advanced-study.ts $advancedCandidatePath
+```
+
 ### N3 题库修订验收与复核导出
 
 用与 `content-archive/n3/manifest-r2.json` 一致的发布包，以及新生成的 r3 候选。演练脚本使用内存学习库，核对课程、词卡和知识点，并验证 r2 课次在 r3 上续做时保留原有选项、判分和作答版本。r3 新开课次走新版候选池。

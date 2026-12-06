@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "node:test";
 import { openDatabase } from "../src/server/database.ts";
+import { createV16StudyDatabase } from "./fixtures/study-bridge.ts";
 
 const tool = fileURLToPath(new URL("../tools/cleanup-n3-r1-smoke.ts", import.meta.url));
 const r1 = "5dc0ecf9dd6baaede41f6cceeaec6d61ef8c6ed5850dbe8f637e9b557704346c";
@@ -19,7 +20,7 @@ function fixture(context: TestContext, options: {
 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "curve-r1-cleanup-"));
   const path = join(dir, "test.sqlite");
-  const db = openDatabase(path);
+  const db = createV16StudyDatabase(path);
   context.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
   const insertUser = db.prepare("INSERT INTO account_users VALUES (?, ?, ?, 'salt', 'hash')");
   const name = options.username ?? "ops-smoke-0123456789abcdef";
@@ -129,4 +130,14 @@ test("无法确认可删除范围时返回失败且不触及其他行", (context
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /表结构.*不符/u);
   assert.equal(db.prepare("SELECT count(*) AS rows FROM account_users").get()?.rows, 2);
+});
+
+test("符合旧清理条件的账号在较新的学员库上不允许删除", (context) => {
+  const { path } = fixture(context);
+  using upgraded = openDatabase(path);
+  const result = run(path, "--apply");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /表结构.*不符/u);
+  assert.equal(upgraded.prepare("SELECT count(*) AS rows FROM account_users").get()?.rows, 2);
+  assert.equal(upgraded.prepare("SELECT count(*) AS rows FROM account_invites").get()?.rows, 3);
 });

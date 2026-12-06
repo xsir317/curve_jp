@@ -149,9 +149,18 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
   });
 }
 
-export function gradeSentence({ text, reading }: Pick<SentenceResult, "text" | "reading">, raw: string) {
-  const compact = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
+export function gradeSentence(
+  { text, reading }: Pick<SentenceResult, "text" | "reading">,
+  raw: string,
+  ignoreDictationPunctuation = false,
+) {
+  // Apostrophes in n'ya and hyphens in ko-hi- carry sound in romaji.
+  const punctuation = ignoreDictationPunctuation
+    ? /(?!(?<=n)'(?=[aiueoy])|(?<=[a-z])-)\p{P}/giu
+    : /[、。,.!?]+/gu;
+  const compact = (value: string) => value.normalize("NFKC").replace(/\s+/gu, "").replace(punctuation, "");
   const answer = compact(raw);
+  if (ignoreDictationPunctuation && !/\P{P}/u.test(answer)) return false;
   const written = compact(text);
   const kana = compact(reading);
   if (answer === written || gradeKanaAnswer(kana, answer, false)) return true;
@@ -367,7 +376,8 @@ export class StarterStudy {
 
     const { result, materialId, materialVersion, itemIds } = plan[stage];
     const alternatives = stage === "substitution" ? plan.content.substitutionPractice?.accepted : undefined;
-    const correct = gradeSentence(result, input.answer) || (alternatives?.some((answer) => gradeSentence(answer, input.answer)) ?? false);
+    const correct = gradeSentence(result, input.answer, stage === "dictation") ||
+      (alternatives?.some((answer) => gradeSentence(answer, input.answer)) ?? false);
     const occurredAt = this.#clock().toISOString();
     const responseMs = input.responseMs ?? null;
     this.#database.prepare(`

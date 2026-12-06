@@ -15,10 +15,11 @@ import { migrateFormalStudyQuota } from "./db-migrations/013-formal-study-quota.
 import { migrateN3Study } from "./db-migrations/014-n3-study.ts";
 import { migrateFormalStudy } from "./db-migrations/015-formal-study.ts";
 import { retireStudyBridge } from "./db-migrations/016-retire-study-bridge.ts";
+import { migrateFormalContentIssues } from "./db-migrations/017-formal-content-issues.ts";
 
 const migrations = [migrateAccounts, migrateStudy, migrateStudyVersions, migrateStarterWordCheckpoints, migrateStarterReviewSessions,
   migrateKanaScript, migrateRegularMaterials, migrateLearnerEventLog, migrateRegularPractice, migrateN5StudySessions, migrateN4Study,
-  migrateLearningStart, migrateFormalStudyQuota, migrateN3Study, migrateFormalStudy, retireStudyBridge];
+  migrateLearningStart, migrateFormalStudyQuota, migrateN3Study, migrateFormalStudy, retireStudyBridge, migrateFormalContentIssues];
 
 export function migrateDatabase(database: DatabaseSync) {
   const row = database.prepare("PRAGMA user_version").get();

@@ -4,7 +4,7 @@ import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/con
 import type { LearnerEvent } from "../domain/learner.ts";
 import type { N5StudyAnswer, N5StudyNext, N5StudyState, N5StudyStep } from "../domain/n5-study.ts";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
-import { adaptN5StudyCourse } from "../content/formal-study.ts";
+import { adaptN5StudyCourse, n5DailyLessonId } from "../content/formal-study.ts";
 import { loadN5StudyCurriculum } from "../content/n5-study-curriculum.ts";
 import { mountedN5Manifest } from "../content/n5-mounted-content.ts";
 import { trialContentEnabled } from "../content/release-scope.ts";
@@ -152,7 +152,8 @@ export class N5StudyService {
     const katakanaPassed = startsAtFormalN5(this.#database, user) || this.#katakanaPassed(user);
     const seen = readFormalStudyEncounters(this.#database, user, "N5");
     return [...this.#units.values()].flatMap(({ card, questions }) =>
-      !katakanaPassed && card.requiresKatakana ? [] : questions.map((question) => ({ question, introduced: seen.has(card.id) })));
+      !katakanaPassed && card.requiresKatakana && !seen.has(card.id) ? [] :
+        questions.map((question) => ({ question, introduced: seen.has(card.id) })));
   }
 
   #transaction<T>(operation: () => T): T {
@@ -224,8 +225,14 @@ export class N5StudyService {
       katakanaPending: this.#requiresKatakana && !startsAtFormalN5(this.#database, user) && !this.#katakanaPassed(user) };
   }
 
+  #enteredThroughFormalCourse(user: string): boolean {
+    const start = readStartingLevel(this.#database, user);
+    return startsAtOrAbove(start, "N5") ||
+      (start === "beginner" && Boolean(readFormalStudySession(this.#database, user, "N5")));
+  }
+
   isEligible(user: string): boolean {
-    return startsAtFormalN5(this.#database, user) || this.#eligible(user);
+    return this.#enteredThroughFormalCourse(user) || this.#eligible(user);
   }
 
   view(user: string): N5StudyState {
@@ -235,8 +242,8 @@ export class N5StudyService {
   hasCompletedCurriculum(user: string): boolean {
     if (!this.#targets.length || !this.#database.prepare("SELECT 1 FROM account_profiles WHERE user_id = ?").get(user)) return false;
     if (this.#lastGraduate === user) return true;
-    const directStart = startsAtFormalN5(this.#database, user);
-    if (!directStart && (!this.#eligible(user) || (this.#requiresKatakana && !this.#katakanaPassed(user)))) return false;
+    if (!this.#enteredThroughFormalCourse(user) &&
+        (!this.#eligible(user) || (this.#requiresKatakana && !this.#katakanaPassed(user)))) return false;
     const covered = countCoveredTargets(this.#targets, readLearnerEvidence(this.#database, user), user, this.#clock());
     if (covered !== this.#targets.length) return false;
     // This curriculum snapshot and the learner's historical coverage stay fixed through later reviews.
@@ -318,6 +325,17 @@ export class N5StudyService {
     const reference = question.audio.slice(1);
     if (!/^audio\/(n5|n5review|kana)\/[a-z0-9][a-z0-9._-]*\.mp3$/u.test(reference)) return null;
     return reference;
+  }
+
+  currentReportTarget(user: string, { sessionId, stepId }: N5StudyNext) {
+    if (!this.isEligible(user)) return;
+    const session = this.#session(user);
+    const current = session?.plan.steps[session.cursor];
+    if (!session || session.id !== sessionId || current?.step.id !== stepId) return;
+    const cardId = current.cardId ?? current.grading?.item;
+    if (!cardId) return;
+    return { level: "N5" as const, contentVersion: session.plan.version, lessonId: n5DailyLessonId,
+      cardId, questionId: current.grading?.questionId };
   }
 
   answer(user: string, answer: N5StudyAnswer): N5StudyState {

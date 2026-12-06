@@ -68,6 +68,52 @@ test("仅学员显示文字变化时可以沿用旧课时内的题目与判分",
   assert.throws(() => displayCopySource(before, edited), /教学结构或判分/u);
 });
 
+test("读音增补按本级知识点去重，并保留基础题与旧选项兼容记录", () => {
+  const original = buildAdvancedContent();
+  const previous = {
+    N2: { content: original.courses.N2, copyFrom: "1".repeat(64), choiceCopy: { "N2-M01-Q24": ["旧正答", "旧干扰项"] } },
+    N1: { content: original.courses.N1, copyFrom: "2".repeat(64) },
+  };
+  const candidate = buildAdvancedContent(undefined, undefined, previous, { readingPractice: true });
+  for (const level of ["N2", "N1"] as const) {
+    const before = original.courses[level].modules.flatMap(({ lessons }) => lessons);
+    const after = candidate.courses[level].modules.flatMap(({ lessons }) => lessons);
+    const oldQuestions = before.flatMap(({ questions }) => questions);
+    const added = after.flatMap(({ questions }) => questions).filter(({ id }) => id.endsWith("-reading"));
+    assert.deepEqual(after.flatMap(({ questions }) => questions).filter(({ id }) => !id.endsWith("-reading")), oldQuestions);
+    assert.deepEqual(after.flatMap(({ cards }) => cards), before.flatMap(({ cards }) => cards));
+    assert.ok(added.length > 100);
+    assert.equal(new Set(added.map(({ item }) => item)).size, added.length);
+    const assessed = new Set(oldQuestions.filter(({ dimension, evidence }) => dimension === "读音" && evidence !== "weak")
+      .map(({ item }) => item));
+    for (const question of added) {
+      const card = after.flatMap(({ cards }) => cards).find(({ id }) => id === question.cardId);
+      assert.ok(card);
+      assert.ok(card.pointIds?.includes(question.item));
+      assert.ok(card.kind === "vocabulary" || card.kind === "kanji");
+      assert.match(card.title, /\p{Script=Han}/u);
+      assert.equal(question.kind, "reading");
+      assert.equal(question.dimension, "读音");
+      assert.ok(question.accepted.every((reading) => !question.prompt.includes(reading)));
+      assert.ok(!assessed.has(question.item));
+    }
+    const courseRecord = candidate.batch.records.find(({ kind, id }) => kind === "course" && id === level.toLowerCase());
+    const review = courseRecord?.payload as { review: typeof previous["N2"] };
+    assert.equal(review.review.copyFrom, previous[level].copyFrom);
+    assert.deepEqual(review.review.choiceCopy, "choiceCopy" in previous[level] ? previous[level].choiceCopy : undefined);
+  }
+  const added = candidate.courses.N1.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions));
+  const alternative = added.find(({ id }) => id === "N1-M01-V07-reading");
+  assert.deepEqual(alternative?.accepted, ["しこう", "せこう"]);
+  assert.match(alternative?.prompt ?? "", /法令/u);
+  const kanji = added.find(({ id }) => id === "N1-M01-K01-reading");
+  assert.match(kanji?.prompt ?? "", /这个字在本词中的假名/u);
+  const n2Questions = candidate.courses.N2.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions));
+  const deadline = n2Questions.find(({ id }) => id === "N2-M01-V02-reading");
+  assert.match(deadline?.prompt ?? "", /凭证等有效到什么时候/u);
+  assert.doesNotMatch(deadline?.prompt ?? "", /本卡教/u);
+});
+
 test("选项改写须按原位置保留正答，拒绝会误判旧选项的改写", () => {
   const { courses: { N2: before } } = buildAdvancedContent();
   const edited = structuredClone(before);

@@ -14,7 +14,7 @@ import { studyDay } from "./learning-activity.ts";
 import { appendFormalStudyDeclaration, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
 
 type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
-  "level" | "contentVersion" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">>;
+  "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">>;
 type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; kind: "question"; question: SavedQuestion };
 type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
   audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel };
@@ -253,6 +253,23 @@ export class CourseStudyService {
     const session = this.#session(user);
     return Boolean(session?.plan.mode === "review" && (!level || session.plan.reviewLevel === level) &&
       (sessionId ? session.id === sessionId : activeStep(session)));
+  }
+
+  currentReportTarget(user: string, { sessionId, stepId }: N4StepRequest) {
+    if (!this.isEligible(user)) return;
+    const session = this.#session(user);
+    const step = activeStep(session);
+    if (!session || session.id !== sessionId || step?.id !== stepId || pausedLesson(session)) return;
+    const question = step.kind === "question" ? step.question : undefined;
+    const level = question?.level ?? (this.#scope === "review" ? session.plan.reviewLevel : this.#scope);
+    if (!level) return;
+    return {
+      level,
+      contentVersion: question?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version),
+      lessonId: session.plan.lessonId ?? question?.lessonId,
+      cardId: step.kind === "card" ? step.card.id : step.question.cardId,
+      questionId: question?.id,
+    };
   }
 
   #persist(user: string, session: Session) {

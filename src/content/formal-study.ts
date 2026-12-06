@@ -18,6 +18,7 @@ type CourseSource = {
 
 const n5CardKinds = { word: "vocabulary", grammar: "grammar", kanji_reading: "kanji" } as const;
 const answerModes = { choice: "exact", text: "japanese", reading: "kana" } as const;
+export const n5DailyLessonId = "n5-daily";
 
 function cardRelations(points: readonly KnowledgePoint[]): Pick<FormalStudyCard, "confusable" | "composedOf" | "zhRelation" | "zhTrap"> {
   const confusable = [...new Set(points.flatMap(({ relations }) => relations.confusable))];
@@ -45,11 +46,11 @@ export function adaptN5StudyCourse(units: readonly N5StudyUnit[], version = revi
     };
   });
   const questions: FormalStudyQuestion[] = units.flatMap(({ id, questions }) => questions.map((question, index) => ({
-    ...question, id: `${id}:${index + 1}`, cardId: id, item: id, level: "N5", contentVersion: version,
+    ...question, id: `${id}:${index + 1}`, cardId: id, item: id, level: "N5", contentVersion: version, lessonId: n5DailyLessonId,
     kind: question.kind === "choice" ? "choice" : question.answerMode === "kana" ? "reading" : "text",
     feedback: "再试一次。", estimatedSeconds: 12,
   })));
-  const section = { id: "n5-daily", title: "N5 日课" };
+  const section = { id: n5DailyLessonId, title: "N5 日课" };
   return {
     level: "N5", planning: "daily", version, audioVersions: {},
     modules: [{ ...section, lessons: [{ ...section, cards, questions }] }],
@@ -72,7 +73,7 @@ export function adaptLessonStudyCourse(level: FormalStudyLevel, { modules, versi
     modules: modules.map((module) => ({ ...module, lessons: module.lessons.map((lesson) => ({
       ...lesson, cards: lesson.cards.map(adaptCard),
       questions: lesson.questions.map((question) => ({
-        ...question, level, contentVersion: version, answerMode: answerModes[question.kind], estimatedSeconds: 30,
+        ...question, level, contentVersion: version, lessonId: lesson.id, answerMode: answerModes[question.kind], estimatedSeconds: 30,
       })),
     })) })),
   };

@@ -167,6 +167,24 @@ test("缺少正式日课目录时，空覆盖不能作为 N5 完成", (context) 
   assert.equal(service.hasCompletedCurriculum("learner"), false);
 });
 
+test("正式 N5 结业后调回假名起点，重新打开仍保留已取得的进阶资格", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const accounts = new Accounts(database);
+  const { userId } = accounts.register({ username: "direct-n5", password: "graduate-password", inviteCode: accounts.createInvite() });
+  const profile = { goals: ["jlpt"], domains: [], minutes: 20 };
+  const course = () => new N5StudyService(database, loadContent(), { units: [unit("w.温かい.1", [], true)], resources: [] });
+  accounts.saveProfile(userId, { ...profile, startingLevel: "N5" });
+  const service = course();
+  const plan = service.start(userId).session!;
+  const step = service.next(userId, { sessionId: plan.id, stepId: plan.step.id }).session!.step;
+  service.answer(userId, { sessionId: plan.id, questionId: step.question!.id, attemptId: "first", answer: "あたたかい", elapsedMs: 30 });
+  assert.equal(service.next(userId, { sessionId: plan.id, stepId: step.id }).phase, "done");
+  assert.equal(service.hasCompletedCurriculum(userId), true);
+  accounts.saveProfile(userId, { ...profile, changeStartingLevel: "beginner" });
+  assert.equal(course().hasCompletedCurriculum(userId), true);
+});
+
 test("N5 日课录音跟随当前和已展示步骤，参考例句跟随资料的知识点前置", (context) => {
   const db = openDatabase(":memory:");
   context.after(() => db.close());

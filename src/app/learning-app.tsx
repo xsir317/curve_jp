@@ -48,6 +48,7 @@ type KanaPlanProps = {
   onStart: (mode: KanaStartMode) => void;
 };
 type AccountResult = { account: Account | null };
+type ProfileUpdate = Omit<Profile, "formalStartingLevel"> & { changeStartingLevel?: LearningStartingLevel };
 type AccessDetails = { action: "register" | "login"; username: string; password: string; inviteCode?: string };
 const learningLinks = [
   ["/", "今日", "today"],
@@ -120,9 +121,12 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
   profile: Profile | null;
   busy: boolean;
   error: string;
-  onSubmit: (data: Profile) => void;
+  onSubmit: (data: ProfileUpdate) => void;
   advancedLevels?: readonly AdvancedLevel[];
 }) {
+  const currentLevel = profile?.formalStartingLevel ?? profile?.startingLevel;
+  const levels = [...Object.keys(STARTING_LEVELS) as (keyof typeof STARTING_LEVELS)[], ...advancedLevels];
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -136,28 +140,25 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
       minutes: Number(fields.get("minutes")),
       domains: [...new Set(domains)],
       showLearningActivity: fields.has("showLearningActivity"),
-      ...(startingLevel && { startingLevel }),
+      ...(startingLevel && startingLevel !== currentLevel && (currentLevel ? { changeStartingLevel: startingLevel } : { startingLevel })),
     });
   }
 
   return (
     <form className="panel stack" onSubmit={submit}>
-      {profile?.startingLevel ? (
-        <p>学习起点 · {startingLevelLabel(profile.formalStartingLevel ?? profile.startingLevel)}</p>
-      ) : (
-        <fieldset className="goals" disabled={busy} aria-describedby="learning-start-help">
-          <legend>学习起点</legend>
-          <p className="field-note" id="learning-start-help">学习起点仅需确认一次。选 N4 后，也可以学习 N5。</p>
-          <div className="goal-choices">
-            {[...Object.keys(STARTING_LEVELS) as (keyof typeof STARTING_LEVELS)[], ...advancedLevels].map((level) => (
-              <label key={level}>
-                <input type="radio" name="startingLevel" value={level} required={!profile} />
-                {startingLevelLabel(level)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
+      <fieldset className="goals" disabled={busy} aria-describedby="learning-start-help">
+        <legend>学习起点</legend>
+        <p className="field-note" id="learning-start-help">调整起点会影响后续的新学安排。已开始的课程可以继续。</p>
+        {currentLevel && !levels.includes(currentLevel) && <p className="field-note">当前起点 · {startingLevelLabel(currentLevel)}</p>}
+        <div className="goal-choices">
+          {levels.map((level) => (
+            <label key={level}>
+              <input type="radio" name="startingLevel" value={level} required={!profile} defaultChecked={level === currentLevel} />
+              {startingLevelLabel(level)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="goals" disabled={busy}>
         <legend>学习目的 <span className="field-note">可多选</span></legend>
         <div className="goal-choices">
@@ -263,6 +264,13 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
   const lowerCourses = directStart
     ? courses.filter(([level]) => level !== startingLevel && startsAtOrAbove(startingLevel, level)).reverse() : [];
   const lowerN5 = directStart && study?.n5StudyEnabled;
+  const primaryN5 = advancedStart || progress?.kanaGraduated;
+  const n5Entry = !directStart && study?.n5StudyEnabled && (
+    <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
+      <h2 id="n5-study-entry-heading">N5 日课</h2>
+      <Link className={primaryN5 ? "button primary full" : "button full"} href="/regular/study">继续新学与复习</Link>
+    </section>
+  );
   const phaseSummary = advancedStart ? `学习起点 · ${startingLevel}` : progress && (progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
     ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`);
   const courseEntries = courses.map(([level, , title]) => {
@@ -282,12 +290,7 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
         <p className="muted">{phaseSummary}</p>
       </header>
       {courseEntries.filter(({ primary }) => primary).map(({ entry }) => entry)}
-      {!directStart && study?.n5StudyEnabled && (
-        <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
-          <h2 id="n5-study-entry-heading">N5 日课</h2>
-          <Link className="button primary full" href="/regular/study">继续新学与复习</Link>
-        </section>
-      )}
+      {primaryN5 && n5Entry}
       {showRegular && (
         <section className="panel learning-overview learning-entry" aria-labelledby="regular-entry-heading">
           <h2 id="regular-entry-heading">常规期阅读</h2>
@@ -311,6 +314,7 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
       )}
       {!directStart && progress?.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
       {!directStart && study && !study.progress.kanaGraduated && <KanaPlan {...props} study={study} />}
+      {!primaryN5 && n5Entry}
       {courseEntries.filter(({ level, primary }) => !primary && !(directStart && startsAtOrAbove(startingLevel, level)))
         .map(({ entry }) => entry)}
       {(lowerCourses.length > 0 || lowerN5) && (
@@ -496,7 +500,7 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
     });
   }
 
-  function saveProfile(data: Profile) {
+  function saveProfile(data: ProfileUpdate) {
     void run(async () => {
       const result = await requestApi<AccountResult>("/profile", data);
       setAccount(result.account);

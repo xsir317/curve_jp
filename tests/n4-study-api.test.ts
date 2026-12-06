@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { GET as GETAudio, HEAD as HEADAudio } from "../src/app/api/n4-study/audio/[asset]/route.ts";
+import { POST as reportContentIssue } from "../src/app/api/v1/content-issues/route.ts";
 import { GET, POST } from "../src/app/api/v1/n4-study/route.ts";
-import { POST as POSTN5 } from "../src/app/api/v1/n5-study/route.ts";
+import { GET as GETN5, POST as POSTN5 } from "../src/app/api/v1/n5-study/route.ts";
+import { POST as POSTProfile } from "../src/app/api/v1/profile/route.ts";
 import { GET as GETProgress } from "../src/app/api/v1/progress/route.ts";
 import { GET as GETToday } from "../src/app/api/v1/study/route.ts";
 import { GET as GETCourseAudio } from "../src/app/audio/[category]/[file]/route.ts";
@@ -20,6 +22,7 @@ import { importReviewedContentBatch } from "../src/content/reviewed-content-db.t
 import type { MasteryDimension, StarterLesson } from "../src/domain/content.ts";
 import type { N4Course } from "../src/domain/n4-study.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
+import type { N5StudyState } from "../src/domain/n5-study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { appendLearnerMilestone, appendN5StudyAttempt, readLearnerEvents } from "../src/server/learner-events.ts";
@@ -191,12 +194,40 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   const n5Opening = await POSTN5(new Request("http://curve.test/api/v1/n5-study", { method: "POST", body: JSON.stringify({ action: "start" }),
     headers: { ...cookie(n4Starter.token), "content-type": "application/json" } }));
   assert.equal(n5Opening.status, 200);
-  assert.equal((await n5Opening.json()).session.step.audio, n5.starterAudio);
+  const n5Session = (await n5Opening.json() as N5StudyState).session!;
+  assert.equal(n5Session.step.audio, n5.starterAudio);
+  const n5Issue = { scope: "N5", sessionId: n5Session.id, stepId: n5Session.step.id, kind: "audio" };
+  const reportN5 = (token: string) => reportContentIssue(new Request("http://curve.test/api/v1/content-issues", {
+    method: "POST", headers: { ...cookie(token), "content-type": "application/json" }, body: JSON.stringify(n5Issue),
+  }));
+  assert.equal((await reportN5(n4Starter.token)).status, 201);
+  assert.equal((await reportN5(n5Starter.token)).status, 409);
+  const n5Report = learners.prepare(`
+    SELECT level, content_version, lesson_id, card_id, question_id FROM formal_content_issue_reports WHERE user_id = ?
+  `).get(n4Starter.userId);
+  assert.equal(n5Report?.level, "N5");
+  assert.match(String(n5Report?.content_version), /^[a-f0-9]{64}$/u);
+  assert.equal(n5Report?.lesson_id, "n5-daily");
+  assert.ok(n5.course.units.some(({ id }) => id === n5Report.card_id));
+  assert.equal(n5Report.question_id, null);
   assert.equal(await (await n5Audio(n4Starter.token)).text(), "test recording");
   assert.equal((await n5Audio(n5Starter.token)).status, 404, "另一名学员未打开同一课程录音");
   const n4Opening = await post({ action: "start", lessonId: "one" }, undefined, n4Starter.token);
   assert.equal(n4Opening.status, 200, "自选 N4 后可以边保留 N5 断点边开启 N4");
-  assert.equal((await n4Opening.json()).session.lessonId, "one");
+  const n4Session = (await n4Opening.json() as N4StudyState).session!;
+  assert.equal(n4Session.lessonId, "one");
+  const history = readLearnerEvents(learners, n4Starter.userId);
+  const adjusted = await POSTProfile(new Request("http://curve.test/api/v1/profile", {
+    method: "POST", headers: { ...cookie(n4Starter.token), "content-type": "application/json" },
+    body: JSON.stringify({ ...profile, changeStartingLevel: "beginner" }),
+  }));
+  assert.equal(adjusted.status, 200);
+  assert.equal((await today(n4Starter.token)).n5StudyEnabled, true, "调整到假名后仍可从今日续做 N5");
+  assert.equal((await today(n4Starter.token)).n4StudyEnabled, true, "调整到假名后仍可从今日续做 N4");
+  assert.deepEqual((await (await get(n4Starter.token)).json()).session, n4Session);
+  const n5Resumed = await GETN5(new Request("http://curve.test/api/v1/n5-study", { headers: cookie(n4Starter.token) }));
+  assert.deepEqual((await n5Resumed.json()).session, n5Session);
+  assert.deepEqual(readLearnerEvents(learners, n4Starter.userId), history, "调整或读取起点不改动既往事件");
   assert.equal((await post({ action: "start", lessonId: "one" }, undefined, n5Starter.token)).status, 409);
   for (const requirement of requirements) pass(n5Starter.userId, requirement);
   assert.equal((await today(n5Starter.token)).n4StudyEnabled, true, "自选 N5 后学完正式日课也可以升到 N4");

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { N5StudyAction, N5StudyExample, N5StudyQuestion, N5StudyResource, N5StudyState } from "../../../domain/n5-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "../../exercise-controls.tsx";
 import { OutsideInputReminder } from "../../outside-input-reminder.tsx";
+import { ReportContentIssue } from "../../report-content-issue.tsx";
 import styles from "../../starter-view.module.css";
 import { requestApi } from "../../study-api.ts";
 
@@ -174,6 +175,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         </button>}
         {step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
+        <ReportContentIssue key={step.id} location={{ scope: "N5", sessionId: session.id, stepId: step.id }} busy={busy} />
       </section>}
       {state && (state.phase === "ready" || state.phase === "done") && <section className="panel stack" aria-busy={busy}>
         <h2 ref={heading} tabIndex={-1}>{state.phase === "ready" ? "今天的学习计划" : "今天的日课已结束"}</h2>

@@ -379,6 +379,48 @@ test("起步课听写和替换接受正确汉字及有明确读法的汉字假�
   }
 });
 
+test("起步课只在听写中忽略额外的标点差异，错答保留原文", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const study = new StarterStudy(database, catalog, () => now);
+  const listen = study.act(user, true, { action: "start" });
+  const read = study.act(user, true, { action: "advance", ...current(listen) });
+  let state = advanceToDictation(study, read);
+  const wrongAnswers = ["「……！？」", "『それは木ですか』……？"];
+  for (const answer of wrongAnswers) {
+    state = study.act(user, true, { action: "answer", ...current(state), answer });
+    assert.equal(state.lesson?.step.kind, "dictation");
+    assert.equal(state.lesson.step.incorrect, true);
+  }
+  const attempts = readLearnerEvents(database, user).filter((event) => event.kind === "attempt" && event.stage === "dictation");
+  assert.deepEqual(attempts.map((event) => event.kind === "attempt" && event.submission),
+    wrongAnswers.map((value) => ({ kind: "typed", value })));
+
+  state = study.act(user, true, { action: "answer", ...current(state), answer: "「それは(水）ですか」…?!" });
+  assert.equal(state.lesson?.step.kind, "dictation-result");
+  state = study.act(user, true, { action: "advance", ...current(state) });
+  state = study.act(user, true, { action: "answer", ...current(state), answer: "「それはお茶ですか」…?!" });
+  assert.equal(state.lesson?.step.kind, "substitution");
+  assert.equal(state.lesson.step.incorrect, true);
+});
+
+test("起步课听写保留长音和罗马字读音所需的符号", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const materials = catalog.materials.map((material) => material.id === catalog.starterLessons[0].dictation
+    ? { ...material, text: "金曜日は「コーヒー」を飲みます。", reading: "きんようびは「こーひー」をのみます。" }
+    : material);
+  const study = new StarterStudy(database, { ...catalog, materials }, () => now);
+  const listen = study.act(user, true, { action: "start" });
+  const read = study.act(user, true, { action: "advance", ...current(listen) });
+  let state = advanceToDictation(study, read);
+  state = study.act(user, true, { action: "answer", ...current(state), answer: "きんようびはこひをのみます！" });
+  assert.equal(state.lesson?.step.kind, "dictation");
+  assert.equal(state.lesson.step.incorrect, true);
+  state = study.act(user, true, { action: "answer", ...current(state), answer: "「kin'youbi ha ko-hi- wo nomimasu」…!" });
+  assert.equal(state.lesson?.step.kind, "dictation-result");
+});
+
 test("汉字与假名对齐有歧义时只认可已知的完整写法和读法", () => {
   const database = openDatabase(":memory:");
   try {

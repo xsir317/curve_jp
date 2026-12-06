@@ -14,18 +14,26 @@ import { ExplanationSchema, KnowledgePointSchema, MaterialSchema, type Knowledge
 import { N3CourseSchema, type N3Card, type N3Course, type N3Question } from "../src/domain/n4-study.ts";
 import { resolveAdvancedPointIds } from "./advanced-course-identity.ts";
 import { readAdvancedCourseSources, readAdvancedKanjiSupplement, readAdvancedVocabularySupplement, readApprovedAdvancedSupplements,
-  type AdvancedLevel, type AdvancedMaterialSource, type AdvancedModuleSource, type AdvancedQuestionSource } from "./advanced-course-sources.ts";
+  type AdvancedKanjiSource, type AdvancedLevel, type AdvancedMaterialSource, type AdvancedModuleSource,
+  type AdvancedQuestionSource, type AdvancedVocabularySource } from "./advanced-course-sources.ts";
+import { learnerVocabularyGloss } from "./n3-vocabulary-gloss.ts";
 
 type Baseline = NonNullable<Parameters<typeof resolveAdvancedPointIds>[1]>;
 type CardAndPoint = { card: N3Card; point?: KnowledgePoint };
 const importance = { 优先: "high", 常规: "normal", 低优先: "low" } as const;
 const kanjiKind = { on: "音读", kun: "训读", contextual: "词中读音" } as const;
+const routeVocabularySource = "N1-M08-V03";
 const receiptPath = "docs/content-staging/n2-n1-review.md";
 const moduleReceipt = (module: AdvancedModuleSource) =>
   module.receipt ?? `docs/reviews/2026-12-05-${module.id.toLowerCase()}-review.md`;
 
 function plainText(value: string) {
   return value.replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1").replace(/[`*]/gu, "");
+}
+
+function reviewedRouteMeaning(meaning: string) {
+  // The reviewed 延長 card teaches duration first and route extension under the N1 vocabulary point.
+  return meaning.split("也可指").at(1);
 }
 
 function reviewRecord(kind: string, id: string, source: { sourceFile: string; sourceLine: number },
@@ -134,10 +142,10 @@ function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointId
   for (const row of module.vocabulary) {
     const [note, reminder] = plainText(row.note).split(/\s*母语提醒(?:（[^）]+）)?\s*/u);
     const zhTrap = reminder?.trim() || undefined;
-    const timeAndRoute = row.id === "N1-M08-V03";
+    const timeAndRoute = row.id === routeVocabularySource;
     const timePoint = timeAndRoute ? pointIds.get("N2-M01-V11") : undefined;
-    const routeMeaning = timeAndRoute ? row.meaning.split("也可指")[1] : undefined;
-    if (timeAndRoute && (!timePoint || !routeMeaning)) throw new Error("N1-M08-V03 缺少已审的时长义或线路义。");
+    const routeMeaning = timeAndRoute ? reviewedRouteMeaning(row.meaning) : undefined;
+    if (timeAndRoute && (!timePoint || !routeMeaning)) throw new Error(`${row.id} 缺少已审的时长义或线路义。`);
     add(row, { kind: "vocabulary", title: row.form, reading: row.readings.join("／"),
       explanation: [row.meaning, note].filter(Boolean).join("\n"), importance: importance[row.priority],
       examples: row.example ? [row.example] : [], ...(zhTrap && { zhTrap }) }, (id) => KnowledgePointSchema.parse({
@@ -178,6 +186,50 @@ function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointId
   return { id: module.id, title: module.title, lessons };
 }
 
+function readingQuestion(row: AdvancedVocabularySource | AdvancedKanjiSource, item: string): N3Question | undefined {
+  const grading = { id: `${row.id}-reading`, cardId: `card.${row.id.toLowerCase()}`, item,
+    kind: "reading", dimension: "读音" } as const;
+  if ("readings" in row) {
+    if (row.priority === "低优先" || !/\p{Script=Han}/u.test(row.form)) return;
+    const accepted = [...new Set(row.readings)];
+    const hidesAnswer = (text: string) => accepted.every((reading) => !text.includes(reading));
+    const meaning = row.id === routeVocabularySource ? reviewedRouteMeaning(row.meaning) : row.meaning;
+    if (!meaning) return;
+    const clue = learnerVocabularyGloss(meaning.replace(/^本卡教/u, ""), hidesAnswer);
+    if (!clue || !hidesAnswer(row.form)) return;
+    return { ...grading, prompt: `「${row.form}」的假名读音是什么？\n${clue}`, accepted,
+      feedback: `「${row.form}」可读作${accepted.map((reading) => `「${reading}」`).join("或")}。` };
+  }
+  const example = row.examples.find(({ form, reading }) => form.indexOf(row.glyph) >= 0 &&
+    form.indexOf(row.glyph) === form.lastIndexOf(row.glyph) && !form.includes(row.reading) && reading.includes(row.reading));
+  if (!example) return;
+  return { ...grading, prompt: `「${example.form}」中的「${row.glyph}」读什么？只填写这个字在本词中的假名。`,
+    accepted: [row.reading], feedback: `「${example.form}」读作「${example.reading}」，其中「${row.glyph}」读「${row.reading}」。` };
+}
+
+function addReadingPractice(course: N3Course, sources: readonly AdvancedModuleSource[],
+  pointIds: ReadonlyMap<string, string>, records: ReviewedRecord[]) {
+  const lessons = new Map(course.modules.flatMap(({ lessons }) => lessons.map((lesson) => [lesson.id, lesson])));
+  const assessed = new Set([...lessons.values()].flatMap(({ questions }) => questions.flatMap(({ dimension, evidence, item }) =>
+    dimension === "读音" && evidence !== "weak" ? [item] : [])));
+  for (const module of sources) {
+    for (const row of [...module.vocabulary, ...module.kanji]) {
+      const item = pointIds.get(row.id);
+      if (!item || assessed.has(item)) continue;
+      const question = readingQuestion(row, item);
+      if (!question) continue;
+      const lesson = lessons.get(row.lessonId);
+      if (!lesson?.cards.some(({ id }) => id === question.cardId)) throw new Error(`${row.id} 缺少读音题对应的教学卡。`);
+      lesson.questions.push(question);
+      assessed.add(item);
+      records.push(reviewedTextRecord({ kind: "exercise", id: question.id,
+        source: `${row.sourceFile}#L${row.sourceLine}`, reviewVersion: moduleReceipt(module),
+        note: "使用已审卡片的词义、例词和读音按固定模板派生。",
+        content: { ...question, sourceTargets: [row.id], materials: [], materialSentences: [] } }));
+    }
+  }
+}
+
 export function displayCopySource(before: N3Course, edited: N3Course) {
   const editedQuestions = new Map(edited.modules.flatMap(({ lessons }) =>
     lessons.flatMap(({ questions }) => questions.map((question) => [question.id, question]))));
@@ -209,7 +261,8 @@ export function displayCopySource(before: N3Course, edited: N3Course) {
 }
 
 export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
-  previous?: ReturnType<typeof readAdvancedCourseContent>["courses"]) {
+  previous?: ReturnType<typeof readAdvancedCourseContent>["courses"], { readingPractice = false } = {}) {
+  if (readingPractice && !previous) throw new Error("生成读音增补前须提供已审基础课程包。");
   const sources = advancedStudyLevels.map((level) => ({
     level, modules: [...readAdvancedCourseSources(level, root), ...readApprovedAdvancedSupplements(level, root)],
   }));
@@ -234,8 +287,18 @@ export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
       }
     }
     const built = modules.map((module) => buildModule(level, module, pointIds, points, records));
-    const course = N3CourseSchema.parse({ version: reviewedContentDigest([level, built]), modules: built });
-    const copy = previous && displayCopySource(previous[level].content, course);
+    let course = N3CourseSchema.parse({ version: reviewedContentDigest([level, built]), modules: built });
+    const prior = previous?.[level];
+    let copy: Pick<NonNullable<typeof prior>, "copyFrom" | "choiceCopy"> | undefined;
+    if (readingPractice) {
+      if (!prior || !isDeepStrictEqual(prior.content, course)) throw new Error(`${level} 源稿与已审基础课程包不一致。`);
+      const { copyFrom, choiceCopy } = prior;
+      copy = { ...(copyFrom && { copyFrom }), ...(choiceCopy && { choiceCopy }) };
+      addReadingPractice(course, modules, pointIds, records);
+      course = N3CourseSchema.parse({ version: reviewedContentDigest([level, course.modules]), modules: course.modules });
+    } else if (prior) {
+      copy = displayCopySource(prior.content, course);
+    }
     const payload = { review: { status: "approved", ...copy }, content: course };
     records.push({ kind: "course", id: level.toLowerCase(), payload, version: reviewedContentDigest(payload) });
     courses[level] = course;
@@ -269,7 +332,7 @@ export function writeAdvancedDatabase(file: string, batch: ReviewedContentBatch)
 
 function main() {
   const { values } = parseArgs({ options: { db: { type: "string" }, n3: { type: "string" }, n4: { type: "string" },
-    "copy-from": { type: "string" },
+    "copy-from": { type: "string" }, "reading-practice-from": { type: "string" },
     "check-supplement": { type: "string", multiple: true }, "check-kanji-supplement": { type: "string", multiple: true } } });
   const checks = [
     ...(values["check-supplement"] ?? []).map((volume) => ({ volume, kanji: false })),
@@ -291,8 +354,13 @@ function main() {
   const n3 = loadN3CoursePackage(values.n3).formalCourse;
   const n4 = N4CoursePackage.parse(JSON.parse(readFileSync(values.n4, "utf8"))).course;
   const n5Words = JSON.parse(readFileSync("docs/content-staging/n5/full/vocabulary.json", "utf8")).items as Baseline["n5Words"];
-  const previous = values["copy-from"] ? readAdvancedCourseContent(values["copy-from"]).courses : undefined;
-  const { batch, courses, unresolved } = buildAdvancedContent(process.cwd(), { n3, n4, n5Words }, previous);
+  const readingPractice = values["reading-practice-from"] !== undefined;
+  if (readingPractice && (!values["reading-practice-from"]?.trim() || values["copy-from"] !== undefined)) {
+    throw new Error("读音增补须指定基础包路径，且不能同时指定 --copy-from。");
+  }
+  const baseFile = values["reading-practice-from"] ?? values["copy-from"];
+  const previous = baseFile ? readAdvancedCourseContent(baseFile).courses : undefined;
+  const { batch, courses, unresolved } = buildAdvancedContent(process.cwd(), { n3, n4, n5Words }, previous, { readingPractice });
   const inserted = writeAdvancedDatabase(values.db, batch);
   loadAdvancedCourses(values.db);
   const report = { batch: batch.version, sha256: createHash("sha256").update(readFileSync(values.db)).digest("hex"),

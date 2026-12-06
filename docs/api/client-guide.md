@@ -71,7 +71,7 @@ try {
 
 接口中的 ID、步骤版本、正确项和解锁条件以当前响应为准。重新打开页面、切换设备或恢复网络时先读取状态，更新后再操作。
 
-确认学习起点时随 `POST /profile` 发送 `startingLevel`，试用可选 `beginner`、`N5`、`N4`、`N3`。启用两级已审文字包后可另选 `N2`、`N1`。第一个明确提交的起点随账号保存。读取账号资料时用 `profile.formalStartingLevel ?? profile.startingLevel` 显示实际起点。N3 至 N1 的实际起点由 `formalStartingLevel` 返回，同时用 `startingLevel: "N4"` 兼容旧版。未确认的账号沿用假名入门路径，也可在设置中提交一次。
+首次确认学习起点时随 `POST /profile` 发送 `startingLevel`。在设置里调整已确认的起点时改用 `changeStartingLevel`，两字段只能发送一个。可选 `beginner`、`N5`、`N4`、`N3`，启用对应的已审文字包后可另选 `N2`、`N1`。保存其他资料时可以省略这两个字段，旧客户端重复提交的 `startingLevel` 也会保留已选起点。读取账号资料时用 `profile.formalStartingLevel ?? profile.startingLevel` 显示实际起点。N3 至 N1 的实际起点由 `formalStartingLevel` 返回，同时用 `startingLevel: "N4"` 兼容旧版。未确认的账号沿用假名入门路径。
 
 按 `GET /study` 的 `n5StudyEnabled` 至 `n1StudyEnabled` 显示相应入口。学员自选 N4 至 N1 时，已启用的本级和所有更低级课程自动开放。「今日」优先显示所选起点，更低级课程作为主动补学入口。较高级课程按已有进阶条件开放，已经开始的课程可续学。假名入门账号在平假名测试和核心起步课通过后进入已启用的 N5 日课。开课和续学以各级接口返回的状态为准。
 
@@ -81,7 +81,7 @@ try {
 | 学习总览 | `GET /progress` 读取各阶段、掌握量、活动以及可复习信息。扩展字段 `formalStudy` 提供正式课程经过独立作答验证的分维度表现。 |
 | 平假名与片假名 | `GET /study`、`GET /katakana` 读取各自状态。开考、续学和判分见[假名课次与测试](#假名课次与测试)。 |
 | 五十音图 | `GET /kana` 无需登录。按 `basic`、`marked`、`nasal` 展示清音、浊音及半浊音、拨音。保留 `cells` 的空格位置，每格展示平假名、片假名、字源和读音。出现 `inputKey` 时另标为键入方式，使用 `audio` 播放。 |
-| 起步课 | `GET /starter` 读取资格、进度与当前课次，按步骤类型呈现先听、对照、练习、讲解和小结。推进、重读、查阅和作答使用最新的 `lessonId`、`version`。当前课内的内容问题通过 `POST /content-issues` 举报，带当前课次和版本。 |
+| 起步课 | `GET /starter` 读取资格、进度与当前课次，按步骤类型呈现先听、对照、练习、讲解和小结。推进、重读、查阅和作答使用最新的 `lessonId`、`version`。听写忽略标点差异，作答提交学员的原始输入，判分由服务端处理。 |
 | 起步课手册、复习、回放 | `/starter-concepts` 读取讲解与自查并保存阅读记录。`/starter-review` 恢复到期复习、呈现作答或掌握声明。`/starter-replay` 读取已开放的回放，完整听完起步课对话后提交原样的录音列表。 |
 | N5 日课 | `GET /n5-study` 按 `phase` 显示从锁定、可开始、进行中到已完成的状态。答题使用当前 `sessionId`、`questionId`，揭晓和继续使用当前 `stepId`。提示与参考答案按返回的反馈展示。 |
 | N4 课程 | `GET /n4-study` 返回模块、课次状态和续学位置。根据 `newStudy` 和课次状态开放同路径 `POST` 的 `start`，提交当前 `lessonId`。 |
@@ -92,6 +92,10 @@ try {
 | 固定听读 | `GET /regular-listening/catalog` 读取已开放录音、听前预习和已播状态。预习通过 `POST /regular-listening/preparation` 提交选项。播放完整后向 `POST /regular-listening` 提交原 `materialId` 和 `version`，取得 `playedAt` 后由用户选择查看文字或自查题，再用相同标识 GET。已听完材料可以回放。 |
 
 表中简写路径均从 `/api/v1` 开始。试用范围、学习记录和内容包共同决定当日开放项。日期和进度使用服务端返回的记录，保留原始时间戳。
+
+### 内容报错
+
+`POST /content-issues` 接受 `kind`（`audio`、`text`、`other`）及可选的 `note`。起步课提交当前 `lessonId` 和 `version`。正式课提交 `scope`（`N5` 至 `N1` 或 `review`）、当前 `sessionId` 和 `stepId`。`scope` 与展示该步骤的课程或统一复习入口对应。正式课的卡片、题目及内容版本由服务端从学员当前快照定位。提交成功返回 `{saved: true}`，新记录为 `201`，同一步同类的重复报错为 `200`。步骤已经推进时返回 `409`，应刷新当前课次后重新选择要报错的内容。
 
 ## N3 文字课程
 

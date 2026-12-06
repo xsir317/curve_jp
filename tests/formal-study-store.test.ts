@@ -139,7 +139,7 @@ test("正式课即使在旧表仍存在时也只写公共课次和里程碑", (c
 test("016 迁移归档旧表后，正式课断点、额度及进度直接写公共表", (context) => {
   const database = openDatabase(":memory:");
   context.after(() => database.close());
-  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 16);
+  assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 17);
   for (const scope of ["N5", "N4", "N3"] as const) {
     const plan = '{"steps":[{"step":{"kind":"learn"}}]}';
     const snapshot = { id: `snapshot-${scope}`, day, plan, cursor: 0, feedback: null };

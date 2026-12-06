@@ -7,7 +7,7 @@ const retired = ["learner_event_log", "n5_study_sessions", "n4_study_sessions", 
 
 test("v16 归档旧表，停止同步触发器并保持共用表可用", () => {
   using db = openDatabase(":memory:");
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 16);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 17);
   const tables = new Set(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map(({ name }) => name));
   for (const name of retired) {
     assert.equal(tables.has(name), false, `${name} 仍可供不兼容镜像写入`);

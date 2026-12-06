@@ -170,6 +170,24 @@ test("学习资料兼容旧客户端并保留已确认的学习起点", async (t
   assert.equal(advancedProfile.formalStartingLevel, "N3");
   assert.equal(accounts.getSession(other.token)?.profile?.startingLevel, "N3");
   assert.equal((await save(other.token, { ...profile, startingLevel: "N2" })).status, 400);
+
+  const adjusting = accounts.register({ ...credentials, username: "Adjusting", inviteCode: accounts.createInvite() });
+  accounts.saveProfile(adjusting.userId, { ...profile, startingLevel: "N4" });
+  const changed = await save(adjusting.token, { ...profile, changeStartingLevel: "N3" });
+  assert.equal(changed.status, 200);
+  assert.deepEqual((await changed.json()).account.profile, {
+    ...profile, showLearningActivity: false, startingLevel: "N4", formalStartingLevel: "N3",
+  });
+  const oldClient = await save(adjusting.token, { ...profile, startingLevel: "N4" });
+  assert.equal((await oldClient.json()).account.profile.formalStartingLevel, "N3");
+  assert.equal((await save(adjusting.token, { ...profile, changeStartingLevel: "N1" })).status, 400);
+  assert.equal((await save(adjusting.token, { ...profile, startingLevel: "N4", changeStartingLevel: "N5" })).status, 400);
+  assert.equal(accounts.getSession(adjusting.token)?.profile?.startingLevel, "N3");
+
+  const lowered = await save(adjusting.token, { ...profile, changeStartingLevel: "N5" });
+  assert.equal(lowered.status, 200);
+  assert.deepEqual((await lowered.json()).account.profile, { ...profile, showLearningActivity: false, startingLevel: "N5" });
+  assert.equal(accounts.getSession(other.token)?.profile?.startingLevel, "N3");
 });
 
 test("新账号可以在首次保存学习资料时确认 N5 起点", (t) => {

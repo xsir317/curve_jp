@@ -374,12 +374,12 @@ test("加载开发课程时可在首次设置选择 N2 与 N1，默认选项保�
   }
 });
 
-test("初次确认学习起点时需要按自己的程度选择，保存后只展示所选起点", () => {
+test("初次确认学习起点时需要选择，设置可调整已选起点", () => {
   const form = (profile: Profile | null) => renderToStaticMarkup(createElement(ProfileForm, {
     profile, busy: false, error: "", onSubmit() {},
   }));
   const fresh = form(null);
-  assert.match(fresh, /学习起点仅需确认一次/u);
+  assert.match(fresh, /影响后续的新学安排/u);
   assert.equal((fresh.match(/name="startingLevel"/gu) ?? []).length, 4);
   assert.match(fresh, /type="radio" required="" name="startingLevel" value="N4"/u);
   assert.match(fresh, /type="radio" required="" name="startingLevel" value="N3"/u);
@@ -388,9 +388,18 @@ test("初次确认学习起点时需要按自己的程度选择，保存后只�
   const legacy: Profile = { goals: ["jlpt"], minutes: 10, domains: [], showLearningActivity: false };
   assert.match(form(legacy), /name="startingLevel"/u);
   assert.doesNotMatch(form(legacy), /type="radio" required="" name="startingLevel"/u);
-  const selected = form({ ...legacy, startingLevel: "N4" });
-  assert.match(selected, /学习起点 · 已学过 N5，从 N4 开始/u);
-  assert.doesNotMatch(selected, /name="startingLevel"/u);
+  const selected = form({ ...legacy, startingLevel: "N4", formalStartingLevel: "N3" });
+  assert.match(selected, /name="startingLevel" checked="" value="N3"/u);
+  assert.doesNotMatch(selected, /name="startingLevel" checked="" value="N4"/u);
+  assert.match(selected, /已开始的课程可以继续/u);
+});
+
+test("调回假名入门后今日优先安排假名，保留正式课续学入口", () => {
+  const page = renderToStaticMarkup(createElement(Today, {
+    study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled: true },
+    startingLevel: "beginner", minutes: 10, busy: false, onStart() {},
+  }));
+  assert.match(page, /今天这一节[\s\S]+href="\/regular\/study"[\s\S]+href="\/n4"/u);
 });
 
 test("自选 N4 到 N1 时今日页优先显示本级，较低的正式课程按级别供补学", () => {
