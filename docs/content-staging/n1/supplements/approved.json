@@ -94,5 +94,19 @@
     "receipt": "docs/reviews/2026-12-06-n1-vocab-13-16-recheck.md",
     "sourceSha256": "348ecb4949a3e9ee121e2707e9990aa4c7a5f466220794e36c5a79871759f714",
     "receiptSha256": "787bf49aa428ca91a182684f599a1607328cdec349476c68dce21d988aa3d474"
+  },
+  {
+    "volume": "01",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-01-02-recheck.md",
+    "sourceSha256": "34e8067d70f1693dd94742b943785dba4ccfe217ddab59ef97dd9fb0f717783d",
+    "receiptSha256": "222908226d9e0375f0bc32098cad4cdc859a2378648d68a35715060cb92b89f0"
+  },
+  {
+    "volume": "02",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-01-02-recheck.md",
+    "sourceSha256": "58563d0f8dd8e6568d2241accd6fa78953c4d8874143aa47020cf3a2b7c657e5",
+    "receiptSha256": "222908226d9e0375f0bc32098cad4cdc859a2378648d68a35715060cb92b89f0"
   }
 ]
