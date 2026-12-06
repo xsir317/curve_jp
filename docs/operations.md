@@ -279,6 +279,12 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 切换前私有 SQLite 快照为 `/opt/curve/backups/curve-20261204T225715+0800-x9U855PA.sqlite`，SHA-256 为 `04c32a0990a86a260214df6084eb89b3d199bcf862032f7c1586fc653e3120d3`。切换前后 SQLite 版本为 13，完整性检查通过且外键异常为 0。原镜像及配置记录在 `/opt/curve/rollbacks/20261204T225712-e002ffd588d2.kDmx3ewB`，验收通过后保留该回退点。
 - 两个生产域名的 HTTPS 图标字节、首页和影视页标识、健康检查及匿名学习接口权限均通过验证。使用干净的 Chrome 配置复核 `curve.ku10.com` 的首页和影视页，确认浏览器标签引用的图标和页面上显示的 Logo 均为新版。Caddy、PB Pacer 和 Suica 的探测和容器基线一致。 [网页品牌标识](ui.md#11-基调)
 
+### 2026-12-06 注册邀请码缩短
+
+- 北京时间 17:47，生产启用 `curve-web:ffb71873c8c2`，OCI 摘要 `sha256:0a9462c6d283189dd3484052eada45d8b18126bd4e2f723d25d4d215534e174c`。新签发邀请码为 8 位，旧长码继续可用，兑换不区分大小写且仅限一次。实传镜像差量 24,411,674 字节，未传输教学文件，完整归档 SHA-256 为 `61bf599f312908e043629cca7ea2367efe287f9ba082a62a9fe9c6503f9a1797`。
+- 公网验证短码注册、重复兑换拒绝、会话与注销。切换后用备份副本补跑容器标准输入验收，确认 8 位、旧长码和单次兑换。只重建 Curve 的 `web`，学员卷、教学挂载、共享 Caddy 和邻站基线均一致。
+- 切换前备份为 `/opt/curve/backups/curve-20261206T174636+0800-pFwT27zT.sqlite`，SHA-256 为 `7bca660e87aab4d856280b31bc056ed549fae2a27b9a1636ff4f711e61451301`。切换前后均通过 v16 完整性及外键检查。回退点为 `/opt/curve/rollbacks/20261206T174605-short-invite.XN2Qucb7`，上一版为 `024f3e9da0c5`。
+
 ### 2026-12-06 N1 与 N2 正式文字课程上线
 
 - 北京时间 14:46 完成邀请试用切换。新镜像为 `curve-web:024f3e9da0c5`，OCI 摘要 `sha256:b11d50a3ff65a2f26bdeca579f28ebdfd4c8a06869c46be193bec73f78fe2d16`。两级启用同一 r14 只读文字包，N1 为 93 课、700 道题，N2 为 57 课、528 道题。SQLite 摘要为 `243b78df4eaf4ce1ac4c5a89276b86644b351b831541d40144d9474143a57b15`。 [r14 清单](../content-archive/advanced/manifest-r14.json)
