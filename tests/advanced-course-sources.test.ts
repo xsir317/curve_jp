@@ -61,6 +61,29 @@ test("明确区分接续输入、全文重组与星位选择，保留审定反�
   assert.deepEqual(fukkyuu.examples, [{ form: "復旧", reading: "ふっきゅう" }]);
 });
 
+test("四道中文释义题保留原题干和正答位置，选项使用自然中文", () => {
+  const questions = (["N2", "N1"] as const).flatMap((level) =>
+    readAdvancedCourseSources(level).flatMap(({ questions }) => questions),
+  );
+  const revised = [
+    { id: "N2-M01-Q24", prompt: "「応募の締め切りは金曜日です。」这里的「締め切り」是什么？", answer: "A",
+      options: ["报名截止日期", "活动举办日期", "报名结果公布日"] },
+    { id: "N2-M08-Q03", prompt: "「案内が分かりにくかったばかりか、当日は受付の場所まで変わっていた。」作者怎样列举问题？", answer: "C",
+      options: ["说改了地点之后，通知更容易看懂了", "说接待地点没变", "先说通知难懂，再说当天连接待地点都变了"] },
+    { id: "N1-M06-Q27", prompt: "「試用した人から、案内図が見えにくいという指摘があった。」试用者做了什么？", answer: "B",
+      options: ["说明自己已经换上了清晰的导览图", "指出导览图看不清楚", "宣布决定撤下导览图"] },
+    { id: "N1-M07-Q30", prompt: "「控室の使い方など、出演者の心得を事前に配った。」出演者收到的是什么？", answer: "B",
+      options: ["上次表演结束后的观众感想", "参加节目时应牢记的注意事项", "关于候场室名称和历史的介绍"] },
+  ];
+  for (const { id, prompt, answer, options } of revised) {
+    const question = questions.find((question) => question.id === id);
+    assert.ok(question, id);
+    assert.equal(question.prompt, prompt, id);
+    assert.deepEqual(question.expected, [answer], id);
+    assert.deepEqual(question.options.map(({ text }) => text), options, id);
+  }
+});
+
 test("阅读题关联实际分句、子材料、对话说话者和附表", () => {
   const modules = readAdvancedCourseSources("N2");
   const m08 = modules[7];

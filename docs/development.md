@@ -207,19 +207,19 @@ docker exec curve-n3-preview npm run invite:create
 
 ### N2 和 N1 文字课程本地验收
 
-文字内容包 r13 收录 N1 词汇第 01–16 册、汉字第 01–07 册及一题跨级重组，共 93 课、921 张卡、700 道题。N2 收录词汇第 01–09 册、汉字第 01–02 册及三道补题，共 57 课、681 张卡、528 道题。内容库保存教学卡、例词、材料、题目和审定出处。两级使用同一学员库、课次断点和跨级复习预算。构建 r13 前将 r12 归档解包到命令中 `--copy-from` 对应的路径。 [r13 清单](../content-archive/advanced/manifest-r13.json) · [解包及历版清单](../content-archive/advanced/README.md)
+文字内容包 r14 收录 N1 词汇第 01–16 册、汉字第 01–07 册及一题跨级重组，共 93 课、921 张卡、700 道题。N2 收录词汇第 01–09 册、汉字第 01–02 册及三道补题，共 57 课、681 张卡、528 道题。内容库保存教学卡、例词、材料、题目和审定出处。两级使用同一学员库、课次断点和跨级复习预算。构建 r14 前将 r13 归档解包到命令中 `--copy-from` 对应的路径。 [r14 清单](../content-archive/advanced/manifest-r14.json) · [解包及历版清单](../content-archive/advanced/README.md)
 
 ```powershell
 docker compose run --rm -T tools node tools/build-advanced-courses.ts `
-  --db=.local/advanced-n2-n1/development-r13.sqlite `
+  --db=.local/advanced-n2-n1/development-r14.sqlite `
   --n3=.local/n3-r5-delivery `
   --n4=.local/n4-reviewed-media-2026-12-04/course.json `
-  --copy-from=.local/advanced-n2-n1/development-r12.sqlite
-docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r13.sqlite
+  --copy-from=.local/advanced-n2-n1/development-r13.sqlite
+docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r14.sqlite
 docker compose run --rm -d --name curve-advanced-preview --publish 127.0.0.1:3102:3000 `
   -v /workspace/.next -v curve_advanced_preview_data:/advanced-preview-data `
   -e CURVE_DB_PATH=/advanced-preview-data/learners.sqlite `
-  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r13.sqlite `
+  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r14.sqlite `
   -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r5-delivery `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 `
   -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue web
@@ -247,6 +247,8 @@ r11 实测 150 课、1,228 道题的完整投放和判分，跨级复习去重�
 r12 更新 N1、N2 的讲解、题面和反馈。r11 及更早开发版的课内断点已实测续做，判分和事件仍按原会话记录。两级 150 课、1,228 道题的投放和判分通过，重导新增 0 条，压缩包解包后摘要一致。日常预览沿用原学员卷，并在切换前在线备份。需要回退时挂回 `development-r11.sqlite` 并重启预览。 [r12 内容包与校验](../content-archive/advanced/README.md#r12-学员文案修订) · [关于页](http://localhost:3102/about#course-sources)
 
 r13 复核了学员可见的题源编号，独立解包与两级 1,228 道题的投放和判分通过。排序题显示字母输入，进度按学员起点呈现。 [r13 内容包与校验](../content-archive/advanced/README.md#r13-学员讲解复核) · [进度导航](ui.md#21-导航)
+
+r14 修订四道题的中文选项。隔离验收核对 r11、r13 旧课和跨级复习，选项按已保存的顺序显示新文字，正答和干扰项分别通过判分验证。两级共 1,228 道题全量演练通过。 [r14 内容包与校验](../content-archive/advanced/README.md#r14-中文选项修订) · [选择题制作规则](content-production-guide.md#选择题的题干与选项)
 
 用旧 N3 开发卷的 SQLite 在线备份做隔离验收。副本从 v14 升到 v16，保留三份账号资料、三条历史事件和三条 N3 会话，三条会话都实际续做。卸载高级内容包后仍可续做 N3，重新挂载后恢复原 N2 会话。副本的完整性及外键检查通过。
 

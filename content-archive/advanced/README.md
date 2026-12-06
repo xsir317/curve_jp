@@ -1,5 +1,9 @@
 # N2、N1 文字内容包
 
+## r14 中文选项修订
+
+r14 修订四道题的中文选项，保留日文题干和正确选项的位置。构建时对照 r13 的题目与判分规则，保存已开课会话需要的旧选项文字。 [r14 内容包](advanced-reviewed-r14.sqlite.gz) · [r14 清单](manifest-r14.json) · [压缩包摘要](../SHA256SUMS)
+
 ## r13 学员讲解复核
 
 r13 清理了 N1 讲解中遗漏的真题定位与稿本备注，并补充 N2「V辞书形＋上で」与「〜た上で」的用法辨析。共 150 课、1,602 张卡和 1,228 道题，构建时与 r12 对照课程结构、选项和判分。 [r13 内容包](advanced-reviewed-r13.sqlite.gz) · [r13 清单](manifest-r13.json) · [压缩包摘要](../SHA256SUMS)
@@ -42,7 +46,7 @@ r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合
 
 ## 解包与校验
 
-在仓库根目录用 Python 标准库复算两级 SHA-256，将 r13 解压到新路径，并检查题型、SQLite 完整性、外键和审定记录总数。恢复历史包时，将脚本中的 `version` 改为 `r12`、`r11` 或 `r10`。
+在仓库根目录用 Python 标准库复算两级 SHA-256，将 r14 解压到新路径，并检查题型、SQLite 完整性、外键和审定记录总数。恢复历史包时，将脚本中的 `version` 改为 `r13`、`r12`、`r11` 或 `r10`。
 
 ```powershell
 @'
@@ -56,8 +60,8 @@ import json
 import sqlite3
 
 base = Path("content-archive")
-version = "r13"
-current = version in {"r11", "r12", "r13"}
+version = "r14"
+current = version in {"r11", "r12", "r13", "r14"}
 archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
 compressed = (base / archive).read_bytes()
@@ -92,6 +96,6 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
 
 重建使用 Linux Node.js 24.22.1、N3 r5 正式文字包、N4 已审课表和仓库的 N5 词汇源稿。N4 课表文件的 SHA-256 为 `39b26a314d9f61e073e8218245462b2416688d80d19ffbd72863ecf26dcf10ce`。重建后比较生成的批次、课程版本、记录数和 SQLite SHA-256。 [N3 r5 清单](../n3/manifest-r5.json) · [N4 材料恢复](../README.md#重建-n4-素材暂存包) · [构建、挂载及验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
 
-重建 r13 时先解包 r12，在构建命令的 `--copy-from` 指定解包路径。该参数生成供已开课学员续学时使用的兼容记录。重建 r12 时对应的基线为 r11。
+重建 r14 时先解包 r13，在构建命令的 `--copy-from` 指定解包路径。该参数生成供已开课学员续学时使用的兼容记录。重建 r13 和 r12 时对应的基线分别为 r12 和 r11。
 
 来源参考 OpenJLPT 0.3.0 固定快照，署名 OpenJLPT 贡献者、Jonathan Waller 和 EDRDG。Curve 对来源索引做了教学分核、中文讲解和课次编排，练习及材料由项目编写。派生索引随附 CC BY-SA 4.0 许可和来源记录。 [来源版本与许可](../../docs/content-staging/n2-n1-review.md#来源版本与许可) · [上游署名](https://github.com/evanclan/OpenJLPT/blob/0d1d3410bec90bd4098a7c72de820543cb4f707c/NOTICE.md) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

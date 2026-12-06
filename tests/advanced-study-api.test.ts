@@ -15,7 +15,8 @@ import { createReviewedContentBatch, importReviewedContentBatch, reviewedContent
 import type { N3Course } from "../src/domain/n4-study.ts";
 import type { N4StudyState, N4StudyStep } from "../src/domain/n4-study-session.ts";
 import { Accounts } from "../src/server/accounts.ts";
-import { getDatabase } from "../src/server/database.ts";
+import { getDatabase, openDatabase } from "../src/server/database.ts";
+import { CourseStudyError, CourseStudyService } from "../src/server/formal-lesson-study.ts";
 import { getFormalStudyServices } from "../src/server/formal-study-services.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
 
@@ -24,8 +25,10 @@ const lessons = {
   N1: { courseId: "n1", title: "顕著", reading: "けんちょ", meaning: "显著" },
 } as const;
 
-function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false, copyFrom }: {
+function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false, copyFrom,
+  choiceCopy, choiceOptions }: {
   omitted?: "N2" | "N1"; status?: string; corrupt?: boolean; supplemented?: boolean; copyFrom?: string;
+  choiceCopy?: Record<string, string[]>; choiceOptions?: string[];
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "curve-advanced-study-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -37,7 +40,10 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
     const modules: N3Course["modules"] = [{ id: `${courseId}-module`, title: "文字模块", lessons: [{
       id: `${courseId}-lesson`, title: "文字课程", cards: [{ id: cardId, kind: "vocabulary", title,
         explanation: meaning, reading, pointIds: [item], examples: [] }],
-      questions: [{ id: `${courseId}-question`, cardId, item, kind: "reading", prompt: `${title}怎么读`,
+      questions: [choiceOptions && level === "N2" ? {
+        id: `${courseId}-question`, cardId, item, kind: "choice", prompt: `${title}是什么？`,
+        options: choiceOptions, accepted: [choiceOptions[1]], dimension: "知义", feedback: "结合句子理解这个词。",
+      } : { id: `${courseId}-question`, cardId, item, kind: "reading", prompt: `${title}怎么读`,
         accepted: [reading], dimension: "读音", feedback: `「${title}」读作「${reading}」。` }],
     }] }];
     if (supplemented && level === "N2") {
@@ -56,7 +62,7 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
       }] });
     }
     const content = { version: reviewedContentDigest(modules), modules };
-    const course = { review: { status, ...(copyFrom && { copyFrom }) }, content };
+    const course = { review: { status, ...(copyFrom && { copyFrom }), ...(choiceCopy && { choiceCopy }) }, content };
     const point = { review: { status, source: "外审样例" }, content: {
       id: item, levels: [level], type: "word", form: title, reading, sense: meaning, usage: [], corpus_freq: {},
       zh_relation: "无对应", explanation_id: `${courseId}-explanation`, relations: { prereq: [], confusable: [] },
@@ -127,6 +133,48 @@ test("更早的学习断点只有在单步教学与判分一致时才显示新�
   assert.deepEqual(presentAdvancedStudyCopy("N2", earlier, savedQuestion, question, env),
     { ...savedQuestion, question: { ...savedQuestion.question, prompt: question.prompt } });
   assert.equal(presentAdvancedStudyCopy("N2", earlier, savedQuestion, { ...question, accepted: ["别的答案"] }, env), savedQuestion);
+});
+
+test("旧课沿用选项顺序和断点，接受新版或旧版选项并正确判分", (context) => {
+  const oldOptions = ["旧错项 A", "旧正答 B", "旧错项 C"];
+  const newOptions = ["新错项 A", "新正答 B", "新错项 C"];
+  const before = loadAdvancedCourses(fixture(context, { choiceOptions: oldOptions })).N2;
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", CURVE_ADVANCED_CONTENT_DB: fixture(context, {
+    copyFrom: "a".repeat(64), choiceCopy: { "n2-question": oldOptions }, choiceOptions: newOptions,
+  }) };
+  const after = getAdvancedFormalStudyCourse("N2", env)!;
+  const db = openDatabase(":memory:");
+  context.after(() => db.close());
+  const oldService = new CourseStudyService(db, "N2", before);
+  const newService = new CourseStudyService(db, "N2", after, {
+    presentStep: (level, version, step, question) => presentAdvancedStudyCopy(level, version, step, question, env),
+  });
+  const accounts = new Accounts(db);
+  for (const [name, answer] of [["updated-label", newOptions[1]], ["stale-label", oldOptions[1]], ["reveal-label", null]] as const) {
+    const user = accounts.register({ username: name, password: randomUUID(), inviteCode: accounts.createInvite() }).userId;
+    const started = oldService.start(user, "n2-lesson").session!;
+    const old = oldService.next(user, { sessionId: started.id, stepId: started.step.id }).session!;
+    assert.equal(old.step.kind, "question");
+    const saved = () => db.prepare("SELECT plan FROM formal_study_sessions WHERE id = ?").get(old.id);
+    const snapshot = saved();
+    const shown = newService.view(user).session!;
+    assert.equal(shown.id, old.id);
+    assert.equal(shown.cursor, old.cursor);
+    assert.equal(shown.step.kind, "question");
+    assert.deepEqual(shown.step.question.options, old.step.question.options?.map((option) => newOptions[oldOptions.indexOf(option)]));
+    assert.deepEqual(saved(), snapshot);
+    const position = { sessionId: shown.id, stepId: shown.step.id };
+    const submit = (value: string) => newService.answer(user, { ...position, answer: value, attemptId: randomUUID(), elapsedMs: 140 })
+      .session?.step;
+    assert.throws(() => submit("未显示的选项"), CourseStudyError);
+    const wrong = submit(newOptions[0]);
+    assert.ok(wrong?.kind === "question" && wrong.feedback?.correct === false);
+    const result = answer === null ? newService.reveal(user, position).session?.step : submit(answer);
+    assert.ok(result?.kind === "question");
+    if (answer === null) assert.deepEqual(result.feedback?.accepted, [newOptions[1]]);
+    else assert.equal(result.feedback?.correct, true);
+    assert.deepEqual(saved(), snapshot);
+  }
 });
 
 test("已验证的高级课程由首页、设置及课程入口共同复用", async (context) => {

@@ -195,6 +195,14 @@ export class CourseStudyService {
     return this.#scope === "review" ? new Set<string>() : readFormalStudyCompletions(this.#database, user, this.#scope);
   }
 
+  #displayStep(session: Session, current: SavedStep) {
+    const display = publicStep(current, session.feedback, this.#scope, Boolean(declarationTarget(session, current)));
+    const question = current.kind === "question" ? current.question : undefined;
+    const level = question?.level ?? this.#scope;
+    const version = question?.contentVersion ?? session.plan.version;
+    return level !== "review" ? this.#presentStep?.(level, version, display, question) ?? display : display;
+  }
+
   #view(user: string, now: Date, session = this.#session(user)): N4StudyState {
     const completed = this.#completed(user);
     const nextLesson = this.#lessons.find(({ id }) => !completed.has(id));
@@ -207,12 +215,8 @@ export class CourseStudyService {
       })),
     }));
     if (session && current) {
-      const { id, plan, cursor, feedback } = session;
-      const display = publicStep(current, feedback, this.#scope, Boolean(declarationTarget(session, current)));
-      const level = current.kind === "question" ? current.question.level ?? this.#scope : this.#scope;
-      const version = current.kind === "question" ? current.question.contentVersion ?? plan.version : plan.version;
-      const question = current.kind === "question" ? current.question : undefined;
-      const step = level !== "review" ? this.#presentStep?.(level, version, display, question) ?? display : display;
+      const { id, plan, cursor } = session;
+      const step = this.#displayStep(session, current);
       return { phase: "active", modules, due: 0,
         session: { id, mode: plan.mode, lessonId: plan.lessonId, title: plan.title, cursor, total: plan.steps.length, step },
       };
@@ -342,7 +346,7 @@ export class CourseStudyService {
     if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "question" || pausedLesson(session)) {
       throw new CourseStudyError("题目已更新，请重新打开课程。");
     }
-    return { session, question: step.question };
+    return { session, step };
   }
 
   #feedback(user: string, session: Session, feedback: N4StudyFeedback) {
@@ -354,9 +358,16 @@ export class CourseStudyService {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
-      const { session, question } = this.#currentQuestion(user, input);
+      const { session, step } = this.#currentQuestion(user, input);
       if (session.feedback?.correct || session.feedback?.accepted) return this.#view(user, now, session);
-      const correct = grade(input.answer, question);
+      const { question } = step;
+      let answer = input.answer;
+      if (this.#presentStep && question.kind === "choice" && answer.trim() && question.options && !question.options.includes(answer)) {
+        const shown = this.#displayStep(session, step);
+        const index = shown.kind === "question" ? shown.question.options?.indexOf(answer) ?? -1 : -1;
+        answer = question.options[index] ?? answer;
+      }
+      const correct = grade(answer, question);
       const level = question.level ?? this.#scope;
       if (level === "review") throw new CourseStudyError("本题缺少课程来源。");
       const source = formalStudySource(level);
@@ -384,7 +395,7 @@ export class CourseStudyService {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
-      const { session, question } = this.#currentQuestion(user, input);
+      const { session, step: { question } } = this.#currentQuestion(user, input);
       if (!session.feedback || session.feedback.correct) throw new CourseStudyError("请先尝试作答。");
       if (!session.feedback.accepted) this.#feedback(user, session, { correct: false, message: question.feedback, accepted: question.accepted });
       return this.#view(user, now, session);

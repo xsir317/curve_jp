@@ -4,7 +4,8 @@ import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { ADVANCED_CONTENT_BATCH_ID, advancedStudyLevels, loadAdvancedCourses, readAdvancedCourseContent } from "../src/content/advanced-course.ts";
+import { ADVANCED_CONTENT_BATCH_ID, advancedStudyLevels, canReplaceChoiceLabels,
+  loadAdvancedCourses, readAdvancedCourseContent } from "../src/content/advanced-course.ts";
 import { N4CoursePackage } from "../src/content/n4-course.ts";
 import { loadN3CoursePackage } from "../src/content/n3-course.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest, reviewedTextRecord,
@@ -177,17 +178,34 @@ function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointId
   return { id: module.id, title: module.title, lessons };
 }
 
-export function displayCopySource(before: N3Course, edited: N3Course): string | undefined {
-  const teachingStructure = ({ modules }: N3Course) => modules.map((module) => ({
+export function displayCopySource(before: N3Course, edited: N3Course) {
+  const editedQuestions = new Map(edited.modules.flatMap(({ lessons }) =>
+    lessons.flatMap(({ questions }) => questions.map((question) => [question.id, question]))));
+  const choiceCopy: Record<string, string[]> = {};
+  const teachingStructure = ({ modules }: N3Course, checkRenaming: boolean) => modules.map((module) => ({
     ...module, lessons: module.lessons.map((lesson) => ({ ...lesson,
       cards: lesson.cards.map(({ explanation, zhTrap, ...card }) => card),
-      questions: lesson.questions.map(({ prompt, feedback, ...question }) => question),
+      questions: lesson.questions.map(({ prompt, feedback, ...question }) => {
+        const updated = editedQuestions.get(question.id);
+        const beforeOptions = question.options;
+        const editedOptions = updated?.options;
+        if (!checkRenaming || question.kind !== "choice" || updated?.kind !== "choice" ||
+          question.distractors || updated.distractors || !beforeOptions || !editedOptions ||
+          isDeepStrictEqual(beforeOptions, editedOptions)) return question;
+        if (!canReplaceChoiceLabels(beforeOptions, editedOptions) ||
+          !isDeepStrictEqual(question.accepted.map((label) => editedOptions[beforeOptions.indexOf(label)]), updated.accepted)) {
+          return question;
+        }
+        choiceCopy[question.id] = beforeOptions;
+        return { ...question, options: editedOptions, accepted: updated.accepted };
+      }),
     })),
   }));
-  if (!isDeepStrictEqual(teachingStructure(before), teachingStructure(edited))) {
+  if (!isDeepStrictEqual(teachingStructure(before, true), teachingStructure(edited, false))) {
     throw new Error("学员文案更新不能改动教学结构或判分。");
   }
-  return before.version === edited.version ? undefined : before.version;
+  if (before.version === edited.version) return undefined;
+  return { copyFrom: before.version, ...(Object.keys(choiceCopy).length > 0 && { choiceCopy }) };
 }
 
 export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
@@ -217,8 +235,8 @@ export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
     }
     const built = modules.map((module) => buildModule(level, module, pointIds, points, records));
     const course = N3CourseSchema.parse({ version: reviewedContentDigest([level, built]), modules: built });
-    const copyFrom = previous && displayCopySource(previous[level].content, course);
-    const payload = { review: { status: "approved", ...(copyFrom && { copyFrom }) }, content: course };
+    const copy = previous && displayCopySource(previous[level].content, course);
+    const payload = { review: { status: "approved", ...copy }, content: course };
     records.push({ kind: "course", id: level.toLowerCase(), payload, version: reviewedContentDigest(payload) });
     courses[level] = course;
   }

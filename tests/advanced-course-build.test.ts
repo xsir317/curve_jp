@@ -63,8 +63,28 @@ test("仅学员显示文字变化时可以沿用旧课时内的题目与判分",
   lesson.cards[0].explanation = "先做准备，再开展正式活动。";
   lesson.questions[0].prompt = "换一种清楚的问法。";
   lesson.questions[0].feedback = "换一种清楚的提示。";
-  assert.equal(displayCopySource(before, edited), before.version);
+  assert.deepEqual(displayCopySource(before, edited), { copyFrom: before.version });
   lesson.questions[0].accepted = ["不同的正答"];
+  assert.throws(() => displayCopySource(before, edited), /教学结构或判分/u);
+});
+
+test("选项改写须按原位置保留正答，拒绝会误判旧选项的改写", () => {
+  const { courses: { N2: before } } = buildAdvancedContent();
+  const edited = structuredClone(before);
+  edited.version = "revised-content-version";
+  const question = edited.modules[0].lessons.flatMap(({ questions }) => questions).find(({ kind }) => kind === "choice");
+  assert.ok(question?.options);
+  const oldOptions = question.options;
+  question.options = oldOptions.map((_, index) => `新版选项 ${index + 1}`);
+  question.accepted = question.accepted.map((answer) => question.options![oldOptions.indexOf(answer)]);
+  assert.deepEqual(displayCopySource(before, edited), { copyFrom: before.version, choiceCopy: { [question.id]: oldOptions } });
+  const correct = question.accepted;
+  question.accepted = question.options.filter((answer) => !correct.includes(answer));
+  assert.throws(() => displayCopySource(before, edited), /教学结构或判分/u);
+  question.accepted = correct;
+  const first = question.options[0];
+  question.options[0] = oldOptions[1];
+  question.accepted = correct.map((answer) => answer === first ? oldOptions[1] : answer);
   assert.throws(() => displayCopySource(before, edited), /教学结构或判分/u);
 });
 

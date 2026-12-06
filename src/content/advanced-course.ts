@@ -13,12 +13,14 @@ import { reviewedContentDigest } from "./reviewed-content-db.ts";
 export const ADVANCED_CONTENT_BATCH_ID = "advanced-text-courses";
 export const advancedStudyLevels = ["N2", "N1"] as const;
 export type AdvancedStudyLevel = (typeof advancedStudyLevels)[number];
-type AdvancedCourse = FormalStudyCourse & { copyFrom?: string };
+type CopyMetadata = { copyFrom?: string; choiceCopy?: Record<string, string[]> };
+type AdvancedCourse = FormalStudyCourse & CopyMetadata;
 type AdvancedCourses = Record<AdvancedStudyLevel, AdvancedCourse>;
-type StoredCourse = { content: N3Course; copyFrom?: string };
+type StoredCourse = { content: N3Course } & CopyMetadata;
 
 const approvedRecord = z.object({ review: z.object({
   status: z.literal("approved"), copyFrom: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+  choiceCopy: z.record(z.string(), z.array(z.string().min(1)).min(2)).optional(),
 }), content: z.unknown() });
 
 export function readAdvancedCourseContent(file: string) {
@@ -43,8 +45,9 @@ export function readAdvancedCourseContent(file: string) {
       const parsed = approvedRecord.safeParse(value);
       if (!parsed.success) throw new Error(`高级课程内容须使用已审核的条目：${id}。`);
       if (kind === "course") {
-        const { copyFrom } = parsed.data.review;
-        courses.set(String(id), { content: N3CourseSchema.parse(parsed.data.content), ...(copyFrom && { copyFrom }) });
+        const { copyFrom, choiceCopy } = parsed.data.review;
+        courses.set(String(id), { content: N3CourseSchema.parse(parsed.data.content),
+          ...(copyFrom && { copyFrom }), ...(choiceCopy && { choiceCopy }) });
       }
       if (kind === "point") {
         const point = KnowledgePointSchema.parse(parsed.data.content);
@@ -65,8 +68,8 @@ export function readAdvancedCourseContent(file: string) {
 export function loadAdvancedCourses(file: string): AdvancedCourses {
   const { courses, points } = readAdvancedCourseContent(file);
   function adapt(level: AdvancedStudyLevel): AdvancedCourse {
-    const { content, copyFrom } = courses[level];
-    return { ...adaptLessonStudyCourse(level, content, {}, points), ...(copyFrom && { copyFrom }) };
+    const { content, ...copy } = courses[level];
+    return { ...adaptLessonStudyCourse(level, content, {}, points), ...copy };
   }
   return { N2: adapt("N2"), N1: adapt("N1") };
 }
@@ -110,6 +113,24 @@ function questionGrading({ id, cardId, item, dimension, kind, options, accepted,
   return { id, cardId, item, dimension, kind, options: options?.toSorted(), accepted, answerMode, audio, audioClips, evidence };
 }
 
+export function canReplaceChoiceLabels(from: readonly string[], to: readonly string[]) {
+  // A label still visible in an old browser must never pick a different option.
+  return from.length === to.length && new Set(from).size === from.length && new Set(to).size === to.length &&
+    from.every((label, index) => !to.includes(label) || to[index] === label);
+}
+
+function choiceLabels(oldLabels: string[] | undefined, saved: SavedCopyQuestion | undefined, edited: FormalStudyQuestion) {
+  const newLabels = edited.options;
+  if (!oldLabels || saved?.kind !== "choice" || !saved.options || edited.kind !== "choice" || !newLabels ||
+    !canReplaceChoiceLabels(oldLabels, newLabels) ||
+    !isDeepStrictEqual(saved.options.toSorted(), oldLabels.toSorted())) return;
+  const labels = new Map(oldLabels.map((label, index) => [label, newLabels[index]]));
+  const relabel = (label: string) => labels.get(label) ?? label;
+  const options = saved.options.map(relabel);
+  const translated = { ...saved, options, accepted: saved.accepted.map(relabel) };
+  if (isDeepStrictEqual(questionGrading(translated), questionGrading(edited))) return { options, relabel };
+}
+
 export function presentAdvancedStudyCopy(level: FormalStudyLevel, version: string, step: N4StudyStep,
   savedQuestion?: SavedCopyQuestion, env: NodeJS.ProcessEnv = process.env): N4StudyStep {
   if (level !== "N1" && level !== "N2") return step;
@@ -132,9 +153,14 @@ export function presentAdvancedStudyCopy(level: FormalStudyLevel, version: strin
     return { ...step, card };
   }
   const edited = copy.questions.get(step.question.id);
-  if (!edited || (!checkedVersion && (!savedQuestion ||
-    !isDeepStrictEqual(questionGrading(savedQuestion), questionGrading(edited))))) return step;
+  if (!edited) return step;
+  const choices = choiceLabels(course.choiceCopy?.[edited.id], savedQuestion, edited);
+  if (!checkedVersion && !choices && (!savedQuestion ||
+    !isDeepStrictEqual(questionGrading(savedQuestion), questionGrading(edited)))) return step;
   const feedback = step.feedback && (step.feedback.correct || step.feedback.accepted)
-    ? { ...step.feedback, message: edited.feedback } : step.feedback;
-  return { ...step, question: { ...step.question, prompt: edited.prompt }, ...(feedback && { feedback }) };
+    ? { ...step.feedback, message: edited.feedback,
+      ...(choices && step.feedback.accepted && { accepted: step.feedback.accepted.map(choices.relabel) }),
+    } : step.feedback;
+  return { ...step, question: { ...step.question, prompt: edited.prompt, ...(choices && { options: choices.options }) },
+    ...(feedback && { feedback }) };
 }
