@@ -100,7 +100,7 @@ test("高级文字课程必须同时包含完整且通过摘要校验的两级�
 test("生产只在邀请试用中开放摘要匹配的高级文字包", (context) => {
   const file = fixture(context);
   const hash = createHash("sha256").update(readFileSync(file)).digest("hex");
-  const env = { NODE_ENV: "production", CURVE_CONTENT_SCOPE: "trial",
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "production", CURVE_CONTENT_SCOPE: "trial",
     CURVE_ADVANCED_CONTENT_DB: file, CURVE_ADVANCED_CONTENT_SHA256: hash };
   assert.deepEqual(getAdvancedCourseLevels(env), ["N2", "N1"]);
   assert.deepEqual(getAdvancedCourseLevels({ ...env, CURVE_CONTENT_SCOPE: "published" }), []);
