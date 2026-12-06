@@ -20,6 +20,7 @@ const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const passwordKeyLength = 64;
 const dummySalt = "00000000000000000000000000000000";
 const dummyKey = Buffer.alloc(passwordKeyLength);
+const inviteAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 interface Credentials {
   username: string;
@@ -107,17 +108,21 @@ export class Accounts {
     this.clock = clock;
   }
 
-  createInvite(code = randomBytes(18).toString("base64url")): string {
-    const normalizedCode = normalizeInviteCode(code);
-    if (!normalizedCode) {
+  createInvite(code?: string): string {
+    const normalizedCode = code === undefined ? undefined : normalizeInviteCode(code);
+    if (normalizedCode === null) {
       throw new AccountError("invalid_input", "邀请码必须由 8 至 128 个字母、数字、短横线或下划线组成");
     }
 
-    const { changes } = this.db.prepare(`
+    const insert = this.db.prepare(`
       INSERT INTO account_invites (code_hash) VALUES (?) ON CONFLICT(code_hash) DO NOTHING
-    `).run(hashOpaqueSecret(normalizedCode));
-    if (!changes) throw new AccountError("invalid_invite", "该邀请码已存在");
-    return normalizedCode;
+    `);
+    const attempts = normalizedCode === undefined ? 5 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const candidate = normalizedCode ?? Array.from(randomBytes(8), (byte) => inviteAlphabet[byte & 31]).join("");
+      if (insert.run(hashOpaqueSecret(candidate)).changes) return candidate;
+    }
+    throw new AccountError("invalid_invite", normalizedCode ? "该邀请码已存在" : "暂时无法生成唯一邀请码，请重试");
   }
 
   register({ username, password, inviteCode }: Registration): IssuedSession {

@@ -1748,7 +1748,7 @@ components:
             action: {type: string, const: register}
             username: {type: string, maxLength: 128}
             password: {type: string, maxLength: 128}
-            inviteCode: {type: string, maxLength: 128}
+            inviteCode: {type: string, maxLength: 128, description: "新签发的邀请码为 8 位，既有长码可继续兑换。"}
           additionalProperties: false
         - type: object
           required: [action, username, password]

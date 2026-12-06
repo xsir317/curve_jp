@@ -20,8 +20,9 @@ test("邀请码只兑换一次，登录密码由服务端校验", (t) => {
   const accounts = new Accounts(database);
   const inviteCode = accounts.createInvite();
 
+  assert.match(inviteCode, /^[A-HJ-NP-Z2-9]{8}$/u);
   assert.throws(() => accounts.register({ ...credentials, inviteCode: "invalid-code" }), isError("invalid_invite"));
-  const registration = accounts.register({ ...credentials, inviteCode });
+  const registration = accounts.register({ ...credentials, inviteCode: inviteCode.toLowerCase() });
   const session = accounts.getSession(registration.token);
   assert.equal(session?.userId, registration.userId);
   assert.equal(session?.username, "Learner");
@@ -36,7 +37,7 @@ test("用户名冲突会回滚邀请码的兑换", (t) => {
   t.after(() => database.close());
   const accounts = new Accounts(database);
   const prior = accounts.register({ ...credentials, inviteCode: accounts.createInvite() });
-  const inviteCode = accounts.createInvite("LOCAL-REGISTER");
+  const inviteCode = accounts.createInvite("OLD_24_CHARACTER_INVITE1");
 
   assert.throws(() => accounts.register({ ...credentials, username: "LEARNER", inviteCode }), isError("username_taken"));
   const second = accounts.register({ ...credentials, username: "中文", inviteCode });
