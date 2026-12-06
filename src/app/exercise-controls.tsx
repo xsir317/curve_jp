@@ -83,12 +83,13 @@ export function AudioControls({ src, autoPlay = false, label = "播放", preload
   );
 }
 
-export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide = true, result }: {
+export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide = true, inputFormat, result }: {
   instruction: string;
   busy: boolean;
   onAnswer: (answer?: string, kana?: string) => void;
   script?: "katakana";
   showInputGuide?: boolean;
+  inputFormat?: "letter-order";
   result?: {
     correct: boolean;
     kana?: string;
@@ -102,9 +103,10 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
   const preview = useRef<HTMLSpanElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const answered = Boolean(result);
+  const letterOrder = inputFormat === "letter-order";
 
   useEffect(() => {
-    if (answered || !form.current || !input.current || !preview.current) return;
+    if (letterOrder || answered || !form.current || !input.current || !preview.current) return;
     return bindJapaneseInput({
       form: form.current,
       input: input.current,
@@ -112,7 +114,7 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
       script,
       onSubmit: ({ raw, kana }) => onAnswer(raw, kana),
     });
-  }, [answered, onAnswer, script]);
+  }, [letterOrder, answered, onAnswer, script]);
 
   useEffect(() => {
     if (answered) continueButton.current?.focus({ preventScroll: true });
@@ -121,9 +123,15 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
   const smallKana = script === "katakana" ? { a: "ァ", ya: "ャ", tsu: "ッ" } : { a: "ぁ", ya: "ゃ", tsu: "っ" };
 
   return (
-    <form className="answer-form" ref={form} onSubmit={(event) => event.preventDefault()}>
+    <form className="answer-form" ref={form} onSubmit={(event) => {
+      event.preventDefault();
+      const raw = input.current?.value;
+      if (letterOrder && !busy && !answered && raw?.trim()) onAnswer(raw);
+    }} onKeyDown={(event) => {
+      if (letterOrder && event.key === "Enter" && event.repeat) event.preventDefault();
+    }}>
       <label className="question-prompt" htmlFor="lesson-answer">{instruction}</label>
-      {showInputGuide && (
+      {!letterOrder && showInputGuide && (
         <details className="answer-input-guide">
           <summary>小假名怎么输入？</summary>
           <p>
@@ -141,12 +149,12 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
         id="lesson-answer"
         ref={input}
         type="text"
-        lang="ja"
+        lang={letterOrder ? "en" : "ja"}
         enterKeyHint="done"
         inputMode="text"
         autoComplete="off"
         autoCorrect="off"
-        autoCapitalize="none"
+        autoCapitalize={letterOrder ? "characters" : "none"}
         spellCheck={false}
         data-result={result ? (result.correct ? "correct" : "incorrect") : undefined}
         aria-describedby={result ? "lesson-answer-feedback" : undefined}
@@ -154,7 +162,7 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
       />
       {result ? (
         <>
-          {result.kana && <span className="input-preview" key="submitted" lang="ja">{result.kana}</span>}
+          {!letterOrder && result.kana && <span className="input-preview" key="submitted" lang="ja">{result.kana}</span>}
           <div id="lesson-answer-feedback">{result.details}</div>
           <div className="study-actions">
             <button className="button primary" ref={continueButton} type="button" onClick={result.onContinue}
@@ -165,7 +173,7 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
         </>
       ) : (
         <>
-          <span className="input-preview" key="preview" ref={preview} lang="ja" aria-hidden="true" />
+          {!letterOrder && <span className="input-preview" key="preview" ref={preview} lang="ja" aria-hidden="true" />}
           <div className="study-actions">
             <button className="button" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
             <button className="button primary" type="submit" disabled={busy}>{busy ? "正在确认…" : "确认"}</button>

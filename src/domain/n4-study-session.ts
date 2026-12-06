@@ -6,7 +6,11 @@ export type N4StudyFeedback = { correct: boolean; message: string; accepted?: st
 export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDeclareMastered?: true } | {
   id: string;
   kind: "question";
-  question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips"> & { level?: FormalStudyLevel; hint?: string };
+  question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips"> & {
+    level?: FormalStudyLevel;
+    hint?: string;
+    inputFormat?: "letter-order";
+  };
   feedback?: N4StudyFeedback;
 };
 

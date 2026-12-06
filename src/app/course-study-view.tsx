@@ -83,7 +83,7 @@ function Question({ step, disabled, answer, activeAudio }: {
             <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
           </>
         : <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer}
-            showInputGuide={question.kind === "reading"} />}
+            inputFormat={question.inputFormat} showInputGuide={question.kind === "reading"} />}
     {feedback && <div role="status" className="stack">
       <p className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>{feedback.message}</p>
       {feedback.accepted && <p>参考答案 · {feedback.accepted.join("／")}</p>}

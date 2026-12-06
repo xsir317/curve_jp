@@ -60,6 +60,12 @@ function questionAudio({ audio, audioClips = [] }: N4Question) {
   return [audio, ...audioClips.map((clip) => clip.audio)].filter((reference) => reference !== undefined);
 }
 
+function usesLetterOrder({ kind, accepted }: N4Question): boolean {
+  // The content builder already stores the arrow and compact forms in saved lessons and reviews.
+  return kind === "text" && accepted.some((value) => /^(?:[A-D]→){3}[A-D]$/u.test(value) &&
+    new Set(value.split("→")).size === 4 && accepted.includes(value.replaceAll("→", "")));
+}
+
 function publicStep(step: SavedStep, feedback: N4StudyFeedback | null, scope: FormalStudyScope, canDeclare: boolean): N4StudyStep {
   const audioUrl = (key: string) => `/api/${scope === "review" ? "formal-review" : "n4-study"}/audio/${key}`;
   const { id } = step;
@@ -74,6 +80,7 @@ function publicStep(step: SavedStep, feedback: N4StudyFeedback | null, scope: Fo
   }
   const { id: questionId, kind, prompt, options, audio, audioClips, hint, level } = step.question;
   return { id, kind: "question", question: { id: questionId, kind, prompt, options,
+    ...(usesLetterOrder(step.question) && { inputFormat: "letter-order" }),
     ...(scope === "review" && { level, hint }),
     ...(audio && { audio: audioUrl(`${id}-question`) }),
     ...(audioClips && { audioClips: audioClips.map(({ role }, index) => ({ role, audio: audioUrl(`${id}-clip-${index}`) })) }),

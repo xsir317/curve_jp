@@ -52,7 +52,7 @@ type AccessDetails = { action: "register" | "login"; username: string; password:
 const learningLinks = [
   ["/", "今日", "today"],
   ["/progress", "进度", "progress"],
-  ["/kana", "五十音图", "kana"],
+  ["/media", "影视推荐", "media"],
 ] as const;
 
 function ErrorText({ message }: { message: string }) {
@@ -338,7 +338,10 @@ function Katakana(props: KanaPlanProps) {
   );
 }
 
-function Progress({ result, showLearningActivity }: { result: LearningOverviewResult; showLearningActivity: boolean }) {
+export function Progress({ result, showLearningActivity, startingLevel }: {
+  result: LearningOverviewResult; showLearningActivity: boolean; startingLevel?: LearningStartingLevel;
+}) {
+  const showBeginnerProgress = !startsAtOrAbove(startingLevel, "N2");
   const { nextDue } = result.n5;
   const nextReview = nextDue ? new Date(nextDue) : null;
   const nextReviewLabel = nextReview && (nextReview.getTime() <= Date.now()
@@ -348,17 +351,17 @@ function Progress({ result, showLearningActivity }: { result: LearningOverviewRe
     <>
       <header className="dashboard-title">
         <h1>进度</h1>
-        {(!result.phases.kana.kanaGraduated || nextDue) && (
+        {(nextDue || (showBeginnerProgress && !result.phases.kana.kanaGraduated)) && (
           <p className="muted">下次复习 {nextDue ? <time dateTime={nextDue}>{nextReviewLabel}</time> : "暂无"}</p>
         )}
       </header>
       <LearningProgressOverview activity={result.activity} progress={result.n5} phases={result.phases}
-        showLearningActivity={showLearningActivity} formalStudy={result.formalStudy} />
+        showLearningActivity={showLearningActivity} showBeginnerProgress={showBeginnerProgress} formalStudy={result.formalStudy} />
     </>
   );
 }
 
-function LearningNav({ screen, placement }: { screen: Screen; placement: "desktop" | "mobile" }) {
+export function LearningNav({ screen, placement }: { screen: Screen; placement: "desktop" | "mobile" }) {
   return (
     <nav className={`learning-nav learning-nav-${placement}`} aria-label="学习导航">
       {learningLinks.map(([href, label, id]) => (
@@ -545,6 +548,7 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
 
   const dailyActivity = overview && "today" in overview ? overview.today : null;
   const progress = overview && "n5" in overview ? overview : null;
+  const startingLevel = account.profile.formalStartingLevel ?? account.profile.startingLevel;
   const dataError = screen === "progress" ? overviewError : studyError;
   const dashboardError = screen === "settings" ? "" : dataError || (loadOverview ? overviewError : "");
   return (
@@ -562,10 +566,11 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
             <Link className="button minimal" href="/about">关于</Link>
           </div>
-        </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
+        </> : screen === "progress" && progress
+          ? <Progress result={progress} showLearningActivity={showLearningActivity} startingLevel={startingLevel} />
           : screen === "today" ? <>
             <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} advancedLevels={advancedLevels} studyPending={!studyError}
-              startingLevel={account.profile.formalStartingLevel ?? account.profile.startingLevel} />
+              startingLevel={startingLevel} />
             {study && showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : screen === "katakana" && study

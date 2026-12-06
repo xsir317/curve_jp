@@ -2094,6 +2094,7 @@ components:
               properties:
                 id: {type: string}
                 kind: {enum: [choice, text, reading]}
+                inputFormat: {type: string, const: letter-order, description: "用于四片段重组。键入并原样提交片段字母的顺序。"}
                 prompt: {type: string, description: "原样显示文本，保留换行、目标标记【】及假名连写。场景题开头可包含原文段落。"}
                 level: {type: string, enum: [N5, N4, N3, N2, N1], description: "正式复习题目的来源级别，可用作题目标签。"}
                 hint: {type: string, description: "题目的可选提示。"}

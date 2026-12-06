@@ -2,7 +2,7 @@
   {
     "volume": "01",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-01-04-recheck.md",
-    "sourceSha256": "c1f73b0a98a9dca9677c7951798880f3aa3f22b04aff03ca7e3c039799789fa6",
+    "sourceSha256": "9e0dbaed076a6cfd9e207b2f16522ba713be0fd13df5a323e49654e69fd62a85",
     "receiptSha256": "0646b4a5666ac0ac5193c471dde40a635eb0c449197698198e8630424876533c"
   },
   {
@@ -44,13 +44,13 @@
   {
     "volume": "08",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-05-08-recheck.md",
-    "sourceSha256": "48c3fad7223cae5ffe98fbd30b9d15fb998d98e5ebd5d701f7b57c19d87c96d5",
+    "sourceSha256": "ffba663d78bcd5094508bbe3560962fe6a676f2d112beee044bfb6a7db2c7ba7",
     "receiptSha256": "f9aa62b4ae264bd63962143e0cac7eb7be1c1edc3dd612d6c1b172fde3bdd7c7"
   },
   {
     "volume": "09",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
-    "sourceSha256": "71eaa31feb1e40a3d3860c1403ab0c04aabde301e71309cc2da2b2c3225d180b",
+    "sourceSha256": "a5396be762bff9c5f92fc00615e5168023f01427525e62b114c8e6ccca6bd8bc",
     "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
   },
   {

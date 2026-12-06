@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { loadContent } from "../src/content/load.ts";
 import { buildKanaChart } from "../src/domain/kana-chart.ts";
+import type { LearningStartingLevel } from "../src/domain/learning-start.ts";
 import type { FormalStudyProgress, LearningPhases, Profile, Question, StudyState } from "../src/domain/study.ts";
 
 // Render the actual components under the Node test runner, without loading Next's CSS pipeline.
@@ -28,8 +29,7 @@ const hooks = registerHooks({
     return { format: "module", source: outputText, shortCircuit: true };
   },
 });
-const { LearningProgressOverview } = await import("../src/app/learning-overview.tsx");
-const { ProfileForm, Today } = await import("../src/app/learning-app.tsx");
+const { LearningNav, ProfileForm, Progress, Today } = await import("../src/app/learning-app.tsx");
 const { QuestionBody, StudyView } = await import("../src/app/study-view.tsx");
 const { KanaChart } = await import("../src/app/kana/kana-chart.tsx");
 const { default: MediaRecommendationsPage } = await import("../src/app/media/page.tsx");
@@ -40,13 +40,22 @@ const startingPhase: LearningPhases["kana"] = {
   total: 71, recognitionVerified: 1, listeningVerified: 0, levelReady: false, exitPassed: false, kanaGraduated: false,
 };
 
-function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["kana"], formalStudy?: FormalStudyProgress) {
-  return renderToStaticMarkup(createElement(LearningProgressOverview, {
-    activity: { today: { date: day, newItems: 0, answers: 0, reviews: 0, intensity: 0 }, days: [] },
-    progress: { total: 0, mastered: 0, learning: 0, unlearned: 0, unavailable: 0, percent: 0, nextDue: null, groups: [] },
-    phases: { kana, katakana, starter: { eligible: kana.exitPassed, completed: 0, total: 3 } },
+function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["kana"], formalStudy?: FormalStudyProgress,
+  startingLevel?: LearningStartingLevel) {
+  const counts = { total: 0, mastered: 0, learning: 0, unlearned: 0, unavailable: 0 };
+  return renderToStaticMarkup(createElement(Progress, {
+    result: {
+      activity: { today: { date: day, newItems: 0, answers: 0, reviews: 0, intensity: 0 }, days: [] },
+      n5: { ...counts, percent: 0, nextDue: null, groups: [
+        { ...counts, id: "hiragana", label: "平假名明细", dimensions: [], items: [] },
+        { ...counts, id: "katakana", label: "片假名明细", dimensions: [], items: [] },
+        { ...counts, id: "words", label: "词汇明细", dimensions: [], items: [] },
+      ] },
+      phases: { kana, katakana, starter: { eligible: kana.exitPassed, completed: 0, total: 3 } },
+      formalStudy,
+    },
     showLearningActivity: false,
-    formalStudy,
+    startingLevel,
   }));
 }
 
@@ -90,6 +99,27 @@ test("假名进度在阶段测试开放前只显示学习进度", () => {
   assert.match(page, /平假名认读已验证/u);
   assert.match(page, /片假名听辨已验证/u);
   assert.doesNotMatch(page, /出口测试|阶段测试|入门验证|待解锁/u);
+});
+
+test("从 N2 或 N1 开始的学员在进度页按内容查五十音图", () => {
+  for (const level of ["N2", "N1"] as const) {
+    const page = progressPage(startingPhase, startingPhase, { dimensions: [] }, level);
+    assert.doesNotMatch(page, /假名入门|平假名认读|片假名听辨|平假名明细|片假名明细|完成平假名学习后开放/u);
+    assert.match(page, /正式课程能力/u);
+    assert.match(page, /按内容查看<\/h2>.*词汇明细.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+  }
+  const lowerLevel = progressPage(startingPhase, startingPhase, undefined, "N3");
+  assert.match(lowerLevel, /平假名认读.*片假名听辨.*平假名明细.*片假名明细/u);
+  assert.match(lowerLevel, /按内容查看<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+});
+
+test("桌面和手机学习导航从进度切换到影视推荐", () => {
+  for (const placement of ["desktop", "mobile"] as const) {
+    const page = renderToStaticMarkup(createElement(LearningNav, { placement, screen: "progress" }));
+    assert.match(page, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/progress")[^>]*>进度<\/a>/u);
+    assert.match(page, /<a[^>]*href="\/media"[^>]*>影视推荐<\/a>/u);
+    assert.doesNotMatch(page, /五十音图|href="\/kana"/u);
+  }
 });
 
 test("阶段测试可参加时出现，随后保留通过状态", () => {

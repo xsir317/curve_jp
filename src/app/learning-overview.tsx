@@ -279,29 +279,37 @@ function FormalStudyDimensions({ dimensions, comparison }: FormalStudyProgress) 
   </section>;
 }
 
-export function LearningProgressOverview({ activity, progress, phases, showLearningActivity, formalStudy }: {
+export function LearningProgressOverview({ activity, progress, phases, showLearningActivity, showBeginnerProgress, formalStudy }: {
   activity: LearningActivity;
   progress: N5Progress;
   phases: LearningPhases;
   showLearningActivity: boolean;
+  showBeginnerProgress: boolean;
   formalStudy?: FormalStudyProgress;
 }) {
   const groups = progress.groups.filter(({ id }) =>
-    !(id === "hiragana" && phases.kana.kanaGraduated) && !(id === "katakana" && phases.katakana?.kanaGraduated));
+    (id !== "hiragana" || (showBeginnerProgress && !phases.kana.kanaGraduated)) &&
+    (id !== "katakana" || (showBeginnerProgress && !phases.katakana?.kanaGraduated)));
+  const showStarter = showBeginnerProgress || (phases.starter?.eligible && phases.starter.completed > 0);
   return (
     <div className={styles.overview}>
-      <KanaPhase phase={phases.kana} />
-      <StarterPhase phase={phases.starter} />
-      {phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
+      {showBeginnerProgress && <KanaPhase phase={phases.kana} />}
+      {showStarter && <StarterPhase phase={phases.starter} />}
+      {showBeginnerProgress && phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
       {formalStudy && <FormalStudyDimensions {...formalStudy} />}
       {showLearningActivity && <ActivityCalendar activity={activity} />}
-      {phases.starter?.eligible && <>
+      {showStarter && phases.starter?.eligible && <>
         <StarterReplayView />
         <Link className="button full" href="/starter/concepts">打开起步手册</Link>
       </>}
       <section className={styles.categories} aria-labelledby="progress-categories-heading">
         <h2 id="progress-categories-heading">按内容查看</h2>
         {groups.map((group) => <ProgressCategory key={group.id} group={group} />)}
+        <div className={`panel ${styles.category}`}>
+          <Link className={`${styles.categorySummary} ${styles.categoryLink}`} href="/kana">
+            <span className={styles.categoryName}>五十音图</span>
+          </Link>
+        </div>
       </section>
       <OutsideInputReminder />
     </div>

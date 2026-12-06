@@ -221,6 +221,15 @@
   transform: rotate(225deg);
 }
 
+.categoryLink::after {
+  margin-block: 0;
+  transform: rotate(-45deg);
+}
+
+.categoryLink:hover {
+  background: var(--accent-tint);
+}
+
 .categoryName {
   flex: 1;
   font-weight: 650;

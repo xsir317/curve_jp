@@ -67,3 +67,18 @@ test("仅学员显示文字变化时可以沿用旧课时内的题目与判分",
   lesson.questions[0].accepted = ["不同的正答"];
   assert.throws(() => displayCopySource(before, edited), /教学结构或判分/u);
 });
+
+test("高级课程讲解、题面和反馈不显示审稿编号或题源定位", () => {
+  const { courses } = buildAdvancedContent();
+  const locator = /\b[gwks]\.n[1-5]\.[\w.-]+|\bN[1-5]-(?:(?:[MXK]\d{2})-)?[GKVQRSL]\d{2}(?:-\d+)?\b|\b20\d{2}\s*年?\s*(?:官方问题集|第[一二]册语法大题|语法\s*\d+[-–－]\d+)|沿用\s*v\d+\.\d+|待复核|本(?:题沿用|批识别沿用|册来源读)/u;
+  const cards = Object.values(courses).flatMap(({ modules }) => modules.flatMap(({ lessons }) => lessons.flatMap(({ cards }) => cards)));
+  const questions = Object.values(courses).flatMap(({ modules }) => modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions)));
+  const found = [
+    ...cards.flatMap(({ id, title, explanation, zhTrap }) => [title, explanation, zhTrap].flatMap((field) =>
+      field && locator.test(field) ? [id] : [])),
+    ...questions.flatMap(({ id, prompt, feedback }) => [prompt, feedback].flatMap((field) => locator.test(field) ? [id] : [])),
+  ];
+  assert.deepEqual(found, []);
+  const grammar = cards.find(({ id }) => id === "card.n2-m01-g05");
+  assert.match(grammar?.explanation ?? "", /在做某事时.*「〜た上で」/u);
+});
