@@ -5,7 +5,7 @@ import type { FormalStudyLevel, FormalStudyQuestion } from "../src/domain/formal
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
-import { appendStudyAttempt, readLearnerEvents, readLearnerEvidence } from "../src/server/learner-events.ts";
+import { appendFormalStudyDeclaration, appendStudyAttempt, readLearnerEvents, readLearnerEvidence } from "../src/server/learner-events.ts";
 import { studyDay } from "../src/server/learning-activity.ts";
 
 function question(level: FormalStudyLevel, item: string, seconds: number,
@@ -35,6 +35,33 @@ test("各级复习和新学从同一每日计划取题，共享要求去重且�
   scheduler().reserveNew(user, now, 30);
   assert.equal(scheduler().preview(user, now).newSeconds, 0);
   assert.equal(scheduler().preview(user, new Date("2026-12-06T07:00:00Z")).available, 4);
+});
+
+test("已学起点课程的同一能力复习优先使用本级题，保留独立到期的低级题", () => {
+  using database = openDatabase(":memory:");
+  const accounts = new Accounts(database);
+  const user = accounts.register({ inviteCode: accounts.createInvite(), username: "direct-n2-review",
+    password: "test-password" }).userId;
+  accounts.saveProfile(user, { goals: [], minutes: 5, domains: [], startingLevel: "N2" });
+  appendFormalStudyDeclaration(database, { userId: user, item: "check", level: "N2", occurredAt: "2026-01-31T04:00:00Z" });
+
+  const now = new Date("2026-12-05T07:00:00Z");
+  const schedule = new FormalStudySchedule(database, () => [
+    { question: question("N5", "shared", 1), introduced: false },
+    { question: question("N5", "lower-only", 12), introduced: true },
+    { question: question("N5", "only-seen-below", 12), introduced: true },
+    { question: question("N4", "check", 12), introduced: true },
+    { question: question("N2", "shared", 55), introduced: true },
+    { question: question("N2", "only-seen-below", 55), introduced: false },
+    { question: question("N2", "check", 55), introduced: true },
+    { question: question("N1", "shared", 55), introduced: true },
+  ]);
+  assert.deepEqual(schedule.preview(user, now), { due: 4, available: 4, newSeconds: 166 });
+  const selected = schedule.takeReview(user, now, "N2");
+  assert.deepEqual(selected.map(({ id }) => id), ["N2-check", "N2-shared"]);
+  assert.ok(selected[0].spotCheckFor);
+  assert.deepEqual(schedule.takeReview(user, now).map(({ id }) => id), ["N5-lower-only", "N5-only-seen-below"]);
+  assert.equal(schedule.preview(user, now).due, 0);
 });
 
 test("显式加练使用同一候选和去重记录，每天最多安排一组五分钟", () => {

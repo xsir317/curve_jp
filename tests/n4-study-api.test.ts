@@ -164,7 +164,7 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   process.env.CURVE_REGULAR_MATERIAL = "1";
   process.env.CURVE_N5_CONTENT_DIR = n5.directory;
 
-  const selected = new Map((["N5", "N4"] as const).map((startingLevel) => {
+  const selected = new Map((["N5", "N4", "N3", "N2", "N1"] as const).map((startingLevel) => {
     const learner = accounts.register({ username: `chosen-${startingLevel}`, password: "choose-password", inviteCode: accounts.createInvite() });
     accounts.saveProfile(learner.userId, { ...profile, startingLevel });
     return [startingLevel, learner] as const;
@@ -172,8 +172,8 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   for (const [level, learner] of selected) {
     const dashboard = await today(learner.token);
     assert.equal(dashboard.n5StudyEnabled, true, level + " 开放 N5 正式日课");
-    assert.equal(dashboard.n4StudyEnabled, level === "N4", level + " 的 N4 资格");
-    assert.equal((await (await get(learner.token)).json()).phase, level === "N4" ? "ready" : "locked");
+    assert.equal(dashboard.n4StudyEnabled, level !== "N5", level + " 的 N4 资格");
+    assert.equal((await (await get(learner.token)).json()).phase, level === "N5" ? "locked" : "ready");
     assert.deepEqual(readLearnerEvents(learners, learner.userId), [], "选择起点不伪造学习表现");
   }
   const n5Starter = selected.get("N5")!;

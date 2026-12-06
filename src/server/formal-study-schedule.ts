@@ -3,6 +3,8 @@ import type { MasteryDimension } from "../domain/content.ts";
 import { isFormalReviewQuestionEligible } from "../domain/formal-review-evidence.ts";
 import type { FormalStudyCard, FormalStudyLevel, FormalStudyQuestion } from "../domain/formal-study.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
+import { startsAtOrAbove } from "../domain/learning-start.ts";
+import { readStartingLevel } from "./accounts.ts";
 import { studyDay } from "./learning-activity.ts";
 import { readLearnerEvidence } from "./learner-events.ts";
 import { replayMastery, type MasteryCard } from "./mastery.ts";
@@ -83,6 +85,8 @@ export class FormalStudySchedule {
     const events = evidence?.events ?? readLearnerEvidence(this.#database, user);
     const mastery = evidence?.mastery ?? replayMastery(events, user, now);
     const declarations = replayDeclarations(events, user, now);
+    const start = readStartingLevel(this.#database, user);
+    const preferredLevel = startsAtOrAbove(start, "N4") ? start : undefined;
     const represented = new Map<string, Map<MasteryDimension, RankedReview>>();
     const spotChecks = new Map<string, RankedReview>();
     const introduced = new Set<string>();
@@ -92,20 +96,23 @@ export class FormalStudySchedule {
       if (question.evidence === "weak" || (importance === "low" && dimension === "产出") || !isFormalReviewQuestionEligible(question)) continue;
       if (seen) introduced.add(item);
       if (reserved.has(assessmentKey(item, dimension))) continue;
+      const preferred = seen && question.level === preferredLevel;
       const declaration = declarations.get(item);
       if (declaration) {
         if (declaration.owner !== "formal" || Date.parse(declaration.due) > now.getTime() || reservedChecks.has(declaration.id)) continue;
         const current = spotChecks.get(declaration.id);
-        if (!current || spotCheckOrder.indexOf(dimension) < spotCheckOrder.indexOf(current.question.dimension)) {
+        if (!current || spotCheckOrder.indexOf(dimension) < spotCheckOrder.indexOf(current.question.dimension) ||
+          (dimension === current.question.dimension && preferred && current.question.level !== preferredLevel)) {
           spotChecks.set(declaration.id, { question: { ...question, spotCheckFor: declaration.id }, importance });
         }
         continue;
       }
       const dimensions = represented.get(item) ?? new Map<MasteryDimension, RankedReview>();
-      if (dimensions.has(dimension)) continue;
+      const current = dimensions.get(dimension);
+      if (current && (!preferred || current.question.level === preferredLevel)) continue;
       dimensions.set(dimension, { question, importance });
       represented.set(item, dimensions);
-      allSeconds += question.estimatedSeconds;
+      allSeconds += question.estimatedSeconds - (current?.question.estimatedSeconds ?? 0);
     }
 
     const targets = [...represented].map(([id, dimensions]) => ({ id, dimensions: [...dimensions.keys()],

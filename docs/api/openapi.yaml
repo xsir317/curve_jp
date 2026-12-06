@@ -539,7 +539,7 @@ paths:
       operationId: getN3Study
       summary: "查看 N3 文字课程"
       tags: ["N3 文字课程"]
-      description: "开发预览开放给已完成设置的账号。生产配置须挂载已审 N3 内容包，学员自选 N3 或完成 N4 后可学，既有 N3 会话可续做。保存的会话沿用原题面及选项顺序。r5 的文字内容使用同一响应结构。"
+      description: "已挂载 N3 内容包时，自选 N3、N2 或 N1 的学员以及完成 N4 的学员可以学习，既有 N3 会话可续做。保存的会话沿用原题面及选项顺序。r5 的文字内容使用同一响应结构。"
       responses:
         "200":
           description: "返回课次目录、可安排复习数量及当前活动步骤。已启用但学员尚未达到条件时返回 phase=locked。"
@@ -1927,8 +1927,8 @@ components:
           required: [n5StudyEnabled, n4StudyEnabled, regularMaterialEnabled]
           properties:
             n5StudyEnabled: {type: boolean, description: "N5 日课启用且当前学员已选择正式起点，或已通过平假名测试及核心起步课时为 true。"}
-            n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 或 N3，或已完成 N5 正式日课时为 true。"}
-            n3StudyEnabled: {type: boolean, description: "N3 课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
+            n4StudyEnabled: {type: boolean, description: "N4 课程启用且当前学员自选 N4 至 N1，或已完成 N5 正式日课时为 true。"}
+            n3StudyEnabled: {type: boolean, description: "N3 课程启用且学员自选 N3 至 N1、已完成 N4 或已有 N3 会话时返回 true。字段缺省时隐藏入口。"}
             n2StudyEnabled: {type: boolean, description: "N2 开发文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
             n1StudyEnabled: {type: boolean, description: "N1 开发文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
             regularMaterialEnabled: {type: boolean}

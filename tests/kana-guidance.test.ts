@@ -106,8 +106,8 @@ test("假名进度在阶段测试开放前只显示学习进度", () => {
   assert.doesNotMatch(page, /出口测试|阶段测试|入门验证|待解锁/u);
 });
 
-test("从 N2 或 N1 开始时进度页展示正式课程能力和五十音图，跳过 N5 分类评估", () => {
-  for (const level of ["N2", "N1"] as const) {
+test("从 N4 到 N1 直接开始时进度页展示正式课程能力和五十音图，跳过 N5 分类评估", () => {
+  for (const level of ["N4", "N3", "N2", "N1"] as const) {
     const saved = { dimensions: [{ dimension: "知义" as const, assessed: 3, mastered: 1 }] };
     const page = progressPage(startingPhase, startingPhase, saved, level);
     assert.doesNotMatch(page, /假名入门|平假名认读|片假名听辨|平假名明细|片假名明细|完成平假名学习后开放|N5 词汇|N5 语法|N5 汉字读音|待开放评估/u);
@@ -117,7 +117,7 @@ test("从 N2 或 N1 开始时进度页展示正式课程能力和五十音图，
     assert.match(fresh, /正式课程能力.*完成正式课程练习后/u);
     assert.doesNotMatch(fresh, /N5 词汇|待开放评估/u);
   }
-  for (const level of ["N3", "N5", "beginner"] as const) {
+  for (const level of ["N5", "beginner", undefined] as const) {
     const lowerLevel = progressPage(startingPhase, startingPhase, undefined, level);
     assert.match(lowerLevel, /平假名认读.*片假名听辨.*平假名明细.*片假名明细/u);
     assert.match(lowerLevel, /N5 词汇.*待开放评估.*N5 语法.*N5 汉字读音/u);
@@ -393,11 +393,36 @@ test("初次确认学习起点时需要按自己的程度选择，保存后只�
   assert.doesNotMatch(selected, /name="startingLevel"/u);
 });
 
-test("自选 N4 的今日页优先展示 N4，同时保留 N5 和假名练习", () => {
-  const page = renderToStaticMarkup(createElement(Today, {
-    study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled: true },
+test("自选 N4 到 N1 时今日页优先显示本级，较低的正式课程按级别供补学", () => {
+  const routes = ["/n1", "/n2", "/n3", "/n4", "/regular/study"];
+  for (const [index, level] of (["N1", "N2", "N3", "N4"] as const).entries()) {
+    const page = renderToStaticMarkup(createElement(Today, {
+      study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled: true, n3StudyEnabled: index <= 2,
+        n2StudyEnabled: index <= 1, n1StudyEnabled: index === 0 },
+      minutes: 10, busy: false, onStart() {}, startingLevel: level,
+    }));
+    assert.match(page, new RegExp(`学习起点 · ${level}`, "u"));
+    assert.ok(page.includes(`class="button primary full" href="${routes[index]}"`));
+    const optional = page.match(/<section[^>]*aria-labelledby="lower-courses-heading"[^>]*>(.*?)<\/section>/u)?.[1] ?? "";
+    assert.match(optional, /补学课程/u);
+    assert.deepEqual([...optional.matchAll(/href="([^"]+)"/gu)].map(([, href]) => href), routes.slice(index + 1));
+    assert.doesNotMatch(optional, /button primary/u);
+    assert.doesNotMatch(page, /今天这一节|可新学假名|平假名阶段测试/u);
+  }
+  const pageWithoutN5 = renderToStaticMarkup(createElement(Today, {
+    study: { ...studyState(), n4StudyEnabled: true },
     minutes: 10, busy: false, onStart() {}, startingLevel: "N4",
   }));
-  assert.match(page, /学习起点 · N4/u);
-  assert.match(page, /href="\/n4".*href="\/regular\/study".*今天这一节/u);
+  assert.match(pageWithoutN5, /class="button primary full" href="\/n4"/u);
+  assert.doesNotMatch(pageWithoutN5, /补学课程|href="\/regular\/study"|href="\/n[123]"/u);
+});
+
+test("自选 N5 的今日页保留原来的日课和假名入口", () => {
+  const page = renderToStaticMarkup(createElement(Today, {
+    study: { ...studyState(), n5StudyEnabled: true },
+    minutes: 10, busy: false, onStart() {}, startingLevel: "N5",
+  }));
+  assert.match(page, /学习起点 · N5/u);
+  assert.match(page, /class="button primary full" href="\/regular\/study".*今天这一节/u);
+  assert.doesNotMatch(page, /补学课程/u);
 });

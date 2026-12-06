@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { GET as getToday } from "../src/app/api/v1/study/route.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest } from "../src/content/reviewed-content-db.ts";
+import type { N3Card, N3Course, N3Question } from "../src/domain/n4-study.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
+import { recordFormalStudyCompletion } from "../src/server/formal-study-store.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
+import { N3StudyService } from "../src/server/n3-study.ts";
 
 test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、作答和续学", async (context) => {
   const { GET, POST } = await import("../src/app/api/v1/n3-study/route.ts");
@@ -28,6 +31,7 @@ test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、�
   });
   const learner = createLearner("n3-learner");
   const other = createLearner("other-learner");
+  const legacy = createLearner("legacy-n3-learner");
   const profile = { goals: ["jlpt"], domains: [], minutes: 10 };
   const endpoint = "http://curve.test/api/v1/n3-study";
   const cookie = (token: string) => ({ cookie: `curve_session=${token}` });
@@ -46,22 +50,23 @@ test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、�
 
   assert.equal((await GET(new Request(endpoint))).status, 401);
   assert.equal((await get()).status, 409);
-  accounts.saveProfile(learner.userId, profile);
-  accounts.saveProfile(other.userId, profile);
+  accounts.saveProfile(learner.userId, { ...profile, startingLevel: "N3" });
+  accounts.saveProfile(other.userId, { ...profile, startingLevel: "N4" });
+  accounts.saveProfile(legacy.userId, profile);
   assert.equal((await get(other.token)).status, 404);
   assert.equal(await todayEnabled(other.token), false);
 
   const point = "w.n3.大家.1";
-  const card = {
+  const card: N3Card = {
     id: "n3.v.大家", kind: "vocabulary", title: "大家", reading: "おおや",
     explanation: "房东", pointIds: [point], examples: [], zhTrap: "「大家さん」是房东。",
   };
-  const question = {
+  const question: N3Question = {
     id: "n3.q.大家", cardId: card.id, kind: "choice", prompt: "大家さんから連絡がありました。\n「大家さん」指谁？",
     options: ["房东", "邻居"], accepted: ["房东"], feedback: "这里的「大家さん」是房东。",
     item: point, dimension: "知义",
   };
-  const course = { version: "fixture", modules: [{ id: "N3-M01", title: "模块", lessons: [
+  const course: N3Course = { version: "fixture", modules: [{ id: "N3-M01", title: "模块", lessons: [
     { id: "n3-m01-l01", title: "文字课", cards: [card], questions: [question] },
   ] }] };
   const payload = { review: { status: "draft" }, content: course };
@@ -81,6 +86,19 @@ test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、�
   Object.assign(process.env, { NODE_ENV: "test" });
   assert.equal(await todayEnabled(), true);
   assert.equal((await state(await get())).phase, "ready");
+  assert.equal(await todayEnabled(other.token), false, "选择 N4 的新学员按 N4 起步");
+  assert.equal((await state(await get(other.token))).phase, "locked");
+  assert.equal((await post({ action: "start", lessonId: "n3-m01-l01" }, other.token)).status, 409);
+  for (const startingLevel of ["N2", "N1"] as const) {
+    const higher = createLearner(`n3-from-${startingLevel}`);
+    accounts.saveProfile(higher.userId, { ...profile, startingLevel });
+    assert.equal(await todayEnabled(higher.token), true);
+    assert.equal((await state(await get(higher.token))).phase, "ready");
+    assert.deepEqual(readLearnerEvents(learners, higher.userId), []);
+  }
+  const legacyStart = new N3StudyService(learners, course).start(legacy.userId, "n3-m01-l01");
+  assert.equal(await todayEnabled(legacy.token), true);
+  assert.deepEqual((await state(await get(legacy.token))).session, legacyStart.session);
 
   const started = await state(await post({ action: "start", lessonId: "n3-m01-l01" }));
   assert.equal(started.session?.step.kind, "card");
@@ -107,6 +125,18 @@ test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、�
   const complete = await state(await post({ action: "next", sessionId, stepId }));
   assert.equal(complete.phase, "done");
   assert.equal(complete.modules[0].lessons[0].status, "done");
+  assert.equal((await state(await get(other.token))).phase, "locked");
+  writeFileSync(join(folder, "course.json"), JSON.stringify({ format: 1, audio: {}, course: {
+    version: "n4-fixture", modules: [{ id: "n4-module", title: "模块", lessons: [{
+      id: "n4-lesson", title: "N4 课", cards: [{
+        id: card.id, kind: "vocabulary", title: card.title, explanation: card.explanation,
+        examples: [{ text: "大家です。", reading: "おおやです。", meaning: "是房东。" }],
+      }], questions: [question],
+    }] }],
+  } }));
+  process.env.CURVE_N4_CONTENT_DIR = folder;
+  recordFormalStudyCompletion(learners, { userId: other.userId, level: "N4", targetId: "n4-lesson", occurredAt: new Date().toISOString() });
+  assert.equal(await todayEnabled(other.token), true);
   assert.equal((await state(await get(other.token))).phase, "ready");
   const events = readLearnerEvents(learners, learner.userId).filter(({ source }) => source === "n3-study");
   assert.deepEqual(events.map(({ kind }) => kind), ["study_card_encountered", "attempt", "study_lesson_completed"]);

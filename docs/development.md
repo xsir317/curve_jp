@@ -222,11 +222,12 @@ docker compose run --rm -d --name curve-advanced-preview --publish 127.0.0.1:310
   -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r14.sqlite `
   -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r5-delivery `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 `
+  -e CURVE_REGULAR_MATERIAL=1 `
   -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue web
 docker exec curve-advanced-preview npm run invite:create
 ```
 
-在本地预览注册后选择 N1 起点，可从「今日」进入两级。选择 N2 时可在完成八个基础主题模块后进入 N1，并继续学习 N2 词汇和汉字增补课。N1 增补词汇课排在 N1 八个基础主题模块之后。有 N3 结业记录的学员可以接着学 N2。开发内容库在非生产运行模式下显式挂载。内容更新写到新路径，回退时换回上一版内容库并重启，沿用原学员库卷。 [本地预览](http://localhost:3102/) · [API 与入口](api/client-guide.md#n2-和-n1-开发环境文字课程)
+在本地预览注册后选择 N4 至 N1，「今日」以所选级别为主课，已挂载的更低级课程自动开放，可以主动补学。预览同时启用正式 N5 日课。完成 N2 八个基础主题模块后可以进入 N1，并继续学习 N2 词汇和汉字增补课。N1 增补词汇课排在 N1 八个基础主题模块之后。有 N3 结业记录的学员可以接着学 N2。开发内容库在非生产运行模式下显式挂载。内容更新写到新路径，回退时换回上一版内容库并重启，沿用原学员库卷。 [本地预览](http://localhost:3102/) · [API 与入口](api/client-guide.md#n2-和-n1-开发环境文字课程)
 
 r5 实测 93 课、992 道题，隔离网页走完 N1 词汇第 01 册首课的五道题，包含「委託」的假名输入。r4 与 r5 切换已验证旧课及新增课断点，r5 内容库重导新增 0 条，SHA-256 一致。
 

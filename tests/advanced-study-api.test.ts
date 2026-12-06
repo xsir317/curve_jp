@@ -230,6 +230,15 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
   const n1 = await (await getToday(request("study", learners.N1.token))).json();
   assert.equal(n1.n2StudyEnabled, true);
   assert.equal(n1.n1StudyEnabled, true);
+  for (const level of ["N3", "N4"] as const) {
+    const lower = register(`adv-from-${level}`);
+    assert.equal((await saveProfile(request("profile", lower.token, { ...profile, startingLevel: level }))).status, 200);
+    const dashboard = await (await getToday(request("study", lower.token))).json();
+    assert.equal(dashboard.n2StudyEnabled, undefined);
+    assert.equal(dashboard.n1StudyEnabled, undefined);
+    assert.equal((await (await getN2(request("n2-study", lower.token))).json()).phase, "locked");
+  }
+  assert.equal((await (await getN2(request("n2-study", learners.N1.token))).json()).phase, "ready");
   assert.equal((await (await getN1(request("n1-study", learners.N2.token))).json()).phase, "locked");
 
   for (const [level, get, post] of [["N2", getN2, postN2], ["N1", getN1, postN1]] as const) {

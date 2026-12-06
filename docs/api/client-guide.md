@@ -71,7 +71,7 @@ try {
 
 确认学习起点时随 `POST /profile` 发送 `startingLevel`，试用可选 `beginner`、`N5`、`N4`、`N3`。开发环境挂载两级文字包时可另选 `N2`、`N1`。第一个明确提交的起点随账号保存。读取账号资料时用 `profile.formalStartingLevel ?? profile.startingLevel` 显示实际起点。N3 至 N1 的实际起点由 `formalStartingLevel` 返回，同时用 `startingLevel: "N4"` 兼容旧版。未确认的账号沿用假名入门路径，也可在设置中提交一次。
 
-按 `GET /study` 的 `n5StudyEnabled`、`n4StudyEnabled` 和可选 `n3StudyEnabled` 显示相应入口，`n3StudyEnabled` 缺省时关闭。内容已挂载时，N5 支持自选 N5 及以上起点，假名入门账号在平假名测试和核心起步课通过后开放。N4 支持自选 N4 或 N3、完成 N5 正式课程的账号。N3 支持自选 N3、完成 N4 的账号及既有 N3 会话。开课或续学条件以各级接口返回的状态为准。
+按 `GET /study` 的 `n5StudyEnabled` 至 `n1StudyEnabled` 显示相应入口。学员自选 N4 至 N1 时，已启用的本级和所有更低级课程自动开放。「今日」优先显示所选起点，更低级课程作为主动补学入口。较高级课程按已有进阶条件开放，已经开始的课程可续学。假名入门账号在平假名测试和核心起步课通过后进入已启用的 N5 日课。开课和续学以各级接口返回的状态为准。
 
 | 入口 | 接口与呈现 |
 | --- | --- |
@@ -93,7 +93,7 @@ try {
 
 ## N3 文字课程
 
-- 已挂载 N3 正式内容的邀请试用环境中，自选 N3 或已完成 N4 的学员可以学习，已从旧版开始的 N3 学习也可继续。开发预览开放给已完成设置的账号。`GET /study` 仅在当前可学时返回 `n3StudyEnabled: true`。课程已启用但学员暂未达到条件时，`GET /n3-study` 返回 `phase: locked`。课程未启用时该接口返回 `404`。
+- 已挂载 N3 正式内容时，自选 N3、N2 或 N1，以及完成 N4 的学员可以学习，既有 N3 会话也可续做。`GET /study` 仅在当前可学时返回 `n3StudyEnabled: true`。课程已启用但学员暂未达到条件时，`GET /n3-study` 返回 `phase: locked`。课程未启用时该接口返回 `404`。
 - `GET /n3-study` 读取当前状态。开始或恢复新课向同一路径提交 `{"action":"start","lessonId":"当前课次 ID"}`。旧版在同一路径发送的 `review` 可以继续使用。新的「今日复习」统一使用 `/formal-review`。
 - `card` 为教学卡，词汇简卡可以有空 `examples`，中文词义提醒来自可选的 `zhTrap`。`kanji` 卡用 `title` 显示字形，用 `reading` 和 `examples` 展示例词里采用的读音。选择、读音和键入题按服务端返回的 `question.kind` 呈现。保留 `question.prompt`、可选 `question.hint` 和 `feedback.message` 的文本及换行。例如同音辨义题里的 `【】` 标记目标读音，随语境原样显示。允许界面随宽度自然换行，保持原有段落、字符和词的连写。判分后按 `session.step.feedback` 展示结果，答错后可重答，或通过 `reveal` 查看参考答案，答对或揭晓后用 `next` 继续。
 - N3 r5 继续使用现有 v1 请求和响应结构。题面、选项和判分来自服务端保存的课次快照，已开始的旧版本课次可照原题续学。按当前快照展示选项的顺序并提交所选字符串。客户端只在本课次内使用收到的题目，不按 `question.id` 跨课次缓存题目或答案。学员库的历史表归档由服务端维护。
@@ -112,7 +112,7 @@ try {
 - 开始时向同一路径提交 `{"action":"review"}`。仍有进行中的复习时会返回原课次。复习题按 `session.step.question` 的 `kind`、`prompt`、可选 `hint`、选项和音频呈现。`session.step.question.level` 出现时表示该题的来源级别，可用作题目旁的来源标签。沿用启动或恢复该复习的接口提交后续动作。
 - `extraReviewAvailable: true` 时，可在跨级复习页显示「再练一组」。学员主动点击后提交 `{"action":"extra-review"}`。常规时间排不下更多到期项时，服务端允许每个北京时间自然日主动加练一组，估时上限取每日时间与 5 分钟中的较小值。已创建的加练也沿用同一课次快照续做。
 - 混合复习中的录音使用步骤返回的 `/api/formal-review/audio/{asset}`。请求使用同一登录 Cookie，录音由当前复习步骤开放。可用 `GET`、`HEAD` 和单段 `Range`，范围请求返回 `206`，无效范围返回 `416`。
-- 已可学的各级正式课程与跨级复习共用账号在北京时间当日的一份正式学习时间预算。同一知识点的同一能力只安排一次，先为到期复习分配时间。按当前入口返回的 `due` 展示，它们来自同一份预算。各级正课使用对应的课程接口。同级 `review` 请求也从共享预算安排。
+- 已可学的各级正式课程与跨级复习共用账号在北京时间当日的一份正式学习时间预算。同一知识点的同一能力只安排一次，先为已有学习记录产生的到期复习分配时间。同一能力有多级题目时，优先使用已学过的起点级题目。按当前入口返回的 `due` 展示，它们来自同一份预算。学员主动打开各级正课后才开始该级新学。同级 `review` 请求也从共享预算安排。
 - 分课学习的接口返回 `newStudy` 时，`remaining` 是正式课程共用的剩余新学额度，`nextLessonSize` 是下一课需要的项数。超过剩余额度或 `timeAvailable: false` 时，根据服务端状态提示当天的开始或续做条件。长课暂停时 `continuing: true`、`nextLessonSize: 0`。时间可用后，按原 `lessonId` 发送 `start` 恢复同一课次，续学不会重复预留新学额度。
 - 正式课程的教学步骤返回 `canDeclareMastered: true` 时显示「已完全掌握」。用户确认后向当前课程接口提交 `declare`、`sessionId` 和 `stepId`，再呈现返回的新步骤。服务端会跳过针对该已掌握项的当前练习，并按掌握声明规则安排抽查。独立考查要求仍按自己的学习记录处理。
 
@@ -127,7 +127,7 @@ try {
 
 `GET /progress` 可返回 `formalStudy.dimensions`，每项包含能力名 `dimension`、已有独立作答的知识点数 `assessed` 及其中当前掌握数 `mastered`。同一知识点的同一能力合并跨级作答，掌握声明和提示后作答不计入。`comparison` 出现时，在同一批同时考过两种能力的 `comparable` 项中，`weakness` 比 `strength` 少掌握 `fewer` 项。进度页及复习完成后给出真实日语输入的提示，并链接到日语影视推荐。 [界面约定](client-appearance.md#手机布局)
 
-以 `profile.formalStartingLevel ?? profile.startingLevel` 确认起点。从 N2 或 N1 开始的学员直接查看正式课程能力，进度页收起假名入门和 N5 分类评估。已有正式课的实际作答计入能力统计。五十音图供各级学员从「按内容查看」打开。 [网页导航](../ui.md#21-导航)
+以 `profile.formalStartingLevel ?? profile.startingLevel` 确认起点。从 N4 至 N1 开始的学员直接查看正式课程能力，进度页收起假名入门和 N5 分类评估。已有正式课的实际作答计入能力统计。五十音图供各级学员从「按内容查看」打开。 [网页导航](../ui.md#21-导航)
 
 ## 假名课次与测试
 

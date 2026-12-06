@@ -25,7 +25,7 @@ export function getN3StudyService() {
   if (loaded?.course !== course) {
     const database = getDatabase();
     loaded = { course, service: new N3StudyService(database, course, { eligible: (user) =>
-      process.env.NODE_ENV !== "production" || startsAtOrAbove(readStartingLevel(database, user), "N3") ||
+      startsAtOrAbove(readStartingLevel(database, user), "N3") ||
       Boolean(readFormalStudySession(database, user, "N3")) ||
       (getN4StudyService()?.hasCompletedCurriculum(user) ?? false),
     }) };

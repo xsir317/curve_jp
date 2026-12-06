@@ -253,20 +253,23 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
   const exhausted = study?.kanaBudget?.exhausted;
   const showRegular = study?.regularMaterialEnabled && study.katakanaEligible;
   const advancedStart = startsAtOrAbove(startingLevel, "N5");
+  const directStart = startsAtOrAbove(startingLevel, "N4");
   const courses = ([
     ["N4", study?.n4StudyEnabled, "N4 课程"],
     ["N3", study?.n3StudyEnabled, "N3 文字课程"],
     ["N2", study ? study.n2StudyEnabled : startingLevel === "N2", "N2 文字课程"],
     ["N1", study ? study.n1StudyEnabled : startingLevel === "N1", "N1 文字课程"],
   ] as const).filter(([, enabled]) => enabled);
-  const prioritizeCourse = courses.some(([level]) => level === startingLevel);
+  const lowerCourses = directStart
+    ? courses.filter(([level]) => level !== startingLevel && startsAtOrAbove(startingLevel, level)).reverse() : [];
+  const lowerN5 = directStart && study?.n5StudyEnabled;
   const phaseSummary = advancedStart ? `学习起点 · ${startingLevel}` : progress && (progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
     ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`);
   const courseEntries = courses.map(([level, , title]) => {
     const route = level.toLowerCase();
     const heading = `${route}-study-entry-heading`;
     const primary = level === startingLevel;
-    return { primary, entry: <section key={level} className="panel learning-overview learning-entry" aria-labelledby={heading}>
+    return { level, primary, entry: <section key={level} className="panel learning-overview learning-entry" aria-labelledby={heading}>
       <h2 id={heading}>{title}</h2>
       <Link className={primary ? "button primary full" : "button full"} href={`/${route}`}>进入 {title}</Link>
     </section> };
@@ -279,36 +282,46 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
         <p className="muted">{phaseSummary}</p>
       </header>
       {courseEntries.filter(({ primary }) => primary).map(({ entry }) => entry)}
-      {study?.n5StudyEnabled && (
+      {!directStart && study?.n5StudyEnabled && (
         <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
           <h2 id="n5-study-entry-heading">N5 日课</h2>
-          <Link className={prioritizeCourse ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
+          <Link className="button primary full" href="/regular/study">继续新学与复习</Link>
         </section>
       )}
       {showRegular && (
         <section className="panel learning-overview learning-entry" aria-labelledby="regular-entry-heading">
           <h2 id="regular-entry-heading">常规期阅读</h2>
-          <Link className={study?.n5StudyEnabled ? "button full" : "button primary full"} href="/regular">进入阅读课</Link>
+          <Link className={directStart || study?.n5StudyEnabled ? "button full" : "button primary full"} href="/regular">进入阅读课</Link>
         </section>
       )}
       {study?.katakanaEligible && (
         <section className="panel learning-overview learning-entry" aria-labelledby="katakana-entry-heading">
           <h2 id="katakana-entry-heading">片假名</h2>
           <p className="muted">对照认识的平假名学习字形，再拼读外来词。</p>
-          <Link className={showRegular || study.n5StudyEnabled ? "button full" : "button primary full"} href="/katakana">进入片假名单元</Link>
+          <Link className={directStart || showRegular || study.n5StudyEnabled ? "button full" : "button primary full"} href="/katakana">进入片假名单元</Link>
         </section>
       )}
       {showStarter && (
         <section className="panel learning-overview learning-entry" aria-labelledby="starter-entry-heading">
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">{exhausted ? "今天练到这里。想继续时，可以进入起步期。" : "从短对话开始，练习逐句听写和替换表达。"}</p>
-          <Link className={exhausted || study?.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
+          <Link className={directStart || exhausted || study?.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
           {study?.starterReviewEnabled && <Link className="button full" href="/starter/review">起步课复习</Link>}
         </section>
       )}
-      {progress?.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
-      {study && !study.progress.kanaGraduated && <KanaPlan {...props} study={study} />}
-      {courseEntries.filter(({ primary }) => !primary).map(({ entry }) => entry)}
+      {!directStart && progress?.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
+      {!directStart && study && !study.progress.kanaGraduated && <KanaPlan {...props} study={study} />}
+      {courseEntries.filter(({ level, primary }) => !primary && !(directStart && startsAtOrAbove(startingLevel, level)))
+        .map(({ entry }) => entry)}
+      {(lowerCourses.length > 0 || lowerN5) && (
+        <section className="panel learning-overview learning-entry" aria-labelledby="lower-courses-heading">
+          <h2 id="lower-courses-heading">补学课程</h2>
+          {lowerCourses.map(([level, , title]) => (
+            <Link key={level} className="button full" href={`/${level.toLowerCase()}`}>进入 {title}</Link>
+          ))}
+          {lowerN5 && <Link className="button full" href="/regular/study">进入 N5 日课</Link>}
+        </section>
+      )}
       {!study && pending}
     </>
   );
@@ -341,7 +354,7 @@ function Katakana(props: KanaPlanProps) {
 export function Progress({ result, showLearningActivity, startingLevel }: {
   result: LearningOverviewResult; showLearningActivity: boolean; startingLevel?: LearningStartingLevel;
 }) {
-  const showBeginnerProgress = !startsAtOrAbove(startingLevel, "N2");
+  const showBeginnerProgress = !startsAtOrAbove(startingLevel, "N4");
   const { nextDue } = result.n5;
   const nextReview = nextDue ? new Date(nextDue) : null;
   const nextReviewLabel = nextReview && (nextReview.getTime() <= Date.now()
