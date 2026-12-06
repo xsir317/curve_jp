@@ -10,10 +10,10 @@ import { GET as getN2, POST as postN2 } from "../src/app/api/v1/n2-study/route.t
 import { POST as saveProfile } from "../src/app/api/v1/profile/route.ts";
 import { GET as getProgress } from "../src/app/api/v1/progress/route.ts";
 import { GET as getToday } from "../src/app/api/v1/study/route.ts";
-import { getAdvancedCourseLevels, getAdvancedFormalStudyCourse, loadAdvancedCourses } from "../src/content/advanced-course.ts";
+import { getAdvancedCourseLevels, getAdvancedFormalStudyCourse, loadAdvancedCourses, presentAdvancedStudyCopy } from "../src/content/advanced-course.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest } from "../src/content/reviewed-content-db.ts";
 import type { N3Course } from "../src/domain/n4-study.ts";
-import type { N4StudyState } from "../src/domain/n4-study-session.ts";
+import type { N4StudyState, N4StudyStep } from "../src/domain/n4-study-session.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { getFormalStudyServices } from "../src/server/formal-study-services.ts";
@@ -24,8 +24,8 @@ const lessons = {
   N1: { courseId: "n1", title: "顕著", reading: "けんちょ", meaning: "显著" },
 } as const;
 
-function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false }: {
-  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean; supplemented?: boolean;
+function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false, copyFrom }: {
+  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean; supplemented?: boolean; copyFrom?: string;
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "curve-advanced-study-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -56,7 +56,7 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
       }] });
     }
     const content = { version: reviewedContentDigest(modules), modules };
-    const course = { review: { status }, content };
+    const course = { review: { status, ...(copyFrom && { copyFrom }) }, content };
     const point = { review: { status, source: "外审样例" }, content: {
       id: item, levels: [level], type: "word", form: title, reading, sense: meaning, usage: [], corpus_freq: {},
       zh_relation: "无对应", explanation_id: `${courseId}-explanation`, relations: { prereq: [], confusable: [] },
@@ -89,6 +89,44 @@ test("高级文字课程必须同时包含完整且通过摘要校验的两级�
   assert.throws(() => loadAdvancedCourses(fixture(context, { omitted: "N1" })), /N1/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { status: "draft" })), /已审核/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { corrupt: true })), /摘要/u);
+});
+
+test("已保存的高级课只替换明确对应旧版本的可见文字", (context) => {
+  const copyFrom = "a".repeat(64);
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", CURVE_ADVANCED_CONTENT_DB: fixture(context, { copyFrom }) };
+  const source = getAdvancedFormalStudyCourse("N2", env)!.modules[0].lessons[0];
+  const oldCard: N4StudyStep = { id: "saved-card", kind: "card", card: { ...source.cards[0], explanation: "旧讲解编号" } };
+  const oldQuestion: N4StudyStep = { id: "saved-exercise", kind: "question",
+    question: { id: source.questions[0].id, kind: "reading", prompt: "旧题面编号" },
+    feedback: { correct: true, message: "旧反馈编号" } };
+  assert.deepEqual(presentAdvancedStudyCopy("N2", copyFrom, oldCard, undefined, env), {
+    ...oldCard, card: { ...oldCard.card, explanation: source.cards[0].explanation },
+  });
+  assert.deepEqual(presentAdvancedStudyCopy("N2", copyFrom, oldQuestion, undefined, env), {
+    ...oldQuestion, question: { ...oldQuestion.question, prompt: source.questions[0].prompt },
+    feedback: { correct: true, message: source.questions[0].feedback },
+  });
+  const wrong = { ...oldQuestion, feedback: { correct: false, message: "再试一次。" } };
+  assert.deepEqual(presentAdvancedStudyCopy("N2", copyFrom, wrong, undefined, env), { ...wrong,
+    question: { ...wrong.question, prompt: source.questions[0].prompt },
+  });
+  assert.equal(presentAdvancedStudyCopy("N4", copyFrom, oldCard, undefined, env), oldCard);
+});
+
+test("更早的学习断点只有在单步教学与判分一致时才显示新版文字", (context) => {
+  const earlier = "b".repeat(64);
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", CURVE_ADVANCED_CONTENT_DB: fixture(context, { copyFrom: "a".repeat(64) }) };
+  const { cards: [card], questions: [question] } = getAdvancedFormalStudyCourse("N2", env)!.modules[0].lessons[0];
+  const savedCard: N4StudyStep = { id: "older-card", kind: "card", card: { ...card, explanation: "较早的讲解" } };
+  const savedQuestion: N4StudyStep = { id: "older-question", kind: "question",
+    question: { id: question.id, kind: question.kind, prompt: "较早的题面" } };
+  assert.deepEqual(presentAdvancedStudyCopy("N2", earlier, savedCard, undefined, env),
+    { ...savedCard, card: { ...savedCard.card, explanation: card.explanation } });
+  const changedCard = { ...savedCard, card: { ...savedCard.card, title: "另一张卡" } };
+  assert.equal(presentAdvancedStudyCopy("N2", earlier, changedCard, undefined, env), changedCard);
+  assert.deepEqual(presentAdvancedStudyCopy("N2", earlier, savedQuestion, question, env),
+    { ...savedQuestion, question: { ...savedQuestion.question, prompt: question.prompt } });
+  assert.equal(presentAdvancedStudyCopy("N2", earlier, savedQuestion, { ...question, accepted: ["别的答案"] }, env), savedQuestion);
 });
 
 test("已验证的高级课程由首页、设置及课程入口共同复用", async (context) => {

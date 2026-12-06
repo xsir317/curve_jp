@@ -1,5 +1,9 @@
 # N2、N1 文字内容包
 
+## r12 学员文案修订
+
+r12 沿用 r11 的 150 课、1,602 张卡和 1,228 道题。在讲解、题面及反馈中用具体日语表达或材料位置代替编辑编号。构建时用已校验的 r11 对照课程结构、选项和判分，并登记可接续的课程版本。 [r12 内容包](advanced-reviewed-r12.sqlite.gz) · [r12 清单](manifest-r12.json) · [压缩包摘要](../SHA256SUMS) · [开发验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
+
 ## r11 正式文字包
 
 r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合计 93 课、921 张卡、700 道题。N2 收录词汇第 01–09 册、汉字第 01–02 册与三道补题，合计 57 课、681 张卡、528 道题。四题均通过差异复审并保留逐题出处，原有课次、卡和题号沿用 r10。 [r11 清单](manifest-r11.json) · [补题差异复审](../../docs/reviews/2026-12-06-n1-n2-r10-supplement-review.md)
@@ -34,7 +38,7 @@ r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合
 
 ## 解包与校验
 
-在仓库根目录用 Python 标准库复算两级 SHA-256，将 r11 解压到新路径，并检查题型、SQLite 完整性、外键和审定记录总数。需要恢复旧包时，将脚本中的 `version` 改为 `r10`。
+在仓库根目录用 Python 标准库复算两级 SHA-256，将 r12 解压到新路径，并检查题型、SQLite 完整性、外键和审定记录总数。恢复历史包时，将脚本中的 `version` 改为 `r11` 或 `r10`。
 
 ```powershell
 @'
@@ -48,13 +52,13 @@ import json
 import sqlite3
 
 base = Path("content-archive")
-version = "r11"
-current = version == "r11"
+version = "r12"
+current = version in {"r11", "r12"}
 archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
 compressed = (base / archive).read_bytes()
 assert sha256(compressed).hexdigest() == hashes[archive]
-manifest_file = "manifest-r11.json" if current else "manifest-development-r10.json"
+manifest_file = f"manifest-{version}.json" if current else "manifest-development-r10.json"
 manifest = json.loads((base / "advanced" / manifest_file).read_text())
 raw = gzip.decompress(compressed)
 assert sha256(raw).hexdigest() == manifest["sha256"]
@@ -83,5 +87,7 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
 ## 从定稿重建与署名
 
 重建使用 Linux Node.js 24.22.1、N3 r5 正式文字包、N4 已审课表和仓库的 N5 词汇源稿。N4 课表文件的 SHA-256 为 `39b26a314d9f61e073e8218245462b2416688d80d19ffbd72863ecf26dcf10ce`。重建后比较生成的批次、课程版本、记录数和 SQLite SHA-256。 [N3 r5 清单](../n3/manifest-r5.json) · [N4 材料恢复](../README.md#重建-n4-素材暂存包) · [构建、挂载及验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
+
+重建 r12 时先解包 r11，在构建命令的 `--copy-from` 指定解包路径。该参数生成供已开课学员续学时使用的兼容记录。
 
 来源参考 OpenJLPT 0.3.0 固定快照，署名 OpenJLPT 贡献者、Jonathan Waller 和 EDRDG。Curve 对来源索引做了教学分核、中文讲解和课次编排，练习及材料由项目编写。派生索引随附 CC BY-SA 4.0 许可和来源记录。 [来源版本与许可](../../docs/content-staging/n2-n1-review.md#来源版本与许可) · [上游署名](https://github.com/evanclan/OpenJLPT/blob/0d1d3410bec90bd4098a7c72de820543cb4f707c/NOTICE.md) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

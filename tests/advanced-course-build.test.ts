@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { loadAdvancedCourses } from "../src/content/advanced-course.ts";
-import { buildAdvancedContent, writeAdvancedDatabase } from "../tools/build-advanced-courses.ts";
+import { buildAdvancedContent, displayCopySource, writeAdvancedDatabase } from "../tools/build-advanced-courses.ts";
 
 test("已定稿基础 16 批在增补版仍保留原课次和题号，重导结果幂等", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "curve-advanced-course-"));
@@ -53,4 +53,17 @@ test("已定稿基础 16 批在增补版仍保留原课次和题号，重导结�
     assert.equal(exerciseReceipt(id), receipt);
   }
   assert.equal(exerciseReceipt("N2-M02-Q48"), "docs/reviews/2026-12-05-n2-m02-review.md");
+});
+
+test("仅学员显示文字变化时可以沿用旧课时内的题目与判分", () => {
+  const { courses: { N2: before } } = buildAdvancedContent();
+  const edited = structuredClone(before);
+  edited.version = "revised-content-version";
+  const lesson = edited.modules[0].lessons[0];
+  lesson.cards[0].explanation = "先做准备，再开展正式活动。";
+  lesson.questions[0].prompt = "换一种清楚的问法。";
+  lesson.questions[0].feedback = "换一种清楚的提示。";
+  assert.equal(displayCopySource(before, edited), before.version);
+  lesson.questions[0].accepted = ["不同的正答"];
+  assert.throws(() => displayCopySource(before, edited), /教学结构或判分/u);
 });

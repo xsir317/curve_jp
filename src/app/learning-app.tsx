@@ -560,6 +560,7 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
           <ProfileForm profile={account.profile} busy={busy} error={error} onSubmit={saveProfile} advancedLevels={advancedLevels} />
           <div className="settings-actions">
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
+            <Link className="button minimal" href="/about">关于</Link>
           </div>
         </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
           : screen === "today" ? <>

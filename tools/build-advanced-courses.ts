@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
-import { ADVANCED_CONTENT_BATCH_ID, advancedStudyLevels, loadAdvancedCourses } from "../src/content/advanced-course.ts";
+import { isDeepStrictEqual, parseArgs } from "node:util";
+import { ADVANCED_CONTENT_BATCH_ID, advancedStudyLevels, loadAdvancedCourses, readAdvancedCourseContent } from "../src/content/advanced-course.ts";
 import { N4CoursePackage } from "../src/content/n4-course.ts";
 import { loadN3CoursePackage } from "../src/content/n3-course.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest, reviewedTextRecord,
@@ -177,7 +177,21 @@ function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointId
   return { id: module.id, title: module.title, lessons };
 }
 
-export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline) {
+export function displayCopySource(before: N3Course, edited: N3Course): string | undefined {
+  const teachingStructure = ({ modules }: N3Course) => modules.map((module) => ({
+    ...module, lessons: module.lessons.map((lesson) => ({ ...lesson,
+      cards: lesson.cards.map(({ explanation, zhTrap, ...card }) => card),
+      questions: lesson.questions.map(({ prompt, feedback, ...question }) => question),
+    })),
+  }));
+  if (!isDeepStrictEqual(teachingStructure(before), teachingStructure(edited))) {
+    throw new Error("学员文案更新不能改动教学结构或判分。");
+  }
+  return before.version === edited.version ? undefined : before.version;
+}
+
+export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
+  previous?: ReturnType<typeof readAdvancedCourseContent>["courses"]) {
   const sources = advancedStudyLevels.map((level) => ({
     level, modules: [...readAdvancedCourseSources(level, root), ...readApprovedAdvancedSupplements(level, root)],
   }));
@@ -203,7 +217,8 @@ export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline) 
     }
     const built = modules.map((module) => buildModule(level, module, pointIds, points, records));
     const course = N3CourseSchema.parse({ version: reviewedContentDigest([level, built]), modules: built });
-    const payload = { review: { status: "approved" }, content: course };
+    const copyFrom = previous && displayCopySource(previous[level].content, course);
+    const payload = { review: { status: "approved", ...(copyFrom && { copyFrom }) }, content: course };
     records.push({ kind: "course", id: level.toLowerCase(), payload, version: reviewedContentDigest(payload) });
     courses[level] = course;
   }
@@ -236,6 +251,7 @@ export function writeAdvancedDatabase(file: string, batch: ReviewedContentBatch)
 
 function main() {
   const { values } = parseArgs({ options: { db: { type: "string" }, n3: { type: "string" }, n4: { type: "string" },
+    "copy-from": { type: "string" },
     "check-supplement": { type: "string", multiple: true }, "check-kanji-supplement": { type: "string", multiple: true } } });
   const checks = [
     ...(values["check-supplement"] ?? []).map((volume) => ({ volume, kanji: false })),
@@ -257,7 +273,8 @@ function main() {
   const n3 = loadN3CoursePackage(values.n3).formalCourse;
   const n4 = N4CoursePackage.parse(JSON.parse(readFileSync(values.n4, "utf8"))).course;
   const n5Words = JSON.parse(readFileSync("docs/content-staging/n5/full/vocabulary.json", "utf8")).items as Baseline["n5Words"];
-  const { batch, courses, unresolved } = buildAdvancedContent(process.cwd(), { n3, n4, n5Words });
+  const previous = values["copy-from"] ? readAdvancedCourseContent(values["copy-from"]).courses : undefined;
+  const { batch, courses, unresolved } = buildAdvancedContent(process.cwd(), { n3, n4, n5Words }, previous);
   const inserted = writeAdvancedDatabase(values.db, batch);
   loadAdvancedCourses(values.db);
   const report = { batch: batch.version, sha256: createHash("sha256").update(readFileSync(values.db)).digest("hex"),

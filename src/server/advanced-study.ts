@@ -1,4 +1,4 @@
-import { getAdvancedFormalStudyCourse, type AdvancedStudyLevel } from "../content/advanced-course.ts";
+import { getAdvancedFormalStudyCourse, presentAdvancedStudyCopy, type AdvancedStudyLevel } from "../content/advanced-course.ts";
 import type { FormalStudyCourse } from "../domain/formal-study.ts";
 import { startsAtOrAbove } from "../domain/learning-start.ts";
 import { readStartingLevel } from "./accounts.ts";
@@ -15,7 +15,7 @@ export function getAdvancedStudyService(level: AdvancedStudyLevel): CourseStudyS
   const existing = loaded.get(level);
   if (existing?.course === course) return existing.service;
   const database = getDatabase();
-  const service = new CourseStudyService(database, level, course, { eligible: (user) => {
+  const service = new CourseStudyService(database, level, course, { presentStep: presentAdvancedStudyCopy, eligible: (user) => {
     if (startsAtOrAbove(readStartingLevel(database, user), level) || readFormalStudySession(database, user, level)) return true;
     if (level === "N2") return getN3StudyService()?.hasCompletedCurriculum(user) ?? false;
     const coreLessons = getAdvancedFormalStudyCourse("N2")?.modules

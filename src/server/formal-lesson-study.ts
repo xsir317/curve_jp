@@ -19,7 +19,8 @@ type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; 
 type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
   audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel };
 type Session = { id: string; day: string | null; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
-export type CourseStudyOptions = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string> };
+export type CourseStudyOptions = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string>;
+  presentStep?: (level: FormalStudyLevel, version: string, step: N4StudyStep, question?: SavedQuestion) => N4StudyStep };
 const teachingCardSeconds = 12;
 
 export class CourseStudyError extends Error {}
@@ -111,6 +112,7 @@ export class CourseStudyService {
   readonly #importance: ReadonlyMap<string, CourseCard["importance"]>;
   readonly #clock: () => Date;
   readonly #eligible: (user: string) => boolean;
+  readonly #presentStep?: CourseStudyOptions["presentStep"];
   #schedule: FormalStudySchedule;
 
   constructor(database: DatabaseSync, scope: FormalStudyScope, course?: FormalStudyCourse | N4Course | N3Course,
@@ -125,6 +127,7 @@ export class CourseStudyService {
     this.#importance = new Map(this.#lessons.flatMap(({ cards }) => cards.map(({ id, importance }) => [id, importance] as const)));
     this.#clock = options.clock ?? (() => new Date());
     this.#eligible = options.eligible ?? (() => true);
+    this.#presentStep = options.presentStep;
     this.#schedule = new FormalStudySchedule(database, (user) => this.reviewCandidates(user));
   }
 
@@ -198,9 +201,13 @@ export class CourseStudyService {
     }));
     if (session && current) {
       const { id, plan, cursor, feedback } = session;
+      const display = publicStep(current, feedback, this.#scope, Boolean(declarationTarget(session, current)));
+      const level = current.kind === "question" ? current.question.level ?? this.#scope : this.#scope;
+      const version = current.kind === "question" ? current.question.contentVersion ?? plan.version : plan.version;
+      const question = current.kind === "question" ? current.question : undefined;
+      const step = level !== "review" ? this.#presentStep?.(level, version, display, question) ?? display : display;
       return { phase: "active", modules, due: 0,
-        session: { id, mode: plan.mode, lessonId: plan.lessonId, title: plan.title, cursor, total: plan.steps.length,
-          step: publicStep(current, feedback, this.#scope, Boolean(declarationTarget(session, current))) },
+        session: { id, mode: plan.mode, lessonId: plan.lessonId, title: plan.title, cursor, total: plan.steps.length, step },
       };
     }
     const daily = this.#schedule.preview(user, now, this.#scope === "review" ? undefined : this.#scope);

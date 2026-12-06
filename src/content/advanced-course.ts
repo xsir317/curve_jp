@@ -1,21 +1,27 @@
 import { realpathSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { KnowledgePointSchema } from "../domain/content.ts";
-import type { FormalStudyCourse } from "../domain/formal-study.ts";
-import { N3CourseSchema } from "../domain/n4-study.ts";
+import type { FormalStudyCourse, FormalStudyLevel, FormalStudyQuestion } from "../domain/formal-study.ts";
+import { N3CourseSchema, type CourseCard, type N3Course, type N4Question } from "../domain/n4-study.ts";
+import type { N4StudyStep } from "../domain/n4-study-session.ts";
 import { adaptLessonStudyCourse } from "./formal-study.ts";
 import { reviewedContentDigest } from "./reviewed-content-db.ts";
 
 export const ADVANCED_CONTENT_BATCH_ID = "advanced-text-courses";
 export const advancedStudyLevels = ["N2", "N1"] as const;
 export type AdvancedStudyLevel = (typeof advancedStudyLevels)[number];
-type AdvancedCourses = Record<AdvancedStudyLevel, FormalStudyCourse>;
+type AdvancedCourse = FormalStudyCourse & { copyFrom?: string };
+type AdvancedCourses = Record<AdvancedStudyLevel, AdvancedCourse>;
+type StoredCourse = { content: N3Course; copyFrom?: string };
 
-const approvedRecord = z.object({ review: z.object({ status: z.literal("approved") }), content: z.unknown() });
+const approvedRecord = z.object({ review: z.object({
+  status: z.literal("approved"), copyFrom: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+}), content: z.unknown() });
 
-export function loadAdvancedCourses(file: string): AdvancedCourses {
+export function readAdvancedCourseContent(file: string) {
   const database = new DatabaseSync(file, { readOnly: true });
   try {
     if (database.prepare("PRAGMA application_id").get()?.application_id !== 0x43555243) {
@@ -29,32 +35,40 @@ export function loadAdvancedCourses(file: string): AdvancedCourses {
       SELECT kind, id, version, payload FROM reviewed_content_records
       WHERE batch_id = ? AND batch_version = ? ORDER BY id
     `).all(ADVANCED_CONTENT_BATCH_ID, batch.version);
-    const courses = new Map<string, z.infer<typeof N3CourseSchema>>();
+    const courses = new Map<string, StoredCourse>();
     const points: z.infer<typeof KnowledgePointSchema>[] = [];
     for (const { kind, id, version, payload } of records) {
       const value: unknown = JSON.parse(String(payload));
       if (reviewedContentDigest(value) !== version) throw new Error(`高级课程内容摘要不符：${id}。`);
       const parsed = approvedRecord.safeParse(value);
       if (!parsed.success) throw new Error(`高级课程内容须使用已审核的条目：${id}。`);
-      if (kind === "course") courses.set(String(id), N3CourseSchema.parse(parsed.data.content));
+      if (kind === "course") {
+        const { copyFrom } = parsed.data.review;
+        courses.set(String(id), { content: N3CourseSchema.parse(parsed.data.content), ...(copyFrom && { copyFrom }) });
+      }
       if (kind === "point") {
         const point = KnowledgePointSchema.parse(parsed.data.content);
         if (point.id !== id) throw new Error(`高级课程知识点编号不符：${id}。`);
         points.push(point);
       }
     }
-    function formalCourse(level: AdvancedStudyLevel) {
-      const course = courses.get(level.toLowerCase());
-      if (!course) throw new Error(`高级课程内容库缺少 ${level} 课程。`);
-      return adaptLessonStudyCourse(level, course, {}, points);
-    }
-    const n2 = formalCourse("N2");
-    const n1 = formalCourse("N1");
+    const n2 = courses.get("n2");
+    const n1 = courses.get("n1");
+    if (!n2 || !n1) throw new Error(`高级课程内容库缺少 ${n2 ? "N1" : "N2"} 课程。`);
     if (courses.size !== advancedStudyLevels.length) throw new Error("高级课程内容库只应包含 N2 和 N1 课程。");
-    return { N2: n2, N1: n1 };
+    return { courses: { N2: n2, N1: n1 }, points };
   } finally {
     database.close();
   }
+}
+
+export function loadAdvancedCourses(file: string): AdvancedCourses {
+  const { courses, points } = readAdvancedCourseContent(file);
+  function adapt(level: AdvancedStudyLevel): AdvancedCourse {
+    const { content, copyFrom } = courses[level];
+    return { ...adaptLessonStudyCourse(level, content, {}, points), ...(copyFrom && { copyFrom }) };
+  }
+  return { N2: adapt("N2"), N1: adapt("N1") };
 }
 
 const runtime = globalThis as typeof globalThis & {
@@ -81,4 +95,46 @@ export function getAdvancedFormalStudyCourse(level: AdvancedStudyLevel, env: Nod
 
 export function getAdvancedCourseLevels(env: NodeJS.ProcessEnv = process.env): readonly AdvancedStudyLevel[] {
   return getAdvancedCourses(env) ? advancedStudyLevels : [];
+}
+
+type CopyIndex = { cards: Map<string, CourseCard>; questions: Map<string, FormalStudyQuestion> };
+type SavedCopyQuestion = N4Question & { answerMode?: FormalStudyQuestion["answerMode"] };
+const copyIndexes = new WeakMap<AdvancedCourse, CopyIndex>();
+
+function cardTeaching({ id, kind, title, reading, pointIds, examples, audio }: CourseCard) {
+  return { id, kind, title, reading, pointIds, examples, audio };
+}
+
+function questionGrading({ id, cardId, item, dimension, kind, options, accepted, answerMode, audio, audioClips,
+  evidence }: SavedCopyQuestion) {
+  return { id, cardId, item, dimension, kind, options: options?.toSorted(), accepted, answerMode, audio, audioClips, evidence };
+}
+
+export function presentAdvancedStudyCopy(level: FormalStudyLevel, version: string, step: N4StudyStep,
+  savedQuestion?: SavedCopyQuestion, env: NodeJS.ProcessEnv = process.env): N4StudyStep {
+  if (level !== "N1" && level !== "N2") return step;
+  const course = getAdvancedFormalStudyCourse(level, env);
+  if (!course?.copyFrom || course.version === version) return step;
+  const checkedVersion = version === course.copyFrom;
+  let copy = copyIndexes.get(course);
+  if (!copy) {
+    const lessons = course.modules.flatMap(({ lessons }) => lessons);
+    copy = { cards: new Map(lessons.flatMap(({ cards }) => cards.map((card) => [card.id, card]))),
+      questions: new Map(lessons.flatMap(({ questions }) => questions.map((question) => [question.id, question]))) };
+    copyIndexes.set(course, copy);
+  }
+  if (step.kind === "card") {
+    const edited = copy.cards.get(step.card.id);
+    if (!edited || (!checkedVersion && !isDeepStrictEqual(cardTeaching(step.card), cardTeaching(edited)))) return step;
+    const card = { ...step.card, explanation: edited.explanation };
+    if (edited.zhTrap === undefined) delete card.zhTrap;
+    else card.zhTrap = edited.zhTrap;
+    return { ...step, card };
+  }
+  const edited = copy.questions.get(step.question.id);
+  if (!edited || (!checkedVersion && (!savedQuestion ||
+    !isDeepStrictEqual(questionGrading(savedQuestion), questionGrading(edited))))) return step;
+  const feedback = step.feedback && (step.feedback.correct || step.feedback.accepted)
+    ? { ...step.feedback, message: edited.feedback } : step.feedback;
+  return { ...step, question: { ...step.question, prompt: edited.prompt }, ...(feedback && { feedback }) };
 }

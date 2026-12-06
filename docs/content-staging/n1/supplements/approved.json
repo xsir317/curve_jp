@@ -14,37 +14,37 @@
   {
     "volume": "03",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-01-04-recheck.md",
-    "sourceSha256": "492af3f258f52da2b7fdd604a71ee10c106af01d246f02125389eae8f4d89e83",
+    "sourceSha256": "9e4c32b9d949f7557a3fa757271c45b5c80c1ae01d5d780cecccfe05d75de0d5",
     "receiptSha256": "0646b4a5666ac0ac5193c471dde40a635eb0c449197698198e8630424876533c"
   },
   {
     "volume": "04",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-01-04-recheck.md",
-    "sourceSha256": "3cbaa8ad101bcf54844274c94cdd67892f74f2a386777e1d470153b8029e913e",
+    "sourceSha256": "d7fb74d23384cdfb6dcb7f7d691d53a969ea22118b42ecaf4f10e58ea61bcf9f",
     "receiptSha256": "0646b4a5666ac0ac5193c471dde40a635eb0c449197698198e8630424876533c"
   },
   {
     "volume": "05",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-05-08-recheck.md",
-    "sourceSha256": "b6dc68a79d1a424479aba5bbdfc1f1657e1c378a257dc2c62a093329c7f312df",
+    "sourceSha256": "18951a96ac7f1bd96f72ed0f440af0c0cfa7da44cf7935730f1976a3925dc30a",
     "receiptSha256": "f9aa62b4ae264bd63962143e0cac7eb7be1c1edc3dd612d6c1b172fde3bdd7c7"
   },
   {
     "volume": "06",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-05-08-recheck.md",
-    "sourceSha256": "51e11501d4f2017e0f5833602daeea369669508b469945ca89c5392217bc2ad4",
+    "sourceSha256": "e867a830a155aa59b5dd86bc4e816becad3390e03bb48e8af87218364024dbc1",
     "receiptSha256": "f9aa62b4ae264bd63962143e0cac7eb7be1c1edc3dd612d6c1b172fde3bdd7c7"
   },
   {
     "volume": "07",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-05-08-recheck.md",
-    "sourceSha256": "0dc650d18bedad73f62c1a9d67866a67abf5b381936fd39dab26727a069ef046",
+    "sourceSha256": "2e1a9b332740261cc4e15568b1ea2ce49aea15c62fc2ef51d988cbf027cc44a9",
     "receiptSha256": "f9aa62b4ae264bd63962143e0cac7eb7be1c1edc3dd612d6c1b172fde3bdd7c7"
   },
   {
     "volume": "08",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-05-08-recheck.md",
-    "sourceSha256": "5eb338f707e50822ea1d947353220f2219b196005704a64a954bd2f540e9324c",
+    "sourceSha256": "48c3fad7223cae5ffe98fbd30b9d15fb998d98e5ebd5d701f7b57c19d87c96d5",
     "receiptSha256": "f9aa62b4ae264bd63962143e0cac7eb7be1c1edc3dd612d6c1b172fde3bdd7c7"
   },
   {
@@ -56,7 +56,7 @@
   {
     "volume": "10",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
-    "sourceSha256": "ad6857fc0bb6007e7be7fc5001492acf1c0a36cd974df6ef852d45e68b5b336a",
+    "sourceSha256": "d94719bd359beb406bb5b333d4dbb9d710006baba9b503ceb7c589ae57896129",
     "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
   },
   {
@@ -68,13 +68,13 @@
   {
     "volume": "12",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
-    "sourceSha256": "a23f32e6a1de750c109cdf9285fffa2b26fadb970bbf88aa84acc3549f388e41",
+    "sourceSha256": "95ec8f1c04b75e311bf1a01890d20e9453ed5d1a5b9ad4539352e977d55be432",
     "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
   },
   {
     "volume": "13",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-13-16-recheck.md",
-    "sourceSha256": "b7144d397207858fbdaf31bbe71f95f7141780db2fedc719dcb326dacc4e6e9c",
+    "sourceSha256": "94f1fbca4e62648553b2e646f85dd55ba4d3feca30c3eefa0d40d31203dd118b",
     "receiptSha256": "787bf49aa428ca91a182684f599a1607328cdec349476c68dce21d988aa3d474"
   },
   {
@@ -86,7 +86,7 @@
   {
     "volume": "15",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-13-16-recheck.md",
-    "sourceSha256": "5d6733314306d8d2174bc9d440cd494c8fddcb9f8d2febea55f1d0da60bb7be7",
+    "sourceSha256": "4c8da7fb9474bead9405112ed58c45a345576654bf4f8c1c4e80ad21fc7e39fd",
     "receiptSha256": "787bf49aa428ca91a182684f599a1607328cdec349476c68dce21d988aa3d474"
   },
   {
