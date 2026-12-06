@@ -72,7 +72,7 @@ N5 全量内容、N4 首批 49 课和 N3 全量文字课程已进入邀请试用
 
 ### N2 与 N1 制作及入库清单
 
-N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册已进入开发版 r4。N1 词汇 01–04 册通过差异复审，05–08 册通过首轮外审，09–12 册待首轮外审。稿件、回执与修订通过 `master` 上的提交交接。 [N2 模块](content-staging/n2/README.md#课程骨架) · [N1 模块](content-staging/n1/README.md#课程骨架) · [外审回传格式](content-staging/n2-n1-review.md#回传格式)
+N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册、N1 词汇 01–04 册已进入开发版 r5。稿件、回执与修订通过 `master` 上的提交交接。 [N2 模块](content-staging/n2/README.md#课程骨架) · [N1 模块](content-staging/n1/README.md#课程骨架) · [外审回传格式](content-staging/n2-n1-review.md#回传格式)
 
 #### 逐批产出与外审
 
@@ -108,7 +108,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 - [x] **N2 词汇 07–09 册。** 已按首轮回执修正「身份／身分」提醒及五项建议，9 课、64 张词卡和 36 道题已入开发版 r3 并验收。 [定稿](content-staging/n2/supplements/review-07-09.md) · [首轮外审回执](reviews/2026-12-05-n2-supplements-07-09-review.md)
 - [x] **N2 汉字 01 册。** 首轮外审通过 199 字逐条处置。3 课、18 个整词认读目标和 12 道练习已入开发版 r3，通过网页开课、判分、续学和回退验收。 [定稿](content-staging/n2/supplements/kanji-01.md) · [开发验收](development.md#n2-和-n1-文字课程本地验收) · [外审回执](reviews/2026-12-06-n2-kanji-01-review.md)
 - [x] **N2 汉字 02 册。** 外审通过 199 字的对账、18 个整词认读目标和 12 道练习。已落实四项建议，3 课进入开发版 r4，网页判分、旧课续学及回退通过。 [定稿](content-staging/n2/supplements/kanji-02.md) · [外审回执](reviews/2026-12-06-n2-kanji-02-review.md) · [r4 清单](../content-archive/advanced/manifest-development-r4.json)
-- [ ] **N1 词汇 01–04 册。** 767 个来源词、12 课、84 张词卡、56 道题通过差异复审，0 项须改，待开发入库。 [修订答复](content-staging/n1/supplements/review-01-04.md#v02-修订答复) · [差异复审回执](reviews/2026-12-06-n1-vocab-01-04-recheck.md)
+- [x] **N1 词汇 01–04 册。** 767 个来源词、12 课、84 张词卡、56 道题通过差异复审，进入开发版 r5。已验收网页开课与判分、旧课续学、回退和重复导入。 [差异复审回执](reviews/2026-12-06-n1-vocab-01-04-recheck.md) · [r5 清单](../content-archive/advanced/manifest-development-r5.json)
 - [ ] **N1 词汇 05–08 册。** 逐条处置 768 个来源词，拟增补 12 课、84 张词卡和 52 道题。已处理首轮 3 条建议，待差异复审。 [修订答复](content-staging/n1/supplements/review-05-08.md#v02-修订答复) · [首轮外审回执](reviews/2026-12-06-n1-vocab-05-08-review.md)
 - [ ] **N1 词汇 09–12 册。** 逐条处置 767 个来源词，拟增补 12 课、84 张词卡和 48 道题。来源对账、课程解析及卡题关联检查通过，待首轮外审。 [送审入口](content-staging/n1/supplements/review-09-12.md)
 - [ ] N1 词汇 13–16 册。
