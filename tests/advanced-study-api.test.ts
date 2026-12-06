@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -95,6 +95,18 @@ test("高级文字课程必须同时包含完整且通过摘要校验的两级�
   assert.throws(() => loadAdvancedCourses(fixture(context, { omitted: "N1" })), /N1/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { status: "draft" })), /已审核/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { corrupt: true })), /摘要/u);
+});
+
+test("生产只在邀请试用中开放摘要匹配的高级文字包", (context) => {
+  const file = fixture(context);
+  const hash = createHash("sha256").update(readFileSync(file)).digest("hex");
+  const env = { NODE_ENV: "production", CURVE_CONTENT_SCOPE: "trial",
+    CURVE_ADVANCED_CONTENT_DB: file, CURVE_ADVANCED_CONTENT_SHA256: hash };
+  assert.deepEqual(getAdvancedCourseLevels(env), ["N2", "N1"]);
+  assert.deepEqual(getAdvancedCourseLevels({ ...env, CURVE_CONTENT_SCOPE: "published" }), []);
+  assert.throws(() => getAdvancedCourseLevels({ ...env, CURVE_ADVANCED_CONTENT_SHA256: "0".repeat(64) }), /摘要/u);
+  assert.throws(() => getAdvancedCourseLevels({ ...env, CURVE_ADVANCED_CONTENT_DB: "" }), /路径/u);
+  assert.throws(() => getAdvancedCourseLevels({ ...env, CURVE_ADVANCED_CONTENT_SHA256: "" }), /摘要/u);
 });
 
 test("已保存的高级课只替换明确对应旧版本的可见文字", (context) => {
@@ -216,9 +228,9 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
   const confirm = (level: "N2" | "N1") => saveProfile(request("profile", learners[level].token, { ...profile, startingLevel: level }));
   assert.equal((await confirm("N2")).status, 400);
   process.env.CURVE_ADVANCED_CONTENT_DB = file;
-  Object.assign(process.env, { NODE_ENV: "production" });
+  Object.assign(process.env, { NODE_ENV: "production", CURVE_CONTENT_SCOPE: "published" });
   assert.equal((await confirm("N2")).status, 400);
-  Object.assign(process.env, { NODE_ENV: "test" });
+  Object.assign(process.env, { NODE_ENV: "test", CURVE_CONTENT_SCOPE: "trial" });
   for (const level of ["N2", "N1"] as const) {
     const response = await confirm(level);
     assert.equal(response.status, 200);
@@ -278,7 +290,7 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
   const progress = await getProgress(request("progress", learners.N1.token));
   assert.equal(progress.status, 200);
   assert.equal((await progress.json()).formalStudy.dimensions.find(({ dimension }: { dimension: string }) => dimension === "读音").assessed, 1);
-  Object.assign(process.env, { NODE_ENV: "production" });
+  Object.assign(process.env, { NODE_ENV: "production", CURVE_CONTENT_SCOPE: "published" });
   const hidden = await getN1(request("n1-study", learners.N1.token));
   assert.equal(hidden.status, 404);
   const productionToday = await (await getToday(request("study", learners.N1.token))).json();

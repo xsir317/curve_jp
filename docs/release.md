@@ -100,6 +100,12 @@ node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目
 
 将 [N4 只读挂载](../deploy/compose.n4-content.yaml)合入线上 Compose，选择 `CURVE_N4_CONTENT_SOURCE` 对应的已校验版本。安装前确认候选容器的 `node` 用户能遍历目录和读取全部录音。保留进行中会话所需的旧指纹文件。演练和切换还需验证 N4 课程目录、课内点播、作答与续学，以及 N5 原有账户路径。应用健康接口和 N4 已挂载内容分开验收。
 
+### N2 和 N1 文字课程包
+
+从[高级课程归档](../content-archive/advanced/README.md)核对压缩包和解包后的 SHA-256，并按清单验证 SQLite。将 SQLite 放入独立的版本目录，命名为 `advanced-reviewed.sqlite`。用[高级课程只读挂载](../deploy/compose.advanced-content.yaml)设置 `CURVE_ADVANCED_CONTENT_SOURCE` 与 `CURVE_ADVANCED_CONTENT_SHA256`。把叠加后的挂载及环境配置合并到线上 Compose，备份服务沿用同一个配置文件。
+
+生产仅在 `trial` 范围启用两级。健康检查核对 SQLite 文件摘要、两级已审记录与课程结构。保留现用 N5、N4、N3、历史录音及影视清单挂载。先在隔离环境验证开课、判分、续学和旧版学员库兼容，再切换。
+
 ### N3 文字课程包
 
 N3 r2 和共用正式课程服务一起发布。候选镜像必须能读取 r2 新增的题目干扰项字段。预演时分别核对 N3 r2 和旧 N3 r1。回退将程序镜像与只读 N3 内容挂载同时恢复为上一组，并沿用学员卷。共用会话和复习日志在重新升级后可用，旧版期间继续保存其兼容课次和作答。 [r2 内容恢复](../content-archive/n3/README.md) · [共用课程验收](development.md#正式课程联合验收)

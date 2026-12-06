@@ -1,0 +1,12 @@
+services:
+  web:
+    environment:
+      CURVE_ADVANCED_CONTENT_DB: /app-advanced-content/advanced-reviewed.sqlite
+      CURVE_ADVANCED_CONTENT_SHA256: "${CURVE_ADVANCED_CONTENT_SHA256:?specify the approved SQLite SHA-256}"
+    volumes:
+      - type: bind
+        source: "${CURVE_ADVANCED_CONTENT_SOURCE:?specify the approved N1 and N2 course directory}"
+        target: /app-advanced-content
+        read_only: true
+        bind:
+          create_host_path: false

@@ -10,12 +10,12 @@ export async function register() {
       console.error("启动时无法校验 N5 挂载内容。", error);
     }
   }
-  if (process.env.NODE_ENV !== "production" && process.env.CURVE_ADVANCED_CONTENT_DB) {
+  if (process.env.CURVE_ADVANCED_CONTENT_DB) {
     try {
       const { getAdvancedCourseLevels } = await import("./content/advanced-course.ts");
       getAdvancedCourseLevels();
     } catch (error) {
-      console.error("启动时无法校验高级开发课程。", error);
+      console.error("启动时无法校验高级课程。", error);
     }
   }
 

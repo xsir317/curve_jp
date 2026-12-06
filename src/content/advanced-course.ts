@@ -1,4 +1,5 @@
-import { realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
@@ -80,13 +81,25 @@ const runtime = globalThis as typeof globalThis & {
 
 function getAdvancedCourses(env: NodeJS.ProcessEnv) {
   const configured = env.CURVE_ADVANCED_CONTENT_DB?.trim();
-  if (env.NODE_ENV === "production" || !configured) return null;
+  const production = env.NODE_ENV === "production";
+  const digest = production ? env.CURVE_ADVANCED_CONTENT_SHA256?.trim() : undefined;
+  if (production && (env.CURVE_CONTENT_SCOPE !== "trial" || (!configured && !digest))) return null;
+  if (!configured) {
+    if (digest) throw new Error("高级课程内容缺少 SQLite 路径。");
+    return null;
+  }
+  if (production && (!digest || !/^[a-f0-9]{64}$/u.test(digest))) {
+    throw new Error("高级课程内容缺少有效的 SHA-256 摘要。");
+  }
   const file = realpathSync(resolve(configured));
   const stat = statSync(file, { bigint: true });
   if (!stat.isFile()) throw new Error("高级课程内容路径须指向普通文件。");
-  const fingerprint = `${stat.size}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}`;
+  const fingerprint = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${digest ?? ""}`;
   const loaded = runtime.curveAdvancedCourses;
   if (loaded?.file === file && loaded.fingerprint === fingerprint) return loaded.courses;
+  if (digest && createHash("sha256").update(readFileSync(file)).digest("hex") !== digest) {
+    throw new Error("高级课程内容库 SHA-256 摘要不符。");
+  }
   const courses = loadAdvancedCourses(file);
   runtime.curveAdvancedCourses = { file, fingerprint, courses };
   return courses;
