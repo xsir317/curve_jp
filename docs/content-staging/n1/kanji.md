@@ -2,7 +2,7 @@
 
 v0.1 · 1,345 个来源字形，按快照顺序分册。记录原表读法以便对照，拟教读音按常见整词和下级已教读音逐字复核。
 
-[本级审阅入口](README.md) · [汉字增补 01–02 册](supplements/review-kanji-01-02.md) · [汉字增补 03–04 册](supplements/review-kanji-03-04.md) · [外审约定](../n2-n1-review.md#回传格式)
+[本级审阅入口](README.md) · [汉字增补 01–02 册](supplements/review-kanji-01-02.md) · [汉字增补 03–04 册](supplements/review-kanji-03-04.md) · [汉字增补 05–07 册](supplements/review-kanji-05-07.md) · [外审约定](../n2-n1-review.md#回传格式)
 
 | 分册 | 首尾字形 | 条数 |
 | --- | --- | ---: |
