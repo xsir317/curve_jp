@@ -10,7 +10,7 @@ import { GET as getN2, POST as postN2 } from "../src/app/api/v1/n2-study/route.t
 import { POST as saveProfile } from "../src/app/api/v1/profile/route.ts";
 import { GET as getProgress } from "../src/app/api/v1/progress/route.ts";
 import { GET as getToday } from "../src/app/api/v1/study/route.ts";
-import { getAdvancedCourseLevels, loadAdvancedCourses } from "../src/content/advanced-course.ts";
+import { getAdvancedCourseLevels, getAdvancedFormalStudyCourse, loadAdvancedCourses } from "../src/content/advanced-course.ts";
 import { createReviewedContentBatch, importReviewedContentBatch, reviewedContentDigest } from "../src/content/reviewed-content-db.ts";
 import type { N3Course } from "../src/domain/n4-study.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
@@ -89,6 +89,20 @@ test("高级文字课程必须同时包含完整且通过摘要校验的两级�
   assert.throws(() => loadAdvancedCourses(fixture(context, { omitted: "N1" })), /N1/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { status: "draft" })), /已审核/u);
   assert.throws(() => loadAdvancedCourses(fixture(context, { corrupt: true })), /摘要/u);
+});
+
+test("已验证的高级课程由首页、设置及课程入口共同复用", async (context) => {
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", CURVE_ADVANCED_CONTENT_DB: fixture(context) };
+  assert.deepEqual(getAdvancedCourseLevels(env), ["N2", "N1"]);
+  const first = getAdvancedFormalStudyCourse("N2", env);
+  assert.ok(first);
+  const routeModule = new URL("../src/content/advanced-course.ts", import.meta.url);
+  routeModule.searchParams.set("bundle", "advanced-route");
+  const { getAdvancedFormalStudyCourse: fromRoute } = await import(routeModule.href) as typeof import("../src/content/advanced-course.ts");
+  assert.equal(fromRoute("N2", env), first);
+  assert.ok(fromRoute("N2", { ...env, CURVE_ADVANCED_CONTENT_DB: fixture(context, { supplemented: true }) })?.modules
+    .some(({ id }) => id === "N2-X01"));
+  assert.equal(fromRoute("N2", { ...env, NODE_ENV: "production" }), null);
 });
 
 test("开发挂载后允许确认高级起点、按级开始和续做、移除挂载后可在同一学员库恢复续做", async (context) => {

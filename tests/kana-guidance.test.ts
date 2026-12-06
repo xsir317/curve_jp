@@ -289,6 +289,7 @@ test("今日只在启用开发课程时显示 N3 文字课程入口", () => {
 test("开发文字课程按开放级别显示入口并优先显示已选起点", () => {
   const page = (n2StudyEnabled = false, n1StudyEnabled = false) => renderToStaticMarkup(createElement(Today, {
     study: { ...studyState(), n5StudyEnabled: true, n3StudyEnabled: true, n2StudyEnabled, n1StudyEnabled },
+    advancedLevels: ["N2", "N1"],
     startingLevel: "N1", minutes: 10, busy: false, onStart() {},
   }));
   assert.doesNotMatch(page(), /href="\/(?:n1|n2)"/u);
@@ -296,6 +297,29 @@ test("开发文字课程按开放级别显示入口并优先显示已选起点",
   assert.doesNotMatch(page(true), /href="\/n1"/u);
   assert.match(page(true, true), /class="button primary full" href="\/n1"[^>]*>进入 N1 文字课程<\/a>/u);
   assert.ok(page(true, true).indexOf('href="/n1"') < page(true, true).indexOf('href="/regular/study"'));
+});
+
+test("今日在完整学习数据返回之前显示已确认且启用的高级起点", () => {
+  const page = (startingLevel: "N2" | "N1" | "N4" | undefined, advancedLevels: readonly ("N2" | "N1")[], studyPending = true) =>
+    renderToStaticMarkup(createElement(Today, { study: null, startingLevel, advancedLevels, studyPending,
+      minutes: 10, busy: false, onStart() {} }));
+
+  for (const level of ["N2", "N1"] as const) {
+    const html = page(level, ["N2", "N1"]);
+    assert.match(html, new RegExp(`class="button primary full" href="/${level.toLowerCase()}"[^>]*>进入 ${level} 文字课程</a>`, "u"));
+    assert.match(html, /正在加载学习数据/u);
+    assert.doesNotMatch(html, /待复习|可新学|片假名|起步期课程/u);
+    assert.equal((html.match(/href="\/n[12]"/gu) ?? []).length, 1);
+  }
+
+  for (const html of [page("N1", ["N2"]), page("N2", []), page(undefined, ["N2", "N1"]), page("N4", ["N2", "N1"])]) {
+    assert.doesNotMatch(html, /href="\/n[1-4]"/u);
+    assert.match(html, /正在加载学习数据/u);
+  }
+
+  const failed = page("N2", ["N2", "N1"], false);
+  assert.match(failed, /href="\/n2"/u);
+  assert.doesNotMatch(failed, /正在加载学习数据/u);
 });
 
 test("加载开发课程时可在首次设置选择 N2 与 N1，默认选项保持原范围", () => {

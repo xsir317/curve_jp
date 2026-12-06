@@ -57,7 +57,9 @@ export function loadAdvancedCourses(file: string): AdvancedCourses {
   }
 }
 
-let loaded: { file: string; fingerprint: string; courses: AdvancedCourses } | undefined;
+const runtime = globalThis as typeof globalThis & {
+  curveAdvancedCourses?: { file: string; fingerprint: string; courses: AdvancedCourses };
+};
 
 function getAdvancedCourses(env: NodeJS.ProcessEnv) {
   const configured = env.CURVE_ADVANCED_CONTENT_DB?.trim();
@@ -66,10 +68,11 @@ function getAdvancedCourses(env: NodeJS.ProcessEnv) {
   const stat = statSync(file, { bigint: true });
   if (!stat.isFile()) throw new Error("高级课程内容路径须指向普通文件。");
   const fingerprint = `${stat.size}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}`;
-  if (loaded?.file !== file || loaded.fingerprint !== fingerprint) {
-    loaded = { file, fingerprint, courses: loadAdvancedCourses(file) };
-  }
-  return loaded.courses;
+  const loaded = runtime.curveAdvancedCourses;
+  if (loaded?.file === file && loaded.fingerprint === fingerprint) return loaded.courses;
+  const courses = loadAdvancedCourses(file);
+  runtime.curveAdvancedCourses = { file, fingerprint, courses };
+  return courses;
 }
 
 export function getAdvancedFormalStudyCourse(level: AdvancedStudyLevel, env: NodeJS.ProcessEnv = process.env) {

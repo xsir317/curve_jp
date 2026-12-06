@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { verifyN5AudioPackage, writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
+import { mountedN5Manifest } from "../src/content/n5-mounted-content.ts";
 
 function fixture(context: { after: (callback: () => void) => void }) {
   const root = mkdtempSync(join(tmpdir(), "curve-n5-audio-package-"));
@@ -78,4 +79,22 @@ test("重算数据库摘要后仍能发现正文记录偏离已审指纹", (cont
   manifest.database.sha256 = createHash("sha256").update(readFileSync(path)).digest("hex");
   writeFileSync(join(input.directory, "manifest.json"), JSON.stringify(manifest));
   assert.throws(() => verifyN5AudioPackage(input.directory), /已审文字条目或指纹不匹配/u);
+});
+
+test("启动钩子与请求的独立模块共用同一份已校验 N5 包", async (context) => {
+  const input = fixture(context);
+  writeN5AudioPackage(input);
+  const first = mountedN5Manifest(input.directory);
+  const routeModule = new URL("../src/content/n5-mounted-content.ts", import.meta.url);
+  routeModule.searchParams.set("bundle", "n5-route");
+  const { mountedN5Manifest: fromRoute } = await import(routeModule.href) as typeof import("../src/content/n5-mounted-content.ts");
+  assert.equal(fromRoute(input.directory), first);
+
+  const another = fixture(context);
+  writeN5AudioPackage(another);
+  const recording = join(another.directory, "audio", `${another.sha256}.mp3`);
+  writeFileSync(recording, "changed audio");
+  assert.throws(() => fromRoute(another.directory), /不符合 SHA-256/u);
+  writeFileSync(recording, another.bytes);
+  assert.notEqual(fromRoute(another.directory), first);
 });

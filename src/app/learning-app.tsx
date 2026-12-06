@@ -237,26 +237,35 @@ function KanaPlan({ study, minutes, busy, onStart, katakana = false }: KanaPlanP
   );
 }
 
-export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingLevel }) {
-  const { study } = props;
-  const { progress } = study;
-  const showStarter = study.starterEnabled && progress.exitPassed;
-  const exhausted = study.kanaBudget?.exhausted;
-  const showRegular = study.regularMaterialEnabled && study.katakanaEligible;
-  const advancedStart = startsAtOrAbove(props.startingLevel, "N5");
+export function Today(props: Omit<KanaPlanProps, "study"> & {
+  study: DashboardStudyState | null;
+  startingLevel?: LearningStartingLevel;
+  advancedLevels?: readonly AdvancedLevel[];
+  studyPending?: boolean;
+}) {
+  const { study, startingLevel, advancedLevels, studyPending = true } = props;
+  const pending = studyPending ? <p role="status">正在加载学习数据…</p> : null;
+  const showStartingCourse = (startingLevel === "N2" || startingLevel === "N1") && advancedLevels?.includes(startingLevel);
+  if (!study && !showStartingCourse) return pending;
+
+  const progress = study?.progress;
+  const showStarter = study?.starterEnabled && progress?.exitPassed;
+  const exhausted = study?.kanaBudget?.exhausted;
+  const showRegular = study?.regularMaterialEnabled && study.katakanaEligible;
+  const advancedStart = startsAtOrAbove(startingLevel, "N5");
   const courses = ([
-    ["N4", study.n4StudyEnabled, "N4 课程"],
-    ["N3", study.n3StudyEnabled, "N3 文字课程"],
-    ["N2", study.n2StudyEnabled, "N2 文字课程"],
-    ["N1", study.n1StudyEnabled, "N1 文字课程"],
+    ["N4", study?.n4StudyEnabled, "N4 课程"],
+    ["N3", study?.n3StudyEnabled, "N3 文字课程"],
+    ["N2", study ? study.n2StudyEnabled : startingLevel === "N2", "N2 文字课程"],
+    ["N1", study ? study.n1StudyEnabled : startingLevel === "N1", "N1 文字课程"],
   ] as const).filter(([, enabled]) => enabled);
-  const prioritizeCourse = courses.some(([level]) => level === props.startingLevel);
-  const phaseSummary = advancedStart ? `学习起点 · ${props.startingLevel}` : progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
-    ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`;
+  const prioritizeCourse = courses.some(([level]) => level === startingLevel);
+  const phaseSummary = advancedStart ? `学习起点 · ${startingLevel}` : progress && (progress.kanaGraduated ? "平假名入门已完成" : progress.exitPassed
+    ? "已通过平假名阶段测试" : `平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}`);
   const courseEntries = courses.map(([level, , title]) => {
     const route = level.toLowerCase();
     const heading = `${route}-study-entry-heading`;
-    const primary = level === props.startingLevel;
+    const primary = level === startingLevel;
     return { primary, entry: <section key={level} className="panel learning-overview learning-entry" aria-labelledby={heading}>
       <h2 id={heading}>{title}</h2>
       <Link className={primary ? "button primary full" : "button full"} href={`/${route}`}>进入 {title}</Link>
@@ -270,7 +279,7 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
         <p className="muted">{phaseSummary}</p>
       </header>
       {courseEntries.filter(({ primary }) => primary).map(({ entry }) => entry)}
-      {study.n5StudyEnabled && (
+      {study?.n5StudyEnabled && (
         <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
           <h2 id="n5-study-entry-heading">N5 日课</h2>
           <Link className={prioritizeCourse ? "button full" : "button primary full"} href="/regular/study">继续新学与复习</Link>
@@ -279,10 +288,10 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
       {showRegular && (
         <section className="panel learning-overview learning-entry" aria-labelledby="regular-entry-heading">
           <h2 id="regular-entry-heading">常规期阅读</h2>
-          <Link className={study.n5StudyEnabled ? "button full" : "button primary full"} href="/regular">进入阅读课</Link>
+          <Link className={study?.n5StudyEnabled ? "button full" : "button primary full"} href="/regular">进入阅读课</Link>
         </section>
       )}
-      {study.katakanaEligible && (
+      {study?.katakanaEligible && (
         <section className="panel learning-overview learning-entry" aria-labelledby="katakana-entry-heading">
           <h2 id="katakana-entry-heading">片假名</h2>
           <p className="muted">对照认识的平假名学习字形，再拼读外来词。</p>
@@ -293,13 +302,14 @@ export function Today(props: KanaPlanProps & { startingLevel?: LearningStartingL
         <section className="panel learning-overview learning-entry" aria-labelledby="starter-entry-heading">
           <h2 id="starter-entry-heading">起步期课程</h2>
           <p className="muted">{exhausted ? "今天练到这里。想继续时，可以进入起步期。" : "从短对话开始，练习逐句听写和替换表达。"}</p>
-          <Link className={exhausted || study.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
-          {study.starterReviewEnabled && <Link className="button full" href="/starter/review">起步课复习</Link>}
+          <Link className={exhausted || study?.katakanaEligible ? "button full" : "button primary full"} href="/starter">进入起步期</Link>
+          {study?.starterReviewEnabled && <Link className="button full" href="/starter/review">起步课复习</Link>}
         </section>
       )}
-      {progress.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
-      {!progress.kanaGraduated && <KanaPlan {...props} />}
+      {progress?.kanaGraduated && !showStarter && <p className="muted">起步课暂未开放。</p>}
+      {study && !study.progress.kanaGraduated && <KanaPlan {...props} study={study} />}
       {courseEntries.filter(({ primary }) => !primary).map(({ entry }) => entry)}
+      {!study && pending}
     </>
   );
 }
@@ -552,10 +562,10 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
           </div>
         </> : screen === "progress" && progress ? <Progress result={progress} showLearningActivity={showLearningActivity} />
-          : screen === "today" && study ? <>
-            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start}
+          : screen === "today" ? <>
+            <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} advancedLevels={advancedLevels} studyPending={!studyError}
               startingLevel={account.profile.formalStartingLevel ?? account.profile.startingLevel} />
-            {showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
+            {study && showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : screen === "katakana" && study
             ? <Katakana study={study} minutes={account.profile.minutes} busy={busy} onStart={start} />

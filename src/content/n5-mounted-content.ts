@@ -28,7 +28,9 @@ const continuation = z.strictObject({
 
 type Binding = z.output<typeof sqlBinding>;
 type MountedPackage = { manifest: ReturnType<typeof verifyN5AudioPackage>; byId: Map<string, Binding>; byDigest: Map<string, string> };
-const mountedPackages = new Map<string, MountedPackage>();
+// Next can load instrumentation and route modules separately in the same Node process.
+const runtime = globalThis as typeof globalThis & { curveMountedN5Packages?: Map<string, MountedPackage> };
+const mountedPackages = runtime.curveMountedN5Packages ??= new Map();
 export const mountedN5AudioCategory = "n5review";
 const mountedPath = /^audio\/n5review\/([a-f0-9]{64})\.mp3$/u;
 
