@@ -267,13 +267,15 @@ function StarterPhase({ phase }: { phase: LearningPhases["starter"] }) {
   );
 }
 
-function FormalStudyDimensions({ dimensions, comparison }: FormalStudyProgress) {
+function FormalStudyDimensions({ progress }: { progress?: FormalStudyProgress }) {
+  const dimensions = progress?.dimensions ?? [];
+  const comparison = progress?.comparison;
   return <section className="panel stack" aria-labelledby="formal-dimensions-heading">
     <h2 id="formal-dimensions-heading">正式课程能力</h2>
-    {dimensions.map(({ dimension, mastered, assessed }) => <div key={dimension}>
+    {dimensions.length ? dimensions.map(({ dimension, mastered, assessed }) => <div key={dimension}>
       <div className="meter-label"><span>{dimension}</span><span>{mastered} / {assessed} 已掌握</span></div>
       <progress className="meter" value={mastered} max={assessed} aria-label={`${dimension}已掌握数量`} />
-    </div>)}
+    </div>) : <p className="muted">完成正式课程练习后，这里会显示已评估的能力。</p>}
     {comparison && <p>在两项能力都独立考过的 {comparison.comparable} 项中，
       {comparison.weakness}比{comparison.strength}少掌握 {comparison.fewer} 项。</p>}
   </section>;
@@ -287,16 +289,15 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
   showBeginnerProgress: boolean;
   formalStudy?: FormalStudyProgress;
 }) {
-  const groups = progress.groups.filter(({ id }) =>
-    (id !== "hiragana" || (showBeginnerProgress && !phases.kana.kanaGraduated)) &&
-    (id !== "katakana" || (showBeginnerProgress && !phases.katakana?.kanaGraduated)));
+  const groups = showBeginnerProgress ? progress.groups.filter(({ id }) =>
+    (id !== "hiragana" || !phases.kana.kanaGraduated) && (id !== "katakana" || !phases.katakana?.kanaGraduated)) : [];
   const showStarter = showBeginnerProgress || (phases.starter?.eligible && phases.starter.completed > 0);
   return (
     <div className={styles.overview}>
       {showBeginnerProgress && <KanaPhase phase={phases.kana} />}
       {showStarter && <StarterPhase phase={phases.starter} />}
       {showBeginnerProgress && phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
-      {formalStudy && <FormalStudyDimensions {...formalStudy} />}
+      {(formalStudy || !showBeginnerProgress) && <FormalStudyDimensions progress={formalStudy} />}
       {showLearningActivity && <ActivityCalendar activity={activity} />}
       {showStarter && phases.starter?.eligible && <>
         <StarterReplayView />

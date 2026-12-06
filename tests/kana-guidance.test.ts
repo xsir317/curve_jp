@@ -49,7 +49,12 @@ function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["k
       n5: { ...counts, percent: 0, nextDue: null, groups: [
         { ...counts, id: "hiragana", label: "平假名明细", dimensions: [], items: [] },
         { ...counts, id: "katakana", label: "片假名明细", dimensions: [], items: [] },
-        { ...counts, id: "words", label: "词汇明细", dimensions: [], items: [] },
+        { ...counts, total: 1, unavailable: 1, id: "words", label: "N5 词汇", dimensions: [],
+          items: [{ id: "word:ありがとう", label: "ありがとう", state: "unavailable" }] },
+        { ...counts, total: 1, unavailable: 1, id: "grammar", label: "N5 语法", dimensions: [],
+          items: [{ id: "g.n5.mae-ni", label: "〜前に", state: "unavailable" }] },
+        { ...counts, total: 1, unlearned: 1, id: "kanji", label: "N5 汉字读音", dimensions: [],
+          items: [{ id: "kanji:n5:先", label: "先", state: "unlearned" }] },
       ] },
       phases: { kana, katakana, starter: { eligible: kana.exitPassed, completed: 0, total: 3 } },
       formalStudy,
@@ -101,16 +106,23 @@ test("假名进度在阶段测试开放前只显示学习进度", () => {
   assert.doesNotMatch(page, /出口测试|阶段测试|入门验证|待解锁/u);
 });
 
-test("从 N2 或 N1 开始的学员在进度页按内容查五十音图", () => {
+test("从 N2 或 N1 开始时进度页展示正式课程能力和五十音图，跳过 N5 分类评估", () => {
   for (const level of ["N2", "N1"] as const) {
-    const page = progressPage(startingPhase, startingPhase, { dimensions: [] }, level);
-    assert.doesNotMatch(page, /假名入门|平假名认读|片假名听辨|平假名明细|片假名明细|完成平假名学习后开放/u);
-    assert.match(page, /正式课程能力/u);
-    assert.match(page, /按内容查看<\/h2>.*词汇明细.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+    const saved = { dimensions: [{ dimension: "知义" as const, assessed: 3, mastered: 1 }] };
+    const page = progressPage(startingPhase, startingPhase, saved, level);
+    assert.doesNotMatch(page, /假名入门|平假名认读|片假名听辨|平假名明细|片假名明细|完成平假名学习后开放|N5 词汇|N5 语法|N5 汉字读音|待开放评估/u);
+    assert.match(page, /正式课程能力.*知义.*1 \/ 3 已掌握/u);
+    assert.match(page, /按内容查看<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+    const fresh = progressPage(startingPhase, startingPhase, undefined, level);
+    assert.match(fresh, /正式课程能力.*完成正式课程练习后/u);
+    assert.doesNotMatch(fresh, /N5 词汇|待开放评估/u);
   }
-  const lowerLevel = progressPage(startingPhase, startingPhase, undefined, "N3");
-  assert.match(lowerLevel, /平假名认读.*片假名听辨.*平假名明细.*片假名明细/u);
-  assert.match(lowerLevel, /按内容查看<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+  for (const level of ["N3", "N5", "beginner"] as const) {
+    const lowerLevel = progressPage(startingPhase, startingPhase, undefined, level);
+    assert.match(lowerLevel, /平假名认读.*片假名听辨.*平假名明细.*片假名明细/u);
+    assert.match(lowerLevel, /N5 词汇.*待开放评估.*N5 语法.*N5 汉字读音/u);
+    assert.match(lowerLevel, /按内容查看<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+  }
 });
 
 test("桌面和手机学习导航从进度切换到影视推荐", () => {

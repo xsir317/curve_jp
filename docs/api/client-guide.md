@@ -127,7 +127,7 @@ try {
 
 `GET /progress` 可返回 `formalStudy.dimensions`，每项包含能力名 `dimension`、已有独立作答的知识点数 `assessed` 及其中当前掌握数 `mastered`。同一知识点的同一能力合并跨级作答，掌握声明和提示后作答不计入。`comparison` 出现时，在同一批同时考过两种能力的 `comparable` 项中，`weakness` 比 `strength` 少掌握 `fewer` 项。进度页及复习完成后给出真实日语输入的提示，并链接到日语影视推荐。 [界面约定](client-appearance.md#手机布局)
 
-以 `profile.formalStartingLevel ?? profile.startingLevel` 确认起点。从 N2 或 N1 开始的学员直接查看正式课程能力，收起假名入门及其分类进度。五十音图供各级学员从「按内容查看」打开。 [网页导航](../ui.md#21-导航)
+以 `profile.formalStartingLevel ?? profile.startingLevel` 确认起点。从 N2 或 N1 开始的学员直接查看正式课程能力，进度页收起假名入门和 N5 分类评估。已有正式课的实际作答计入能力统计。五十音图供各级学员从「按内容查看」打开。 [网页导航](../ui.md#21-导航)
 
 ## 假名课次与测试
 
