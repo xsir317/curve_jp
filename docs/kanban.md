@@ -114,7 +114,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 - [x] **N1 词汇 13–16 册。** 差异复审通过，0 项须改。12 课、84 张词卡和 48 道题已入开发版 r8，网页判分、旧课续学、回退及重复导入均通过。 [差异复审回执](reviews/2026-12-06-n1-vocab-13-16-recheck.md) · [r8 清单](../content-archive/advanced/manifest-development-r8.json)
 - [x] **N1 汉字 01–02 册。** 384 字逐字处置。6 课、36 个整词认读目标和 24 道题通过差异复审，已入开发版 r9。已实测网页判分、续学、回退和重复导入。 [差异复审回执](reviews/2026-12-06-n1-kanji-01-02-recheck.md) · [r9 清单](../content-archive/advanced/manifest-development-r9.json)
 - [ ] **N1 汉字 03–04 册。** 逐字处置 384 字，拟增补 6 课、36 个整词认读目标和 24 道题。原序、音训、既有独立读音、课程和题卡已核，待首轮外审。 [送审入口](content-staging/n1/supplements/review-kanji-03-04.md)
-- [ ] **N1 汉字 05–07 册。** 逐字处置 577 字，拟增补 9 课、54 个整词认读目标和 36 道题。原序、音训、题卡及正答通过校验，与 03–04 册联合完成隔离入库验收，待首轮外审。七册共 1,345 字的逐字处置稿已齐。 [送审入口](content-staging/n1/supplements/review-kanji-05-07.md)
+- [ ] **N1 汉字 05–07 册。** 逐字处置 577 字，拟增补 9 课、54 个整词认读目标和 36 道题。已处理首轮 3 项须改及 3 条建议，待差异复审。七册共 1,345 字的逐字处置稿已齐。 [修订答复](content-staging/n1/supplements/review-kanji-05-07.md#v02-修订答复) · [首轮回执](reviews/2026-12-06-n1-kanji-05-07-review.md)
 
 #### 全量复核与统一入库
 
