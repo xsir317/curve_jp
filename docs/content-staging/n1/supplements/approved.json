@@ -46,5 +46,29 @@
     "receipt": "docs/reviews/2026-12-06-n1-vocab-05-08-recheck.md",
     "sourceSha256": "5eb338f707e50822ea1d947353220f2219b196005704a64a954bd2f540e9324c",
     "receiptSha256": "f9aa62b4ae264bd63962143e0cac7eb7be1c1edc3dd612d6c1b172fde3bdd7c7"
+  },
+  {
+    "volume": "09",
+    "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
+    "sourceSha256": "71eaa31feb1e40a3d3860c1403ab0c04aabde301e71309cc2da2b2c3225d180b",
+    "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
+  },
+  {
+    "volume": "10",
+    "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
+    "sourceSha256": "ad6857fc0bb6007e7be7fc5001492acf1c0a36cd974df6ef852d45e68b5b336a",
+    "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
+  },
+  {
+    "volume": "11",
+    "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
+    "sourceSha256": "a999989800a344032e808ec7081d65e45b5d9f1eee8a463c8cd26a95ff468b76",
+    "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
+  },
+  {
+    "volume": "12",
+    "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
+    "sourceSha256": "a23f32e6a1de750c109cdf9285fffa2b26fadb970bbf88aa84acc3549f388e41",
+    "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
   }
 ]
