@@ -108,5 +108,40 @@
     "receipt": "docs/reviews/2026-12-06-n1-kanji-01-02-recheck.md",
     "sourceSha256": "58563d0f8dd8e6568d2241accd6fa78953c4d8874143aa47020cf3a2b7c657e5",
     "receiptSha256": "222908226d9e0375f0bc32098cad4cdc859a2378648d68a35715060cb92b89f0"
+  },
+  {
+    "volume": "03",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-03-04-recheck.md",
+    "sourceSha256": "ca791c622e7ecf7a8ac844b637ed8d1c8c58b2390bb7c08a64e8e27a762e31ea",
+    "receiptSha256": "000ea8fb645f2abd9ec99ca021ca9f5b86fcbf23fdb8ce3f6e02aca2a4435a9d"
+  },
+  {
+    "volume": "04",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-03-04-recheck.md",
+    "sourceSha256": "ef67a456e97efba6f2bc511260a58de9f85acde7b2d99a3450f325c0eeb2970a",
+    "receiptSha256": "000ea8fb645f2abd9ec99ca021ca9f5b86fcbf23fdb8ce3f6e02aca2a4435a9d"
+  },
+  {
+    "volume": "05",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-05-07-recheck.md",
+    "sourceSha256": "04975a0b36d219922561e0b94c4e8dd3d262871bc8280eb9d95190069c1f979b",
+    "receiptSha256": "3f3cfcd9087d2455cad2d24c5ffbf8a4329ad9a10ea6744986ce84b420a3dec4"
+  },
+  {
+    "volume": "06",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-05-07-recheck.md",
+    "sourceSha256": "5a060b70f7e922ed738baf992434dbf5e42ff4f7528479b9b02b9f1a1275a048",
+    "receiptSha256": "3f3cfcd9087d2455cad2d24c5ffbf8a4329ad9a10ea6744986ce84b420a3dec4"
+  },
+  {
+    "volume": "07",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n1-kanji-05-07-recheck.md",
+    "sourceSha256": "81f1f138b4b248fd0589c1679264355d67f108bf2e0ae47c99852182599ee7b8",
+    "receiptSha256": "3f3cfcd9087d2455cad2d24c5ffbf8a4329ad9a10ea6744986ce84b420a3dec4"
   }
 ]
