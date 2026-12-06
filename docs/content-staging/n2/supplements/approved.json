@@ -59,5 +59,12 @@
     "receipt": "docs/reviews/2026-12-06-n2-kanji-01-review.md",
     "sourceSha256": "fc10942bd3695bddd8f46859d6ee89398379220b5483ff59b3c43b296bc9d5b1",
     "receiptSha256": "dda3a1aecbf173977000217a864f20bdcee71bb2feebf2763e6cad52f25432c7"
+  },
+  {
+    "volume": "02",
+    "kind": "kanji",
+    "receipt": "docs/reviews/2026-12-06-n2-kanji-02-review.md",
+    "sourceSha256": "b710984769686b242c3d65598f7febb67f825744b2abc7e21c0d7ed96406ae50",
+    "receiptSha256": "9f2f4bb32316cacb7959e1f3da64f459ed7aae520195460bd48f3c07678f5a2a"
   }
 ]
