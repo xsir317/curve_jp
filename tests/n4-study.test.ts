@@ -54,11 +54,13 @@ test("长课按每日剩余时间分段，次日续同一课且保持断点", (c
   const study = service();
   let session = study.start(user, "long").session!;
   const sessionId = session.id;
+  assert.ok(session.step.kind === "card" && session.step.startsPractice);
   session = study.next(user, { sessionId, stepId: session.step.id }).session!;
   const answer = { sessionId, stepId: session.step.id, elapsedMs: 100, attemptId: "first", answer: "あす" };
   study.answer(user, answer);
   session = study.next(user, answer).session!;
   assert.equal(session.step.kind, "card");
+  assert.equal(session.step.startsPractice, undefined);
   const paused = study.next(user, { sessionId, stepId: session.step.id });
   assert.equal(paused.session, undefined);
   assert.equal(paused.modules[0].lessons[0].status, "ready");
@@ -69,6 +71,33 @@ test("长课按每日剩余时间分段，次日续同一课且保持断点", (c
   assert.equal(resumed.id, sessionId);
   assert.equal(resumed.cursor, 3);
   assert.equal(resumed.step.kind, "question");
+});
+
+test("卡片只在紧接练习时提示开始练习，简卡可以直接继续或完成", (context) => {
+  const full = lesson("lesson1", "w.example");
+  const simple = { ...full.cards[0], id: "card.simple" };
+  const closing = { ...full.cards[0], id: "card.closing" };
+  full.cards = [simple, ...full.cards, closing];
+  const { database, service } = fixture({ version: "r1", modules: [{ id: "module", title: "课程", lessons: [full] }] });
+  context.after(() => database.close());
+  const study = service();
+  const start = study.start(user, full.id).session!;
+  assert.ok(start.step.kind === "card" && start.step.card.id === simple.id);
+  assert.equal(start.step.startsPractice, undefined);
+  const withQuestion = study.next(user, { sessionId: start.id, stepId: start.step.id }).session!;
+  assert.ok(withQuestion.step.kind === "card" && withQuestion.step.startsPractice);
+  assert.deepEqual(service().view(user).session, withQuestion);
+  const { plan } = database.prepare("SELECT plan FROM formal_study_sessions WHERE id = ?").get(start.id)!;
+  assert.doesNotMatch(String(plan), /startsPractice/u);
+
+  const question = study.next(user, { sessionId: start.id, stepId: withQuestion.step.id }).session!;
+  assert.equal(question.step.kind, "question");
+  const position = { sessionId: start.id, stepId: question.step.id };
+  study.answer(user, { ...position, answer: "あした", attemptId: "right", elapsedMs: 200 });
+  const end = study.next(user, position).session!;
+  assert.ok(end.step.kind === "card" && end.step.card.id === closing.id);
+  assert.equal(end.step.startsPractice, undefined);
+  assert.equal(study.next(user, { sessionId: start.id, stepId: end.step.id }).modules[0].lessons[0].status, "done");
 });
 
 test("N4 课程顺序、当前课程进度和题目反馈可跨刷新续学", (context) => {

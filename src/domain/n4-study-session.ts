@@ -3,7 +3,7 @@ import type { FormalStudyLevel } from "./formal-study.ts";
 
 export type N4StudyFeedback = { correct: boolean; message: string; accepted?: string[] };
 
-export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDeclareMastered?: true } | {
+export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDeclareMastered?: true; startsPractice?: true } | {
   id: string;
   kind: "question";
   question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips"> & {

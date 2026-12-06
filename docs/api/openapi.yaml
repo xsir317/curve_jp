@@ -2057,6 +2057,7 @@ components:
             id: {type: string, format: uuid}
             kind: {const: card}
             canDeclareMastered: {type: boolean, const: true, description: "当前教学卡可声明已完全掌握。"}
+            startsPractice: {type: boolean, const: true, description: "推进当前卡后立即进入练习。进入下一张卡、当日暂停或结束课次时缺省。"}
             card:
               type: object
               required: [id, kind, title, explanation, examples]

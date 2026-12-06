@@ -13,6 +13,11 @@ import { requestApi } from "./study-api.ts";
 const cardLabels = { vocabulary: "词汇", grammar: "语法", contrast: "辨析", scene: "场景听读", kanji: "汉字・读音" };
 const priorityLabels = { high: "重点", normal: "", low: "低优先" };
 
+export function courseStepAdvanceLabel(step: N4StudyStep, hasNextStep: boolean) {
+  if (!hasNextStep) return "完成";
+  return step.kind === "card" && step.startsPractice ? "开始练习" : "继续";
+}
+
 function ExampleText({ example }: { example: N4Example }) {
   return <>
     <p className={styles.sentence} lang="ja">{example.text}</p>
@@ -226,7 +231,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         </button>}
         {canContinue && <button className="button primary full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
-          {step.kind === "card" ? "开始练习" : session.cursor + 1 === session.total ? "完成" : "继续"}
+          {courseStepAdvanceLabel(step, session.cursor + 1 < session.total)}
         </button>}
         {step.kind === "card" && step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}

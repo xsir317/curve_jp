@@ -66,18 +66,27 @@ function usesLetterOrder({ kind, accepted }: N4Question): boolean {
     new Set(value.split("→")).size === 4 && accepted.includes(value.replaceAll("→", "")));
 }
 
-function publicStep(step: SavedStep, feedback: N4StudyFeedback | null, scope: FormalStudyScope, canDeclare: boolean): N4StudyStep {
+function publicStep(step: SavedStep, session: Session, scope: FormalStudyScope): N4StudyStep {
   const audioUrl = (key: string) => `/api/${scope === "review" ? "formal-review" : "n4-study"}/audio/${key}`;
   const { id } = step;
   if (step.kind === "card") {
-    return { id, kind: "card", ...(canDeclare && { canDeclareMastered: true }), card: {
-      ...step.card,
-      ...(step.card.audio && { audio: audioUrl(`${id}-card`) }),
-      examples: step.card.examples.map((example, index) => ({ ...example,
-        ...(example.audio && { audio: audioUrl(`${id}-example-${index}`) }),
-      })),
-    } };
+    const { cursor, plan } = session;
+    const next = cursor + 1;
+    const startsPractice = next < (plan.dailyStop ?? plan.steps.length) && plan.steps[next]?.kind === "question";
+    return {
+      id, kind: "card",
+      ...(declarationTarget(session, step) && { canDeclareMastered: true }),
+      ...(startsPractice && { startsPractice: true }),
+      card: {
+        ...step.card,
+        ...(step.card.audio && { audio: audioUrl(`${id}-card`) }),
+        examples: step.card.examples.map((example, index) => ({ ...example,
+          ...(example.audio && { audio: audioUrl(`${id}-example-${index}`) }),
+        })),
+      },
+    };
   }
+  const { feedback } = session;
   const { id: questionId, kind, prompt, options, audio, audioClips, hint, level } = step.question;
   return { id, kind: "question", question: { id: questionId, kind, prompt, options,
     ...(usesLetterOrder(step.question) && { inputFormat: "letter-order" }),
@@ -196,7 +205,7 @@ export class CourseStudyService {
   }
 
   #displayStep(session: Session, current: SavedStep) {
-    const display = publicStep(current, session.feedback, this.#scope, Boolean(declarationTarget(session, current)));
+    const display = publicStep(current, session, this.#scope);
     const question = current.kind === "question" ? current.question : undefined;
     const level = question?.level ?? this.#scope;
     const version = question?.contentVersion ?? session.plan.version;
