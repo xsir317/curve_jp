@@ -109,7 +109,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 - [x] **N2 汉字 01 册。** 首轮外审通过 199 字逐条处置。3 课、18 个整词认读目标和 12 道练习已入开发版 r3，通过网页开课、判分、续学和回退验收。 [定稿](content-staging/n2/supplements/kanji-01.md) · [开发验收](development.md#n2-和-n1-文字课程本地验收) · [外审回执](reviews/2026-12-06-n2-kanji-01-review.md)
 - [x] **N2 汉字 02 册。** 外审通过 199 字的对账、18 个整词认读目标和 12 道练习。已落实四项建议，3 课进入开发版 r4，网页判分、旧课续学及回退通过。 [定稿](content-staging/n2/supplements/kanji-02.md) · [外审回执](reviews/2026-12-06-n2-kanji-02-review.md) · [r4 清单](../content-archive/advanced/manifest-development-r4.json)
 - [ ] **N1 词汇 01–04 册。** 767 个来源词、12 课、84 张词卡、56 道题通过差异复审，0 项须改，待开发入库。 [修订答复](content-staging/n1/supplements/review-01-04.md#v02-修订答复) · [差异复审回执](reviews/2026-12-06-n1-vocab-01-04-recheck.md)
-- [ ] **N1 词汇 05–08 册。** 逐条处置 768 个来源词，拟增补 12 课、84 张词卡和 48 道题。首轮外审通过，3 条建议待处理。 [送审入口](content-staging/n1/supplements/review-05-08.md) · [首轮外审回执](reviews/2026-12-06-n1-vocab-05-08-review.md)
+- [ ] **N1 词汇 05–08 册。** 逐条处置 768 个来源词，拟增补 12 课、84 张词卡和 52 道题。已处理首轮 3 条建议，待差异复审。 [修订答复](content-staging/n1/supplements/review-05-08.md#v02-修订答复) · [首轮外审回执](reviews/2026-12-06-n1-vocab-05-08-review.md)
 - [ ] **N1 词汇 09–12 册。** 逐条处置 767 个来源词，拟增补 12 课、84 张词卡和 48 道题。来源对账、课程解析及卡题关联检查通过，待首轮外审。 [送审入口](content-staging/n1/supplements/review-09-12.md)
 - [ ] N1 词汇 13–16 册。
 - [ ] [N1 汉字](content-staging/n1/kanji.md) 01–02 册。
