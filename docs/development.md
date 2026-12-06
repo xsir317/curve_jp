@@ -201,18 +201,18 @@ docker exec curve-n3-preview npm run invite:create
 
 ### N2 和 N1 文字课程本地验收
 
-开发版 r10 收录 N1 词汇第 01–16 册和汉字第 01–07 册定稿。N1 有 93 课、921 张卡、699 道题。N2 沿用词汇第 01–09 册和汉字第 01–02 册在内的 57 课、681 张卡、525 道题。内容库保存文字教学卡、例词、材料、题目和审定出处。新课使用同一学员库、课次断点和跨级复习预算。 [r10 清单](../content-archive/advanced/manifest-development-r10.json) · [历版清单](../content-archive/advanced/README.md)
+文字内容包 r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册及一题跨级重组，共 93 课、921 张卡、700 道题。N2 收录词汇第 01–09 册、汉字第 01–02 册及三道补题，共 57 课、681 张卡、528 道题。内容库保存已审教学卡、例词、材料、题目和审定出处。两级使用同一学员库、课次断点和跨级复习预算。 [r11 清单](../content-archive/advanced/manifest-r11.json) · [历版清单](../content-archive/advanced/README.md)
 
 ```powershell
 docker compose run --rm -T tools node tools/build-advanced-courses.ts `
-  --db=.local/advanced-n2-n1/development-r10.sqlite `
+  --db=.local/advanced-n2-n1/development-r11.sqlite `
   --n3=.local/n3-r5-delivery `
   --n4=.local/n4-reviewed-media-2026-12-04/course.json
-docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r10.sqlite
+docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r11.sqlite
 docker compose run --rm -d --name curve-advanced-preview --publish 127.0.0.1:3102:3000 `
   -v /workspace/.next -v curve_advanced_preview_data:/advanced-preview-data `
   -e CURVE_DB_PATH=/advanced-preview-data/learners.sqlite `
-  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r10.sqlite `
+  -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r11.sqlite `
   -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r5-delivery `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 `
   -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue web
@@ -231,13 +231,15 @@ r8 实测 129 课、1,140 道题。独立网页走完词汇第 13 册首课四�
 
 r9 实测 135 课、1,164 道题的投放与判分、两级共用预算、22 道跨级复习题去重和次日续学。独立网页走完 N1 汉字第 02 册第 3 课的四道题，含「徹底」选择题和「罰則」假名输入，验证重复提交和刷新续学。用学员库在线备份副本验收 r8 与 r9 切换，核对两级原会话、历史事件和词汇第 13 册课内断点。r9 重导新增 0 条，SHA-256 一致。
 
-r10 已挂载在日常预览。学习服务跑完 150 课、1,224 道题，核对跨级复习、共用预算和次日续学。隔离网页走完 N1 汉字第 03、07 册及 N2 汉字第 02 册各一课，共 12 题，含「隔離」选择、「苛立つ」假名输入和提交后刷新续学。五级课程接入同一复习队列实测 12 题，核对了共用知识点的去重。加载已审 N4、N5 教学包的 486 项应用测试全部通过。
+r10 的学习服务跑完 150 课、1,224 道题，核对跨级复习、共用预算和次日续学。隔离网页走完 N1 汉字第 03、07 册及 N2 汉字第 02 册各一课，共 12 题，含「隔離」选择、「苛立つ」假名输入和提交后刷新续学。五级课程接入同一复习队列实测 12 题，核对共用知识点的去重。加载已审 N4、N5 教学包的 486 项应用测试全部通过。
 
 以开发学员库在线备份演练 r9 → r10 → r9 → r10，验证 N1、N2、N3 原课断点和新增 N1 课作答均可续接。挂载 r10 后复核原账号、资料、历史事件及会话，SQLite 完整性及外键检查通过。回退时切回 `development-r9.sqlite` 并重启预览，沿用原学员卷。 [N2 全级清点](content-staging/n2/full-acceptance.md) · [N1 全级清点](content-staging/n1/full-acceptance.md)
 
+r11 实测 150 课、1,228 道题的完整投放和判分，跨级复习去重、共用预算和次日续学均通过。四道补题逐题验收了 r10 → r11 → r10 → r11，旧课断点、已完成课、新题反馈和作答均保留。用本地学员库在线备份演练后，沿用原学员卷切换日常预览。回退时挂回 `development-r10.sqlite` 并重启预览。 [r11 内容包与校验](../content-archive/advanced/README.md#r11-正式文字包) · [外审结案](reviews/2026-12-06-n1-n2-r10-full-acceptance-response.md#差异复审结案)
+
 用旧 N3 开发卷的 SQLite 在线备份做隔离验收。副本从 v14 升到 v16，保留三份账号资料、三条历史事件和三条 N3 会话，三条会话都实际续做。卸载高级内容包后仍可续做 N3，重新挂载后恢复原 N2 会话。副本的完整性及外键检查通过。
 
-词汇送审稿用 `node tools/build-advanced-courses.ts --check-supplement=N2/01` 校验，汉字稿用 `--check-kanji-supplement=N2/01` 校验。外审通过后，在该级 `supplements/approved.json` 登记册次 `volume`、仓库相对路径 `receipt`、稿本 `sourceSha256` 和回执 `receiptSha256`。汉字条目另记 `kind: "kanji"`。两份 Markdown 的 SHA-256 按 UTF-8、LF 计算。构建依次追加已登记的词汇和汉字课，沿用已有课次、题号及学员会话。
+词汇送审稿用 `node tools/build-advanced-courses.ts --check-supplement=N2/01` 校验，汉字稿用 `--check-kanji-supplement=N2/01` 校验。外审通过后，在该级 `supplements/approved.json` 登记册次 `volume`、仓库相对路径 `receipt`、稿本 `sourceSha256` 和回执 `receiptSha256`。汉字条目另记 `kind: "kanji"`。两份 Markdown 的 SHA-256 按 UTF-8、LF 计算。原模块单独补审的题，使用七列表格，在第七列「外审回执」指定 `docs/reviews/` 下的 Markdown 文件。题目记录随库保存本题回执，原六列表沿用模块回执。
 
 ### N5 全量日课验收
 

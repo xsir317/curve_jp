@@ -1,6 +1,6 @@
 # N1-K07 条款说明、项目进度与现场通报
 
-v0.2 定稿。本册拟设 3 课、18 个整词认读目标和 12 道自编练习。每课 4 道题各抽查 1 个目标，本册课堂练习覆盖 12／18 个目标，其余 6 个用于课后复习。 [第 07 册来源](../kanji/07.md) · [本批修订答复](review-kanji-05-07.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html)
+v0.2 定稿。本册拟设 3 课、18 个整词认读目标和 12 道自编练习。每课 4 道题各抽查 1 个目标，本册课堂练习覆盖 12／18 个目标，其余 6 个用于课后复习。 [第 07 册来源](../kanji/07.md) · [本批修订答复](review-kanji-05-07.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) 「首轮外审」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-05-07-review.md)
 
 训读用「词干・送假名」标出边界，练习按整词作答。练习中的「充塡」也可见「充填」。来源保留「𠮟」，与下级词卡「叱る」对照时区分训读「しか・る」和音读词「𠮟責（しっせき）」。 [文化厅字形指针 Q50「塡・填」](https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/kokugo/kokugo_60/pdf/shiryo_2.pdf#page=101) · [文化厅常用字表「𠮟」](https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/kokugo/kokugo_45/pdf/jouyoukanjihyou_h22.pdf#page=69) · [N3「叱る」](../../n3/draft/expansion/full/19-vocabulary.md#词卡)
 

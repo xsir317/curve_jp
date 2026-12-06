@@ -1,4 +1,12 @@
-# N2、N1 开发文字内容包
+# N2、N1 文字内容包
+
+## r11 正式文字包
+
+r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合计 93 课、921 张卡、700 道题。N2 收录词汇第 01–09 册、汉字第 01–02 册与三道补题，合计 57 课、681 张卡、528 道题。四题均通过差异复审并保留逐题出处，原有课次、卡和题号沿用 r10。 [r11 清单](manifest-r11.json) · [补题差异复审](../../docs/reviews/2026-12-06-n1-n2-r10-supplement-review.md)
+
+`advanced-reviewed-r11.sqlite.gz` 共 1,632,723 字节，解压得到 9,318,400 字节的独立教学库，含 7,130 条审定记录。两级共 150 课、1,228 道题，解包、SQLite 完整性、外键、逐题判分和重复导入均已实测。 [r11 教学库归档](advanced-reviewed-r11.sqlite.gz) · [压缩包摘要](../SHA256SUMS) · [开发验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
+
+## 开发版本记录
 
 开发验收版 r1 采用 N2、N1 各八个已审定稿模块。课程、知识点、例句、短文和题目从仓库稿件重建，SQLite 记录带有源文件行号和外审回执。候选册供逐册盘点，新增教学稿在外审定稿后进入后续版本。 [N2 盘点](../../docs/content-staging/n2/coverage-review.md) · [N1 盘点](../../docs/content-staging/n1/coverage-review.md) · [r1 清单](manifest-development-r1.json)
 
@@ -22,9 +30,11 @@
 
 ## r10 已审内容基线
 
-归档 `advanced-reviewed-r10.sqlite.gz` 大小为 1,630,737 字节，解压得到 9,302,016 字节的独立文字教学库。库内两张表均为审定内容表，共 7,126 条记录。压缩包和解包后的 SHA-256 分别登记在归档指纹表与开发版清单。仓库全量外审提出的 4 道新题正在差异补审，候选题的试导入使用隔离库。 [r10 归档](advanced-reviewed-r10.sqlite.gz) · [压缩包摘要](../SHA256SUMS) · [SQLite 摘要](manifest-development-r10.json) · [全量外审答复](../../docs/reviews/2026-12-06-n1-n2-r10-full-acceptance-response.md)
+归档 `advanced-reviewed-r10.sqlite.gz` 大小为 1,630,737 字节，解压得到 9,302,016 字节的独立文字教学库，共 7,126 条记录。压缩包和解包后的 SHA-256 分别登记在归档指纹表与开发版清单。四道补题在 r11 编入。 [r10 归档](advanced-reviewed-r10.sqlite.gz) · [压缩包摘要](../SHA256SUMS) · [SQLite 摘要](manifest-development-r10.json) · [全量外审答复](../../docs/reviews/2026-12-06-n1-n2-r10-full-acceptance-response.md)
 
-在仓库根目录用 Python 标准库校验压缩包、解压到新路径，并从数据库检查题型和完整性。预期 N1 为 601 道选择、47 道文本、51 道假名，N2 为 433 道选择、69 道文本、23 道假名。
+## 解包与校验
+
+在仓库根目录用 Python 标准库复算两级 SHA-256，将 r11 解压到新路径，并检查题型、SQLite 完整性、外键和审定记录总数。需要恢复旧包时，将脚本中的 `version` 改为 `r10`。
 
 ```powershell
 @'
@@ -38,22 +48,28 @@ import json
 import sqlite3
 
 base = Path("content-archive")
-archive = "advanced/advanced-reviewed-r10.sqlite.gz"
+version = "r11"
+current = version == "r11"
+archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
 compressed = (base / archive).read_bytes()
 assert sha256(compressed).hexdigest() == hashes[archive]
-manifest = json.loads((base / "advanced/manifest-development-r10.json").read_text())
+manifest_file = "manifest-r11.json" if current else "manifest-development-r10.json"
+manifest = json.loads((base / "advanced" / manifest_file).read_text())
 raw = gzip.decompress(compressed)
 assert sha256(raw).hexdigest() == manifest["sha256"]
 Path(".local").mkdir(exist_ok=True)
-target = Path(mkdtemp(prefix="advanced-r10-", dir=".local")) / "advanced-reviewed-r10.sqlite"
+target = Path(mkdtemp(prefix=f"advanced-{version}-", dir=".local")) / f"advanced-reviewed-{version}.sqlite"
 target.write_bytes(raw)
 with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) as db:
     assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     assert db.execute("SELECT count(*) FROM reviewed_content_records").fetchone() == (manifest["records"],)
     courses = db.execute("SELECT id, payload FROM reviewed_content_records WHERE kind='course' ORDER BY id")
-    expected = {"n1": {"choice": 601, "text": 47, "reading": 51}, "n2": {"choice": 433, "text": 69, "reading": 23}}
+    expected = {
+        "n1": {"choice": 601, "text": 48 if current else 47, "reading": 51},
+        "n2": {"choice": 435 if current else 433, "text": 70 if current else 69, "reading": 23},
+    }
     actual = {}
     for level, payload in courses:
         course = json.loads(payload)["content"]

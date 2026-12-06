@@ -76,6 +76,7 @@ export type AdvancedQuestionSource = LessonRow & {
   targetIds: string[];
   materialIds: string[];
   materialSentenceIds: string[];
+  receipt?: string;
 };
 
 export type AdvancedModuleSource = Location & {
@@ -97,6 +98,7 @@ type Draft = { lines: Line[]; tables: Table[]; lessons: AdvancedLessonSource[] }
 type Read = (file: string) => Draft;
 
 const blank = (text: string) => text === "—" ? "" : text;
+const reviewPath = /^docs\/reviews\/[a-z0-9-]+\.md$/u;
 const exactKana = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
 const priorities = new Set<Priority>(["优先", "常规", "低优先"]);
 
@@ -347,9 +349,10 @@ function readQuestions(draft: Draft, module: Omit<AdvancedModuleSource, "questio
   const sentences = new Map(module.materials.flatMap((material) =>
     material.sentences.map((sentence) => [sentence.id, { sentence, material }] as const)));
   const types = new Set(["理解", "词义", "阅读", "接续", "读音", "统合理解", "信息检索", "选义", "读音选择", "接续选择", "重组"]);
-  return matchingRows(draft, "题号", [6]).map((row) => {
-    const [, sourceTarget, sourceType, value, answer, feedback] = row.cells;
+  return matchingRows(draft, "题号", [6, 7]).map((row) => {
+    const [id, sourceTarget, sourceType, value, answer, feedback, receipt] = row.cells;
     if (!types.has(sourceType) || !feedback) invalid(row, `题型「${sourceType}」未知或缺作答反馈。`);
+    if (receipt !== undefined && !reviewPath.test(receipt)) invalid(row, `${id} 的外审回执须指向仓库 docs/reviews 下的 Markdown 文件。`);
     const localTarget = sourceTarget.startsWith(`${moduleId}-`) ? sourceTarget.slice(moduleId.length + 1) : sourceTarget;
     const references = targetReferences(row, localTarget).map((reference) => `${moduleId}-${reference}`);
     const targetIds: string[] = [];
@@ -372,7 +375,7 @@ function readQuestions(draft: Draft, module: Omit<AdvancedModuleSource, "questio
     if (!latest) invalid(row, `${row.cells[0]} 缺课内目标。`);
     return {
       ...item(row, moduleId, "Q", latest.slice(-3)), ...readAnswers(row, sourceType, value, answer), feedback,
-      sourceType, sourceTarget, targetIds, materialIds: [...materialIds], materialSentenceIds,
+      sourceType, sourceTarget, targetIds, materialIds: [...materialIds], materialSentenceIds, ...(receipt && { receipt }),
     };
   });
 }
@@ -538,7 +541,7 @@ export function readApprovedAdvancedSupplements(level: AdvancedLevel, root = pro
     if (kind !== "vocab" && kind !== "kanji") throw new Error(`${registry} 有未知的增补类型。`);
     const key = `${kind}/${approval?.volume}`;
     if (!approval || typeof approval.volume !== "string" || seen.has(key) ||
-        typeof approval.receipt !== "string" || !/^docs\/reviews\/[a-z0-9-]+\.md$/u.test(approval.receipt) ||
+        typeof approval.receipt !== "string" || !reviewPath.test(approval.receipt) ||
         !existsSync(resolve(root, approval.receipt)) || markdownDigest(root, approval.receipt) !== approval.receiptSha256) {
       throw new Error(`${registry} 有重复册次或缺少匹配的外审回执。`);
     }

@@ -7,8 +7,8 @@ import { readAdvancedCourseSources } from "../tools/advanced-course-sources.ts";
 
 test("N2 与 N1 的定稿源保留完整的课次、教学行、材料和题目", () => {
   for (const [level, expected] of [
-    ["N2", [146, 191, 93, 84, 390]],
-    ["N1", [153, 189, 93, 120, 411]],
+    ["N2", [146, 191, 93, 84, 393]],
+    ["N1", [153, 189, 93, 120, 412]],
   ] as const) {
     const modules = readAdvancedCourseSources(level);
     assert.equal(modules.length, 8);
@@ -100,4 +100,28 @@ test("导入拒绝未定义的选项答案并报告源文件、行号和题号",
     (error: unknown) => error instanceof Error &&
       error.message.includes(`${relativeFile}:${sourceLine}`) && error.message.includes("N2-M01-Q01"),
   );
+});
+
+test("补审题行保留自己的回执，拒绝空回执与目录外路径", (context) => {
+  const root = mkdtempSync(join(tmpdir(), "curve-advanced-review-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const draft = "docs/content-staging/n2/draft";
+  cpSync(draft, join(root, draft), { recursive: true });
+  const file = join(root, draft, "m01/questions.md");
+  const original = readFileSync(file, "utf8");
+  const receipt = "docs/reviews/supplement-recheck.md";
+  const withReview = (path: string) => `${original}\n## 补审题\n\n` +
+    `| 题号 | 目标 | 题型 | 题面 | 正答 | 反馈 | 外审回执 |\n` +
+    `| --- | --- | --- | --- | --- | --- | --- |\n` +
+    `| N2-M01-Q49 | G01 | 理解 | 这个说法表示什么？ A 顺序　B 时间　C 地点 | A | 这里表达顺序。 | ${path} |\n`;
+
+  writeFileSync(file, withReview(receipt), "utf8");
+  const [module] = readAdvancedCourseSources("N2", root);
+  assert.equal(module.questions.find(({ id }) => id === "N2-M01-Q49")?.receipt, receipt);
+  assert.equal(module.questions.find(({ id }) => id === "N2-M01-Q01")?.receipt, undefined);
+
+  for (const invalid of ["", "docs/reviews/../outside.md"]) {
+    writeFileSync(file, withReview(invalid), "utf8");
+    assert.throws(() => readAdvancedCourseSources("N2", root), /N2-M01-Q49.*外审回执/u);
+  }
 });

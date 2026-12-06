@@ -1,6 +1,6 @@
 # N1-K04 制度措辞、现场通报与情况分析
 
-v0.2 定稿。本册拟设 3 课、18 个整词认读目标和 12 道自编练习。每课 4 题抽考 4 个目标，全册配题 12／18，其余目标留待课后复习。 [第 04 册来源](../kanji/04.md) · [本批修订答复](review-kanji-03-04.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/)
+v0.2 定稿。本册拟设 3 课、18 个整词认读目标和 12 道自编练习。每课 4 题抽考 4 个目标，全册配题 12／18，其余目标留待课后复习。 [第 04 册来源](../kanji/04.md) · [本批修订答复](review-kanji-03-04.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/) 「首轮外审」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-03-04-review.md)
 
 训读栏用「・」分开词干和送假名，如「おだ・やか」「とぼ・しい」「おこた・る」。用「訂正」「乏しい」等先修词辨认目标字，读音题按所问整词判分。 [N1「訂正」](../draft/m02/vocabulary.md#l02-仮定と結果) · [N1「乏しい」](vocab-11.md#l02-读判断的依据和立场)
 

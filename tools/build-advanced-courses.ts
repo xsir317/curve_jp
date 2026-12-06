@@ -168,7 +168,7 @@ function buildModule(level: AdvancedLevel, module: AdvancedModuleSource, pointId
     const lessonQuestions = questionsByLesson.get(row.lessonId) ?? [];
     lessonQuestions.push(question);
     questionsByLesson.set(row.lessonId, lessonQuestions);
-    records.push(reviewRecord("exercise", row.id, row, receipt, { ...question, sourceTargets: row.targetIds,
+    records.push(reviewRecord("exercise", row.id, row, row.receipt ?? receipt, { ...question, sourceTargets: row.targetIds,
       materials: row.materialIds, materialSentences: row.materialSentenceIds }));
   }
   const lessons = module.lessons.map(({ id, title }) => ({
@@ -193,6 +193,13 @@ export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline) 
       [module, ...module.grammar, ...module.vocabulary, ...module.kanji, ...module.materials, ...module.questions]
         .forEach(({ sourceFile }) => provenance.add(sourceFile));
       provenance.add(receipt);
+      for (const question of module.questions) {
+        if (!question.receipt) continue;
+        if (!existsSync(resolve(root, question.receipt))) {
+          throw new Error(`${question.sourceFile}:${question.sourceLine} ${question.id} 缺少外审回执 ${question.receipt}。`);
+        }
+        provenance.add(question.receipt);
+      }
     }
     const built = modules.map((module) => buildModule(level, module, pointIds, points, records));
     const course = N3CourseSchema.parse({ version: reviewedContentDigest([level, built]), modules: built });

@@ -1,6 +1,6 @@
 # N1-K01 办理手续、审议资料与人员交接
 
-v0.2 定稿。本册设 3 课、18 个整词认读目标和 12 道练习。题面为自编，按格助词、场景和词形认读整词。每课 4 题抽考 4 个目标，本册共配题 12／18 个目标，其余留待课后复习。 [第 01 册来源](../kanji/01.md) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html)
+v0.2 定稿。本册设 3 课、18 个整词认读目标和 12 道练习。题面为自编，按格助词、场景和词形认读整词。每课 4 题抽考 4 个目标，本册共配题 12／18 个目标，其余留待课后复习。 [第 01 册来源](../kanji/01.md) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) 「首轮外审」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-01-02-review.md)
 
 「词中读音」记录汉字在例词中实际发出的声音。「撤回（てっかい）」和「撤去（てっきょ）」的「てっ」来自音读「てつ」的促音化。「氏名（しめい）」与「苗字（みょうじ）」分别用于全名和姓氏。
 

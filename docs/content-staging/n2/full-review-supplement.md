@@ -1,10 +1,10 @@
 # N2 全量外审补题稿
 
-2026-12-06 · 待差异补审。三题由项目原创，拟编入现有课次。M08、M07 在阅读中讲解新增用法，M02 练既有句型的语序。 [全量外审回执](../../reviews/2026-12-06-n1-n2-r10-full-acceptance-review.md#四跨模块意见) · [N2 全级验收](full-acceptance.md)
+2026-12-06 · 三道原创题通过差异复审，已追加到原模块题稿。M08、M07 在阅读中讲解新增用法，M02 练既有句型的语序。 [差异复审回执](../../reviews/2026-12-06-n1-n2-r10-supplement-review.md) · [全量外审回执](../../reviews/2026-12-06-n1-n2-r10-full-acceptance-review.md#四跨模块意见) · [N2 全级验收](full-acceptance.md)
 
 ## S5 连体小句主语「の」
 
-**课内补讲**　名词前面可以有一个带自己主语的小句。「照明の明るい部屋」读作「［照明の明るい］部屋」，意思是「照明明亮的房间」。小句里「照明」是「明るい」的主语，这里可把「の」换成「が」。对照「部屋の照明」，后者用「の」连接两个名词，指房间里的照明。先修 N4 的「駅に着いたとき」用于回想一整段小句怎样修饰后面的名词。 [N4 小句修饰「とき」](../n4/draft/grammar.md#时间与数量) · [国立国语研究所语料研究会论文，现代语的「ガ／ノ」交替](https://www2.ninjal.ac.jp/past-events/2009_2021/event/specialists/project-meeting/files/JCLWorkshop_no4_papers/JCLWorkshop_No4_22.pdf#page=4)
+**课内补讲**　名词前面可以有一个带自己主语的小句。「日当たりのいい部屋」读作「［日当たりのいい］部屋」，意思是「采光好的房间」。小句里「日当たり」是「いい」的主语，也可说「日当たりがいい部屋」。「部屋の日当たり」的「の」连接两个名词，指房间的采光情况。先修 N4 的「駅に着いたとき」用于回想一整段小句怎样修饰后面的名词。 [N4 小句修饰「とき」](../n4/draft/grammar.md#时间与数量) · [国立国语研究所语料研究会论文，现代语的「ガ／ノ」交替](https://www2.ninjal.ac.jp/past-events/2009_2021/event/specialists/project-meeting/files/JCLWorkshop_no4_papers/JCLWorkshop_No4_22.pdf#page=4)
 
 **编排**　M08 L03 的 R03-2 已用「予約が必要な部屋」说明预约条件。让学员在同一公告中比较「が」和「の」两种表述。本题归现有场景卡，说明放在题后反馈，另以独立例句做课内讲解备查。 [M08 公告和现场询问](draft/m08/materials.md#公告和现场询问) · [2018 文法 7-34 依据](../jlpt-link-follow-up.md#n2-2018)
 
@@ -16,7 +16,7 @@
 
 ## S6 丁重语「〜てまいる」
 
-**课内补讲**　窗口人员写「今後も、資料の受け取り方法を見直してまいります」，是用郑重的方式向收件人说明，工作人员今后还会继续检视资料的领取办法。一般礼貌体可用「見直していきます」。本例中的「まいります」接在「見直して」之后，用于说明今后的行动，N4 已教的「京都に参ります」则用单独的「参る」表示前往。N3 的「山本と申します」用来复习同样面向听者的丁重语。M07 用「お越しになる」尊称来领资料的老师。 [N4 `kenjougo`](../n4/draft/grammar.md#授受请求与敬语) · [N4「参る」V547](../n4/draft/vocabulary.md) · [N3 `kenjougo-tokushu-mousu`](../n3/draft/grammar.md#m07-授受请求及语体) · [文化厅《敬語の基本》](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/keigo/chapter2/detail.html) · [外务省服务改进说明](https://www.mofa.go.jp/mofaj/toko/tokei/questionnaire/index.html)
+**课内补讲**　窗口人员写「今後も、資料の受け取り方法を見直してまいります」，是用郑重的方式向收件人说明，工作人员今后还会继续检视资料的领取办法。一般礼貌体可用「見直していきます」。本例中的「まいります」接在「見直して」之后，用于说明今后的行动，N4 已教的「京都に参ります」则用单独的「参る」表示前往。N3 的「山本と申します」用来复习同样面向听者的丁重语。M07 用「お越しになる」尊称来领资料的老师。文化厅《敬語の指針》第 2 章第 2 节「3 謙譲語Ⅱ（丁重語）」列有「参る」「申す」，第 3 章同类用法的问 13 解释「参る」如何向交谈对象表达郑重。 [N4 `kenjougo`](../n4/draft/grammar.md#授受请求与敬语) · [N4「参る」V547](../n4/draft/vocabulary.md) · [N3 `kenjougo-tokushu-mousu`](../n3/draft/grammar.md#m07-授受请求及语体) · [文化厅《敬語の指針》第 2 章第 2 节](https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93927001_09.pdf#page=31) · [同书第 3 章问 13](https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93927001_09.pdf#page=41)
 
 **编排**　M07 L01 的 R01-1 交代讲师来领取资料，R01-4 交代窗口回复。给学员看同一窗口的后续邮件摘句，在阅读题中辨认由谁采取行动、对谁表达郑重。 [M07 窗口与邮件](draft/m07/materials.md#l01-窗口与邮件) · [2012 文法 7-37 依据](../jlpt-link-follow-up.md#n2-2012)
 
@@ -40,4 +40,4 @@
 
 - 「容姿」沿用 M08「要旨」的同音辨析。「伴う」沿用 N2 样词与 N1 第 11 册的复用线。「敗れる」沿用第 09 册和「破れる」的异义分列。 [M08 词汇](draft/m08/vocabulary.md) · [N1 第 11 册](../n1/supplements/vocab-11.md#逐条处置) · [N2 第 09 册](supplements/vocab-09.md#逐条处置)
 - 「願望」保留在已审样卡。手头的公开样本只有这一读音落点，暂缓增加本级独立训练。以后如有复习需求，可根据已审样卡的「がんぼう」拟读音题。 [N2 词卡样稿 02](draft/vocabulary-02.md) · [公开样本](../n2-n1-evidence.md#n2-样本)
-- 拟在各模块的 `questions.md` 对应表追加上列三行。两道阅读题分别随原场景安排在 M08 L03、M07 L01，作为阅读理解证据。M02 重组题随 G16 安排在 L03。初稿通过补审后编入，预计 N2 为 57 课、681 张卡、528 道题。
+- 三道补题已追加到各模块题稿。两道阅读题分别随原场景安排在 M08 L03、M07 L01，作为阅读理解证据。M02 重组题随 G16 安排在 L03。汇入后 N2 为 57 课、681 张卡、528 道题。 [M08 补题](draft/m08/questions.md#全量外审补充练习) · [M07 补题](draft/m07/questions.md#全量外审补充练习) · [M02 补题](draft/m02/questions.md#全量外审补充练习)

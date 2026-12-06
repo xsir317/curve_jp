@@ -14,7 +14,7 @@ test("已定稿基础 16 批在增补版仍保留原课次和题号，重导结�
   assert.equal(writeAdvancedDatabase(file, batch), batch.records.length);
   assert.equal(writeAdvancedDatabase(file, batch), 0);
   const loaded = loadAdvancedCourses(file);
-  for (const [level, cardCount, questionCount] of [["N2", 454, 390], ["N1", 459, 411]] as const) {
+  for (const [level, cardCount, questionCount] of [["N2", 454, 393], ["N1", 459, 412]] as const) {
     const course = loaded[level];
     const core = course.modules.filter(({ id }) => id.startsWith(`${level}-M`));
     assert.equal(core.length, 8);
@@ -41,4 +41,16 @@ test("已定稿基础 16 批在增补版仍保留原课次和题号，重导结�
   const durationQuestion = loaded.N1.modules.flatMap(({ lessons }) => lessons.flatMap(({ questions }) => questions))
     .find(({ id }) => id === "N1-M08-Q14");
   assert.equal(durationQuestion?.item, shared);
+
+  const receipt = "docs/reviews/2026-12-06-n1-n2-r10-supplement-review.md";
+  const exerciseReceipt = (id: string) => {
+    const exercise = batch.records.find((record) => record.kind === "exercise" && record.id === id);
+    assert.ok(exercise);
+    return (exercise.payload as { review: { version: string } }).review.version;
+  };
+  assert.ok(batch.sources.includes(receipt));
+  for (const id of ["N1-M07-Q61", "N2-M02-Q49", "N2-M07-Q48", "N2-M08-Q48"]) {
+    assert.equal(exerciseReceipt(id), receipt);
+  }
+  assert.equal(exerciseReceipt("N2-M02-Q48"), "docs/reviews/2026-12-05-n2-m02-review.md");
 });

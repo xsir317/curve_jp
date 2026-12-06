@@ -62,7 +62,7 @@ class AdvancedCourseCoverageTest(unittest.TestCase):
     def test_teaching_manifest_keeps_stable_keys_and_source_lesson(self):
         rows = audit("--level", "N2", "--kind", "course", "--format", "tsv")
         by_id = {row["编号"]: row for row in rows}
-        self.assertEqual(len(rows), 146 + 191 + 93 + 84 + 390)
+        self.assertEqual(len(rows), 146 + 191 + 93 + 84 + 393)
         self.assertEqual(len(by_id), len(rows))
         self.assertEqual(by_id["N2-M01-G23"]["课次"], "L02")
         self.assertEqual(by_id["N2-M01-Q05"]["目标或来源"], "G05")
@@ -70,7 +70,7 @@ class AdvancedCourseCoverageTest(unittest.TestCase):
 
     def test_n1_multi_material_question_retains_all_required_lessons(self):
         rows = audit("--level", "N1", "--kind", "course", "--format", "tsv")
-        self.assertEqual(len(rows), 153 + 189 + 93 + 120 + 411)
+        self.assertEqual(len(rows), 153 + 189 + 93 + 120 + 412)
         question = next(row for row in rows if row["编号"] == "N1-M05-Q47")
         self.assertEqual(question["课次"], "L01／L02／L03")
         self.assertIn("R01-2", question["目标或来源"])
