@@ -1,6 +1,6 @@
 # N1-K06 安全提示、公函与生活说明
 
-v0.2 定稿。本册拟增补 3 课、18 个整词认读目标和 12 道自编练习。每课用 4 题抽考 4 个目标，本册配题 12／18，其余留待课后复习。题面用实际场景定位整词，适量复现「〜ておく」「〜前に」「〜ないように」等先修用法。 [第 06 册来源](../kanji/06.md) · [本批修订答复](review-kanji-05-07.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) 「首轮外审」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-05-07-review.md)
+v0.2 定稿。本册拟增补 3 课、18 个整词认读目标和 12 道自编练习。每课用 4 题抽考 4 个目标，本册配题 12／18，其余留待课后复习。题面用实际场景定位整词，适量复现「〜ておく」「〜前に」「〜ないように」等先修用法。 [第 06 册来源](../kanji/06.md) · [本批修订答复](review-kanji-05-07.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) 「首轮外审（定稿状态）」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审（复查项）」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-05-07-review.md)
 
 ## 拟教汉字读音
 

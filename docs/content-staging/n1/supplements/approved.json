@@ -62,7 +62,7 @@
   {
     "volume": "11",
     "receipt": "docs/reviews/2026-12-06-n1-vocab-09-12-recheck.md",
-    "sourceSha256": "a999989800a344032e808ec7081d65e45b5d9f1eee8a463c8cd26a95ff468b76",
+    "sourceSha256": "686198c3d493c02b2fb454823e6e4af7ba2abfa778786ad1feae5e0325a69b95",
     "receiptSha256": "e0869ea60b9825d76fa2b69ebed2b4ef2986c0196489f525c3f8b398800baa31"
   },
   {
@@ -99,49 +99,49 @@
     "volume": "01",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-01-02-recheck.md",
-    "sourceSha256": "91866d022189c8ff8ae5bb6dcc04a14b8dd039a4a6950abea20d322e12147d1c",
+    "sourceSha256": "319c343c13f7698f8e724384016f6ad2e007d46a885723cec222c45d30fe6d10",
     "receiptSha256": "222908226d9e0375f0bc32098cad4cdc859a2378648d68a35715060cb92b89f0"
   },
   {
     "volume": "02",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-01-02-recheck.md",
-    "sourceSha256": "74b01c583548590a68d5301e3540cf8ce7706ad5cf804a741ff1fbb621c55a00",
+    "sourceSha256": "ed018bfb0f91f1137ea409920e4bd67326f595d26380c7128dd5736b4476d44c",
     "receiptSha256": "222908226d9e0375f0bc32098cad4cdc859a2378648d68a35715060cb92b89f0"
   },
   {
     "volume": "03",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-03-04-recheck.md",
-    "sourceSha256": "999ea0bf350b575ba4fc80e6bd10b831b5b34f6b08c5ac2f4911135e175a4957",
+    "sourceSha256": "140629450e907375f2bc397f01e9068626a85b488800a6bb875736aa1ef81cd4",
     "receiptSha256": "000ea8fb645f2abd9ec99ca021ca9f5b86fcbf23fdb8ce3f6e02aca2a4435a9d"
   },
   {
     "volume": "04",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-03-04-recheck.md",
-    "sourceSha256": "b8838e332277597d8a83a04cd541718c335fc1335b68c2798836e0b0838a9b23",
+    "sourceSha256": "5a5bb088e062ffd2daea3ea939893f911e2af39d3ec6b64df1c537a9108545fd",
     "receiptSha256": "000ea8fb645f2abd9ec99ca021ca9f5b86fcbf23fdb8ce3f6e02aca2a4435a9d"
   },
   {
     "volume": "05",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-05-07-recheck.md",
-    "sourceSha256": "4433d79c8ff6e86ffd47abff75fce15765f038207e5d1f59200cfc43b1d158a3",
+    "sourceSha256": "935ec0782da9189d6f103efe9b9d66e3e809fcc1050dd4287ec7b17abedc5199",
     "receiptSha256": "3f3cfcd9087d2455cad2d24c5ffbf8a4329ad9a10ea6744986ce84b420a3dec4"
   },
   {
     "volume": "06",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-05-07-recheck.md",
-    "sourceSha256": "8f953a6229d1956f6684474386d7de99f6c0d5452a74db8883757df55013dd5c",
+    "sourceSha256": "07f6e8bed2f4efe2748df65f649d0de09090a4291996c60a5cde7ea59e638b2e",
     "receiptSha256": "3f3cfcd9087d2455cad2d24c5ffbf8a4329ad9a10ea6744986ce84b420a3dec4"
   },
   {
     "volume": "07",
     "kind": "kanji",
     "receipt": "docs/reviews/2026-12-06-n1-kanji-05-07-recheck.md",
-    "sourceSha256": "61816553de29224dea27a9c89b927dace5c76c1ff4fd4fd4351db9e9f4fd9905",
+    "sourceSha256": "63ac619ecff9b214b363efa9454efc27cd5acbdc5b80d5027c68a8ce8c3af91d",
     "receiptSha256": "3f3cfcd9087d2455cad2d24c5ffbf8a4329ad9a10ea6744986ce84b420a3dec4"
   }
 ]

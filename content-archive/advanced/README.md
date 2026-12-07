@@ -1,5 +1,9 @@
 # N2、N1 文字内容包
 
+## r16 学员文案修订候选
+
+r16 以已上线的 r15 为基线，修订 10 处源稿文案。8,054 条记录中有 23 条变化，涉及 10 条卡片讲解、10 条讲解记录、1 条语法义项及两级课程版本记录。150 课、1,602 张卡和 2,152 道题均通过隔离验收，r15 与 r16 双向续学和读音题判分通过。候选待外审复核。 [r16 归档](advanced-reviewed-r16.sqlite.gz) · [r16 清单](manifest-r16.json) · [压缩包摘要](../SHA256SUMS) · [差异复审答复](../../docs/reviews/2026-12-07-n1-n2-copy-review-response.md)
+
 ## r15 读音练习开发候选
 
 r15 候选沿用 r14 的 150 课、1,602 张教学卡和 1,228 道原有题目。按已审的词义、读法和汉字例词派生 924 道假名输入题。N2 新增 316 道词汇题和 68 道汉字题，合计 912 道题。N1 新增 441 道词汇题和 99 道汉字题，合计 1,240 道题。已有本级强证据读音题的知识点沿用原题。纯假名词和低优先词沿用原来的出题安排。该包供开发验收。 [r15 候选归档](advanced-reviewed-r15-candidate.sqlite.gz) · [候选清单](manifest-r15-candidate.json) · [压缩包摘要](../SHA256SUMS)
@@ -54,7 +58,7 @@ r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合
 
 ## 解包与校验
 
-在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。恢复开发候选时，将脚本中的 `version` 改为 `r15-candidate`。恢复历史包可用 `r13`、`r12`、`r11` 或 `r10`。
+在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
 
 ```powershell
 @'
@@ -68,8 +72,9 @@ import json
 import sqlite3
 
 base = Path("content-archive")
-version = "r14"
-current = version in {"r11", "r12", "r13", "r14", "r15-candidate"}
+version = "r16"
+with_reading_practice = version in {"r15-candidate", "r16"}
+current = with_reading_practice or version in {"r11", "r12", "r13", "r14"}
 archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
 compressed = (base / archive).read_bytes()
@@ -87,9 +92,9 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
     assert db.execute("SELECT count(*) FROM reviewed_content_records").fetchone() == (manifest["records"],)
     courses = db.execute("SELECT id, payload FROM reviewed_content_records WHERE kind='course' ORDER BY id")
     expected = {
-        "n1": {"choice": 601, "text": 48 if current else 47, "reading": 591 if version == "r15-candidate" else 51},
+        "n1": {"choice": 601, "text": 48 if current else 47, "reading": 591 if with_reading_practice else 51},
         "n2": {"choice": 435 if current else 433, "text": 70 if current else 69,
-               "reading": 407 if version == "r15-candidate" else 23},
+               "reading": 407 if with_reading_practice else 23},
     }
     actual = {}
     for level, payload in courses:
@@ -106,6 +111,8 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
 重建使用 Linux Node.js 24.22.1、N3 r5 正式文字包、N4 已审课表和仓库的 N5 词汇源稿。N4 课表文件的 SHA-256 为 `39b26a314d9f61e073e8218245462b2416688d80d19ffbd72863ecf26dcf10ce`。重建后比较生成的批次、课程版本、记录数和 SQLite SHA-256。 [N3 r5 清单](../n3/manifest-r5.json) · [N4 材料恢复](../README.md#重建-n4-素材暂存包) · [构建、挂载及验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
 
 重建 r14 时先解包 r13，在构建命令的 `--copy-from` 指定解包路径。该参数生成供已开课学员续学时使用的兼容记录。重建 r13 和 r12 时对应的基线分别为 r12 和 r11。
+
+重建 r16 时先校验并解包已上线的 `r15-candidate`，用下面相同的 N3、N4 输入。将基线选项改为 `--reading-practice-copy-from=<r15 SQLite 路径>`，并将 `--db` 指向新的 r16 文件。构建器检查沿用原课次、题目结构、选项和判分，并保留旧课的选项登记。重建历史版本时使用相应版本的定稿源树。
 
 重建 r15 候选时，先按上节校验并解包 r14，将输出的 SQLite 路径传给 `--reading-practice-from`。构建器核对基线中的课程结构和原题，派生新题并沿用基线的旧选项兼容记录。下面的 `--db` 需使用新路径，生成的清单应与 [r15 候选清单](manifest-r15-candidate.json) 一致。
 

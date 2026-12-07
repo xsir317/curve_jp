@@ -261,8 +261,9 @@ export function displayCopySource(before: N3Course, edited: N3Course) {
 }
 
 export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
-  previous?: ReturnType<typeof readAdvancedCourseContent>["courses"], { readingPractice = false } = {}) {
-  if (readingPractice && !previous) throw new Error("生成读音增补前须提供已审基础课程包。");
+  previous?: ReturnType<typeof readAdvancedCourseContent>["courses"],
+  { readingPractice = false, readingPracticeCopy = false } = {}) {
+  if ((readingPractice || readingPracticeCopy) && !previous) throw new Error("构建读音课程前须提供已审课程包。");
   const sources = advancedStudyLevels.map((level) => ({
     level, modules: [...readAdvancedCourseSources(level, root), ...readApprovedAdvancedSupplements(level, root)],
   }));
@@ -290,12 +291,16 @@ export function buildAdvancedContent(root = process.cwd(), baseline?: Baseline,
     let course = N3CourseSchema.parse({ version: reviewedContentDigest([level, built]), modules: built });
     const prior = previous?.[level];
     let copy: Pick<NonNullable<typeof prior>, "copyFrom" | "choiceCopy"> | undefined;
-    if (readingPractice) {
-      if (!prior || !isDeepStrictEqual(prior.content, course)) throw new Error(`${level} 源稿与已审基础课程包不一致。`);
-      const { copyFrom, choiceCopy } = prior;
-      copy = { ...(copyFrom && { copyFrom }), ...(choiceCopy && { choiceCopy }) };
+    if (readingPractice || readingPracticeCopy) {
+      if (!prior || (readingPractice && !isDeepStrictEqual(prior.content, course))) {
+        throw new Error(`${level} 源稿与已审基础课程包不一致。`);
+      }
       addReadingPractice(course, modules, pointIds, records);
       course = N3CourseSchema.parse({ version: reviewedContentDigest([level, course.modules]), modules: course.modules });
+      const revised = readingPracticeCopy ? displayCopySource(prior.content, course) : undefined;
+      if (revised?.choiceCopy) throw new Error(`${level} 读音包文案修订不能改动选项。`);
+      const copyFrom = revised?.copyFrom ?? prior.copyFrom;
+      copy = { ...(copyFrom && { copyFrom }), ...(prior.choiceCopy && { choiceCopy: prior.choiceCopy }) };
     } else if (prior) {
       copy = displayCopySource(prior.content, course);
     }
@@ -332,7 +337,7 @@ export function writeAdvancedDatabase(file: string, batch: ReviewedContentBatch)
 
 function main() {
   const { values } = parseArgs({ options: { db: { type: "string" }, n3: { type: "string" }, n4: { type: "string" },
-    "copy-from": { type: "string" }, "reading-practice-from": { type: "string" },
+    "copy-from": { type: "string" }, "reading-practice-from": { type: "string" }, "reading-practice-copy-from": { type: "string" },
     "check-supplement": { type: "string", multiple: true }, "check-kanji-supplement": { type: "string", multiple: true } } });
   const checks = [
     ...(values["check-supplement"] ?? []).map((volume) => ({ volume, kanji: false })),
@@ -354,13 +359,17 @@ function main() {
   const n3 = loadN3CoursePackage(values.n3).formalCourse;
   const n4 = N4CoursePackage.parse(JSON.parse(readFileSync(values.n4, "utf8"))).course;
   const n5Words = JSON.parse(readFileSync("docs/content-staging/n5/full/vocabulary.json", "utf8")).items as Baseline["n5Words"];
-  const readingPractice = values["reading-practice-from"] !== undefined;
-  if (readingPractice && (!values["reading-practice-from"]?.trim() || values["copy-from"] !== undefined)) {
-    throw new Error("读音增补须指定基础包路径，且不能同时指定 --copy-from。");
+  const sources = [values["copy-from"], values["reading-practice-from"], values["reading-practice-copy-from"]]
+    .filter((file) => file !== undefined);
+  if (sources.length > 1 || sources.some((file) => !file.trim())) {
+    throw new Error("只可指定一个有效的基线课程包路径。");
   }
-  const baseFile = values["reading-practice-from"] ?? values["copy-from"];
+  const [baseFile] = sources;
   const previous = baseFile ? readAdvancedCourseContent(baseFile).courses : undefined;
-  const { batch, courses, unresolved } = buildAdvancedContent(process.cwd(), { n3, n4, n5Words }, previous, { readingPractice });
+  const { batch, courses, unresolved } = buildAdvancedContent(process.cwd(), { n3, n4, n5Words }, previous, {
+    readingPractice: values["reading-practice-from"] !== undefined,
+    readingPracticeCopy: values["reading-practice-copy-from"] !== undefined,
+  });
   const inserted = writeAdvancedDatabase(values.db, batch);
   loadAdvancedCourses(values.db);
   const report = { batch: batch.version, sha256: createHash("sha256").update(readFileSync(values.db)).digest("hex"),

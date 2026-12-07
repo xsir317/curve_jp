@@ -114,6 +114,24 @@ test("读音增补按本级知识点去重，并保留基础题与旧选项兼�
   assert.doesNotMatch(deadline?.prompt ?? "", /本卡教/u);
 });
 
+test("修订已发布读音包的文案时沿用原题和更早会话的选项", () => {
+  const base = buildAdvancedContent();
+  const reading = buildAdvancedContent(undefined, undefined, {
+    N2: { content: base.courses.N2 }, N1: { content: base.courses.N1 },
+  }, { readingPractice: true });
+  const source = structuredClone(reading.courses);
+  source.N2.version = "previous-reading-package";
+  source.N2.modules[0].lessons[0].cards[0].explanation = "旧讲解";
+  const choiceCopy = { "N2-M01-Q24": ["旧正确选项", "旧干扰项"] };
+  const previous = { N2: { content: source.N2, choiceCopy }, N1: { content: source.N1 } };
+  const revised = buildAdvancedContent(undefined, undefined, previous, { readingPracticeCopy: true });
+  assert.deepEqual(revised.courses, reading.courses);
+  const n2 = revised.batch.records.find(({ kind, id }) => kind === "course" && id === "n2");
+  assert.deepEqual(n2?.payload, { review: { status: "approved", copyFrom: source.N2.version, choiceCopy }, content: reading.courses.N2 });
+  source.N2.modules[0].lessons[0].questions[0].accepted = ["改变的答案"];
+  assert.throws(() => buildAdvancedContent(undefined, undefined, previous, { readingPracticeCopy: true }), /教学结构或判分/u);
+});
+
 test("选项改写须按原位置保留正答，拒绝会误判旧选项的改写", () => {
   const { courses: { N2: before } } = buildAdvancedContent();
   const edited = structuredClone(before);

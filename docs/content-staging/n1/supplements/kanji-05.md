@@ -1,6 +1,6 @@
 # N1-K05 食品说明、安全通知与报告评论
 
-v0.2 定稿。本册拟设 3 课、18 个整词认读目标和 12 道自编练习。每课抽练 4 个目标，本册抽练 12／18 个目标，其余随课后复习。一字有多种读法时，按给定词形、习惯搭配和场景辨读。 [第 05 册来源](../kanji/05.md) · [本批修订答复](review-kanji-05-07.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) 「首轮外审」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-05-07-review.md)
+v0.2 定稿。本册拟设 3 课、18 个整词认读目标和 12 道自编练习。每课抽练 4 个目标，本册抽练 12／18 个目标，其余随课后复习。一字有多种读法时，按给定词形、习惯搭配和场景辨读。 [第 05 册来源](../kanji/05.md) · [本批修订答复](review-kanji-05-07.md#v02-修订答复) · [N1 全级盘点](../coverage-review.md) · [文化厅《常用汉字表》音训索引](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/index.html) 「首轮外审（定稿状态）」列记录定稿时的通过状态，首轮判为需改的条目以首轮回执为准。「差异复审（复查项）」列只记录逐项复查。 [首轮外审回执](../../../reviews/2026-12-06-n1-kanji-05-07-review.md)
 
 「摂取」的「摂」由音读「せつ」促音化为「せっ」。「発酵」读「はっこう」，促音来自前字「発」，目标字「酵」读「こう」。「漬ける」「慌てる」「捉える」在拟教栏分列词干和送假名，例词与答题按全词读法记载。 [文化厅异字同训用例](https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/shoiinkai/iinkai_03/pdf/shiryo_3.pdf#page=10)
 
