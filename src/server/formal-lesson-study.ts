@@ -2,9 +2,11 @@ import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { adaptLessonStudyCourse } from "../content/formal-study.ts";
 import { isFormalReviewQuestionEligible, selectFormalReviewChoices } from "../domain/formal-review-evidence.ts";
-import type { FormalStudyCourse, FormalStudyLesson, FormalStudyLevel, FormalStudyQuestion } from "../domain/formal-study.ts";
+import { isAdvancedElectiveCard, type FormalStudyCourse, type FormalStudyLesson, type FormalStudyLevel, type FormalStudyModule,
+  type FormalStudyQuestion } from "../domain/formal-study.ts";
 import type { CourseCard, N3Course, N4Course, N4Question } from "../domain/n4-study.ts";
 import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
+import { includesAdvancedElectives } from "./accounts.ts";
 import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
 import { FormalStudySchedule, type FormalReviewCandidate } from "./formal-study-schedule.ts";
 import { readFormalStudyCompletions, readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
@@ -17,11 +19,34 @@ type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
   "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">>;
 type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; kind: "question"; question: SavedQuestion };
 type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
-  audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel };
+  audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel; elective?: true };
 type Session = { id: string; day: string | null; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
 export type CourseStudyOptions = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string>;
   presentStep?: (level: FormalStudyLevel, version: string, step: N4StudyStep, question?: SavedQuestion) => N4StudyStep };
 const teachingCardSeconds = 12;
+const electiveLessonSuffix = "-elective";
+
+function partitionAdvancedLessons(course: FormalStudyCourse | undefined) {
+  const modules = course?.modules ?? [];
+  if (!course || (course.level !== "N1" && course.level !== "N2")) return { modules };
+  const electives: FormalStudyLesson[] = [];
+  const core = modules.flatMap((module) => {
+    const lessons = module.lessons.flatMap((lesson) => {
+      const cards = lesson.cards.filter(isAdvancedElectiveCard);
+      if (!cards.length) return [lesson];
+      const ids = new Set(cards.map(({ id }) => id));
+      const id = `${lesson.id}${electiveLessonSuffix}`;
+      electives.push({ id, title: lesson.title, cards, questions: lesson.questions.filter(({ cardId }) => ids.has(cardId))
+        .map((question) => ({ ...question, lessonId: id })) });
+      const coreCards = lesson.cards.filter((card) => !ids.has(card.id));
+      return coreCards.length ? [{ ...lesson, cards: coreCards, questions: lesson.questions.filter(({ cardId }) => !ids.has(cardId)) }] : [];
+    });
+    return lessons.length ? [{ ...module, lessons }] : [];
+  });
+  return { modules: core, elective: electives.length
+    ? { id: `${course.level.toLowerCase()}-electives`, title: "选修词汇", lessons: electives }
+    : undefined };
+}
 
 export class CourseStudyError extends Error {}
 
@@ -123,7 +148,10 @@ export class CourseStudyService {
   readonly #database: DatabaseSync;
   readonly #scope: FormalStudyScope;
   readonly #course?: FormalStudyCourse;
+  readonly #modules: FormalStudyModule[];
   readonly #lessons: FormalStudyLesson[];
+  readonly #elective?: FormalStudyModule;
+  readonly #electiveCards: ReadonlySet<string>;
   readonly #questions: FormalStudyQuestion[];
   readonly #importance: ReadonlyMap<string, CourseCard["importance"]>;
   readonly #clock: () => Date;
@@ -138,9 +166,14 @@ export class CourseStudyService {
     if (scope !== "review" && course) {
       this.#course = "level" in course ? course : adaptLessonStudyCourse(scope, course, options.audioVersions);
     }
-    this.#lessons = this.#course?.modules.flatMap(({ lessons }) => lessons) ?? [];
-    this.#questions = this.#lessons.flatMap(({ questions }) => questions).filter(({ evidence }) => evidence !== "weak");
-    this.#importance = new Map(this.#lessons.flatMap(({ cards }) => cards.map(({ id, importance }) => [id, importance] as const)));
+    const { modules, elective } = partitionAdvancedLessons(this.#course);
+    this.#modules = modules;
+    this.#lessons = modules.flatMap(({ lessons }) => lessons);
+    this.#elective = elective;
+    this.#electiveCards = new Set(elective?.lessons.flatMap(({ cards }) => cards.map(({ id }) => id)));
+    const allLessons = [...this.#lessons, ...(elective?.lessons ?? [])];
+    this.#questions = allLessons.flatMap(({ questions }) => questions).filter(({ evidence }) => evidence !== "weak");
+    this.#importance = new Map(allLessons.flatMap(({ cards }) => cards.map(({ id, importance }) => [id, importance] as const)));
     this.#clock = options.clock ?? (() => new Date());
     this.#eligible = options.eligible ?? (() => true);
     this.#presentStep = options.presentStep;
@@ -155,10 +188,12 @@ export class CourseStudyService {
     if (this.#scope === "review" || !this.isEligible(user)) return [];
     const seen = readFormalStudyEncounters(this.#database, user, this.#scope);
     if (!seen.size) return [];
-    const session = this.#session(user);
-    const pending = new Set(session?.plan.mode === "lesson" ? session.plan.steps.slice(session.cursor)
-      .flatMap((step) => step.kind === "question" ? [step.question.id] : []) : []);
-    return this.#questions.filter(({ id, cardId }) => seen.has(cardId) && !pending.has(id))
+    const includeElectives = this.#electivesEnabled(user);
+    const pending = new Set([this.#storedSession(user), includeElectives ? this.#storedSession(user, true) : undefined]
+      .flatMap((session) => session?.plan.mode === "lesson"
+        ? session.plan.steps.slice(session.cursor).flatMap((step) => step.kind === "question" ? [step.question.id] : []) : []));
+    return this.#questions.filter(({ id, cardId }) => seen.has(cardId) && !pending.has(id) &&
+      (includeElectives || !this.#electiveCards.has(cardId)))
       .map((question) => ({ question, introduced: true, importance: this.#importance.get(question.cardId) }));
   }
 
@@ -193,15 +228,40 @@ export class CourseStudyService {
     }
   }
 
-  #session(user: string): Session | undefined {
-    const stored = readFormalStudySession(this.#database, user, this.#scope);
-    if (!stored) return;
-    return { id: stored.id, day: stored.day, cursor: stored.cursor, plan: JSON.parse(stored.plan),
-      feedback: stored.feedback ? JSON.parse(stored.feedback) : null };
+  #electivesEnabled(user: string) {
+    return Boolean(this.#elective && includesAdvancedElectives(this.#database, user));
   }
 
-  #completed(user: string) {
-    return this.#scope === "review" ? new Set<string>() : readFormalStudyCompletions(this.#database, user, this.#scope);
+  #storedSession(user: string, elective = false): Session | undefined {
+    const row = readFormalStudySession(this.#database, user, this.#scope, elective);
+    return row && { ...row, plan: JSON.parse(row.plan), feedback: row.feedback ? JSON.parse(row.feedback) : null };
+  }
+
+  #session(user: string, sessionId?: string): Session | undefined {
+    const core = this.#storedSession(user);
+    if (sessionId ? core?.id === sessionId : activeStep(core)) return core;
+    if (activeStep(core)) return;
+    const elective = this.#electivesEnabled(user) ? this.#storedSession(user, true) : undefined;
+    if (sessionId) return elective?.id === sessionId ? elective : undefined;
+    return activeStep(elective) ? elective : core ?? elective;
+  }
+
+  #completed(user: string, includeElectives = false) {
+    if (this.#scope === "review") return new Set<string>();
+    const done = readFormalStudyCompletions(this.#database, user, this.#scope);
+    if (includeElectives && this.#elective) {
+      const prior = this.#elective.lessons.filter(({ id }) => !done.has(id) && done.has(id.slice(0, -electiveLessonSuffix.length)));
+      if (prior.length) {
+        const seen = readFormalStudyEncounters(this.#database, user, this.#scope);
+        for (const { id, cards } of prior) if (cards.every((card) => seen.has(card.id))) done.add(id);
+      }
+    }
+    return done;
+  }
+
+  #nextLesson(completed: Set<string>, includeElectives: boolean) {
+    return this.#lessons.find(({ id }) => !completed.has(id)) ?? (includeElectives
+      ? this.#elective?.lessons.find(({ id }) => !completed.has(id)) : undefined);
   }
 
   #displayStep(session: Session, current: SavedStep) {
@@ -213,14 +273,17 @@ export class CourseStudyService {
   }
 
   #view(user: string, now: Date, session = this.#session(user)): N4StudyState {
-    const completed = this.#completed(user);
-    const nextLesson = this.#lessons.find(({ id }) => !completed.has(id));
+    const includeElectives = this.#electivesEnabled(user);
+    const completed = this.#completed(user, includeElectives);
+    const nextLesson = this.#nextLesson(completed, includeElectives);
     const paused = pausedLesson(session);
     const current = paused ? undefined : activeStep(session);
-    const modules: N4StudyState["modules"] = (this.#course?.modules ?? []).map(({ id, title, lessons }) => ({ id, title,
-      lessons: lessons.map(({ id, title }) => ({ id, title,
-        status: completed.has(id) ? "done" : current && session?.plan.lessonId === id ? "active" :
-          id === nextLesson?.id ? "ready" : "locked",
+    const shown = includeElectives && this.#elective ? [...this.#modules, this.#elective] : this.#modules;
+    const modules: N4StudyState["modules"] = shown.map((module) => ({ id: module.id, title: module.title,
+      ...(module === this.#elective && { elective: true as const }),
+      lessons: module.lessons.map(({ id, title }) => ({ id, title,
+        status: current && session?.plan.lessonId === id ? "active" : paused && session?.plan.lessonId === id ? "ready" :
+          completed.has(id) ? "done" : !paused && id === nextLesson?.id ? "ready" : "locked",
       })),
     }));
     if (session && current) {
@@ -233,11 +296,11 @@ export class CourseStudyService {
     const daily = this.#schedule.preview(user, now, this.#scope === "review" ? undefined : this.#scope);
     const nextStep = paused ? activeStep(session) : undefined;
     const timeAvailable = (!paused || session?.day !== studyDay(now)) && daily.newSeconds >= (nextStep ? stepSeconds(nextStep) : teachingCardSeconds);
-    return { phase: nextLesson || daily.available ? "ready" : "done", modules, due: daily.available,
+    return { phase: nextLesson || paused || daily.available ? "ready" : "done", modules, due: daily.available,
       ...(this.#scope === "review" && { outstandingDue: daily.due, lowImportanceDue: daily.lowImportanceDue,
         ...(daily.extraAvailable && { extraReviewAvailable: true }) }),
-      ...(nextLesson && { newStudy: { remaining: formalStudyRemaining(this.#database, user, now),
-        nextLessonSize: paused ? 0 : newItemsInLesson(nextLesson), ...(paused && { continuing: true }),
+      ...((nextLesson || paused) && { newStudy: { remaining: formalStudyRemaining(this.#database, user, now),
+        nextLessonSize: paused ? 0 : newItemsInLesson(nextLesson!), ...(paused && { continuing: true }),
         ...(!timeAvailable && { timeAvailable: false }) } }) };
   }
 
@@ -257,7 +320,7 @@ export class CourseStudyService {
 
   currentReportTarget(user: string, { sessionId, stepId }: N4StepRequest) {
     if (!this.isEligible(user)) return;
-    const session = this.#session(user);
+    const session = this.#session(user, sessionId);
     const step = activeStep(session);
     if (!session || session.id !== sessionId || step?.id !== stepId || pausedLesson(session)) return;
     const question = step.kind === "question" ? step.question : undefined;
@@ -274,7 +337,7 @@ export class CourseStudyService {
 
   #persist(user: string, session: Session) {
     saveFormalStudySession(this.#database, user, this.#scope, { ...session, plan: JSON.stringify(session.plan),
-      feedback: session.feedback ? JSON.stringify(session.feedback) : null });
+      feedback: session.feedback ? JSON.stringify(session.feedback) : null }, session.plan.elective);
   }
 
   #save(user: string, plan: Plan, now: Date, newItems?: number) {
@@ -326,15 +389,17 @@ export class CourseStudyService {
         }
         return this.#view(user, now, session);
       }
-      const completed = this.#completed(user);
-      const lesson = this.#lessons.find(({ id }) => !completed.has(id));
+      const includeElectives = this.#electivesEnabled(user);
+      const completed = this.#completed(user, includeElectives);
+      const lesson = this.#nextLesson(completed, includeElectives);
       if (!this.#course || !lesson || lesson.id !== lessonId) throw new CourseStudyError("请按顺序学习课程。");
       const questions = Map.groupBy(lesson.questions, ({ cardId }) => cardId);
       const steps: SavedStep[] = lesson.cards.flatMap(({ prerequisites, confusable, composedOf, requiresKatakana,
         zhRelation, meaning, ...card }) => [
           { id: randomUUID(), kind: "card", card }, ...(questions.get(card.id) ?? []).map(questionStep),
         ]);
-      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps },
+      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps,
+        ...(this.#elective?.lessons.includes(lesson) && { elective: true }) },
         now, newItemsInLesson(lesson));
     });
   }
@@ -367,7 +432,7 @@ export class CourseStudyService {
   }
 
   #currentQuestion(user: string, { sessionId, stepId }: N4StepRequest) {
-    const session = this.#session(user);
+    const session = this.#session(user, sessionId);
     const step = activeStep(session);
     if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "question" || pausedLesson(session)) {
       throw new CourseStudyError("题目已更新，请重新打开课程。");
@@ -432,7 +497,7 @@ export class CourseStudyService {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
-      const session = this.#session(user);
+      const session = this.#session(user, sessionId);
       const step = activeStep(session);
       if (!session || session.id !== sessionId) throw new CourseStudyError("学习步骤已更新，请重新打开课程。");
       if (session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
@@ -463,7 +528,7 @@ export class CourseStudyService {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
-      const session = this.#session(user);
+      const session = this.#session(user, sessionId);
       if (session?.id === sessionId && session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
       const step = activeStep(session);
       if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "card" || this.#scope === "review" || pausedLesson(session)) {

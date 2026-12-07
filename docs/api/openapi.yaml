@@ -104,7 +104,7 @@ paths:
       operationId: saveProfile
       summary: "保存学习设置"
       tags: ["账号"]
-      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 会保留既有选择。startingLevel 用于首次确认。changeStartingLevel 用于调整后续的新学起点，已有课次可继续。"
+      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 或 includeAdvancedElectives 会保留相应选择。startingLevel 用于首次确认。changeStartingLevel 用于调整后续的新学起点，已有课次可继续。"
       requestBody:
         required: true
         content:
@@ -1734,6 +1734,7 @@ components:
           items: {type: string, pattern: "\\S", maxLength: 80}
           maxItems: 12
         showLearningActivity: {type: boolean}
+        includeAdvancedElectives: {type: boolean, const: true, description: "已开启 N2、N1 低重要性选修词汇。关闭时省略。"}
         startingLevel:
           type: string
           enum: [beginner, N5, N4]
@@ -1785,6 +1786,7 @@ components:
           items: {type: string, pattern: "\\S", maxLength: 80}
           maxItems: 12
         showLearningActivity: {type: boolean}
+        includeAdvancedElectives: {type: boolean, description: "同时设置 N2、N1 的选修词汇偏好。显式 false 关闭；省略保留原值，新账号默认关闭。"}
         startingLevel:
           type: string
           enum: [beginner, N5, N4, N3, N2, N1]
@@ -2023,6 +2025,7 @@ components:
             properties:
               id: {type: string}
               title: {type: string}
+              elective: {type: boolean, const: true, description: "N2、N1 选修词汇模块。关闭选修时整个模块省略。"}
               lessons:
                 type: array
                 items:

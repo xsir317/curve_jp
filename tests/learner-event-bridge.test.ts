@@ -21,7 +21,7 @@ for (const legacyTablePresent of [true, false]) {
     using database = legacyTablePresent ? openDatabaseWithStudyBridge(":memory:") : openDatabase(":memory:");
     if (legacyTablePresent) database.exec("DROP TRIGGER mirror_legacy_learner_event");
     else {
-      assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 17);
+      assert.equal(database.prepare("PRAGMA user_version").get()?.user_version, 18);
       assert.equal(database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'learner_event_log'").get(), undefined);
     }
     database.prepare(`INSERT INTO learning_sessions (id, user_id, day, mode, steps_json, step_count, kana_script)

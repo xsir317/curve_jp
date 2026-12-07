@@ -25,9 +25,9 @@ const lessons = {
   N1: { courseId: "n1", title: "顕著", reading: "けんちょ", meaning: "显著" },
 } as const;
 
-function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false, copyFrom,
+function fixture(context: TestContext, { omitted, status = "approved", corrupt = false, supplemented = false, lowWords = false, copyFrom,
   choiceCopy, choiceOptions }: {
-  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean; supplemented?: boolean; copyFrom?: string;
+  omitted?: "N2" | "N1"; status?: string; corrupt?: boolean; supplemented?: boolean; lowWords?: boolean; copyFrom?: string;
   choiceCopy?: Record<string, string[]>; choiceOptions?: string[];
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "curve-advanced-study-"));
@@ -46,6 +46,14 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
       } : { id: `${courseId}-question`, cardId, item, kind: "reading", prompt: `${title}怎么读`,
         accepted: [reading], dimension: "读音", feedback: `「${title}」读作「${reading}」。` }],
     }] }];
+    if (lowWords) {
+      const lesson = modules[0].lessons[0];
+      const id = `${courseId}-optional`;
+      lesson.cards.push({ id, kind: "vocabulary", title: "運河", explanation: "运河", reading: "うんが",
+        pointIds: [id], examples: [], importance: "low" });
+      lesson.questions.push({ id: `${id}-reading`, cardId: id, item: id, kind: "reading", prompt: "運河怎么读？",
+        accepted: ["うんが"], dimension: "读音", feedback: "「運河」读作「うんが」。" });
+    }
     if (supplemented && level === "N2") {
       const lesson = modules[0].lessons[0];
       modules.push({ id: "N2-X01", title: "复核过的词汇增补", lessons: [{
@@ -203,6 +211,82 @@ test("已验证的高级课程由首页、设置及课程入口共同复用", as
   assert.equal(fromRoute("N2", { ...env, NODE_ENV: "production" }), null);
 });
 
+test("N1、N2 低重要词可选学，关闭后暂停，重新开启可从原步骤继续", (context) => {
+  const courses = loadAdvancedCourses(fixture(context, { lowWords: true }));
+  using db = openDatabase(":memory:");
+  const accounts = new Accounts(db);
+  const profile = { goals: ["jlpt"], minutes: 30, domains: [] };
+  const clock = () => new Date("2026-12-07T04:00:00Z");
+  for (const level of ["N2", "N1"] as const) {
+    const { userId, token } = accounts.register({ username: `elective-${level}`, password: "local-test-password",
+      inviteCode: accounts.createInvite() });
+    accounts.saveProfile(userId, profile);
+    const service = new CourseStudyService(db, level, courses[level], { clock });
+    const [core] = service.view(userId).modules[0].lessons;
+    const electiveId = `${core.id}-elective`;
+    assert.equal(service.view(userId).modules.length, 1);
+    assert.throws(() => service.start(userId, electiveId), CourseStudyError);
+    const coreSession = service.start(userId, core.id).session!;
+    assert.equal(coreSession.total, 2);
+    const reading = service.next(userId, { sessionId: coreSession.id, stepId: coreSession.step.id }).session!;
+    service.answer(userId, { sessionId: reading.id, stepId: reading.step.id, attemptId: randomUUID(),
+      answer: lessons[level].reading, elapsedMs: 500 });
+    service.next(userId, { sessionId: reading.id, stepId: reading.step.id });
+    assert.equal(service.hasCompletedCurriculum(userId), true);
+
+    accounts.saveProfile(userId, { ...profile, includeAdvancedElectives: true });
+    accounts.saveProfile(userId, { ...profile, minutes: 20 });
+    assert.equal(accounts.getSession(token)?.profile?.includeAdvancedElectives, true);
+    assert.equal(service.view(userId).modules.at(-1)?.elective, true);
+    const elective = service.start(userId, electiveId).session!;
+    assert.equal(elective.step.kind, "card");
+    const next = service.next(userId, { sessionId: elective.id, stepId: elective.step.id }).session!;
+    accounts.saveProfile(userId, { ...profile, includeAdvancedElectives: false });
+    assert.equal(service.view(userId).session, undefined);
+    assert.equal(service.view(userId).modules.length, 1);
+    assert.ok(service.reviewCandidates(userId).every(({ question }) => question.item !== `${level.toLowerCase()}-optional`));
+    assert.throws(() => service.answer(userId, { sessionId: next.id, stepId: next.step.id, attemptId: randomUUID(),
+      answer: "うんが", elapsedMs: 500 }), CourseStudyError);
+    accounts.saveProfile(userId, { ...profile, includeAdvancedElectives: true });
+    assert.deepEqual(service.view(userId).session, next);
+    service.answer(userId, { sessionId: next.id, stepId: next.step.id, attemptId: randomUUID(), answer: "うんが", elapsedMs: 500 });
+    service.next(userId, { sessionId: next.id, stepId: next.step.id });
+    assert.equal(service.view(userId).modules.at(-1)?.lessons[0].status, "done");
+    assert.ok(service.reviewCandidates(userId).some(({ question }) => question.item === `${level.toLowerCase()}-optional`));
+  }
+});
+
+test("升级时已开始的高级旧课沿用原题，已完成的低重要词可复用原进度", (context) => {
+  const { N2: course } = loadAdvancedCourses(fixture(context, { lowWords: true }));
+  using db = openDatabase(":memory:");
+  const accounts = new Accounts(db);
+  const { userId } = accounts.register({ username: "elective-legacy", password: "local-test-password", inviteCode: accounts.createInvite() });
+  const profile = { goals: ["jlpt"], minutes: 30, domains: [] };
+  accounts.saveProfile(userId, profile);
+  const clock = () => new Date("2026-12-07T04:00:00Z");
+  const legacy = new CourseStudyService(db, "N2", { ...course, level: "N4" }, { clock });
+  let session = legacy.start(userId, course.modules[0].lessons[0].id).session;
+  assert.equal(session?.total, 4);
+  const updated = new CourseStudyService(db, "N2", course, { clock });
+  assert.deepEqual(updated.view(userId).session, session);
+  let passed = 0;
+  while (session) {
+    const sessionId: string = session.id;
+    const step: N4StudyStep = session.step;
+    if (step.kind === "question") {
+      const answer = step.question.id.endsWith("optional-reading") ? "うんが" : "みとおし";
+      const result = updated.answer(userId, { sessionId, stepId: step.id, answer, attemptId: randomUUID(), elapsedMs: 500 });
+      assert.ok(result.session?.step.kind === "question" && result.session.step.feedback?.correct);
+      passed++;
+    }
+    session = updated.next(userId, { sessionId, stepId: step.id }).session;
+  }
+  assert.equal(passed, 2);
+  assert.equal(updated.view(userId).modules.length, 1);
+  accounts.saveProfile(userId, { ...profile, includeAdvancedElectives: true });
+  assert.equal(updated.view(userId).modules.at(-1)?.lessons[0].status, "done");
+});
+
 test("开发挂载后允许确认高级起点、按级开始和续做、移除挂载后可在同一学员库恢复续做", async (context) => {
   const file = fixture(context);
   const original = { NODE_ENV: process.env.NODE_ENV, CURVE_DB_PATH: process.env.CURVE_DB_PATH,
@@ -236,6 +320,12 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
     assert.equal(response.status, 200);
     assert.equal((await response.json()).account.profile.formalStartingLevel, level);
   }
+  const electiveToken = register("adv-elective-profile").token;
+  const electiveOn = await saveProfile(request("profile", electiveToken, { ...profile, includeAdvancedElectives: true }));
+  assert.equal(electiveOn.status, 200);
+  assert.equal((await electiveOn.json()).account.profile.includeAdvancedElectives, true);
+  const electiveOff = await saveProfile(request("profile", electiveToken, { ...profile, includeAdvancedElectives: false }));
+  assert.equal((await electiveOff.json()).account.profile.includeAdvancedElectives, undefined);
   const n2 = await (await getToday(request("study", learners.N2.token))).json();
   assert.equal(n2.n2StudyEnabled, true);
   assert.equal(n2.n1StudyEnabled, undefined);

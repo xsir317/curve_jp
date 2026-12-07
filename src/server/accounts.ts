@@ -7,12 +7,14 @@ import { LearningStartingLevelSchema, type LearningStartingLevel } from "../doma
 export type AccountProfile = Omit<LearnerProfile, "user"> & {
   minutes: number;
   showLearningActivity: boolean;
+  includeAdvancedElectives?: true;
   startingLevel?: LearningStartingLevel;
 };
 
 const profileSchema = LearnerProfileSchema.extend({
   minutes: z.number().int().min(1).max(1440),
   showLearningActivity: z.boolean().optional(),
+  includeAdvancedElectives: z.boolean().optional(),
   startingLevel: LearningStartingLevelSchema.optional(),
   changeStartingLevel: LearningStartingLevelSchema.optional(),
 }).refine(({ startingLevel, changeStartingLevel }) => !startingLevel || !changeStartingLevel);
@@ -50,15 +52,22 @@ interface ProfileInput {
   minutes: number;
   domains: readonly string[];
   showLearningActivity?: boolean;
+  includeAdvancedElectives?: boolean;
   startingLevel?: LearningStartingLevel;
   changeStartingLevel?: LearningStartingLevel;
 }
 
 type LoginRow = { id: string; password_salt: string; password_hash: string };
-type SessionRow = { user_id: string; username: string; expires_at: number; starting_level: LearningStartingLevel | null } & (
+type SessionRow = { user_id: string; username: string; expires_at: number; starting_level: LearningStartingLevel | null;
+  include_advanced_electives: number | null } & (
   | { goals: null; minutes: null; domains: null; show_learning_activity: null }
   | { goals: string; minutes: number; domains: string; show_learning_activity: number }
 );
+
+export function includesAdvancedElectives(database: DatabaseSync, user: string) {
+  return database.prepare("SELECT include_advanced_electives FROM account_profiles WHERE user_id = ?")
+    .get(user)?.include_advanced_electives === 1;
+}
 
 type AccountErrorCode = "invalid_input" | "invalid_invite" | "username_taken" | "invalid_credentials";
 
@@ -185,7 +194,7 @@ export class Accounts {
     if (!sessionTokenIsValid(token)) return null;
 
     const row = this.db.prepare(`
-      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity,
+      SELECT s.user_id, s.expires_at, u.username, p.goals, p.minutes, p.domains, p.show_learning_activity, p.include_advanced_electives,
         coalesce(p.formal_starting_level, p.starting_level) AS starting_level
       FROM account_sessions AS s
       JOIN account_users AS u ON u.id = s.user_id
@@ -199,6 +208,7 @@ export class Accounts {
       minutes: row.minutes,
       domains: JSON.parse(row.domains),
       showLearningActivity: row.show_learning_activity === 1,
+      ...(row.include_advanced_electives === 1 && { includeAdvancedElectives: true }),
       ...(row.starting_level && { startingLevel: row.starting_level }),
     };
     return { userId: row.user_id, username: row.username, expiresAt: new Date(row.expires_at), profile };
@@ -215,25 +225,29 @@ export class Accounts {
       throw new AccountError("invalid_input", "请检查学习目的、每日学习时间、兴趣领域和学习起点");
     }
 
-    const { user, goals, minutes, domains, showLearningActivity, startingLevel, changeStartingLevel } = parsed.data;
+    const { user, goals, minutes, domains, showLearningActivity, includeAdvancedElectives, startingLevel, changeStartingLevel } = parsed.data;
     const activity = showLearningActivity === undefined ? null : Number(showLearningActivity);
+    const electives = includeAdvancedElectives === undefined ? null : Number(includeAdvancedElectives);
     const selected = changeStartingLevel ?? startingLevel;
     const legacyLevel = selected === "beginner" || selected === "N5" || selected === "N4" ? selected : null;
     const advancedLevel = selected && !legacyLevel ? selected : null;
     const change = Number(changeStartingLevel !== undefined);
     this.db.prepare(`
-      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity, starting_level, formal_starting_level)
-      VALUES (?, ?, ?, ?, COALESCE(?, 0), ?, ?)
+      INSERT INTO account_profiles (user_id, goals, minutes, domains, show_learning_activity, starting_level, formal_starting_level,
+        include_advanced_electives)
+      VALUES (?, ?, ?, ?, COALESCE(?, 0), ?, ?, COALESCE(?, 0))
       ON CONFLICT(user_id) DO UPDATE SET
         goals = excluded.goals,
         minutes = excluded.minutes,
         domains = excluded.domains,
         show_learning_activity = COALESCE(?, account_profiles.show_learning_activity),
+        include_advanced_electives = COALESCE(?, account_profiles.include_advanced_electives),
         starting_level = CASE WHEN ? THEN excluded.starting_level WHEN account_profiles.formal_starting_level IS NULL
           THEN COALESCE(account_profiles.starting_level, excluded.starting_level) ELSE account_profiles.starting_level END,
         formal_starting_level = CASE WHEN ? THEN excluded.formal_starting_level WHEN account_profiles.starting_level IS NULL
           THEN COALESCE(account_profiles.formal_starting_level, excluded.formal_starting_level) ELSE account_profiles.formal_starting_level END
-    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, legacyLevel, advancedLevel, activity, change, change);
+    `).run(user, JSON.stringify(goals), minutes, JSON.stringify(domains), activity, legacyLevel, advancedLevel, electives,
+      activity, electives, change, change);
   }
 
   private inTransaction<T>(operation: () => T): T {

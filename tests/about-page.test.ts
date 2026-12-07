@@ -9,7 +9,7 @@ import ts from "typescript";
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith(".module.css")) return { url: "data:text/javascript,export default {};", shortCircuit: true };
-    if (specifier === "next/link") return nextResolve("next/link.js", context);
+    if (specifier === "next/link" || specifier === "next/navigation") return nextResolve(`${specifier}.js`, context);
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
@@ -48,4 +48,18 @@ test("设置与文字课目录有来源入口，课内不再内嵌整段署名",
   const page = renderToStaticMarkup(createElement(CourseStudyView, { level: "N3" }));
   assert.match(page, /正在加载课程/u);
   assert.doesNotMatch(page, /课程来源与许可|OpenJLPT/u);
+});
+
+test("设置为已开放的高级课程显示选修开关并呈现保存的偏好", async () => {
+  const { ProfileForm } = await import("../src/app/learning-app.tsx");
+  const props = { profile: { goals: ["jlpt"], minutes: 20, domains: [], showLearningActivity: false },
+    busy: false, error: "", onSubmit: () => {} };
+  const withoutAdvanced = renderToStaticMarkup(createElement(ProfileForm, props));
+  assert.doesNotMatch(withoutAdvanced, /name="includeAdvancedElectives"/u);
+  const preferences = (includeAdvancedElectives: boolean) => renderToStaticMarkup(createElement(ProfileForm,
+    { ...props, advancedLevels: ["N2", "N1"], profile: { ...props.profile, includeAdvancedElectives } }));
+  assert.match(preferences(false), /学习 N2、N1 选修词汇/u);
+  const checkedElectives = /<input(?=[^>]*name="includeAdvancedElectives")(?=[^>]*checked="")/u;
+  assert.doesNotMatch(preferences(false), checkedElectives);
+  assert.match(preferences(true), checkedElectives);
 });

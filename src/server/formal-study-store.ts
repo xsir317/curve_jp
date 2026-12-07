@@ -14,22 +14,23 @@ type FormalStudySession = {
   feedback: string | null;
 };
 
-export function readFormalStudySession(database: DatabaseSync, user: string, scope: FormalStudyScope) {
-  return database.prepare(`
-    SELECT id, day, plan, cursor, feedback FROM formal_study_sessions WHERE user_id = ? AND scope = ?
-  `).get(user, scope) as FormalStudySession | undefined;
+export function readFormalStudySession(database: DatabaseSync, user: string, scope: FormalStudyScope, elective = false) {
+  const table = elective ? "formal_study_elective_sessions" : "formal_study_sessions";
+  return database.prepare(`SELECT id, day, plan, cursor, feedback FROM ${table} WHERE user_id = ? AND scope = ?`)
+    .get(user, scope) as FormalStudySession | undefined;
 }
 
 export function saveFormalStudySession(database: DatabaseSync, user: string, scope: FormalStudyScope, {
   id, day, plan, cursor, feedback,
-}: FormalStudySession) {
+}: FormalStudySession, elective = false) {
   if (scope === "N5" && day === null) throw new Error("N5 日课缺少学习日期。");
+  const table = elective ? "formal_study_elective_sessions" : "formal_study_sessions";
 
   database.prepare(`
-    INSERT INTO formal_study_sessions (user_id, scope, id, day, plan, cursor, feedback) VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO ${table} (user_id, scope, id, day, plan, cursor, feedback) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (user_id, scope) DO UPDATE SET id = excluded.id, plan = excluded.plan,
-      day = CASE WHEN excluded.scope IN ('N3', 'N4') AND excluded.id = formal_study_sessions.id
-        THEN coalesce(excluded.day, formal_study_sessions.day) ELSE excluded.day END,
+      day = CASE WHEN excluded.scope IN ('N3', 'N4') AND excluded.id = ${table}.id
+        THEN coalesce(excluded.day, ${table}.day) ELSE excluded.day END,
       cursor = excluded.cursor, feedback = excluded.feedback
   `).run(user, scope, id, day, plan, cursor, feedback);
 }

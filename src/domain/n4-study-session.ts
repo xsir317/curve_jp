@@ -19,6 +19,7 @@ export type N4StudyState = {
   modules: {
     id: string;
     title: string;
+    elective?: true;
     lessons: { id: string; title: string; status: "locked" | "ready" | "active" | "done" }[];
   }[];
   due: number;

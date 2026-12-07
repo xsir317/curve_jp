@@ -31,6 +31,10 @@ export type FormalStudyCard = {
   zhTrap?: string;
 };
 
+export function isAdvancedElectiveCard(card: Pick<FormalStudyCard, "kind" | "importance">) {
+  return card.kind === "vocabulary" && card.importance === "low";
+}
+
 export type FormalStudyQuestion = {
   id: string;
   cardId: string;

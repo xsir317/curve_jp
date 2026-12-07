@@ -6,6 +6,7 @@ export type Profile = {
   minutes: number;
   domains: string[];
   showLearningActivity: boolean;
+  includeAdvancedElectives?: boolean;
   startingLevel?: LearningStartingLevel;
   formalStartingLevel?: "N3" | "N2" | "N1";
 };

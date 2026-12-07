@@ -140,6 +140,7 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
       minutes: Number(fields.get("minutes")),
       domains: [...new Set(domains)],
       showLearningActivity: fields.has("showLearningActivity"),
+      ...(profile && advancedLevels.length > 0 && { includeAdvancedElectives: fields.has("includeAdvancedElectives") }),
       ...(startingLevel && startingLevel !== currentLevel && (currentLevel ? { changeStartingLevel: startingLevel } : { startingLevel })),
     });
   }
@@ -179,6 +180,16 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
         <input name="domains" placeholder="如料理、旅行" defaultValue={profile?.domains.join("、")} disabled={busy} />
         <span className="field-note">可选，多个话题用逗号隔开。</span>
       </label>
+      {profile && advancedLevels.length > 0 && (
+        <fieldset className="goals" disabled={busy} aria-describedby="advanced-electives-help">
+          <legend>选修词汇</legend>
+          <div className="goal-choices">
+            <label><input type="checkbox" name="includeAdvancedElectives" defaultChecked={profile.includeAdvancedElectives} />
+              学习 N2、N1 选修词汇</label>
+          </div>
+          <p className="field-note" id="advanced-electives-help">核心课完成后可开始选修。关闭会暂停选修新课和后续复习，已学进度保留。</p>
+        </fieldset>
+      )}
       {profile && (
         <fieldset className="goals" disabled={busy}>
           <legend>展示偏好</legend>

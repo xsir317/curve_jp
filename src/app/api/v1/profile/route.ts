@@ -9,6 +9,7 @@ const ProfileRequest = z.strictObject({
   minutes: z.number().int().min(1).max(1440),
   domains: z.array(z.string().max(80)).max(12),
   showLearningActivity: z.boolean().optional(),
+  includeAdvancedElectives: z.boolean().optional(),
   startingLevel: LearningStartingLevelSchema.optional(),
   changeStartingLevel: LearningStartingLevelSchema.optional(),
 });

@@ -97,17 +97,19 @@ function Question({ step, disabled, answer, activeAudio }: {
   </>;
 }
 
-function CourseList({ state, disabled, start }: {
-  state: N4StudyState; disabled: boolean; start: (lessonId: string) => void;
+function CourseList({ state, disabled, advanced, start }: {
+  state: N4StudyState; disabled: boolean; advanced: boolean; start: (lessonId: string) => void;
 }) {
-  const total = state.modules.reduce((sum, { lessons }) => sum + lessons.length, 0);
-  const completed = state.modules.reduce((sum, { lessons }) => sum + lessons.filter(({ status }) => status === "done").length, 0);
+  const core = state.modules.filter(({ elective }) => !elective);
+  const total = core.reduce((sum, { lessons }) => sum + lessons.length, 0);
+  const completed = core.reduce((sum, { lessons }) => sum + lessons.filter(({ status }) => status === "done").length, 0);
   const newStudy = state.newStudy;
   const hasNewItems = !newStudy || newStudy.nextLessonSize <= newStudy.remaining;
   const hasTime = newStudy?.timeAvailable !== false;
   return <section className="panel stack" aria-label="课程目录">
     <h2>课程目录</h2>
-    <p aria-live="polite">已完成 {completed} / {total} 课</p>
+    <p aria-live="polite">{advanced ? "核心课已完成" : "已完成"} {completed} / {total} 课</p>
+    {advanced && <Link href="/settings#advanced-electives-help">选修词汇设置</Link>}
     {newStudy && !hasNewItems && <p role="status">今日还能安排 {newStudy.remaining} 项新学，这课需要 {newStudy.nextLessonSize} 项，明天可以继续。</p>}
     {!hasTime && <p role="status">今天的学习时间已安排，明天可以开始新课。</p>}
     {state.modules.map(({ id, title, lessons }) => {
@@ -256,7 +258,8 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
           </p>}
           {reviewCompleted && <OutsideInputReminder />}
         </section>
-        {!mixed && <CourseList state={state} disabled={disabled} start={(lessonId) => void submit({ action: "start", lessonId })} />}
+        {!mixed && <CourseList state={state} disabled={disabled} advanced={level === "N1" || level === "N2"}
+          start={(lessonId) => void submit({ action: "start", lessonId })} />}
         {textOnly && <p><Link className="button minimal" href="/about#course-sources">课程来源与许可</Link></p>}
       </>}
     </main>

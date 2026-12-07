@@ -268,6 +268,8 @@ r16 开发候选从已上线的 r15 读音包修订 10 处学员文案。解包�
 
 r17 开发候选在 r16 基础上修正「思い込む」的词性。两级课程版本相同，独立内存学员库的 150 课、2,152 道题判分与次日续学已演练。 [r17 解包与重建](../content-archive/advanced/README.md#r17-学员文案修订候选)
 
+高级选修使用学员库 v18。已有账号开关默认为关，旧客户端省略字段时保存原选择。N2、N1 选修断点写入 `formal_study_elective_sessions`，旧课断点继续读取原表。验收使用独立学员库，覆盖默认只学核心、开启选修、关闭暂停和重新开启续做。 [客户端契约](api/client-guide.md#n2-和-n1-文字课程)
+
 用旧 N3 开发卷的 SQLite 在线备份做隔离验收。副本从 v14 升到 v16，保留三份账号资料、三条历史事件和三条 N3 会话，三条会话都实际续做。卸载高级内容包后仍可续做 N3，重新挂载后恢复原 N2 会话。副本的完整性及外键检查通过。
 
 词汇送审稿用 `node tools/build-advanced-courses.ts --check-supplement=N2/01` 校验，汉字稿用 `--check-kanji-supplement=N2/01` 校验。外审通过后，在该级 `supplements/approved.json` 登记册次 `volume`、仓库相对路径 `receipt`、稿本 `sourceSha256` 和回执 `receiptSha256`。汉字条目另记 `kind: "kanji"`。两份 Markdown 的 SHA-256 按 UTF-8、LF 计算。原模块单独补审的题，使用七列表格，在第七列「外审回执」指定 `docs/reviews/` 下的 Markdown 文件。题目记录随库保存本题回执，原六列表沿用模块回执。

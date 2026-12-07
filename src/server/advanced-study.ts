@@ -1,5 +1,5 @@
 import { getAdvancedFormalStudyCourse, presentAdvancedStudyCopy, type AdvancedStudyLevel } from "../content/advanced-course.ts";
-import type { FormalStudyCourse } from "../domain/formal-study.ts";
+import { isAdvancedElectiveCard, type FormalStudyCourse } from "../domain/formal-study.ts";
 import { startsAtOrAbove } from "../domain/learning-start.ts";
 import { readStartingLevel } from "./accounts.ts";
 import { getDatabase } from "./database.ts";
@@ -19,7 +19,8 @@ export function getAdvancedStudyService(level: AdvancedStudyLevel): CourseStudyS
     if (startsAtOrAbove(readStartingLevel(database, user), level) || readFormalStudySession(database, user, level)) return true;
     if (level === "N2") return getN3StudyService()?.hasCompletedCurriculum(user) ?? false;
     const coreLessons = getAdvancedFormalStudyCourse("N2")?.modules
-      .filter(({ id }) => !/^N2-[XK]\d{2}$/u.test(id)).flatMap(({ lessons }) => lessons) ?? [];
+      .filter(({ id }) => !/^N2-[XK]\d{2}$/u.test(id)).flatMap(({ lessons }) => lessons)
+      .filter(({ cards }) => cards.some((card) => !isAdvancedElectiveCard(card))) ?? [];
     if (!coreLessons.length) return false;
     const completed = readFormalStudyCompletions(database, user, "N2");
     return coreLessons.every(({ id }) => completed.has(id));
