@@ -1,5 +1,17 @@
 # N2、N1 文字内容包
 
+## r19 全量词汇增补开发包
+
+r19 在 r18 基线上对账 3,591 条已审来源记录，编成 371 节短课、3,464 张词卡及 3,464 道练习。核心 1,113 张，选修 2,351 张；另有 99 条复用或合并、28 条排除。完整内容库共 23,738 条审定记录。语境读音题复用外审稿中的读音与语境，词义题以已审中文义项编排选项。 [r19 归档](advanced-reviewed-r19.sqlite.gz) · [完整清单](manifest-r19.json) · [开发验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
+
+重建时解包并校验 r18，使用仓库 Node.js 24 工具容器。构建器按各册处置表对账，保留基线课次、题目和学员续学所需兼容记录，重导同版本应返回 `inserted: 0`。
+
+```powershell
+docker compose run --rm --pull never --no-deps -T tools node tools/build-complete-advanced-electives.ts `
+  --baseline=.local/advanced-n2-n1/development-r18.sqlite `
+  --db=.local/advanced-n2-n1/development-r19-final.sqlite
+```
+
 ## r18 选修词汇首批开发包
 
 r18 在 r17 基线上增补 457 张已审选修词卡，按册内原次序编成 58 节短课。N2 新增 20 课、159 张卡，含 139 道读音题及 20 道词义题。N1 新增 38 课、298 张卡，含 254 道读音题及 44 道词义题。两级原有课卡与判分沿用基线。SQLite 共 9,882 条审定记录。 [r18 归档](advanced-reviewed-r18.sqlite.gz) · [r18 清单](manifest-r18.json) · [压缩包摘要](../SHA256SUMS) · [开发验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
@@ -74,7 +86,7 @@ r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合
 
 ## 解包与校验
 
-在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r18`、`r17`、`r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
+在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r19`、`r18`、`r17`、`r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
 
 ```powershell
 @'
@@ -88,8 +100,8 @@ import json
 import sqlite3
 
 base = Path("content-archive")
-version = "r17"
-with_reading_practice = version in {"r15-candidate", "r16", "r17", "r18"}
+version = "r19"
+with_reading_practice = version in {"r15-candidate", "r16", "r17", "r18", "r19"}
 current = with_reading_practice or version in {"r11", "r12", "r13", "r14"}
 archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
@@ -116,6 +128,11 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
         expected = {
             "n1": {"choice": 645, "text": 48, "reading": 845},
             "n2": {"choice": 455, "text": 70, "reading": 546},
+        }
+    if version == "r19":
+        expected = {
+            "n1": {"choice": 2409, "text": 48, "reading": 1285},
+            "n2": {"choice": 1245, "text": 70, "reading": 1016},
         }
     actual = {}
     for level, payload in courses:

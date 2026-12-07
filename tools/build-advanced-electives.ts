@@ -51,7 +51,7 @@ const meaningGroups = {
   ],
 } satisfies Record<AdvancedStudyLevel, string[][]>;
 
-type ElectiveRow = {
+export type ElectiveRow = {
   source: string; sourceId: string; form: string; reading: string; pos: string;
   meaning: string; practice: "读音" | "词义识别"; reminder: string;
 };
@@ -93,18 +93,20 @@ function choiceOptions(level: AdvancedStudyLevel, rows: ElectiveRow[]) {
   return options;
 }
 
-function addElective(level: AdvancedStudyLevel, row: ElectiveRow, options: string[] | undefined, receipt: string,
-  records: ReviewedRecord[]): { card: N3Card; question: N3Question } {
+export function addElective(level: AdvancedStudyLevel, row: ElectiveRow, options: string[] | undefined, receipt: string,
+  records: ReviewedRecord[], settings?: { importance: "normal" | "low"; prompt?: string; answers?: string[] }):
+  { card: N3Card; question: N3Question } {
   const id = `w.openjlpt.${row.sourceId}`;
   const explanationId = `exp.openjlpt.${row.sourceId}`;
   const card: N3Card = { id: `card.openjlpt.${row.sourceId}`, kind: "vocabulary", title: row.form, reading: row.reading,
-    explanation: [row.meaning, row.reminder].filter(Boolean).join("\n"), pointIds: [id], importance: "low", examples: [] };
+    explanation: [row.meaning, row.reminder].filter(Boolean).join("\n"), pointIds: [id],
+    importance: settings?.importance ?? "low", examples: [] };
   const reading = row.practice === "读音";
   const question: N3Question = {
     id: `q.openjlpt.${row.sourceId}`, cardId: card.id, item: id, kind: reading ? "reading" : "choice",
     dimension: reading ? "读音" : "知义",
-    prompt: reading ? `请用平假名写出「${row.form}」的读音。` : `「${row.form}」是什么意思？`,
-    accepted: [reading ? row.reading : row.meaning], ...(options && { options }),
+    prompt: settings?.prompt ?? (reading ? `请用平假名写出「${row.form}」的读音。` : `「${row.form}」是什么意思？`),
+    accepted: settings?.answers ?? [reading ? row.reading : row.meaning], ...(options && { options }),
     feedback: reading ? `「${row.form}」读作「${row.reading}」。` : `「${row.form}」指${row.meaning}。`,
   };
   const point = KnowledgePointSchema.parse({
@@ -119,12 +121,13 @@ function addElective(level: AdvancedStudyLevel, row: ElectiveRow, options: strin
     { kind: "exercise", id: question.id, content: { ...question, sourceTargets: [row.sourceId], materials: [], materialSentences: [] } },
   ]) {
     records.push(reviewedTextRecord({ ...record, source: row.source, reviewVersion: receipt,
-      note: "采用已审选修词条；练习使用已审读音或义项按统一题面编排。" }));
+      note: settings?.importance === "normal" ? "采用已审核心词条及其读音或义项。" :
+        "采用已审选修词条；练习使用已审读音或义项按统一题面编排。" }));
   }
   return { card, question };
 }
 
-export function buildAdvancedElectives(baseline: string, root = process.cwd()) {
+export function loadElectiveBaseline(baseline: string) {
   const original = readAdvancedCourseContent(baseline);
   const database = new DatabaseSync(baseline, { readOnly: true });
   const records: ReviewedRecord[] = [];
@@ -142,7 +145,11 @@ export function buildAdvancedElectives(baseline: string, root = process.cwd()) {
   } finally {
     database.close();
   }
+  return { original, records, sources };
+}
 
+export function buildAdvancedElectives(baseline: string, root = process.cwd()) {
+  const { original, records, sources } = loadElectiveBaseline(baseline);
   const knownForms = new Set(advancedStudyLevels.flatMap((level) =>
     original.courses[level].content.modules.flatMap(({ lessons }) =>
       lessons.flatMap(({ cards }) => cards.filter(({ kind }) => kind === "vocabulary").map(({ title }) => title)))));

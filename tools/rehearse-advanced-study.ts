@@ -28,11 +28,12 @@ const register = (username: string, minutes: number) => {
 const enableElectives = (user: string, includeAdvancedElectives: boolean) =>
   accounts.saveProfile(user, { goals: ["jlpt"], minutes: 1440, domains: [], startingLevel: "N1", includeAdvancedElectives });
 
-function createServices() {
-  const n2 = new CourseStudyService(database, "N2", courses.N2, { clock });
-  const n1 = new CourseStudyService(database, "N1", courses.N1, { clock });
+function createServices(includeDueReview = true, courseSet = courses) {
+  const n2 = new CourseStudyService(database, "N2", courseSet.N2, { clock });
+  const n1 = new CourseStudyService(database, "N1", courseSet.N1, { clock });
   const review = new CourseStudyService(database, "review", undefined, { clock });
-  const schedule = new FormalStudySchedule(database, (user) => [n2, n1].flatMap((service) => service.reviewCandidates(user)));
+  const schedule = new FormalStudySchedule(database, (user) => includeDueReview
+    ? [n2, n1].flatMap((service) => service.reviewCandidates(user)) : []);
   for (const service of [n2, n1, review]) service.useSchedule(schedule);
   return { N2: n2, N1: n1, review };
 }
@@ -62,14 +63,16 @@ function advance(service: CourseStudyService, user: string, initial: N4StudyStat
 }
 
 try {
-  const services = createServices();
+  // Keep the exhaustive question sweep independent of the simulated learner's accumulated reviews.
+  // The review and quota scenarios below each use a separate learner and the actual review schedule.
+  const sweep = createServices(false);
   const learner = register("advanced-full-rehearsal", 1440);
   const counts = [];
   const questions = new Map<string, FormalStudyQuestion>();
   for (const level of advancedStudyLevels) {
     const course = courses[level];
     const sourceLessons = new Map(course.modules.flatMap(({ lessons }) => lessons.map((lesson) => [lesson.id, lesson])));
-    const service = services[level];
+    const service = sweep[level];
     enableElectives(learner, false);
     const core = service.view(learner).modules;
     assert.ok(core.every(({ elective }) => !elective));
@@ -102,7 +105,7 @@ try {
         assert.ok(!service.view(learner).session);
         assert.ok(service.hasCompletedCurriculum(learner));
         enableElectives(learner, true);
-        assert.deepEqual(createServices()[level].view(learner).session, started.session);
+        assert.deepEqual(createServices(false)[level].view(learner).session, started.session);
       }
       const { state, seen } = advance(service, learner, started, lessonQuestions);
       assert.deepEqual(seen, new Set(lessonQuestions.keys()), `课次的题目实际投放不全：${lesson.id}`);
@@ -120,6 +123,7 @@ try {
       version: course.version });
   }
 
+  const services = createServices();
   const reviewLearner = register("advanced-review-rehearsal", 1440);
   for (const level of advancedStudyLevels) {
     const lesson = courses[level].modules[0].lessons[0];
@@ -160,10 +164,23 @@ try {
   const replay = createServices().N2.start(resumeLearner, resumeLesson.id).session;
   assert.equal(replay?.id, started.id);
   assert.ok(replay && replay.cursor > started.cursor);
+  const baselineFile = process.argv[3];
+  if (baselineFile) {
+    const oldCourses = loadAdvancedCourses(baselineFile);
+    const switchingLearner = register("advanced-upgrade-rehearsal", 1440);
+    const initial = createServices(true, oldCourses).N2.start(switchingLearner, oldCourses.N2.modules[0].lessons[0].id);
+    assert.ok(initial.session);
+    const { id: sessionId, step } = initial.session;
+    const upgraded = createServices().N2.next(switchingLearner, { sessionId, stepId: step.id }).session;
+    assert.equal(upgraded?.id, sessionId);
+    assert.equal(upgraded?.cursor, 1);
+    assert.deepEqual(createServices(true, oldCourses).N2.view(switchingLearner).session, upgraded);
+  }
   assert.equal(database.prepare("PRAGMA integrity_check").get()?.integrity_check, "ok");
   assert.deepEqual(database.prepare("PRAGMA foreign_key_check").all(), []);
   console.log(JSON.stringify({ counts, crossLevelReviewQuestions: reviewed.size,
-    quotaShared: true, nextDayCursor: replay.cursor, learnerDatabase: "memory" }, null, 2));
+    quotaShared: true, nextDayCursor: replay.cursor, ...(baselineFile && { upgradeAndRollback: true }),
+    learnerDatabase: "memory" }, null, 2));
 } finally {
   database.close();
 }

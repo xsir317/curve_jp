@@ -220,6 +220,14 @@ docker exec curve-n3-preview npm run invite:create
 
 ### N2 和 N1 文字课程本地验收
 
+r19 全量增补已在隔离学员库逐题验收。以 r18 为基线分册加入 3,464 张卡及对应练习，其中核心 1,113 张、选修 2,351 张。验收走过 N2 的 2,331 道题和 N1 的 3,742 道题，并覆盖默认核心、选修开关与断点恢复、跨级共享预算、次日续学和 r18 升级及回退。r19 预览使用原学员卷，切换前已做 SQLite 在线备份；回退时用同一学员卷将内容路径挂回 `development-r18.sqlite`。 [r19 内容包与重建](../content-archive/advanced/README.md#r19-全量词汇增补开发包)
+
+```powershell
+docker compose run --rm --pull never --no-deps -T tools node tools/rehearse-advanced-study.ts `
+  .local/advanced-n2-n1/development-r19-final.sqlite `
+  .local/advanced-n2-n1/development-r18.sqlite
+```
+
 r18 开发预览在 r17 课包上增加 457 张已审选修词卡、58 节短课和 457 道题。词义识别题的中文选项取自已审义项，读音题沿用审定的平假名答案。选修默认关闭，开启后在各级核心课后显示。独立学员库逐题验收共 2,609 道题，并核对了关闭暂停、恢复选修断点、核心完成度、跨级共享预算和次日续学。预览切换沿用原学员卷，切换前做了 SQLite 在线备份。回退时把内容路径挂回切换前的 `development-r14.sqlite` 并重启预览。 [r18 包与重建](../content-archive/advanced/README.md#r18-选修词汇首批开发包)
 
 ```powershell

@@ -1,0 +1,38 @@
+{
+  "batch": "3183c0398fc87ab25a787d35d861a4880378b20000991d370967b74298795e31",
+  "baselineSha256": "65c21b757f441f29f9a6a0a4786fffba3cc68e9c90b5e10e1850be8697a5e8ba",
+  "sha256": "27c1e41579f171a78b325550f5ab3e31afcfad823c8074f7d7e6a59f969ddffc",
+  "records": 23738,
+  "audit": {
+    "N2": {
+      "sourceRows": 1313,
+      "core": 436,
+      "elective": 824,
+      "reuse": 51,
+      "excluded": 2
+    },
+    "N1": {
+      "sourceRows": 2278,
+      "core": 677,
+      "elective": 1527,
+      "reuse": 48,
+      "excluded": 26
+    }
+  },
+  "courses": {
+    "N2": {
+      "version": "7fc920d555d6c19afa680c694e8170baa93072e22eeb61179972cccbdc099700",
+      "modules": 46,
+      "lessons": 213,
+      "cards": 2100,
+      "questions": 2331
+    },
+    "N1": {
+      "version": "6db1baec1e816b54072a18e773277039d4bcd31c1892bf426fd1219f82e37b19",
+      "modules": 79,
+      "lessons": 366,
+      "cards": 3423,
+      "questions": 3742
+    }
+  }
+}
