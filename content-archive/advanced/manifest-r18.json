@@ -1,0 +1,26 @@
+{
+  "batch": "3b27d8e691ee543947e5cc5e16bfc2fe52bd8b4aa40b97a072ead528a0c5bc81",
+  "baselineSha256": "9da4b067b87f4254b89f8f045d79b205a4d2c92b510130e264d2b7a040078dc2",
+  "sha256": "65c21b757f441f29f9a6a0a4786fffba3cc68e9c90b5e10e1850be8697a5e8ba",
+  "records": 9882,
+  "courses": {
+    "N2": {
+      "version": "ec317239f5f233d48fd5b7ddf4dd3bb02df690bdbc5abf42641a7075dae8bcbb",
+      "modules": 28,
+      "lessons": 77,
+      "cards": 840,
+      "questions": 1071,
+      "newElectiveLessons": 20,
+      "newElectiveCards": 159
+    },
+    "N1": {
+      "version": "e33b441ba84ad699a27c935ae0bf59b219515333cbbc57cfde14d4e225ade8f6",
+      "modules": 47,
+      "lessons": 131,
+      "cards": 1219,
+      "questions": 1538,
+      "newElectiveLessons": 38,
+      "newElectiveCards": 298
+    }
+  }
+}

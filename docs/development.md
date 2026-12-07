@@ -220,6 +220,12 @@ docker exec curve-n3-preview npm run invite:create
 
 ### N2 和 N1 文字课程本地验收
 
+r18 开发预览在 r17 课包上增加 457 张已审选修词卡、58 节短课和 457 道题。词义识别题的中文选项取自已审义项，读音题沿用审定的平假名答案。选修默认关闭，开启后在各级核心课后显示。独立学员库逐题验收共 2,609 道题，并核对了关闭暂停、恢复选修断点、核心完成度、跨级共享预算和次日续学。预览切换沿用原学员卷，切换前做了 SQLite 在线备份。回退时把内容路径挂回切换前的 `development-r14.sqlite` 并重启预览。 [r18 包与重建](../content-archive/advanced/README.md#r18-选修词汇首批开发包)
+
+```powershell
+docker compose run --rm --pull never --no-deps -T tools node tools/rehearse-advanced-study.ts .local/advanced-n2-n1/development-r18.sqlite
+```
+
 文字内容包 r14 收录 N1 词汇第 01–16 册、汉字第 01–07 册及一题跨级重组，共 93 课、921 张卡、700 道题。N2 收录词汇第 01–09 册、汉字第 01–02 册及三道补题，共 57 课、681 张卡、528 道题。内容库保存教学卡、例词、材料、题目和审定出处。两级使用同一学员库、课次断点和跨级复习预算。构建 r14 前将 r13 归档解包到命令中 `--copy-from` 对应的路径。 [r14 清单](../content-archive/advanced/manifest-r14.json) · [解包及历版清单](../content-archive/advanced/README.md)
 
 ```powershell

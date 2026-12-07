@@ -7,7 +7,7 @@ import { CourseStudyService } from "../src/server/formal-lesson-study.ts";
 import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
 import { formalStudyRemaining } from "../src/server/formal-study-quota.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
-import type { FormalStudyQuestion } from "../src/domain/formal-study.ts";
+import { isAdvancedElectiveCard, type FormalStudyQuestion } from "../src/domain/formal-study.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
 
 const file = process.argv[2];
@@ -24,6 +24,9 @@ const register = (username: string, minutes: number) => {
   accounts.saveProfile(learner.userId, { goals: ["jlpt"], minutes, domains: [], startingLevel: "N1" });
   return learner.userId;
 };
+
+const enableElectives = (user: string, includeAdvancedElectives: boolean) =>
+  accounts.saveProfile(user, { goals: ["jlpt"], minutes: 1440, domains: [], startingLevel: "N1", includeAdvancedElectives });
 
 function createServices() {
   const n2 = new CourseStudyService(database, "N2", courses.N2, { clock });
@@ -65,9 +68,25 @@ try {
   const questions = new Map<string, FormalStudyQuestion>();
   for (const level of advancedStudyLevels) {
     const course = courses[level];
-    const lessons = course.modules.flatMap((module) => module.lessons);
+    const sourceLessons = new Map(course.modules.flatMap(({ lessons }) => lessons.map((lesson) => [lesson.id, lesson])));
     const service = services[level];
+    enableElectives(learner, false);
+    const core = service.view(learner).modules;
+    assert.ok(core.every(({ elective }) => !elective));
+    enableElectives(learner, true);
+    const shown = service.view(learner).modules;
+    assert.deepEqual(shown.filter(({ elective }) => !elective), core);
+    const lessons = shown.flatMap(({ lessons, elective }) => lessons.map(({ id }) => {
+      const source = sourceLessons.get(elective ? id.replace(/-elective$/u, "") : id);
+      assert.ok(source, `找不到课次来源 ${id}`);
+      const cards = source.cards.filter((card) => Boolean(elective) === isAdvancedElectiveCard(card));
+      const cardIds = new Set(cards.map((card) => card.id));
+      return { id, cards, questions: source.questions.filter(({ cardId }) => cardIds.has(cardId)) };
+    }));
+    const firstElective = shown.find(({ elective }) => elective)?.lessons[0]?.id;
+    const firstNewElective = lessons.find(({ id }) => id.startsWith(`${level}-E`))?.id;
     let answered = 0;
+    let newElectiveQuestions = 0;
     for (const lesson of lessons) {
       const lessonQuestions = new Map(lesson.questions.map((question) => [question.id, question]));
       for (const [id, question] of lessonQuestions) {
@@ -77,10 +96,19 @@ try {
       const started = service.start(learner, lesson.id);
       assert.equal(started.session?.lessonId, lesson.id);
       assert.deepEqual(service.view(learner).session, started.session);
+      if (lesson.id === firstElective || lesson.id === firstNewElective) {
+        assert.ok(service.hasCompletedCurriculum(learner));
+        enableElectives(learner, false);
+        assert.ok(!service.view(learner).session);
+        assert.ok(service.hasCompletedCurriculum(learner));
+        enableElectives(learner, true);
+        assert.deepEqual(createServices()[level].view(learner).session, started.session);
+      }
       const { state, seen } = advance(service, learner, started, lessonQuestions);
       assert.deepEqual(seen, new Set(lessonQuestions.keys()), `课次的题目实际投放不全：${lesson.id}`);
       assert.equal(state.modules.flatMap((module) => module.lessons).find(({ id }) => id === lesson.id)?.status, "done");
       answered += seen.size;
+      if (lesson.id.startsWith(`${level}-E`)) newElectiveQuestions += seen.size;
       nextDay();
     }
     assert.ok(service.hasCompletedCurriculum(learner));
@@ -88,7 +116,8 @@ try {
     assert.equal(events.length, answered);
     assert.ok(events.every((event) => event.kind === "attempt" && event.correct && event.contentVersion === course.version));
     counts.push({ level, modules: course.modules.length, lessons: lessons.length,
-      cards: lessons.reduce((count, lesson) => count + lesson.cards.length, 0), questions: answered, version: course.version });
+      cards: lessons.reduce((count, lesson) => count + lesson.cards.length, 0), questions: answered, newElectiveQuestions,
+      version: course.version });
   }
 
   const reviewLearner = register("advanced-review-rehearsal", 1440);

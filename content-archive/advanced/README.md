@@ -1,5 +1,17 @@
 # N2、N1 文字内容包
 
+## r18 选修词汇首批开发包
+
+r18 在 r17 基线上增补 457 张已审选修词卡，按册内原次序编成 58 节短课。N2 新增 20 课、159 张卡，含 139 道读音题及 20 道词义题。N1 新增 38 课、298 张卡，含 254 道读音题及 44 道词义题。两级原有课卡与判分沿用基线。SQLite 共 9,882 条审定记录。 [r18 归档](advanced-reviewed-r18.sqlite.gz) · [r18 清单](manifest-r18.json) · [压缩包摘要](../SHA256SUMS) · [开发验收](../../docs/development.md#n2-和-n1-文字课程本地验收)
+
+重建时先按下文校验并解包 r17，再用项目 Node.js 24 环境构建到新路径。生成清单中的课程版本、记录数及 SQLite SHA-256 可与 r18 清单对照。重复写入同一版本应返回 `inserted: 0`。
+
+```powershell
+docker compose run --rm --pull never --no-deps -T tools node tools/build-advanced-electives.ts `
+  --baseline=.local/<r17 解包目录>/advanced-reviewed-r17.sqlite `
+  --db=.local/advanced-n2-n1/development-r18.sqlite
+```
+
 ## r17 学员文案修订候选
 
 r17 在 r16 基础上把「思い込む」的词性更新为「动词（五段・他动词）」。8,054 条记录中仅该知识点的 `usage` 有变化，课程版本、课卡和 2,152 道题均与 r16 一致。候选待外审复核。 [r17 归档](advanced-reviewed-r17.sqlite.gz) · [r17 清单](manifest-r17.json) · [压缩包摘要](../SHA256SUMS) · [差异复核答复](../../docs/reviews/2026-12-07-n2-electives-01-03-recheck-response.md)
@@ -62,7 +74,7 @@ r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合
 
 ## 解包与校验
 
-在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r17`、`r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
+在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r18`、`r17`、`r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
 
 ```powershell
 @'
@@ -77,7 +89,7 @@ import sqlite3
 
 base = Path("content-archive")
 version = "r17"
-with_reading_practice = version in {"r15-candidate", "r16", "r17"}
+with_reading_practice = version in {"r15-candidate", "r16", "r17", "r18"}
 current = with_reading_practice or version in {"r11", "r12", "r13", "r14"}
 archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
@@ -100,6 +112,11 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
         "n2": {"choice": 435 if current else 433, "text": 70 if current else 69,
                "reading": 407 if with_reading_practice else 23},
     }
+    if version == "r18":
+        expected = {
+            "n1": {"choice": 645, "text": 48, "reading": 845},
+            "n2": {"choice": 455, "text": 70, "reading": 546},
+        }
     actual = {}
     for level, payload in courses:
         course = json.loads(payload)["content"]
