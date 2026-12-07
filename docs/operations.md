@@ -279,6 +279,14 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 切换前私有 SQLite 快照为 `/opt/curve/backups/curve-20261204T225715+0800-x9U855PA.sqlite`，SHA-256 为 `04c32a0990a86a260214df6084eb89b3d199bcf862032f7c1586fc653e3120d3`。切换前后 SQLite 版本为 13，完整性检查通过且外键异常为 0。原镜像及配置记录在 `/opt/curve/rollbacks/20261204T225712-e002ffd588d2.kDmx3ewB`，验收通过后保留该回退点。
 - 两个生产域名的 HTTPS 图标字节、首页和影视页标识、健康检查及匿名学习接口权限均通过验证。使用干净的 Chrome 配置复核 `curve.ku10.com` 的首页和影视页，确认浏览器标签引用的图标和页面上显示的 Logo 均为新版。Caddy、PB Pacer 和 Suica 的探测和容器基线一致。 [网页品牌标识](ui.md#11-基调)
 
+### 2026-12-08 正式复习调度与 N1、N2 r19 上线
+
+- 北京时间 00:04 完成生产切换与验收。程序为 `curve-web:60d68560eafa`，OCI 摘要为 `sha256:4460450c1ecd0de44891d4da249e670d5792221117650acb18a93258a7d3f661`。随版上线正式课程按重要程度计算的复习间隔、N1 和 N2 选修词汇开关，以及 r19 全量增补。开放范围沿用 `trial`，N5 r8、N4 r1、N3 r5 和录音挂载继续使用。
+- r19 只读挂载为 `/opt/curve/content-releases/advanced-2026-12-07-r19`，SQLite SHA-256 为 `27c1e41579f171a78b325550f5ab3e31afcfad823c8074f7d7e6a59f969ddffc`。按源课次对账共 N2 213 课和 N1 366 课。镜像差量 24,498,987 字节，教学压缩包 4,346,156 字节，录音传输量为 0。重建镜像归档 SHA-256 为 `1801d740209211faac6945e6c591afcc9ff24e8ca7ad9a90d18f075195c0ce7b`。 [r19 清单](../content-archive/advanced/manifest-r19.json)
+- 在生产学员库备份副本上完成 v17 至 v18 升级，以旧镜像在 v18 上写入，再以新镜像恢复读取并核对选修设置和报错记录。切换前备份 `/opt/curve/backups/curve-20261208T000341+0800-tfBvvi5a.sqlite`，SHA-256 为 `8f6bb46bae885b448fb431a748249906cf45196d768027af3c9c9b553c4e143f`。切换后备份 `/opt/curve/backups/curve-20261208T000419+0800-kbRGvCkQ.sqlite`，SHA-256 为 `9f0783667f7a1e34eb0f76115cccadb5365b24fddff0c1dfc06fd98ad5f1efaf`。两份均通过 SQLite 完整性快检和外键检查。回退点 `/opt/curve/rollbacks/20261208T000256-n1n2-r19.olAI5Q6V` 保留上一版程序及 r15 挂载参数。生产沿用原学员卷，未执行回退。
+- 本地构建、内容校验和 520 项测试通过，3 项依赖本地未挂载的 N4、N5 内容包而跳过。生产核对了两级匿名门禁、邀请码注册、选修开关、开课、读音判分、重登续学和课内报错，以及健康接口、旧域名跳转、五十音录音和邻站基线。
+- 00:04:46 独立影视清单完成验收。原子发布后从 56 部增至 60 部，公开页面已核对《食彩之国》、东京燃气广告合集、《异兽魔都》和《古畑任三郎》。清单 SHA-256 为 `cd47cf3b1d4b1b8aa9a34b0c091fb1476f646e6da8d75f5bac4e02a18fddd0c7`，上一版为 `6c4336fda84709744f4cd2f9418badcb8c75419230eda0d81db8dfdfc1a0786d`。影视发布时容器 ID 一致，公开健康接口通过。
+
 ### 2026-12-07 邀请试用反馈与 N2、N1 读音题上线
 
 - 北京时间 09:27，生产启用 `curve-web:32aa64e8bf31`，OCI 摘要 `sha256:159999d8e19f80046f9d025a6a68986a0054696fc396baacd797369cc4069b23`。同次切换只读 r15 内容库，SQLite SHA-256 为 `bc986adc530e95ce883eb80fdc2ebb4b10f216b59161ab9b40c49f863b358577`。按发起人确认沿用邀请试用范围，新增 N2 384 道、N1 540 道假名输入读音题，来源及派生复核记录见[归档](../content-archive/advanced/README.md#r15-读音练习开发候选)。
