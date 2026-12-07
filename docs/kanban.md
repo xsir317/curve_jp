@@ -176,7 +176,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 | N2 07–09 | 首批 61 条，50 条为读音练习，11 条为词义识别。已核对来源、词性字段及现有词卡同表记。与 N1 汉字册重叠的「虹」「日陰」「彫る」「醜い」「羊毛」拟由 N2 选修提供独立词义卡。另有 22 条低优先候选待核题型、义项或教学归属；「丼」沿用既有读音校注。 [第 07 册](content-staging/n2/electives/07-a.md) · [第 08 册](content-staging/n2/electives/08-a.md) · [第 09 册](content-staging/n2/electives/09-a.md) | v0.2 差异复核通过，其余待起草。 [外审回执](reviews/2026-12-07-n2-electives-04-09-recheck.md#乙0709-册) |
 | N1 01–04 | 首批 82 条，68 条为读音练习，14 条为词义识别。已核对来源、词性字段和现有词卡同表记。与 N1 汉字册重叠的「麻」「楽譜」「眼科」「奇数」「偽造」拟由选修提供独立词义卡。另有 23 条低优先候选待核题型、义项或教学归属。 [第 01 册](content-staging/n1/electives/01-a.md) · [第 02 册](content-staging/n1/electives/02-a.md) · [第 03 册](content-staging/n1/electives/03-a.md) · [第 04 册](content-staging/n1/electives/04-a.md) | v0.2 已回填 4 处汉字册归属，待差异复核，其余待起草。 [修订答复](reviews/2026-12-07-n1-electives-01-08-response.md#第-0104-册) |
 | N1 05–08 | 首批 76 条，67 条为读音练习，9 条为词义识别。已核对来源和现有词卡同表记，并与已发布读音题对照。稿内登记了 9 条汉字册例词或候选的归属；另有 29 条低优先候选待核题型、义项或教学归属。 [第 05 册](content-staging/n1/electives/05-a.md) · [第 06 册](content-staging/n1/electives/06-a.md) · [第 07 册](content-staging/n1/electives/07-a.md) · [第 08 册](content-staging/n1/electives/08-a.md) | 首轮通过，建议已回填，其余待起草。 [修订答复](reviews/2026-12-07-n1-electives-01-08-response.md#第-0508-册) |
-| N1 09–12 | 待起草 | 待审 |
+| N1 09–12 | 首批 60 条，50 条为读音练习，10 条为词义识别。已核对来源、现有词卡同表记及已发布读音题；稿内登记了「陳列」「等級」「鉛」与汉字册的归属。另有 12 条低优先候选待核题型、义项或教学归属。 [第 09 册](content-staging/n1/electives/09-a.md) · [第 10 册](content-staging/n1/electives/10-a.md) · [第 11 册](content-staging/n1/electives/11-a.md) · [第 12 册](content-staging/n1/electives/12-a.md) | 独立分支草稿，待送审 |
 | N1 13–16 | 待起草 | 待审 |
 
 ## 待决策
