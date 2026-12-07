@@ -695,6 +695,28 @@
     ]
   },
   {
+    "id": "dorohedoro",
+    "titleZh": "异兽魔都",
+    "titleJa": "ドロヘドロ",
+    "format": "series",
+    "medium": "animation",
+    "tags": ["奇幻"],
+    "description": "一部又疯又无厘头的黑暗奇幻番，打起来很过瘾，角色拌起嘴来又特别好笑。血腥暴力场面不少，但那个古怪的世界越看越让人上瘾。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "动画官网", "url": "https://dorohedoro.net/" }]
+  },
+  {
+    "id": "furuhata-ninzaburo",
+    "titleZh": "古畑任三郎",
+    "titleJa": "古畑任三郎",
+    "format": "series",
+    "medium": "live-action",
+    "tags": ["悬疑"],
+    "description": "本格推理日剧。很多集一开场就让观众知道谁是凶手，过瘾的是看古畑怎么从细节里找破绽。优雅的古畑和总是手忙脚乱的助手今泉搭在一起特别有意思，单集客串阵容也很豪华，木村拓哉就演过《赤か、青か》里的嫌疑人。",
+    "viewingStatus": "watched",
+    "sources": [{ "label": "富士电视台 FOD · 第二季", "url": "https://fod.fujitv.co.jp/title/4195/" }]
+  },
+  {
     "id": "tokyo-gas-commercials",
     "titleZh": "东京燃气广告合集",
     "titleJa": "東京ガスのCM",
