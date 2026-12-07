@@ -86,6 +86,11 @@ test("起步期报错限定为本人当前步骤，保存服务端内容标识�
   const timestampBeforeReport = Date.now();
   const recorded = await report(request("content-issues", { ...issue, note: " 第一句尾音较轻。 " }, session.token));
   assert.equal(recorded.status, 201);
+  const contextRow = database.prepare("SELECT context_json FROM content_issue_reports WHERE id = 1").get();
+  const savedContext = JSON.parse(String(contextRow?.context_json));
+  assert.equal(savedContext.step.kind, "listen");
+  assert.match(savedContext.contentVersion, /^[a-f0-9]{64}$/u);
+  assert.equal(savedContext.input, undefined);
   assert.equal(recorded.headers.get("cache-control"), "no-store");
   assert.deepEqual(await recorded.json(), { saved: true });
   const duplicate = await report(request("content-issues", { ...issue, note: "不覆盖原备注" }, session.token));

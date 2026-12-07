@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { N5StudyAction, N5StudyExample, N5StudyQuestion, N5StudyResource, N5StudyState } from "../../../domain/n5-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "../../exercise-controls.tsx";
 import { OutsideInputReminder } from "../../outside-input-reminder.tsx";
-import { ReportContentIssue } from "../../report-content-issue.tsx";
+import { ReportContentIssue, useReportAnswer } from "../../report-content-issue.tsx";
 import styles from "../../starter-view.module.css";
 import { requestApi } from "../../study-api.ts";
 
@@ -48,12 +48,14 @@ function Reference({ resources }: { resources: N5StudyResource[] }) {
   </details>;
 }
 
-function Practice({ question, disabled, answer }: { question: N5StudyQuestion; disabled: boolean; answer: (value?: string) => void }) {
+function Practice({ question, disabled, answer, onDraft }: {
+  question: N5StudyQuestion; disabled: boolean; answer: (value?: string) => void; onDraft: (value: string) => void;
+}) {
   return <>
     {question.audio && <AudioControls src={audioPath(question.audio)} label="播放录音" />}
     {question.hint && <p className="muted">{question.hint}</p>}
     {question.kind === "input" ? (
-      <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer} />
+      <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer} onDraft={onDraft} />
     ) : (
       <>
         <p className="question-prompt" id="n5-study-prompt">{question.prompt}</p>
@@ -90,6 +92,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
   const step = session?.step;
   const sessionId = session?.id;
   const questionId = step?.question?.id;
+  const { input: reportInput, onDraft, recordSubmitted, clearInput } = useReportAnswer(questionId);
   const section = step?.id ?? state?.phase;
   const elapsed = useAnswerDuration(questionId ? `${questionId}:${answered}` : undefined);
 
@@ -109,14 +112,18 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
       const result = await requestApi<N5StudyState>(endpoint, action, controller.signal);
       if (controller.signal.aborted) return;
       setState(result);
-      if (action.action === "answer") setAnswered((count) => count + 1);
+      if (action.action === "answer") {
+        const options = result.session?.step.question?.options;
+        recordSubmitted(action.questionId, options?.find(({ id }) => id === action.answer)?.label ?? action.answer);
+        setAnswered((count) => count + 1);
+      }
     } catch (error) {
       if (!controller.signal.aborted) setFailure({ message: error instanceof Error ? error.message : "日课暂时无法提交。", retry: action });
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
-  }, []);
+  }, [recordSubmitted]);
 
   const disabled = busy || Boolean(failure?.retry);
   const answer = useCallback((value = "") => {
@@ -131,6 +138,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
   const canContinue = step?.kind === "learn" || step?.feedback?.correct || revealed;
 
   function refresh() {
+    clearInput();
     setState(null);
     setFailure(null);
     setReload((version) => version + 1);
@@ -162,7 +170,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         {step.explanation && <p style={{ whiteSpace: "pre-line" }}>{step.explanation}</p>}
         {step.examples?.length ? <Examples examples={step.examples} /> : null}
         {step.question && !canContinue && <Practice key={step.question.id}
-          question={step.question} disabled={disabled} answer={answer} />}
+          question={step.question} disabled={disabled} answer={answer} onDraft={onDraft} />}
         {step.feedback && <div role="status">
           <p className={step.feedback.correct ? "feedback-correct" : "feedback-incorrect"}>{step.feedback.message}</p>
           {revealed && <p>参考答案 · {step.feedback.answer}</p>}
@@ -175,7 +183,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         </button>}
         {step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
-        <ReportContentIssue key={step.id} location={{ scope: "N5", sessionId: session.id, stepId: step.id }} busy={busy} />
+        <ReportContentIssue key={step.id} location={{ scope: "N5", sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
       </section>}
       {state && (state.phase === "ready" || state.phase === "done") && <section className="panel stack" aria-busy={busy}>
         <h2 ref={heading} tabIndex={-1}>{state.phase === "ready" ? "今天的学习计划" : "今天的日课已结束"}</h2>

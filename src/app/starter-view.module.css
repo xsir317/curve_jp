@@ -204,3 +204,9 @@ ul.examples {
 .contentIssue textarea {
   resize: vertical;
 }
+
+.reportInput dd {
+  margin-inline-start: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -83,10 +83,11 @@ export function AudioControls({ src, autoPlay = false, label = "播放", preload
   );
 }
 
-export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide = true, inputFormat, result }: {
+export function AnswerForm({ instruction, busy, onAnswer, onDraft, script, showInputGuide = true, inputFormat, result }: {
   instruction: string;
   busy: boolean;
   onAnswer: (answer?: string, kana?: string) => void;
+  onDraft?: (value: string) => void;
   script?: "katakana";
   showInputGuide?: boolean;
   inputFormat?: "letter-order";
@@ -148,6 +149,7 @@ export function AnswerForm({ instruction, busy, onAnswer, script, showInputGuide
         className="answer-input"
         id="lesson-answer"
         ref={input}
+        onInput={onDraft ? (event) => onDraft(event.currentTarget.value) : undefined}
         type="text"
         lang={letterOrder ? "en" : "ja"}
         enterKeyHint="done"

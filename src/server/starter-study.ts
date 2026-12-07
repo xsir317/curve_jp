@@ -327,27 +327,37 @@ export class StarterStudy {
   currentReportTarget(user: string, lessonId: string, version: number) {
     const { current } = this.#course(user);
     const progress = current?.progress;
-    if (!progress || progress.lesson_id !== lessonId || progress.version !== version) return null;
+    if (!progress || progress.lesson_id !== lessonId || progress.version !== version || progress.stage === "complete") return null;
 
-    const lesson = current.plan.content;
-    const practice = getWordPractice(current.plan, progress);
+    const { plan } = current;
+    const lesson = plan.content;
+    const practice = getWordPractice(plan, progress);
+    const step = this.#step(user, plan, progress);
+    const dictation = step.kind === "dictation" || step.kind === "dictation-result";
+    const substitution = step.kind === "substitution" || step.kind === "substitution-result";
+    const word = step.kind === "word" || step.kind === "word-result" ? practice?.word : undefined;
+    const prompt = dictation ? "键入听到的句子" : substitution ? lesson.substitutionPractice?.prompt ?? plan.substitution.result.zh : word?.prompt;
+    const correct = step.kind.endsWith("-result") ? true : "incorrect" in step && step.incorrect ? false : undefined;
+    const details = { acceptsInput: dictation || substitution || Boolean(word), context: {
+      step, prompt, correct,
+      contentVersion: createHash("sha256").update(JSON.stringify(plan)).digest("hex"),
+      materialVersion: dictation ? plan.dictation.materialVersion : substitution ? plan.substitution.materialVersion : word?.contentVersion,
+    } };
     if (progress.stage === "read" && practice && practice.phase !== "read") {
-      return { step: practice.phase, targetIds: [practice.word.id] };
+      return { ...details, step: practice.phase, targetIds: [practice.word.id] };
     }
     switch (progress.stage) {
       case "listen":
-        return { step: "listen", targetIds: lesson.dialogue };
+        return { ...details, step: "listen", targetIds: lesson.dialogue };
       case "read":
       case "review-dialogue":
-        return { step: "read", targetIds: [...lesson.dialogue, ...lesson.targets] };
+        return { ...details, step: "read", targetIds: [...lesson.dialogue, ...lesson.targets] };
       case "dictation":
       case "dictation-result":
-        return { step: progress.stage, targetIds: [lesson.dictation] };
+        return { ...details, step: progress.stage, targetIds: [lesson.dictation] };
       case "substitution":
       case "substitution-result":
-        return { step: progress.stage, targetIds: [lesson.substitution] };
-      case "complete":
-        return null;
+        return { ...details, step: progress.stage, targetIds: [lesson.substitution] };
     }
   }
 

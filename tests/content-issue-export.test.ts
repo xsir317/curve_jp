@@ -32,7 +32,10 @@ test("反馈按两张表独立增量读取，游标失效时停止", (t) => {
   assert.doesNotMatch(JSON.stringify(initial), /session-private|feedback-fixture|user_id/u);
   assert.deepEqual(read(initial.cursor), { cursor: initial.cursor, reports: [] });
   add("step-2");
+  db.prepare("UPDATE formal_content_issue_reports SET context_json = ? WHERE id = 2")
+    .run(JSON.stringify({ step: { kind: "question", prompt: "读法？" }, input: { submitted: "ほん" } }));
   assert.deepEqual(read(initial.cursor).reports.map(({ reference }: { reference: string }) => reference), ["formal:2"]);
+  assert.deepEqual(read(initial.cursor).reports[0].context.input, { submitted: "ほん" });
   db.prepare("DELETE FROM formal_content_issue_reports WHERE id >= 1").run();
   add("step-reused", "2026-12-08T00:01:00.000Z");
   const stale = spawnSync(process.execPath, args(initial.cursor), { encoding: "utf8" });

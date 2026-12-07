@@ -326,12 +326,15 @@ export class CourseStudyService {
     const question = step.kind === "question" ? step.question : undefined;
     const level = question?.level ?? (this.#scope === "review" ? session.plan.reviewLevel : this.#scope);
     if (!level) return;
+    const contentVersion = question?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version);
     return {
       level,
-      contentVersion: question?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version),
+      contentVersion,
       lessonId: session.plan.lessonId ?? question?.lessonId,
       cardId: step.kind === "card" ? step.card.id : step.question.cardId,
       questionId: question?.id,
+      acceptsInput: step.kind === "question",
+      context: { step: this.#displayStep(session, step), contentVersion },
     };
   }
 

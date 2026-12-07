@@ -26,13 +26,16 @@ function readIssues(file, cursor) {
         const row = database.prepare(`SELECT reported_at FROM ${table} WHERE id = ?`).get(anchor.id);
         if (row?.reported_at !== anchor.reportedAt) throw new Error(`${source} 游标失效，请核对台账和数据库后重新对账。`);
       }
+      const hasContext = database.prepare(`PRAGMA table_info(${table})`).all().some(({ name }) => name === "context_json");
       const rows = database.prepare(`
-        SELECT id, reported_at AS reportedAt, lesson_id AS lessonId, kind, note, ${fields}
+        SELECT id, reported_at AS reportedAt, lesson_id AS lessonId, kind, note, ${fields},
+          ${hasContext ? "context_json" : "NULL"} AS contextJson
         FROM ${table} WHERE id > ? ORDER BY id
       `).all(anchor?.id ?? 0);
       next[source] = anchor;
-      for (const { id, reportedAt, targetIdsJson, ...report } of rows) {
+      for (const { id, reportedAt, targetIdsJson, contextJson, ...report } of rows) {
         reports.push({ reference: `${source}:${id}`, reportedAt, ...report,
+          ...(contextJson !== null && { context: JSON.parse(contextJson) }),
           ...(targetIdsJson !== undefined && { targetIds: JSON.parse(targetIdsJson) }) });
         next[source] = { id, reportedAt };
       }

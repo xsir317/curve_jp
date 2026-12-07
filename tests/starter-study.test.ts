@@ -186,12 +186,16 @@ test("新词独立验证读音，错答和续学不泄露答案，答对后才�
   }
   const third = word;
   assert.deepEqual(third.lesson?.step, { kind: "word", prompt: "水", incorrect: false });
-  assert.deepEqual(study.currentReportTarget(user, current(third).lessonId, current(third).version), {
-    step: "word", targetIds: ["w.水.1"],
-  });
+  const target = study.currentReportTarget(user, current(third).lessonId, current(third).version);
+  assert.equal(target?.step, "word");
+  assert.deepEqual(target.targetIds, ["w.水.1"]);
+  assert.deepEqual(target.context.step, third.lesson?.step);
   assert.throws(() => advance(third), StarterStudyError);
   const wrong = submit(third, "水", 500);
   assert.deepEqual(wrong.lesson?.step, { ...third.lesson!.step, incorrect: true });
+  const wrongContext = study.currentReportTarget(user, current(wrong).lessonId, current(wrong).version)?.context;
+  assert.equal(wrongContext?.correct, false);
+  assert.match(wrongContext?.materialVersion ?? "", /^[a-f0-9]{64}$/u);
   assert.throws(() => submit(third, "mizu"), StarterStudyError);
   study = new StarterStudy(database, catalog, () => now);
   assert.deepEqual(study.view(user, true), wrong);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterStudyAction, StarterStudyState, StarterWordLookup } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
-import { ReportContentIssue } from "./report-content-issue.tsx";
+import { ReportContentIssue, useReportAnswer } from "./report-content-issue.tsx";
 import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
 import { StarterWordMastery } from "./starter-word-mastery.tsx";
 import { requestApi } from "./study-api.ts";
@@ -121,10 +121,11 @@ function ReadDialogue({ step, busy, onLookup }: {
   );
 }
 
-function StarterExercise({ lesson, busy, submit }: {
+function StarterExercise({ lesson, busy, submit, onDraft }: {
   lesson: Lesson;
   busy: boolean;
   submit: (action: StarterStudyAction) => void;
+  onDraft: (value: string) => void;
 }) {
   const { id: lessonId, version, step } = lesson;
   const responseDuration = useAnswerDuration(version);
@@ -162,7 +163,7 @@ function StarterExercise({ lesson, busy, submit }: {
         <section className={`panel stack ${styles.centered}`} aria-label="单词读音">
           <p className={styles.chinesePrompt}>{step.prompt}</p>
           {step.incorrect && <p className="error-message" role="status">读音有出入。可以回看对话再试一次。</p>}
-          <AnswerForm key={version} instruction="用假名或罗马字写出这个词的读音" busy={busy} onAnswer={answer} />
+          <AnswerForm key={version} instruction="用假名或罗马字写出这个词的读音" busy={busy} onAnswer={answer} onDraft={onDraft} />
           <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
         </section>
       );
@@ -192,7 +193,7 @@ function StarterExercise({ lesson, busy, submit }: {
             {isDictation ? "听写有出入。可以再听一次或回看对话。" : "这句还有出入。可以用对话里的句型再试一次。"}
           </p>}
           <p className="muted">可用汉字、假名或罗马字。用罗马字输入助词时，「は」键入 ha，「を」键入 wo。</p>
-          <AnswerForm key={version} instruction={isDictation ? "键入听到的句子" : "用学过的句型写出这句话"} busy={busy} onAnswer={answer} />
+          <AnswerForm key={version} instruction={isDictation ? "键入听到的句子" : "用学过的句型写出这句话"} busy={busy} onAnswer={answer} onDraft={onDraft} />
           <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
         </section>
       );
@@ -222,6 +223,8 @@ export function StarterView() {
   const [error, setError] = useState("");
   const [loadVersion, setLoadVersion] = useState(0);
   const submitting = useRef(false);
+  const lesson = state?.lesson;
+  const { input: reportInput, onDraft, recordSubmitted, clearInput } = useReportAnswer(lesson ? `${lesson.id}:${lesson.version}` : undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,15 +240,19 @@ export function StarterView() {
     setBusy(true);
     setError("");
     void requestApi<StarterStudyState>(endpoint, action)
-      .then(setState)
+      .then((result) => {
+        setState(result);
+        if (action.action === "answer" && result.lesson) {
+          recordSubmitted(`${result.lesson.id}:${result.lesson.version}`, action.answer ?? "");
+        }
+      })
       .catch((cause: Error) => setError(cause.message))
       .finally(() => {
         submitting.current = false;
         setBusy(false);
       });
-  }, []);
+  }, [recordSubmitted]);
 
-  const lesson = state?.lesson;
   const kind = lesson?.step.kind;
   const chineseUsageNotes = lesson?.step.kind === "complete" ? lesson.step.chineseUsageNotes : undefined;
   const lessonNotes = lesson?.step.kind === "complete" ? lesson.step.lessonNotes : undefined;
@@ -254,6 +261,7 @@ export function StarterView() {
   }, [lesson?.id, kind]);
 
   function reload() {
+    clearInput();
     setState(null);
     setError("");
     setLoadVersion((version) => version + 1);
@@ -289,8 +297,9 @@ export function StarterView() {
         )}
         {state?.eligible && lesson && kind !== "complete" && (
           <>
-            <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} />
-            <ReportContentIssue key={`${lesson.id}:${lesson.version}`} location={{ lessonId: lesson.id, version: lesson.version }} busy={busy} />
+            <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} onDraft={onDraft} />
+            <ReportContentIssue key={`${lesson.id}:${lesson.version}`} location={{ lessonId: lesson.id, version: lesson.version }} busy={busy}
+              input={reportInput} />
           </>
         )}
         {state?.eligible && (!lesson || kind === "complete") && (

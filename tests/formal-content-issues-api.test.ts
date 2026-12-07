@@ -63,7 +63,18 @@ test("正式课及统一复习的报错使用本人当前会话中保存的卡�
   const practice = (await next.json() as N4StudyState).session!.step;
   assert.equal(practice.kind, "question");
   assert.equal((await submit(issue)).status, 409);
-  assert.equal((await submit({ ...issue, stepId: practice.id })).status, 201);
+  const submitted = " ほん ";
+  const answer = await study(request("n4-study", { action: "answer", sessionId: session.id, stepId: practice.id,
+    attemptId: randomUUID(), answer: submitted, elapsedMs: 400 }, learner.token));
+  assert.equal(answer.status, 200);
+  const graded = (await answer.json() as N4StudyState).session!.step;
+  assert.ok(graded.kind === "question" && graded.feedback?.correct);
+  const input = { submitted, draft: "ほん！" };
+  assert.equal((await submit({ ...issue, stepId: practice.id, input })).status, 201);
+  const savedContext = JSON.parse(String(database.prepare("SELECT context_json FROM formal_content_issue_reports WHERE id = 2").get()?.context_json));
+  assert.deepEqual(savedContext.step, graded);
+  assert.equal(savedContext.contentVersion, "fixture-v1");
+  assert.deepEqual(savedContext.input, input);
 
   recordFormalStudyEncounter(database, { userId: another.userId, level: "N4", targetId: "card", lessonId: "lesson",
     occurredAt: new Date().toISOString() });

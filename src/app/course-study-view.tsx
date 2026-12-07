@@ -7,7 +7,7 @@ import type { N4StudyAction, N4StudyState, N4StudyStep } from "../domain/n4-stud
 import type { CourseCard, N4Example } from "../domain/n4-study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
-import { ReportContentIssue } from "./report-content-issue.tsx";
+import { ReportContentIssue, useReportAnswer } from "./report-content-issue.tsx";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 
@@ -55,11 +55,12 @@ function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: 
   </>;
 }
 
-function Question({ step, disabled, answer, activeAudio }: {
+function Question({ step, disabled, answer, activeAudio, onDraft }: {
   step: Extract<N4StudyStep, { kind: "question" }>;
   disabled: boolean;
   answer: (answer?: string) => void;
   activeAudio: RefObject<HTMLAudioElement | null>;
+  onDraft: (value: string) => void;
 }) {
   const { question, feedback } = step;
   const canContinue = feedback?.correct || Boolean(feedback?.accepted);
@@ -88,7 +89,7 @@ function Question({ step, disabled, answer, activeAudio }: {
             </div>
             <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
           </>
-        : <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer}
+        : <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer} onDraft={onDraft}
             inputFormat={question.inputFormat} showInputGuide={question.kind === "reading"} />}
     {feedback && <div role="status" className="stack">
       <p className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>{feedback.message}</p>
@@ -148,6 +149,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
   const step = session?.step;
   const section = step?.id ?? state?.phase;
   const questionId = step?.kind === "question" ? step.id : undefined;
+  const { input: reportInput, onDraft, recordSubmitted, clearInput } = useReportAnswer(questionId);
   const elapsed = useAnswerDuration(questionId ? `${questionId}:${answerCount}` : undefined);
 
   useEffect(() => {
@@ -176,14 +178,17 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
       setState(result);
       if (result.session) setReviewCompleted(false);
       else if (action.action === "next" && session?.mode === "review") setReviewCompleted(true);
-      if (action.action === "answer") setAnswerCount((count) => count + 1);
+      if (action.action === "answer") {
+        recordSubmitted(action.stepId, action.answer);
+        setAnswerCount((count) => count + 1);
+      }
     } catch (error) {
       if (!controller.signal.aborted) setFailure({ message: error instanceof Error ? error.message : "暂时无法提交。", retry: action });
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
-  }, [endpoint, session?.mode]);
+  }, [endpoint, recordSubmitted, session?.mode]);
 
   const disabled = busy || Boolean(failure?.retry);
   const sessionId = session?.id;
@@ -207,6 +212,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         <p className="error-message" role="alert">{failure.message}</p>
         {retry && <button className="button full" type="button" disabled={busy} onClick={() => void submit(retry)}>重试提交</button>}
         <button className="button full" type="button" disabled={busy} onClick={() => {
+          clearInput();
           setState(null);
           setFailure(null);
           setReload((version) => version + 1);
@@ -227,7 +233,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
             {step.card.importance && priorityLabels[step.card.importance] && ` · ${priorityLabels[step.card.importance]}`}
           </p>
           <Card card={step.card} activeAudio={activeAudio} textOnly={textOnly} />
-        </> : <Question step={step} disabled={disabled} answer={answer} activeAudio={activeAudio} />}
+        </> : <Question step={step} disabled={disabled} answer={answer} activeAudio={activeAudio} onDraft={onDraft} />}
         {feedback && !feedback.correct && !feedback.accepted && <button className="button full" type="button"
           disabled={disabled} onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>
           查看参考答案
@@ -238,7 +244,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         </button>}
         {step.kind === "card" && step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
-        <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} />
+        <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
       </section>}
       {state && !session && state.phase !== "locked" && <>
         <section className="panel stack">

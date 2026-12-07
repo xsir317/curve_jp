@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import type { N4StudyStep } from "../src/domain/n4-study-session.ts";
 import { advancedCourseFixture } from "./fixtures/formal-study-courses.ts";
@@ -21,7 +23,20 @@ const hooks = registerHooks({
   },
 });
 const { courseStepAdvanceLabel } = await import("../src/app/course-study-view.tsx");
+const { ReportContentIssue } = await import("../src/app/report-content-issue.tsx");
 hooks.deregister();
+
+test("用户在报错表单里预览将附带的答案，使用同一个按钮提交", () => {
+  const render = (input?: { draft?: string; submitted?: string }) => renderToStaticMarkup(createElement(ReportContentIssue, {
+    location: { scope: "N2", sessionId: "session", stepId: "step" }, busy: false, input,
+  }));
+  const preview = render({ submitted: "ほん", draft: "ほうん" });
+  assert.match(preview, /已提交答案<\/dt><dd>ほん/u);
+  assert.match(preview, /输入框里的内容<\/dt><dd>ほうん/u);
+  assert.equal((preview.match(/type="submit"/gu) ?? []).length, 1);
+  assert.doesNotMatch(preview, /type="checkbox"/u);
+  assert.doesNotMatch(render(), /输入框里的内容/u);
+});
 
 test("正式课推进按钮区分下一张卡、练习和课次完成", () => {
   const lesson = advancedCourseFixture("N2").modules[0].lessons[0];

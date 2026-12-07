@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import { contentIssueInputLimit, type ContentIssueInput } from "../domain/content-issue.ts";
 import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
@@ -8,10 +9,26 @@ import { requestApi } from "./study-api.ts";
 type ContentLocation = { lessonId: string; version: number } |
   { scope: FormalStudyLevel | "review"; sessionId: string; stepId: string };
 
-export function ReportContentIssue({ location, busy }: { location: ContentLocation; busy: boolean }) {
+export function useReportAnswer(stepKey?: string) {
+  const [latest, setLatest] = useState<{ key: string; input: ContentIssueInput }>();
+  const onDraft = useCallback((value: string) => {
+    if (!stepKey) return;
+    setLatest((previous) => ({ key: stepKey, input: {
+      ...(previous?.key === stepKey && previous.input), draft: value.slice(0, contentIssueInputLimit) || undefined,
+    } }));
+  }, [stepKey]);
+  const recordSubmitted = useCallback((key: string, value: string) => {
+    setLatest({ key, input: { submitted: value.slice(0, contentIssueInputLimit) } });
+  }, []);
+  const clearInput = useCallback(() => setLatest(undefined), []);
+  return { input: latest?.key === stepKey ? latest?.input : undefined, onDraft, recordSubmitted, clearInput };
+}
+
+export function ReportContentIssue({ location, busy, input }: { location: ContentLocation; busy: boolean; input?: ContentIssueInput }) {
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
   const submitting = useRef(false);
+  const hasInput = input?.submitted !== undefined || input?.draft !== undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,7 +41,7 @@ export function ReportContentIssue({ location, busy }: { location: ContentLocati
     setStatus("saving");
     setError("");
     try {
-      await requestApi<{ saved: true }>("/content-issues", { ...location, kind, ...(note ? { note } : {}) });
+      await requestApi<{ saved: true }>("/content-issues", { ...location, kind, ...(note ? { note } : {}), ...(hasInput && { input }) });
       setStatus("saved");
     } catch (cause) {
       setStatus("idle");
@@ -39,6 +56,11 @@ export function ReportContentIssue({ location, busy }: { location: ContentLocati
       <summary>报告内容问题</summary>
       {status !== "saved" && (
         <form className="stack" onSubmit={submit}>
+          <p className="field-note">提交时会附带当前内容和判分信息{hasInput ? "，以及下方显示的本题输入。" : "。"}</p>
+          {hasInput && <dl className={styles.reportInput}>
+            {input?.submitted !== undefined && <div><dt>已提交答案</dt><dd>{input.submitted || "（空白）"}</dd></div>}
+            {input?.draft !== undefined && <div><dt>输入框里的内容</dt><dd>{input.draft}</dd></div>}
+          </dl>}
           <label className="field">
             问题类型
             <select name="kind" defaultValue="" required disabled={busy || status === "saving"}>

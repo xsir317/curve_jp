@@ -334,8 +334,10 @@ export class N5StudyService {
     if (!session || session.id !== sessionId || current?.step.id !== stepId) return;
     const cardId = current.cardId ?? current.grading?.item;
     if (!cardId) return;
+    const step = this.#state(user, this.#clock(), session).session?.step;
     return { level: "N5" as const, contentVersion: session.plan.version, lessonId: n5DailyLessonId,
-      cardId, questionId: current.grading?.questionId };
+      cardId, questionId: current.grading?.questionId, acceptsInput: Boolean(current.step.question),
+      context: { step, contentVersion: session.plan.version } };
   }
 
   answer(user: string, answer: N5StudyAnswer): N5StudyState {

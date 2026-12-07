@@ -920,7 +920,7 @@ paths:
       operationId: reportContentIssue
       summary: "提交当前学习内容的报错"
       tags: ["起步课", "正式课程"]
-      description: "从 audio、text、other 中选择类别，note 为可选说明。起步课提交当前课次和版本。正式课提交入口范围、当前会话和步骤，服务端从快照定位内容来源。过期步骤返回 409。"
+      description: "从 audio、text、other 中选择类别，note 为可选说明。起步课提交当前课次和版本。正式课提交入口范围、当前会话和步骤。服务端保存可见内容、判分和版本，客户端可随报错附带预览过的本题输入。过期步骤返回 409。"
       requestBody:
         required: true
         content:
@@ -3301,6 +3301,7 @@ components:
           type: string
           enum: [audio, text, other]
         note: {type: string, maxLength: 200}
+        input: {$ref: "#/components/schemas/ContentIssueInput"}
       additionalProperties: false
 
     FormalContentIssue:
@@ -3312,4 +3313,12 @@ components:
         stepId: {type: string, minLength: 1, maxLength: 160}
         kind: {type: string, enum: [audio, text, other]}
         note: {type: string, maxLength: 200}
+        input: {$ref: "#/components/schemas/ContentIssueInput"}
+      additionalProperties: false
+
+    ContentIssueInput:
+      type: object
+      properties:
+        submitted: {type: string, maxLength: 600, description: "本题已提交的原始文本或选项文案。"}
+        draft: {type: string, maxLength: 600, description: "本题输入框中尚未提交的原始文本。"}
       additionalProperties: false

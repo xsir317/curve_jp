@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { trialContentEnabled } from "../../../../content/release-scope.ts";
+import { contentIssueInputLimit } from "../../../../domain/content-issue.ts";
 import { FormalStudyLevelSchema } from "../../../../domain/formal-study.ts";
 import { ContentIssueError, contentIssueKinds, getContentIssues } from "../../../../server/content-issues.ts";
 import { getFormalStudyServices } from "../../../../server/formal-study-services.ts";
@@ -11,6 +12,10 @@ export const runtime = "nodejs";
 const issueDetails = {
   kind: z.enum(contentIssueKinds),
   note: z.string().trim().max(200).optional(),
+  input: z.strictObject({
+    submitted: z.string().max(contentIssueInputLimit).optional(),
+    draft: z.string().max(contentIssueInputLimit).optional(),
+  }).optional(),
 };
 const StarterContentIssue = z.strictObject({
   lessonId: z.string().min(1).max(64),
