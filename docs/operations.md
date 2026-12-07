@@ -144,6 +144,8 @@ Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.c
 
 Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注册按来源限流。新版本在缺失或无效时返回 503，并在应用日志记录 `curve.auth.client_source_unavailable` 警告类别。健康检查、会话读取和注销无需这个请求头。 [Caddy 站点配置](../deploy/curve.caddy)
 
+起步课和正式课的线上内容报错按来源独立增量提取，处理过程及验收结果登记在[线上反馈台账](online-feedback.md)。
+
 基础录音已随 N3 迁入独立只读目录。线上验收对照了原镜像的公开假名录音和旧课录音。后续独立变更按文件摘要发布。 [内置录音迁出与差量更新](release.md#内置录音迁出与差量更新) · [N3 上线记录](#2026-12-05-n3-正式文字课程上线)
 
 新增 Curve 站点前验证了完整 Caddy 配置。重载前等待既有 HTTPS 和上游连接释放。切换前后 PB Pacer、Suica 首页均为 `200`，其余探测响应、Caddy 主进程、既有站点配置和既有容器标识与基线一致。
