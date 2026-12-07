@@ -1,5 +1,9 @@
 # N2、N1 文字内容包
 
+## r17 学员文案修订候选
+
+r17 在 r16 基础上把「思い込む」的词性更新为「动词（五段・他动词）」。8,054 条记录中仅该知识点的 `usage` 有变化，课程版本、课卡和 2,152 道题均与 r16 一致。候选待外审复核。 [r17 归档](advanced-reviewed-r17.sqlite.gz) · [r17 清单](manifest-r17.json) · [压缩包摘要](../SHA256SUMS) · [差异复核答复](../../docs/reviews/2026-12-07-n2-electives-01-03-recheck-response.md)
+
 ## r16 学员文案修订候选
 
 r16 以已上线的 r15 为基线，修订 10 处源稿文案。8,054 条记录中有 23 条变化，涉及 10 条卡片讲解、10 条讲解记录、1 条语法义项及两级课程版本记录。150 课、1,602 张卡和 2,152 道题均通过隔离验收，r15 与 r16 双向续学和读音题判分通过。候选待外审复核。 [r16 归档](advanced-reviewed-r16.sqlite.gz) · [r16 清单](manifest-r16.json) · [压缩包摘要](../SHA256SUMS) · [差异复审答复](../../docs/reviews/2026-12-07-n1-n2-copy-review-response.md)
@@ -58,7 +62,7 @@ r11 收录 N1 词汇第 01–16 册、汉字第 01–07 册与一题重组，合
 
 ## 解包与校验
 
-在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
+在仓库根目录用 Python 标准库复算两级 SHA-256，将内容包解压到新路径，并检查题型、SQLite 完整性、外键和记录总数。将脚本中的 `version` 改成目标版本即可恢复 `r17`、`r16`、`r15-candidate`、`r14`、`r13`、`r12`、`r11` 或 `r10`。
 
 ```powershell
 @'
@@ -72,8 +76,8 @@ import json
 import sqlite3
 
 base = Path("content-archive")
-version = "r16"
-with_reading_practice = version in {"r15-candidate", "r16"}
+version = "r17"
+with_reading_practice = version in {"r15-candidate", "r16", "r17"}
 current = with_reading_practice or version in {"r11", "r12", "r13", "r14"}
 archive = f"advanced/advanced-reviewed-{version}.sqlite.gz"
 hashes = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
@@ -113,6 +117,8 @@ with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) 
 重建 r14 时先解包 r13，在构建命令的 `--copy-from` 指定解包路径。该参数生成供已开课学员续学时使用的兼容记录。重建 r13 和 r12 时对应的基线分别为 r12 和 r11。
 
 重建 r16 时先校验并解包已上线的 `r15-candidate`，用下面相同的 N3、N4 输入。将基线选项改为 `--reading-practice-copy-from=<r15 SQLite 路径>`，并将 `--db` 指向新的 r16 文件。构建器检查沿用原课次、题目结构、选项和判分，并保留旧课的选项登记。重建历史版本时使用相应版本的定稿源树。
+
+重建 r17 使用同样的 N3、N4 输入，`--reading-practice-copy-from` 指向校验并解包的 r16 SQLite，`--db` 指向新的 r17 文件。
 
 重建 r15 候选时，先按上节校验并解包 r14，将输出的 SQLite 路径传给 `--reading-practice-from`。构建器核对基线中的课程结构和原题，派生新题并沿用基线的旧选项兼容记录。下面的 `--db` 需使用新路径，生成的清单应与 [r15 候选清单](manifest-r15-candidate.json) 一致。
 

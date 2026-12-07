@@ -1,0 +1,18 @@
+{
+  "batch": "50b5fd28b65bd7bdd321ec22ae6acd22e9d9bb2cc09d857d44978b40d9bf8a93",
+  "sha256": "9da4b067b87f4254b89f8f045d79b205a4d2c92b510130e264d2b7a040078dc2",
+  "records": 8054,
+  "courses": {
+    "N2": {
+      "version": "60e39b75b159ec41e2825024c91883e77c93f62956034ffb0d0c74000aa91aa2",
+      "modules": 19,
+      "lessons": 57
+    },
+    "N1": {
+      "version": "b82ac4fa94f02735e5f4687c0f048b6b78e9e66a2897fa68f51d33f8ff19d05c",
+      "modules": 31,
+      "lessons": 93
+    }
+  },
+  "unresolved": []
+}
