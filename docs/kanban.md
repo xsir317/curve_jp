@@ -169,7 +169,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 
 | 级别与来源册 | 草稿 | 外审、定稿及开发验收 |
 |---|---|---|
-| N2 01–03 | 首批 40 条，已核对来源 ID、词形、读音及现有词卡同表记。 [第 01 册](content-staging/n2/electives/01-a.md) · [第 02 册](content-staging/n2/electives/02-a.md) · [第 03 册](content-staging/n2/electives/03-a.md) | 首批待审，其余待起草 |
+| N2 01–03 | 首批 40 条，首轮外审确认选修归属。已修订 6 处提醒，三册字段已统一。 [第 01 册](content-staging/n2/electives/01-a.md) · [第 02 册](content-staging/n2/electives/02-a.md) · [第 03 册](content-staging/n2/electives/03-a.md) | 首批待差异复审，其余待起草。 [修订答复](reviews/2026-12-07-n2-electives-01-03-response.md) |
 | N2 04–06 | 待起草 | 待审 |
 | N2 07–09 | 待起草 | 待审 |
 | N1 01–04 | 待起草 | 待审 |
