@@ -62,6 +62,22 @@ test("到期可以仍掌握，持续遗忘或新的答错及求助会影响当�
   }
 });
 
+test("重要程度改变长期复习间隔，常规沿用旧间隔，答错仍按相同短期规则重学", () => {
+  const items = ["high", "normal", "low"] as const;
+  const importance = new Map(items.map((item) => [item, item] as const));
+  const review = ["01", "02", "05", "12", "22"].flatMap((day) =>
+    items.map((item) => answer(item, "读音", { ts: `2026-11-${day}T09:00:00.000Z` })));
+  const byItem = new Map(replayMastery(review, "u1", now, importance).map((card) => [card.item, card]));
+  assert.ok(byItem.get("high")!.due < byItem.get("normal")!.due);
+  assert.ok(byItem.get("normal")!.due < byItem.get("low")!.due);
+  assert.deepEqual(byItem.get("normal"), replayMastery(review, "u1", now).find(({ item }) => item === "normal"));
+
+  const later = new Date("2026-12-31T09:35:00.000Z");
+  const failures = items.map((item) => answer(item, "读音", { ts: "2026-12-31T09:30:00.000Z", outcome: "fail" }));
+  const relearning = replayMastery([...review, ...failures], "u1", later, importance);
+  assert.ok(relearning.every(({ due, lastOutcome }) => due === "2026-12-31T09:40:00.000Z" && lastOutcome === "fail"));
+});
+
 test("到期待复习优先，按不同题目耗时、精确预算和完整的新学单元生成计划", () => {
   const mastery = replayMastery([
     answer("recipe", "读音"), answer("particle-order", "理解", { outcome: "fail" }),

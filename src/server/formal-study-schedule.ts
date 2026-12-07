@@ -7,7 +7,7 @@ import { startsAtOrAbove } from "../domain/learning-start.ts";
 import { readStartingLevel } from "./accounts.ts";
 import { studyDay } from "./learning-activity.ts";
 import { readLearnerEvidence } from "./learner-events.ts";
-import { replayMastery, type MasteryCard } from "./mastery.ts";
+import { replayMastery, type MasteryCard, type ReviewImportance } from "./mastery.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 import { planStudyDay } from "./study-planner.ts";
 
@@ -19,6 +19,21 @@ type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: s
 type ReviewAssessment = Pick<FormalStudyQuestion, "item" | "dimension" | "spotCheckFor"> & { estimatedSeconds?: number };
 type StoredReviewStep = { step?: { kind: string }; grading?: ReviewAssessment; question?: ReviewAssessment };
 const spotCheckOrder: readonly MasteryDimension[] = ["读音", "产出", "接续", "听辨", "理解", "知义", "认读"];
+const importanceRank = { low: 0, normal: 1, high: 2 } as const;
+
+function masteryForCandidates(events: LearnerEvent[], user: string, now: Date, candidates: readonly FormalReviewCandidate[],
+  baseline?: MasteryCard[]) {
+  const importance = new Map<string, ReviewImportance>();
+  for (const { question, importance: value = "normal" } of candidates) {
+    const previous = importance.get(question.item);
+    if (!previous || importanceRank[value] > importanceRank[previous]) importance.set(question.item, value);
+  }
+  if (!baseline) return replayMastery(events, user, now, importance);
+  const adjusted = new Set([...importance].filter(([, value]) => value !== "normal").map(([item]) => item));
+  if (!adjusted.size) return baseline;
+  return [...baseline.filter(({ item }) => !adjusted.has(item)),
+    ...replayMastery(events.filter((event) => "item" in event && adjusted.has(event.item)), user, now, importance)];
+}
 
 function assessmentKey(item: string, dimension: MasteryDimension) {
   return JSON.stringify([item, dimension]);
@@ -83,7 +98,8 @@ export class FormalStudySchedule {
     // Legacy and carried-over review sessions may contain steps without a reservation for today.
     const pendingSeconds = this.#reservePendingReviews(user, reserved, reservedChecks);
     const events = evidence?.events ?? readLearnerEvidence(this.#database, user);
-    const mastery = evidence?.mastery ?? replayMastery(events, user, now);
+    const candidates = this.#candidates(user);
+    const mastery = masteryForCandidates(events, user, now, candidates, evidence?.mastery);
     const declarations = replayDeclarations(events, user, now);
     const start = readStartingLevel(this.#database, user);
     const preferredLevel = startsAtOrAbove(start, "N4") ? start : undefined;
@@ -91,7 +107,7 @@ export class FormalStudySchedule {
     const spotChecks = new Map<string, RankedReview>();
     const introduced = new Set<string>();
     let allSeconds = 0;
-    for (const { question, introduced: seen, importance } of this.#candidates(user)) {
+    for (const { question, introduced: seen, importance } of candidates) {
       const { item, dimension } = question;
       if (question.evidence === "weak" || (importance === "low" && dimension === "产出") || !isFormalReviewQuestionEligible(question)) continue;
       if (seen) introduced.add(item);

@@ -4,6 +4,7 @@ import type { FormalStudyQuestion } from "../src/domain/formal-study.ts";
 import { openDatabase } from "../src/server/database.ts";
 import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
 import { appendFormalStudyDeclaration, appendStarterEvidenceEvent, appendStudyAttempt, readLearnerEvidence } from "../src/server/learner-events.ts";
+import { replayMastery } from "../src/server/mastery.ts";
 
 const user = "learner";
 
@@ -29,6 +30,24 @@ test("低重要性复习让位给普通内容，低重要性产出不纳入调�
   assert.equal(schedule.preview(user, now).lowImportanceDue, 1);
   assert.deepEqual(schedule.takeReview(user, now).map(({ item }) => item), ["normal", "high"]);
   assert.equal(schedule.preview(user, now).due, 1);
+});
+
+test("正式复习使用各词的重要程度，即使调用方已按旧口径预计算到期时间", () => {
+  using database = openDatabase(":memory:");
+  const now = new Date("2026-12-06T04:00:00.000Z");
+  const schedule = new FormalStudySchedule(database, () => [
+    { question: question("key"), importance: "low", introduced: true },
+    { question: { ...question("key"), level: "N3" }, importance: "high", introduced: true },
+    { question: question("extra"), importance: "low", introduced: true },
+  ]);
+  const events = ["01", "02", "05", "12", "22"].flatMap((day) => ["key", "extra"].map((item) =>
+    ({ user, item, ts: `2026-11-${day}T04:00:00.000Z`, dim: "读音", outcome: "pass", evidence: "strong", modality: "typed" } as const)));
+  const normal = replayMastery(events, user, now);
+  const earlier = replayMastery(events, user, now, new Map([["key", "high"]])).find(({ item }) => item === "key")!;
+  assert.ok(earlier.due < normal[0].due);
+  const at = new Date(earlier.due);
+  assert.equal(schedule.preview(user, at, undefined, { events, mastery: normal }).due, 1);
+  assert.deepEqual(schedule.takeReview(user, at, undefined, { events, mastery: normal }).map(({ item }) => item), ["key"]);
 });
 
 test("正式课声明跨级生效，到期只抽查同一词的一种有效能力，失败恢复正常调度", () => {
