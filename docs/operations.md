@@ -285,6 +285,8 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 本地 523 项测试、类型检查和镜像构建通过。在生产学员库副本与 r19 上验证 N2 基础主题完成 23 课时 N1 仍锁定，完成第 24 课后开放。公网通过两级课程目录的「（选修）」后缀、开课、读音判分、重登续学、报错去重与匿名门禁。网站根路径 `/curve-intro.pdf` 返回 `application/pdf`，响应正文 SHA-256 与仓库 `public/curve-intro.pdf` 一致，为 `f169f8dcafef37cc9db7349d5bac2f8d12d8763854a5722df2703bb72bb16872`。
 - 切换前 v18 快照为 `/opt/curve/backups/curve-20261208T002245+0800-Hl1BD27G.sqlite`，SHA-256 为 `9f0783667f7a1e34eb0f76115cccadb5365b24fddff0c1dfc06fd98ad5f1efaf`。切换后快照为 `/opt/curve/backups/curve-20261208T002327+0800-Jwc8RuEk.sqlite`，SHA-256 为 `3c02fc2967989b97904f1ba42c8a6b8596a66d13cbe1c1143d169f75940c9466`。两份快照通过 SQLite 快检及外键检查，备份定时器处于活动状态。原镜像 `60d68560eafa` 与参数保存在 `/opt/curve/rollbacks/20261208T002237-coursefix.2Tc96sB4`，生产保留新版。
 
+- 按归档轮换清单，使用现有脚本清理 `32aa64e8bf31`、`ffb71873c8c2` 两份旧镜像归档及 `60d68560eafa`、`13ee85d35fec` 两份用毕差量，释放 1,722,445,824 字节（约 1.60 GiB）。脚本复核并保留现用 `13ee85d35fec` 与上一版 `60d68560eafa` 的完整归档。清理后根盘可用约 22 GiB，备份定时器正常，公网健康检查和 PDF 摘要复核通过。 [部署归档轮换](release.md#部署归档轮换)
+
 ### 2026-12-08 正式复习调度与 N1、N2 r19 上线
 
 - 北京时间 00:04 完成生产切换与验收。程序为 `curve-web:60d68560eafa`，OCI 摘要为 `sha256:4460450c1ecd0de44891d4da249e670d5792221117650acb18a93258a7d3f661`。随版上线正式课程按重要程度计算的复习间隔、N1 和 N2 选修词汇开关，以及 r19 全量增补。开放范围沿用 `trial`，N5 r8、N4 r1、N3 r5 和录音挂载继续使用。
