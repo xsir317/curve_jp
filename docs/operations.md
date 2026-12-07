@@ -281,6 +281,12 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 切换前私有 SQLite 快照为 `/opt/curve/backups/curve-20261204T225715+0800-x9U855PA.sqlite`，SHA-256 为 `04c32a0990a86a260214df6084eb89b3d199bcf862032f7c1586fc653e3120d3`。切换前后 SQLite 版本为 13，完整性检查通过且外键异常为 0。原镜像及配置记录在 `/opt/curve/rollbacks/20261204T225712-e002ffd588d2.kDmx3ewB`，验收通过后保留该回退点。
 - 两个生产域名的 HTTPS 图标字节、首页和影视页标识、健康检查及匿名学习接口权限均通过验证。使用干净的 Chrome 配置复核 `curve.ku10.com` 的首页和影视页，确认浏览器标签引用的图标和页面上显示的 Logo 均为新版。Caddy、PB Pacer 和 Suica 的探测和容器基线一致。 [网页品牌标识](ui.md#11-基调)
 
+### 2026-12-08 报错现场快照上线
+
+- 北京时间 01:04 完成切换与验收。程序为 `curve-web:01f5c5d84d37`，OCI 摘要 `sha256:a192d42d13d91bb37960ef62158d8f7d344dd4be8492741aa860cf0d4c171b27`。实传镜像差量 25,042,061 字节，复用 759,466,482 字节，重建归档 SHA-256 为 `c25ed48aa06b9412efeb491efa29db9eacbee81fe8ba1dac8302816c1ddbec5a`。沿用 r19、原学员卷与只读挂载，邻站状态与切换前一致。
+- 学员库 v19 为两张报错表增添可空 `context_json`。用生产备份副本核对原有报错逐行保留，并通过新版写带现场的报错、上一版继续写旧格式报错、再次升级读回两条的演练。切换前 v18 备份 `/opt/curve/backups/curve-20261208T010309+0800-wlpqbgNP.sqlite` 的 SHA-256 为 `90aa5339aeaffec51efec85ab5a9c5d36ec6a93c8bbc696a04258ce462d25073`。切换后 v19 备份 `/opt/curve/backups/curve-20261208T010357+0800-pDkg1DiT.sqlite` 的 SHA-256 为 `b5890f64b92ec625e8bc921f36ff6fc93aadcd6e2f8f079f41b76f441fa13249`。均通过完整性快检和外键校验。原镜像 `13ee85d35fec` 和配置记录在 `/opt/curve/rollbacks/20261208T010239-issue-context.c3UxQ20v`，生产保留新版。
+- 525 项本地测试、类型检查及镜像构建通过。公网验收覆盖 N2 和 N1 旧请求格式的教学卡报错、新请求格式的练习报错。读回生产记录核对了题面、判分、内容版本及附带答案，4 条探针均已从台账游标增量读回并归类。 [反馈台账](online-feedback.md) · [原生客户端接入](api/client-guide.md#内容报错)
+
 ### 2026-12-08 N1 解锁修复与介绍 PDF 上线
 
 - 北京时间 00:23 完成切换与验收。程序为 `curve-web:13ee85d35fec`，OCI 摘要为 `sha256:e4363335b7ea75268a06fae33eb0316525002426682672c7b8507c230e5d86b0`。实传镜像差量 25,023,721 字节，复用 759,466,482 字节，重建归档 SHA-256 为 `267b71c744c381086f1703b45cb6f5551e6ca7850da1a4aea86e81546fab2694`。仅切换 Curve 的 `web`，沿用 r19、学员卷及原挂载，邻站状态与基线一致。
