@@ -279,6 +279,12 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 切换前私有 SQLite 快照为 `/opt/curve/backups/curve-20261204T225715+0800-x9U855PA.sqlite`，SHA-256 为 `04c32a0990a86a260214df6084eb89b3d199bcf862032f7c1586fc653e3120d3`。切换前后 SQLite 版本为 13，完整性检查通过且外键异常为 0。原镜像及配置记录在 `/opt/curve/rollbacks/20261204T225712-e002ffd588d2.kDmx3ewB`，验收通过后保留该回退点。
 - 两个生产域名的 HTTPS 图标字节、首页和影视页标识、健康检查及匿名学习接口权限均通过验证。使用干净的 Chrome 配置复核 `curve.ku10.com` 的首页和影视页，确认浏览器标签引用的图标和页面上显示的 Logo 均为新版。Caddy、PB Pacer 和 Suica 的探测和容器基线一致。 [网页品牌标识](ui.md#11-基调)
 
+### 2026-12-08 N1 解锁修复与介绍 PDF 上线
+
+- 北京时间 00:23 完成切换与验收。程序为 `curve-web:13ee85d35fec`，OCI 摘要为 `sha256:e4363335b7ea75268a06fae33eb0316525002426682672c7b8507c230e5d86b0`。实传镜像差量 25,023,721 字节，复用 759,466,482 字节，重建归档 SHA-256 为 `267b71c744c381086f1703b45cb6f5551e6ca7850da1a4aea86e81546fab2694`。仅切换 Curve 的 `web`，沿用 r19、学员卷及原挂载，邻站状态与基线一致。
+- 本地 523 项测试、类型检查和镜像构建通过。在生产学员库副本与 r19 上验证 N2 基础主题完成 23 课时 N1 仍锁定，完成第 24 课后开放。公网通过两级课程目录的「（选修）」后缀、开课、读音判分、重登续学、报错去重与匿名门禁。网站根路径 `/curve-intro.pdf` 返回 `application/pdf`，响应正文 SHA-256 与仓库 `public/curve-intro.pdf` 一致，为 `f169f8dcafef37cc9db7349d5bac2f8d12d8763854a5722df2703bb72bb16872`。
+- 切换前 v18 快照为 `/opt/curve/backups/curve-20261208T002245+0800-Hl1BD27G.sqlite`，SHA-256 为 `9f0783667f7a1e34eb0f76115cccadb5365b24fddff0c1dfc06fd98ad5f1efaf`。切换后快照为 `/opt/curve/backups/curve-20261208T002327+0800-Jwc8RuEk.sqlite`，SHA-256 为 `3c02fc2967989b97904f1ba42c8a6b8596a66d13cbe1c1143d169f75940c9466`。两份快照通过 SQLite 快检及外键检查，备份定时器处于活动状态。原镜像 `60d68560eafa` 与参数保存在 `/opt/curve/rollbacks/20261208T002237-coursefix.2Tc96sB4`，生产保留新版。
+
 ### 2026-12-08 正式复习调度与 N1、N2 r19 上线
 
 - 北京时间 00:04 完成生产切换与验收。程序为 `curve-web:60d68560eafa`，OCI 摘要为 `sha256:4460450c1ecd0de44891d4da249e670d5792221117650acb18a93258a7d3f661`。随版上线正式课程按重要程度计算的复习间隔、N1 和 N2 选修词汇开关，以及 r19 全量增补。开放范围沿用 `trial`，N5 r8、N4 r1、N3 r5 和录音挂载继续使用。
