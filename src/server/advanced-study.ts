@@ -19,7 +19,7 @@ export function getAdvancedStudyService(level: AdvancedStudyLevel): CourseStudyS
     if (startsAtOrAbove(readStartingLevel(database, user), level) || readFormalStudySession(database, user, level)) return true;
     if (level === "N2") return getN3StudyService()?.hasCompletedCurriculum(user) ?? false;
     const coreLessons = getAdvancedFormalStudyCourse("N2")?.modules
-      .filter(({ id }) => !/^N2-[XK]\d{2}$/u.test(id)).flatMap(({ lessons }) => lessons)
+      .filter(({ id }) => /^N2-M0[1-8]$/u.test(id)).flatMap(({ lessons }) => lessons)
       .filter(({ cards }) => cards.some((card) => !isAdvancedElectiveCard(card))) ?? [];
     if (!coreLessons.length) return false;
     const completed = readFormalStudyCompletions(database, user, "N2");

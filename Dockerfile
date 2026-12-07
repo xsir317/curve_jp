@@ -10,6 +10,7 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
 COPY next.config.mjs postcss.config.mjs tsconfig.json ./
 COPY content ./content
+COPY public ./public
 COPY src ./src
 RUN npm run build && rm -rf .next/cache
 
@@ -28,6 +29,7 @@ COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/package.json /app/next.config.mjs ./
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build /app/content ./content
+COPY --from=build /app/public ./public
 COPY --from=build /app/src ./src
 USER node
 EXPOSE 3000

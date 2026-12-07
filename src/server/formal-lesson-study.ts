@@ -36,7 +36,7 @@ function partitionAdvancedLessons(course: FormalStudyCourse | undefined) {
       if (!cards.length) return [lesson];
       const ids = new Set(cards.map(({ id }) => id));
       const id = `${lesson.id}${electiveLessonSuffix}`;
-      electives.push({ id, title: lesson.title, cards, questions: lesson.questions.filter(({ cardId }) => ids.has(cardId))
+      electives.push({ id, title: `${lesson.title}（选修）`, cards, questions: lesson.questions.filter(({ cardId }) => ids.has(cardId))
         .map((question) => ({ ...question, lessonId: id })) });
       const coreCards = lesson.cards.filter((card) => !ids.has(card.id));
       return coreCards.length ? [{ ...lesson, cards: coreCards, questions: lesson.questions.filter(({ cardId }) => !ids.has(cardId)) }] : [];

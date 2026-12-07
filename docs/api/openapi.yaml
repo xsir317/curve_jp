@@ -2033,7 +2033,7 @@ components:
                   required: [id, title, status]
                   properties:
                     id: {type: string}
-                    title: {type: string}
+                    title: {type: string, description: "选修目录中的课次标题带（选修）后缀。"}
                     status: {enum: [locked, ready, active, done]}
         due: {type: integer, minimum: 0, description: "该入口在当天共享预算中还能安排的到期项数。"}
         newStudy:

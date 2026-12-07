@@ -37,7 +37,7 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
     const { courseId, title, meaning, reading } = row;
     const cardId = `${courseId}-card`;
     const item = `${courseId}-point`;
-    const modules: N3Course["modules"] = [{ id: `${courseId}-module`, title: "文字模块", lessons: [{
+    const modules: N3Course["modules"] = [{ id: level === "N2" ? "N2-M01" : `${courseId}-module`, title: "文字模块", lessons: [{
       id: `${courseId}-lesson`, title: "文字课程", cards: [{ id: cardId, kind: "vocabulary", title,
         explanation: meaning, reading, pointIds: [item], examples: [] }],
       questions: [choiceOptions && level === "N2" ? {
@@ -56,6 +56,11 @@ function fixture(context: TestContext, { omitted, status = "approved", corrupt =
     }
     if (supplemented && level === "N2") {
       const lesson = modules[0].lessons[0];
+      modules.push({ id: "N2-V01-B", title: "全量核心词汇增补", lessons: [{
+        ...lesson, id: "N2-V01-B-L01",
+        cards: lesson.cards.map((card) => ({ ...card, id: "N2-V01-B-V01" })),
+        questions: lesson.questions.map((question) => ({ ...question, id: "N2-V01-B-Q01", cardId: "N2-V01-B-V01" })),
+      }] });
       modules.push({ id: "N2-X01", title: "复核过的词汇增补", lessons: [{
         ...lesson, id: "N2-X01-L01",
         cards: lesson.cards.map((card) => ({ ...card, id: "N2-X01-V01" })),
@@ -237,9 +242,13 @@ test("N1、N2 低重要词可选学，关闭后暂停，重新开启可从原步
     accounts.saveProfile(userId, { ...profile, includeAdvancedElectives: true });
     accounts.saveProfile(userId, { ...profile, minutes: 20 });
     assert.equal(accounts.getSession(token)?.profile?.includeAdvancedElectives, true);
-    assert.equal(service.view(userId).modules.at(-1)?.elective, true);
+    const electiveModule = service.view(userId).modules.at(-1);
+    assert.equal(electiveModule?.elective, true);
+    assert.equal(electiveModule.lessons[0].id, electiveId);
+    assert.equal(electiveModule.lessons[0].title, `${core.title}（选修）`);
     const elective = service.start(userId, electiveId).session!;
     assert.equal(elective.step.kind, "card");
+    assert.equal(elective.title, `${core.title}（选修）`);
     const next = service.next(userId, { sessionId: elective.id, stepId: elective.step.id }).session!;
     accounts.saveProfile(userId, { ...profile, includeAdvancedElectives: false });
     assert.equal(service.view(userId).session, undefined);
@@ -376,7 +385,8 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
   process.env.CURVE_ADVANCED_CONTENT_DB = fixture(context, { supplemented: true });
   const withSupplement = getFormalStudyServices();
   assert.equal(withSupplement.n2?.view(learners.N2.userId).modules[1].lessons[0].status, "ready");
-  assert.equal(withSupplement.n1?.view(learners.N2.userId).phase, "ready");
+  assert.equal(withSupplement.n1?.view(learners.N2.userId).phase, "ready",
+    "词汇与汉字增补课不延后基础主题课完成后的 N1 解锁");
   const progress = await getProgress(request("progress", learners.N1.token));
   assert.equal(progress.status, 200);
   assert.equal((await progress.json()).formalStudy.dimensions.find(({ dimension }: { dimension: string }) => dimension === "读音").assessed, 1);
