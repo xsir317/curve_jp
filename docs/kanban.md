@@ -184,7 +184,7 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 | 顺序 | 工作 | 完成标准 | 状态 |
 |---|---|---|---|
 | 1 | 首批 457 条定稿编课 | 先 N2 01–03 册做首组入库验收，再按下表完成其余册组。沿用现有外审结论，按适合短时记忆的词组编课，逐条映射已审词卡、题目和来源 ID，核对复用及冲突。验收选修默认关闭、打开后完成练习、关闭后暂停复习、重新打开续学，以及核心课进阶条件。 | 完成，457 道新增题全部通过投放及判分。 [开发验收](development.md#n2-和-n1-文字课程本地验收) |
-| 2 | 剩余 184 条低优先候选 | 优先处理词义明确、可作简卡的条目；核实多读音和跨册归属后定稿，已有同义卡的登记复用，缺乏独立教学价值的登记排除。 | 184 个来源 ID 的补稿已按 7 个册组整理送审，含 173 条拟新增选修、6 条核心候选及 5 条合并或复用。 [低优先补充送审](#低优先补充送审) |
+| 2 | 剩余 184 条低优先候选 | 优先处理词义明确、可作简卡的条目；核实多读音和跨册归属后定稿，已有同义卡的登记复用，缺乏独立教学价值的登记排除。 | 184 个来源 ID 的补稿已按 7 个册组整理送审，外审 3 项需改已回填，现含 177 条拟新增选修、4 条核心候选及 3 条合并或复用，待差异复审。 [低优先补充送审](#低优先补充送审) |
 | 3 | 2,747 条后续批次 | 先去重并检查已教义项和异写，优先补公开样题、常用义项和后续先修支持的核心缺口。其余有教学价值的词归选修，分册起草、送审、修订和入开发库。 | N2 第 01–09 册与 N1 第 01–16 册合计 344 条已起草送审；其余按册继续。 [后续增补送审](#后续增补送审) |
 | 4 | 660 条待读法或词形复核 | 优先复核会影响核心归属、合并或判分的条目。用辞书及语料核对词形、读法和义项，确认后回到对应的核心、选修或复用批次。可与候选筛查同步进行。 | N2 第 01–09 册与 N1 第 01–16 册合计 80 条已起草送审；其余按册继续。 [后续增补送审](#后续增补送审) |
 | 5 | 全量对账与验收 | 核对各册来源处置、新增核心及选修词卡、复用和排除，并在开发环境验收完整内容包。按实际发布覆盖量更新对外说明。 | 待各批完成 |
@@ -204,51 +204,51 @@ N2、N1 各八批文字稿已完成逐批外审。N2 词汇九册和汉字两册
 
 ### 低优先补充送审
 
-首批 457 条已随 r18 验收。以下是首批未涵盖的低优先来源 ID，逐条给出拟教义项、题型或复用结论。回执按册组登记。
+首批 457 条已随 r18 验收。以下是首批未涵盖的低优先来源 ID，逐条给出拟教义项、题型或复用结论。外审需改项已修订，待差异复审。 [外审回执](reviews/2026-12-07-n1-n2-low-184-disposal-review.md) · [修订答复](reviews/2026-12-07-n1-n2-electives-batch2-response.md#184-条低优先候选)
 
 | 册组 | 本批来源 | 拟新增选修 | 核心候选 | 合并或复用 | 送审稿 |
 |---|---:|---:|---:|---:|---|
-| N2 01–03 | 46 | 42 | 3 | 1 | [01–03 册](content-staging/n2/electives/01-03-low-follow-up.md) |
+| N2 01–03 | 46 | 43 | 2 | 1 | [01–03 册](content-staging/n2/electives/01-03-low-follow-up.md) |
 | N2 04–06 | 36 | 35 | 1 | 0 | [04–06 册](content-staging/n2/electives/04-06-low-follow-up.md) |
-| N2 07–09 | 22 | 19 | 1 | 2 | [07–09 册](content-staging/n2/electives/07-09-low-follow-up.md) |
-| N1 01–04 | 23 | 22 | 0 | 1 | [01–04 册](content-staging/n1/electives/01-04-low-follow-up.md) |
+| N2 07–09 | 22 | 20 | 0 | 2 | [07–09 册](content-staging/n2/electives/07-09-low-follow-up.md) |
+| N1 01–04 | 23 | 23 | 0 | 0 | [01–04 册](content-staging/n1/electives/01-04-low-follow-up.md) |
 | N1 05–08 | 29 | 28 | 1 | 0 | [05–08 册](content-staging/n1/electives/05-08-low-follow-up.md) |
 | N1 09–12 | 12 | 12 | 0 | 0 | [09–12 册](content-staging/n1/electives/09-12-low-follow-up.md) |
-| N1 13–16 | 16 | 15 | 0 | 1 | [13–16 册](content-staging/n1/electives/13-16-low-follow-up.md) |
-| **合计** | **184** | **173** | **6** | **5** | **待外审回执** |
+| N1 13–16 | 16 | 16 | 0 | 0 | [13–16 册](content-staging/n1/electives/13-16-low-follow-up.md) |
+| **合计** | **184** | **177** | **4** | **3** | **待差异复审** |
 
 ### 后续增补送审
 
-一并处理原「后续批次」及「待核读法词形」。每个来源 ID 只在对应原册登记一次。送审范围以稿件逐条列出的来源 ID 为准。
+一并处理原「后续批次」及「待核读法词形」。每个来源 ID 只在对应原册登记一次。送审范围以稿件逐条列出的来源 ID 为准。首轮外审 5 项需改已修订，待差异复审。「逆さ」（`c55bcca116`）仍在待起草池，送审时与「逆さま」一起确定卡片归属。 [外审回执](reviews/2026-12-07-n1-n2-electives-batch2-review.md) · [修订答复](reviews/2026-12-07-n1-n2-electives-batch2-response.md#424-条增补)
 
 | 册 | 原后续批次 | 原待核读法或词形 | 状态 |
 |---|---:|---:|---|
-| N2 第 01 册 | 25 | 11 | 待外审。 [送审稿](content-staging/n2/electives/01-b.md) |
-| N2 第 02 册 | 23 | 8 | 待外审。 [送审稿](content-staging/n2/electives/02-b.md) |
-| N2 第 03 册 | 26 | 6 | 待外审。 [送审稿](content-staging/n2/electives/03-b.md) |
-| N2 第 04 册 | 21 | 6 | 待外审。 [送审稿](content-staging/n2/electives/04-b.md) |
-| N2 第 05 册 | 22 | 4 | 待外审。 [送审稿](content-staging/n2/electives/05-b.md) |
-| N2 第 06 册 | 23 | 5 | 待外审。 [送审稿](content-staging/n2/electives/06-b.md) |
-| N2 第 07 册 | 23 | 6 | 待外审。 [送审稿](content-staging/n2/electives/07-b.md) |
-| N2 第 08 册 | 22 | 4 | 待外审。 [送审稿](content-staging/n2/electives/08-b.md) |
-| N2 第 09 册 | 21 | 6 | 待外审。 [送审稿](content-staging/n2/electives/09-b.md) |
-| N1 第 01 册 | 17 | 4 | 待外审。 [送审稿](content-staging/n1/electives/01-b.md) |
-| N1 第 02 册 | 17 | 3 | 待外审。 [送审稿](content-staging/n1/electives/02-b.md) |
-| N1 第 03 册 | 16 | 2 | 待外审。 [送审稿](content-staging/n1/electives/03-b.md) |
-| N1 第 04 册 | 18 | 2 | 待外审。 [送审稿](content-staging/n1/electives/04-b.md) |
-| N1 第 05 册 | 5 | 2 | 待外审。 [送审稿](content-staging/n1/electives/05-b.md) |
-| N1 第 06 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/06-b.md) |
-| N1 第 07 册 | 6 | 0 | 待外审。 [送审稿](content-staging/n1/electives/07-b.md) |
-| N1 第 08 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/08-b.md) |
-| N1 第 09 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/09-b.md) |
-| N1 第 10 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/10-b.md) |
-| N1 第 11 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/11-b.md) |
-| N1 第 12 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/12-b.md) |
-| N1 第 13 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/13-b.md) |
-| N1 第 14 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/14-b.md) |
-| N1 第 15 册 | 5 | 2 | 待外审。 [送审稿](content-staging/n1/electives/15-b.md) |
-| N1 第 16 册 | 6 | 1 | 待外审。 [送审稿](content-staging/n1/electives/16-b.md) |
-| **累计** | **344** | **80** | **424 条来源记录** |
+| N2 第 01 册 | 25 | 11 | 待差异复审。 [送审稿](content-staging/n2/electives/01-b.md) |
+| N2 第 02 册 | 23 | 8 | 待差异复审。 [送审稿](content-staging/n2/electives/02-b.md) |
+| N2 第 03 册 | 26 | 6 | 待差异复审。 [送审稿](content-staging/n2/electives/03-b.md) |
+| N2 第 04 册 | 21 | 6 | 待差异复审。 [送审稿](content-staging/n2/electives/04-b.md) |
+| N2 第 05 册 | 22 | 4 | 待差异复审。 [送审稿](content-staging/n2/electives/05-b.md) |
+| N2 第 06 册 | 23 | 5 | 待差异复审。 [送审稿](content-staging/n2/electives/06-b.md) |
+| N2 第 07 册 | 23 | 6 | 待差异复审。 [送审稿](content-staging/n2/electives/07-b.md) |
+| N2 第 08 册 | 22 | 4 | 待差异复审。 [送审稿](content-staging/n2/electives/08-b.md) |
+| N2 第 09 册 | 21 | 6 | 待差异复审。 [送审稿](content-staging/n2/electives/09-b.md) |
+| N1 第 01 册 | 17 | 4 | 待差异复审。 [送审稿](content-staging/n1/electives/01-b.md) |
+| N1 第 02 册 | 17 | 3 | 待差异复审。 [送审稿](content-staging/n1/electives/02-b.md) |
+| N1 第 03 册 | 16 | 2 | 待差异复审。 [送审稿](content-staging/n1/electives/03-b.md) |
+| N1 第 04 册 | 18 | 2 | 待差异复审。 [送审稿](content-staging/n1/electives/04-b.md) |
+| N1 第 05 册 | 5 | 2 | 待差异复审。 [送审稿](content-staging/n1/electives/05-b.md) |
+| N1 第 06 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/06-b.md) |
+| N1 第 07 册 | 6 | 0 | 待差异复审。 [送审稿](content-staging/n1/electives/07-b.md) |
+| N1 第 08 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/08-b.md) |
+| N1 第 09 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/09-b.md) |
+| N1 第 10 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/10-b.md) |
+| N1 第 11 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/11-b.md) |
+| N1 第 12 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/12-b.md) |
+| N1 第 13 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/13-b.md) |
+| N1 第 14 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/14-b.md) |
+| N1 第 15 册 | 5 | 2 | 待差异复审。 [送审稿](content-staging/n1/electives/15-b.md) |
+| N1 第 16 册 | 6 | 1 | 待差异复审。 [送审稿](content-staging/n1/electives/16-b.md) |
+| **累计** | **344** | **80** | **424 条，待差异复审** |
 
 ### 词汇批次
 
