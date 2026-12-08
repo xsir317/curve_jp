@@ -27,6 +27,8 @@ export type N5StudyStep = {
   explanation?: string;
   examples?: N5StudyExample[];
   canDeclareMastered?: true;
+  reviewPreview?: true;
+  startsPractice?: true;
   question?: N5StudyQuestion;
   feedback?: { correct: boolean; message: string; answer?: string };
 };

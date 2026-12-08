@@ -223,7 +223,8 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         <Link className="button full" href="/">返回今日</Link>
       </section>}
       {session && step && <section className="panel stack" key={step.id}>
-        <p className="muted">{mixed && step.kind === "question" ? step.question.level : session.title}</p>
+        <p className="muted">{step.kind === "card" && step.reviewPreview ? "复习内容"
+          : mixed && step.kind === "question" ? step.question.level : session.title}</p>
         <h2 ref={heading} tabIndex={-1}
           lang={step.kind === "card" && (step.card.kind === "vocabulary" || step.card.kind === "kanji") ? "ja" : undefined}>
           {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}

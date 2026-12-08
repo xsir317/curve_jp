@@ -97,7 +97,7 @@ test("N3 全量内容导入保留首批的已完成课程和进行中的练习�
     const visitedCards = new Set<string>();
     const answeredQuestions = new Set<string>();
     for (let cursor = 0; cursor < total; cursor++) {
-      if (index === 1 && cursor === 1) {
+      if (index === 1 && answeredQuestions.size === 0 && state.session?.step.kind === "question") {
         const previousSession = state.session;
         assert.equal(previousSession?.step.kind, "question");
         const quota = formalStudyRemaining(database, learner, now);
@@ -163,19 +163,26 @@ test("N3 全量内容导入保留首批的已完成课程和进行中的练习�
   assert.equal(review.session?.mode, "review");
   const reviewTotal = review.session.total;
   assert.ok(reviewTotal > 0);
+  let reviewAnswers = 0;
   for (let cursor = 0; cursor < reviewTotal; cursor++) {
     const session: N4StudyState["session"] = review.session;
     assert.ok(session);
     assert.equal(session.cursor, cursor);
-    answerQuestion(resumed, learner, session, questions);
+    if (session.step.kind === "question") {
+      answerQuestion(resumed, learner, session, questions);
+      reviewAnswers++;
+    } else {
+      assert.equal(session.step.reviewPreview, true);
+    }
     review = resumed.next(learner, { sessionId: session.id, stepId: session.step.id });
   }
   assert.equal(review.session, undefined);
   assert.ok(review.due < completed.due);
 
   const attempts = readLearnerEvents(database, learner).filter((event) => event.kind === "attempt");
-  assert.equal(attempts.length, questionsAnswered + reviewTotal);
-  assert.equal(attempts.filter(({ reviewDue }) => reviewDue).length, reviewTotal);
+  assert.ok(reviewAnswers > 0);
+  assert.equal(attempts.length, questionsAnswered + reviewAnswers);
+  assert.equal(attempts.filter(({ reviewDue }) => reviewDue).length, reviewAnswers);
   const oldLessons = new Set(lessons.slice(0, 2).map(({ id }) => id));
   assert.ok(attempts.every(({ source, lessonId, contentVersion, audioVersions, correct }) =>
     source === "n3-study" && contentVersion === (lessonId && oldLessons.has(lessonId) ? initialCourse.version : course.version) &&

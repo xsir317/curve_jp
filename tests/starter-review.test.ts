@@ -25,6 +25,44 @@ function priorAttempt(database: ReturnType<typeof openDatabase>, item: string, d
   });
 }
 
+test("起步复习先回顾已学词，答题记弱证据并在次日保留独立抽查", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  complete(database);
+  let now = time;
+  const service = () => new StarterReview(database, catalog, () => now);
+  const preview = service().start(user, 1, undefined, true);
+  assert.ok(preview.session?.preview);
+  assert.equal(preview.session.preview.cards.length, 1);
+  assert.deepEqual(service().view(user, 1), preview);
+  const question = service().continuePreview(user, preview.session.preview.id).session?.question;
+  assert.ok(question);
+  assert.equal(service().view(user, 1).session?.preview, undefined);
+  const { feedback } = service().answer(user, 1, question.id, "", null);
+  assert.equal(feedback?.correct, false);
+  const assisted = readLearnerEvents(database, user).at(-1);
+  assert.ok(assisted?.kind === "attempt" && assisted.strength === "weak");
+  now = new Date(time.getTime() + 86_400_000);
+  const check = service().start(user, 1, undefined, true).session;
+  assert.equal(check?.preview, undefined);
+  assert.ok(check?.question);
+  service().answer(user, 1, check.question.id, "", null);
+  const independent = readLearnerEvents(database, user).at(-1);
+  assert.ok(independent?.kind === "attempt" && independent.strength === "strong");
+});
+
+test("旧客户端续做已展示回顾信息的分组复习时仍记弱证据", (t) => {
+  const database = openDatabase(":memory:");
+  t.after(() => database.close());
+  complete(database);
+  const service = new StarterReview(database, catalog, () => time);
+  const preview = service.start(user, 1, undefined, true).session;
+  assert.ok(preview?.preview && preview.question);
+  service.answer(user, 1, preview.question.id, "", null);
+  const attempt = readLearnerEvents(database, user).at(-1);
+  assert.ok(attempt?.kind === "attempt" && attempt.strength === "weak");
+});
+
 test("完成找书课后，ます形的接续与整句产出各自记录强证据", (t) => {
   const database = openDatabase(":memory:");
   t.after(() => database.close());

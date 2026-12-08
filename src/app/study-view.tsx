@@ -270,7 +270,7 @@ export function StudyView({ state, katakana = false, onUpdate, onExit }: {
   const exitResult = mode === "exit" ? state.exitResult : null;
   const exitLabel = katakana ? "入门验证结果" : "阶段测试结果";
   const offerStarterChoice = !katakana && exitResult?.passed && state.starterEnabled && state.kanaBudget?.exhausted;
-  const title = question ? (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
+  const title = question ? question.reviewPreview ? "复习" : (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
     : exitResult ? exitLabel : "学习小结";
   const continueLabel = lesson?.question ? "下一题" : mode === "exit" ? "查看结果" : "查看小结";
 

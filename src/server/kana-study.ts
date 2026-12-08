@@ -30,7 +30,7 @@ function isVoiced(form: string): boolean {
   return /[\u3099\u309a]/u.test(form.normalize("NFD"));
 }
 
-export function planKanaDay({ date, now, budgetMinutes, kana, mastery, script = "hiragana", reviewOnly }: {
+export function planKanaDay({ date, now, budgetMinutes, kana, mastery, script = "hiragana", reviewOnly, includeReviews }: {
   date: string;
   now: Date;
   budgetMinutes: number;
@@ -38,6 +38,7 @@ export function planKanaDay({ date, now, budgetMinutes, kana, mastery, script = 
   mastery: readonly KanaMastery[];
   script?: KanaScript;
   reviewOnly?: boolean;
+  includeReviews?: boolean;
 }): KanaDailyPlan {
   const hiragana = /^[ぁ-ゖ]$/u;
   const scriptItems = kana.filter(({ form }) => (script === "hiragana" ? hiragana : /^[ァ-ヶ]$/u).test(form));
@@ -47,7 +48,7 @@ export function planKanaDay({ date, now, budgetMinutes, kana, mastery, script = 
     || dimensions.every((dim) => passed.has(`${id}:${dim}`)));
   const voiced = new Set(scriptItems.filter(({ form }) => isVoiced(form)).map(({ id }) => id));
   return planStudyDay({
-    date, now, budgetMinutes, mastery, reviewOnly,
+    date, now, budgetMinutes, mastery, reviewOnly, includeReviews,
     targets: scriptItems.map(({ id, relations }) => ({
       id, dimensions, prerequisites: relations.prereq.filter((prerequisite) => !graduatedPrerequisites.has(prerequisite)),
       introductionSeconds: kanaIntroductionSeconds, answerSeconds: kanaAnswerSeconds,

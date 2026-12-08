@@ -2,22 +2,26 @@ import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { adaptLessonStudyCourse } from "../content/formal-study.ts";
 import { isFormalReviewQuestionEligible, selectFormalReviewChoices } from "../domain/formal-review-evidence.ts";
-import { isAdvancedElectiveCard, type FormalStudyCourse, type FormalStudyLesson, type FormalStudyLevel, type FormalStudyModule,
+import { isAdvancedElectiveCard, type FormalStudyCard, type FormalStudyCourse, type FormalStudyLesson, type FormalStudyLevel, type FormalStudyModule,
   type FormalStudyQuestion } from "../domain/formal-study.ts";
 import type { CourseCard, N3Course, N4Course, N4Question } from "../domain/n4-study.ts";
 import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
 import { includesAdvancedElectives } from "./accounts.ts";
 import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
-import { FormalStudySchedule, type FormalReviewCandidate } from "./formal-study-schedule.ts";
+import { FormalStudySchedule, type FormalReviewCandidate, type ScheduledReviewQuestion } from "./formal-study-schedule.ts";
 import { readFormalStudyCompletions, readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
   recordFormalStudyEncounter, saveFormalStudySession, type FormalStudyScope } from "./formal-study-store.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { studyDay } from "./learning-activity.ts";
 import { appendFormalStudyDeclaration, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
+import { groupedReviewContext } from "./review-groups.ts";
+import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
 
 type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
-  "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">>;
-type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; kind: "question"; question: SavedQuestion };
+  "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">> &
+  Pick<ScheduledReviewQuestion, "reviewPreview" | "reviewCostSeconds">;
+type SavedStep = { id: string; kind: "card"; card: CourseCard; reviewQuestion?: ScheduledReviewQuestion } |
+  { id: string; kind: "question"; question: SavedQuestion };
 type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
   audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel; elective?: true };
 type Session = { id: string; day: string | null; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
@@ -63,6 +67,40 @@ function questionStep(question: SavedQuestion): SavedStep {
   return { id: randomUUID(), kind: "question", question: { ...question, options } };
 }
 
+function vocabularyQuestionPriority({ dimension, prompt }: FormalStudyQuestion) {
+  if (dimension === "听辨") return 0;
+  return dimension === "产出" || /[_＿]{2,}|[（(]\s+[）)]/u.test(prompt) ? 1 : 2;
+}
+
+function cardStep({ prerequisites: _prerequisites, confusable: _confusable, composedOf: _composedOf,
+  requiresKatakana: _requiresKatakana, zhRelation: _zhRelation, meaning: _meaning, ...card }: FormalStudyCard): Extract<SavedStep, { kind: "card" }> {
+  return { id: randomUUID(), kind: "card", card };
+}
+
+function lessonSteps(lesson: FormalStudyLesson): SavedStep[] {
+  const questions = Map.groupBy(lesson.questions, ({ cardId }) => cardId);
+  const steps: SavedStep[] = [];
+  let words: FormalStudyCard[] = [];
+  function flushWords() {
+    for (const group of splitStudyGroups(words)) {
+      const practice = group.flatMap(({ id }) => questions.get(id) ?? []);
+      const mixed = mixStudyQuestions(practice, ({ cardId }) => cardId, vocabularyQuestionPriority, group.at(-1)?.id);
+      steps.push(...group.map(cardStep), ...mixed.map(questionStep));
+    }
+    words = [];
+  }
+  for (const card of lesson.cards) {
+    if (card.kind === "vocabulary") {
+      words.push(card);
+    } else {
+      flushWords();
+      steps.push(cardStep(card), ...(questions.get(card.id) ?? []).map(questionStep));
+    }
+  }
+  flushWords();
+  return steps;
+}
+
 function normalizeAnswer(value: string) {
   return value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
 }
@@ -85,6 +123,10 @@ function questionAudio({ audio, audioClips = [] }: N4Question) {
   return [audio, ...audioClips.map((clip) => clip.audio)].filter((reference) => reference !== undefined);
 }
 
+function stepAudio(step: SavedStep) {
+  return step.kind === "card" ? [step.card.audio, ...step.card.examples.map(({ audio }) => audio)] : questionAudio(step.question);
+}
+
 function usesLetterOrder({ kind, accepted }: N4Question): boolean {
   // The content builder already stores the arrow and compact forms in saved lessons and reviews.
   return kind === "text" && accepted.some((value) => /^(?:[A-D]→){3}[A-D]$/u.test(value) &&
@@ -100,7 +142,7 @@ function publicStep(step: SavedStep, session: Session, scope: FormalStudyScope):
     const startsPractice = next < (plan.dailyStop ?? plan.steps.length) && plan.steps[next]?.kind === "question";
     return {
       id, kind: "card",
-      ...(declarationTarget(session, step) && { canDeclareMastered: true }),
+      ...(step.reviewQuestion ? { reviewPreview: true } : declarationTarget(session, step) && { canDeclareMastered: true }),
       ...(startsPractice && { startsPractice: true }),
       card: {
         ...step.card,
@@ -153,6 +195,7 @@ export class CourseStudyService {
   readonly #elective?: FormalStudyModule;
   readonly #electiveCards: ReadonlySet<string>;
   readonly #questions: FormalStudyQuestion[];
+  readonly #cards: ReadonlyMap<string, FormalStudyCard>;
   readonly #importance: ReadonlyMap<string, CourseCard["importance"]>;
   readonly #clock: () => Date;
   readonly #eligible: (user: string) => boolean;
@@ -173,6 +216,7 @@ export class CourseStudyService {
     this.#electiveCards = new Set(elective?.lessons.flatMap(({ cards }) => cards.map(({ id }) => id)));
     const allLessons = [...this.#lessons, ...(elective?.lessons ?? [])];
     this.#questions = allLessons.flatMap(({ questions }) => questions).filter(({ evidence }) => evidence !== "weak");
+    this.#cards = new Map(allLessons.flatMap(({ cards }) => cards.map((card) => [card.id, card] as const)));
     this.#importance = new Map(allLessons.flatMap(({ cards }) => cards.map(({ id, importance }) => [id, importance] as const)));
     this.#clock = options.clock ?? (() => new Date());
     this.#eligible = options.eligible ?? (() => true);
@@ -194,7 +238,7 @@ export class CourseStudyService {
         ? session.plan.steps.slice(session.cursor).flatMap((step) => step.kind === "question" ? [step.question.id] : []) : []));
     return this.#questions.filter(({ id, cardId }) => seen.has(cardId) && !pending.has(id) &&
       (includeElectives || !this.#electiveCards.has(cardId)))
-      .map((question) => ({ question, introduced: true, importance: this.#importance.get(question.cardId) }));
+      .map((question) => ({ question, introduced: true, card: this.#cards.get(question.cardId), importance: this.#importance.get(question.cardId) }));
   }
 
   audioVersion(reference: string) {
@@ -267,8 +311,9 @@ export class CourseStudyService {
   #displayStep(session: Session, current: SavedStep) {
     const display = publicStep(current, session, this.#scope);
     const question = current.kind === "question" ? current.question : undefined;
-    const level = question?.level ?? this.#scope;
-    const version = question?.contentVersion ?? session.plan.version;
+    const source = current.kind === "card" ? current.reviewQuestion : question;
+    const level = source?.level ?? this.#scope;
+    const version = source?.contentVersion ?? session.plan.version;
     return level !== "review" ? this.#presentStep?.(level, version, display, question) ?? display : display;
   }
 
@@ -324,13 +369,14 @@ export class CourseStudyService {
     const step = activeStep(session);
     if (!session || session.id !== sessionId || step?.id !== stepId || pausedLesson(session)) return;
     const question = step.kind === "question" ? step.question : undefined;
-    const level = question?.level ?? (this.#scope === "review" ? session.plan.reviewLevel : this.#scope);
+    const source = step.kind === "card" ? step.reviewQuestion : step.question;
+    const level = source?.level ?? (this.#scope === "review" ? session.plan.reviewLevel : this.#scope);
     if (!level) return;
-    const contentVersion = question?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version);
+    const contentVersion = source?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version);
     return {
       level,
       contentVersion,
-      lessonId: session.plan.lessonId ?? question?.lessonId,
+      lessonId: session.plan.lessonId ?? source?.lessonId,
       cardId: step.kind === "card" ? step.card.id : step.question.cardId,
       questionId: question?.id,
       acceptsInput: step.kind === "question",
@@ -345,8 +391,7 @@ export class CourseStudyService {
 
   #save(user: string, plan: Plan, now: Date, newItems?: number) {
     if (this.#course && plan.mode === "lesson") {
-      const references = plan.steps.flatMap((step) => step.kind === "card"
-        ? [step.card.audio, ...step.card.examples.map(({ audio }) => audio)] : questionAudio(step.question));
+      const references = plan.steps.flatMap(stepAudio);
       plan.audioVersions = Object.fromEntries(references.flatMap((reference) => {
         const revision = reference && this.audioVersion(reference);
         return reference && revision ? [[reference, revision]] : [];
@@ -396,11 +441,7 @@ export class CourseStudyService {
       const completed = this.#completed(user, includeElectives);
       const lesson = this.#nextLesson(completed, includeElectives);
       if (!this.#course || !lesson || lesson.id !== lessonId) throw new CourseStudyError("请按顺序学习课程。");
-      const questions = Map.groupBy(lesson.questions, ({ cardId }) => cardId);
-      const steps: SavedStep[] = lesson.cards.flatMap(({ prerequisites, confusable, composedOf, requiresKatakana,
-        zhRelation, meaning, ...card }) => [
-          { id: randomUUID(), kind: "card", card }, ...(questions.get(card.id) ?? []).map(questionStep),
-        ]);
+      const steps = lessonSteps(lesson);
       return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps,
         ...(this.#elective?.lessons.includes(lesson) && { elective: true }) },
         now, newItemsInLesson(lesson));
@@ -422,16 +463,43 @@ export class CourseStudyService {
       const extraReview = extra && this.#scope === "review" && !level;
       const questions = extraReview ? this.#schedule.takeExtraReview(user, now)
         : this.#schedule.takeReview(user, now, this.#scope === "review" ? level : this.#scope);
-      const steps = questions.map(questionStep);
-      if (!steps.length) throw new CourseStudyError("当前没有到期的复习题。");
-      const audioVersions = Object.fromEntries(questions.flatMap((question) => questionAudio(question).flatMap((ref) => {
-        const revision = this.#schedule.audioVersion(question.level, ref) ?? this.audioVersion(ref);
-        return revision ? [[ref, revision]] : [];
-      })));
+      if (!questions.length) throw new CourseStudyError("当前没有到期的复习题。");
+      const steps = this.#reviewSteps(user, questions);
+      const audioVersions = Object.fromEntries(steps.flatMap((step) => {
+        const level = step.kind === "card" ? step.reviewQuestion?.level : step.question.level;
+        return stepAudio(step).flatMap((ref) => {
+          const revision = ref && ((level && this.#schedule.audioVersion(level, ref)) ?? this.audioVersion(ref));
+          return revision ? [[ref, revision]] : [];
+        });
+      }));
       return this.#save(user, { version: this.#course?.version ?? "formal-review", mode: "review",
         title: extraReview ? "再练一组" : this.#scope === "review" && !level ? "今日复习" : `${level ?? this.#scope} 到期复习`,
         ...(level && { reviewLevel: level }), steps, audioVersions }, now);
     });
+  }
+
+  #reviewSteps(user: string, questions: ScheduledReviewQuestion[]): SavedStep[] {
+    const steps: SavedStep[] = [];
+    const guided: { question: ScheduledReviewQuestion; card: FormalStudyCard }[] = [];
+    const cardsByQuestion = this.#schedule.reviewCards(user, questions);
+    for (const question of questions) {
+      const card = cardsByQuestion.get(question);
+      if (card) guided.push({ question, card });
+      else steps.push(questionStep({ ...question, reviewPreview: undefined }));
+    }
+    const items = [...Map.groupBy(guided, ({ question }) => question.item).values()];
+    for (const group of splitStudyGroups(items)) {
+      const entries = group.flat();
+      const cards = Map.groupBy(entries, ({ card, question }) => `${question.level}:${card.id}`);
+      for (const [{ question, card }] of cards.values()) {
+        steps.push({ ...cardStep(card), reviewQuestion: question });
+      }
+      const previousItem = [...cards.values()].at(-1)?.[0].question.item;
+      const mixed = mixStudyQuestions(entries, ({ question }) => question.item,
+        ({ question }) => vocabularyQuestionPriority(question), previousItem);
+      steps.push(...mixed.map(({ question }) => questionStep({ ...question, evidence: "weak" })));
+    }
+    return steps;
   }
 
   #currentQuestion(user: string, { sessionId, stepId }: N4StepRequest) {
@@ -471,9 +539,9 @@ export class CourseStudyService {
         reviewDue: session.plan.mode === "review",
         audioVersions: questionAudio(question).map((ref) => session.plan.audioVersions?.[ref]).filter((hash) => hash !== undefined),
         evidence: { user, ts: now.toISOString(), item: question.item, dim: question.dimension,
-          outcome: correct ? "pass" : "fail", evidence: question.evidence === "weak" || session.feedback ||
+          outcome: correct ? "pass" : "fail", evidence: question.reviewPreview || question.evidence === "weak" || session.feedback ||
             !isFormalReviewQuestionEligible(question) ? "weak" : "strong",
-          modality: "typed", context: `${source}:${question.id}`, response_ms: input.elapsedMs,
+          modality: "typed", context: question.reviewPreview ? groupedReviewContext : `${source}:${question.id}`, response_ms: input.elapsedMs,
           ...(question.spotCheckFor && { spot_check_for: question.spotCheckFor }) },
         submission: { kind: question.kind === "choice" ? "choice" : "typed", value: input.answer },
       });
@@ -514,7 +582,10 @@ export class CourseStudyService {
 
   #advance(user: string, now: Date, session: Session, step: SavedStep) {
     const { lessonId, steps, version: contentVersion } = session.plan;
-    if (this.#scope !== "review") {
+    if (session.plan.mode === "review" && step.kind === "card" && step.reviewQuestion) {
+      this.#schedule.recordCarriedReview(user, now, step.reviewQuestion);
+    }
+    if (this.#scope !== "review" && session.plan.mode === "lesson") {
       const milestone = { userId: user, level: this.#scope, occurredAt: now.toISOString(), sessionId: session.id, contentVersion, lessonId };
       if (step.kind === "card") recordFormalStudyEncounter(this.#database, { ...milestone, targetId: step.card.id });
       if (session.cursor + 1 === steps.length && lessonId) {
@@ -534,7 +605,8 @@ export class CourseStudyService {
       const session = this.#session(user, sessionId);
       if (session?.id === sessionId && session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
       const step = activeStep(session);
-      if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "card" || this.#scope === "review" || pausedLesson(session)) {
+      if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "card" || session.plan.mode !== "lesson" ||
+        this.#scope === "review" || pausedLesson(session)) {
         throw new CourseStudyError("请在当前教学卡上声明已掌握。");
       }
       const item = declarationTarget(session, step);
@@ -564,7 +636,7 @@ export class CourseStudyService {
       reference = key === `${step.id}-card` ? step.card.audio
         : step.card.examples.find((_, index) => key === `${step.id}-example-${index}`)?.audio;
     }
-    const level = this.#scope === "review" && step.kind === "question" ? step.question.level : undefined;
+    const level = this.#scope === "review" ? (step.kind === "card" ? step.reviewQuestion?.level : step.question.level) : undefined;
     return reference ? { reference, revision: session.plan.audioVersions?.[reference], ...(level && { level }) } : null;
   }
 }

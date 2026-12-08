@@ -14,7 +14,7 @@ import { readStartingLevel } from "./accounts.ts";
 import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
 import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
-import { formalStudyMinutes, FormalStudySchedule, type FormalReviewCandidate } from "./formal-study-schedule.ts";
+import { formalStudyMinutes, FormalStudySchedule, type FormalReviewCandidate, type ScheduledReviewQuestion } from "./formal-study-schedule.ts";
 import { readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
   recordFormalStudyEncounter, saveFormalStudySession } from "./formal-study-store.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
@@ -22,7 +22,9 @@ import { katakanaEligible } from "./katakana-content.ts";
 import { studyDay } from "./learning-activity.ts";
 import { appendFormalStudyDeclaration, appendStudyAttempt, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
-import { planStudyDay, type StudyTarget } from "./study-planner.ts";
+import { groupedReviewContext } from "./review-groups.ts";
+import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
+import { planStudyDay, type StudyPlanStep, type StudyTarget } from "./study-planner.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 
 type Course = ReturnType<typeof loadN5StudyCurriculum>;
@@ -34,8 +36,11 @@ type Grading = {
   answerMode: FormalStudyQuestion["answerMode"];
   questionId?: string;
   spotCheckFor?: string;
+  reviewPreview?: true;
+  estimatedSeconds?: number;
 };
-type SavedPlan = { estimatedSeconds: number; version?: string; steps: { step: N5StudyStep; grading?: Grading; cardId?: string }[] };
+type SavedStep = { step: N5StudyStep; grading?: Grading; cardId?: string; reviewPreviewItem?: string };
+type SavedPlan = { estimatedSeconds: number; version?: string; steps: SavedStep[] };
 type Session = { id: string; day: string; cursor: number; plan: SavedPlan; feedback: Feedback | null };
 type Options = { clock?: () => Date; eligible?: (user: string) => boolean; katakanaPassed?: (user: string) => boolean; version?: string };
 type StudyEvidence = { events: LearnerEvent[]; mastery: ReturnType<typeof replayMastery> };
@@ -51,7 +56,7 @@ const practiceTitles: Record<MasteryDimension, string> = {
   理解: "语法理解", 接续: "语法接续", 产出: "表达练习",
 };
 
-function questionStep(kind: "review" | "practice", question: FormalStudyQuestion): SavedPlan["steps"][number] {
+function questionStep(kind: "review" | "practice", question: ScheduledReviewQuestion): SavedStep {
   const id = randomUUID();
   const labels = question.options ?? [];
   const options = labels.map((label) => ({ id: randomUUID(), label }));
@@ -62,12 +67,28 @@ function questionStep(kind: "review" | "practice", question: FormalStudyQuestion
   const audio = question.audio && (question.audio.startsWith("/") ? question.audio : "/" + question.audio);
   return {
     step: { id, kind, title: practiceTitles[question.dimension], question: {
-      id, kind: question.kind === "choice" ? "choice" : "input", prompt: question.prompt, hint: question.hint,
+      id, kind: question.kind === "choice" ? "choice" : "input", prompt: question.prompt,
+      ...(question.hint && { hint: question.hint }),
       ...(audio && { audio }), ...(options.length && { options: options.slice(start).concat(options.slice(0, start)) }),
     } },
     grading: { item: question.item, dimension: question.dimension, accepted, answerMode: question.answerMode, questionId: question.id,
-      spotCheckFor: question.spotCheckFor },
+      spotCheckFor: question.spotCheckFor, ...(question.reviewPreview && { reviewPreview: true }),
+      ...(kind === "review" && { estimatedSeconds: question.reviewCostSeconds ?? question.estimatedSeconds }) },
   };
+}
+
+function cardStep({ id, title, explanation, examples, reading, meaning, audio }: FormalStudyCard, reviewPreviewItem?: string): SavedStep {
+  return {
+    ...(reviewPreviewItem ? { reviewPreviewItem } : { cardId: id }),
+    step: { id: randomUUID(), kind: "learn", title, explanation, reading, meaning, audio,
+      examples: examples.map(({ meaning: translation, ...example }) => ({ ...example, translation })),
+      ...(reviewPreviewItem && { reviewPreview: true }) },
+  };
+}
+
+function questionPriority({ dimension }: FormalStudyQuestion) {
+  if (dimension === "听辨") return 0;
+  return dimension === "产出" ? 1 : 2;
 }
 
 function grade(input: string, question: NonNullable<N5StudyStep["question"]>, { accepted, answerMode }: Grading) {
@@ -153,7 +174,7 @@ export class N5StudyService {
     const seen = readFormalStudyEncounters(this.#database, user, "N5");
     return [...this.#units.values()].flatMap(({ card, questions }) =>
       !katakanaPassed && card.requiresKatakana && !seen.has(card.id) ? [] :
-        questions.map((question) => ({ question, introduced: seen.has(card.id) })));
+        questions.map((question) => ({ question, card, introduced: seen.has(card.id) })));
   }
 
   #transaction<T>(operation: () => T): T {
@@ -207,6 +228,7 @@ export class N5StudyService {
       return { phase: "active", day, budgetMinutes, session: {
         id: session.id, completed: session.cursor, total: session.plan.steps.length, estimatedSeconds: session.plan.estimatedSeconds,
         step: { ...current.step, ...(question && { question }), ...(session.feedback && { feedback: session.feedback }),
+          ...(current.step.kind === "learn" && session.plan.steps[session.cursor + 1]?.step.question && { startsPractice: true }),
           ...(current.cardId && { canDeclareMastered: true }) },
       } };
     }
@@ -255,6 +277,44 @@ export class N5StudyService {
     if (!this.isEligible(user)) throw new N5StudyError("完成平假名和核心起步课后，可以开始 N5 日课。");
   }
 
+  #newSteps(steps: readonly StudyPlanStep[]): SavedStep[] {
+    const units = [...Map.groupBy(steps, ({ item }) => item)];
+    const groups: (typeof units)[] = [];
+    let vocabulary: typeof units = [];
+    for (const entry of units) {
+      if (this.#units.get(entry[0])!.card.kind === "vocabulary") {
+        vocabulary.push(entry);
+      } else {
+        groups.push(...splitStudyGroups(vocabulary), [entry]);
+        vocabulary = [];
+      }
+    }
+    groups.push(...splitStudyGroups(vocabulary));
+    return groups.flatMap((group) => {
+      const cards = group.map(([item]) => cardStep(this.#units.get(item)!.card));
+      const questions = group.flatMap(([, entries]) => entries.flatMap((entry) => {
+        if (entry.kind !== "practice") return [];
+        const matching = this.#units.get(entry.item)!.questions.filter(({ dimension }) => dimension === entry.dim);
+        return [matching[randomInt(matching.length)]];
+      }));
+      const ordered = this.#units.get(group[0][0])!.card.kind === "vocabulary"
+        ? mixStudyQuestions(questions, ({ item }) => item, questionPriority, group.at(-1)?.[0])
+        : questions;
+      return [...cards, ...ordered.map((question) => questionStep("practice", question))];
+    });
+  }
+
+  #reviewSteps(reviews: ScheduledReviewQuestion[]): SavedStep[] {
+    const independent = reviews.filter(({ reviewPreview }) => !reviewPreview);
+    const guided = reviews.filter(({ reviewPreview }) => reviewPreview);
+    const groups = splitStudyGroups([...Map.groupBy(guided, ({ item }) => item)]);
+    return [...independent.map((question) => questionStep("review", question)), ...groups.flatMap((group) => {
+      const cards = group.map(([item, [question]]) => cardStep(this.#units.get(question.cardId)!.card, item));
+      const questions = mixStudyQuestions(group.flatMap(([, items]) => items), ({ item }) => item, questionPriority, group.at(-1)?.[0]);
+      return [...cards, ...questions.map((question) => questionStep("review", question))];
+    })];
+  }
+
   start(user: string): N5StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
@@ -280,24 +340,15 @@ export class N5StudyService {
       const reviews = this.#schedule.takeReview(user, now, "N5", savedEvidence);
       const { estimatedSeconds, steps } = planStudyDay({
         date: day, now, budgetMinutes: newSeconds / 60, mastery, includeReviews: false,
-        targets,
+        targets, introducedTargets: readFormalStudyEncounters(this.#database, user, "N5"),
         prerequisiteTargets: this.#prerequisiteTargets,
         maxNewTargets: formalStudyRemaining(this.#database, user, now),
       });
       if (!steps.length && !reviews.length) return { ...this.#state(user, now, previous, savedEvidence), phase: "done" };
       const plan: SavedPlan = {
         version: this.#version,
-        estimatedSeconds: estimatedSeconds + reviews.reduce((total, question) => total + question.estimatedSeconds, 0),
-        steps: [...reviews.map((question) => questionStep("review", question)), ...steps.map((step): SavedPlan["steps"][number] => {
-          const unit = this.#units.get(step.item)!;
-          if (step.kind === "learn") {
-            const { id, title, explanation, examples, reading, meaning, audio } = unit.card;
-            return { cardId: id, step: { id: randomUUID(), kind: "learn", title, explanation,
-              examples: examples.map(({ meaning: translation, ...example }) => ({ ...example, translation })), reading, meaning, audio } };
-          }
-          const matching = unit.questions.filter(({ dimension }) => dimension === step.dim);
-          return questionStep("practice", matching[randomInt(matching.length)]);
-        })],
+        estimatedSeconds: estimatedSeconds + reviews.reduce((total, question) => total + (question.reviewCostSeconds ?? question.estimatedSeconds), 0),
+        steps: [...this.#reviewSteps(reviews), ...this.#newSteps(steps)],
       };
       const session = { id: randomUUID(), day, plan, cursor: 0, feedback: null };
       reserveFormalStudy(this.#database, { user, now, level: "N5", sessionId: session.id,
@@ -332,7 +383,7 @@ export class N5StudyService {
     const session = this.#session(user);
     const current = session?.plan.steps[session.cursor];
     if (!session || session.id !== sessionId || current?.step.id !== stepId) return;
-    const cardId = current.cardId ?? current.grading?.item;
+    const cardId = current.cardId ?? current.reviewPreviewItem ?? current.grading?.item;
     if (!cardId) return;
     const step = this.#state(user, this.#clock(), session).session?.step;
     return { level: "N5" as const, contentVersion: session.plan.version, lessonId: n5DailyLessonId,
@@ -356,14 +407,14 @@ export class N5StudyService {
         reviewDue: row.step.kind === "review", contentVersion: session.plan.version, questionId: row.grading.questionId,
         evidence: {
           user, ts: now.toISOString(), item: row.grading.item, dim: row.grading.dimension,
-          outcome: correct ? "pass" : "fail", evidence: session.feedback ? "weak" : "strong",
-          modality: "typed", context: `n5-study:${session.id}`, response_ms: answer.elapsedMs,
+          outcome: correct ? "pass" : "fail", evidence: session.feedback || row.grading.reviewPreview ? "weak" : "strong",
+          modality: "typed", context: row.grading.reviewPreview ? groupedReviewContext : `n5-study:${session.id}`, response_ms: answer.elapsedMs,
           ...(row.grading.spotCheckFor && { spot_check_for: row.grading.spotCheckFor }),
         },
         submission: { kind: row.step.question.kind === "choice" ? "choice" : "typed", value: answer.answer },
       });
       if (appended) {
-        if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: 12 });
+        if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: row.grading.estimatedSeconds ?? 12 });
         session.day = day;
         session.feedback = { correct, message: correct ? "答对了。" : "再试一次。" };
         this.#save(user, session);

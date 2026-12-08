@@ -7,7 +7,8 @@ import { starterReviewLearner } from "../../starter-review/access.ts";
 export const runtime = "nodejs";
 
 const ReviewRequest = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("start"), focus: z.enum(wordPracticeDimensions).optional() }),
+  z.strictObject({ action: z.literal("start"), focus: z.enum(wordPracticeDimensions).optional(), grouped: z.boolean().optional() }),
+  z.strictObject({ action: z.literal("continue-preview"), previewId: z.uuid() }),
   z.strictObject({ action: z.literal("declare"), itemId: z.string().min(1).max(128) }),
   z.strictObject({
     action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200),
@@ -23,8 +24,9 @@ export const GET = route((request: Request) => {
 export const POST = route(async (request: Request) => {
   const { userId, minutes, review } = starterReviewLearner(request);
   const action = ReviewRequest.parse(await requestJson(request));
-  if (action.action === "start") return json({ state: review.start(userId, minutes, action.focus), feedback: null });
+  if (action.action === "start") return json({ state: review.start(userId, minutes, action.focus, action.grouped), feedback: null });
   try {
+    if (action.action === "continue-preview") return json({ state: review.continuePreview(userId, action.previewId), feedback: null });
     if (action.action === "declare") return json(review.declare(userId, minutes, action.itemId));
     return json(review.answer(userId, minutes, action.questionId, action.answer, action.responseMs ?? null));
   } catch (error) {

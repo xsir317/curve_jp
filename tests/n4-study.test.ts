@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { N4Course, N4Lesson } from "../src/domain/n4-study.ts";
 import { openDatabase } from "../src/server/database.ts";
+import { CourseStudyService } from "../src/server/formal-lesson-study.ts";
+import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
+import { recordFormalStudyEncounter } from "../src/server/formal-study-store.ts";
 import { appendN5StudyAttempt, readLearnerEvidence, readLearnerEvents } from "../src/server/learner-events.ts";
 import { N4StudyError, N4StudyService } from "../src/server/n4-study.ts";
 
@@ -54,19 +57,19 @@ test("长课按每日剩余时间分段，次日续同一课且保持断点", (c
   const study = service();
   let session = study.start(user, "long").session!;
   const sessionId = session.id;
+  assert.ok(session.step.kind === "card" && !session.step.startsPractice);
+  session = study.next(user, { sessionId, stepId: session.step.id }).session!;
   assert.ok(session.step.kind === "card" && session.step.startsPractice);
   session = study.next(user, { sessionId, stepId: session.step.id }).session!;
   const answer = { sessionId, stepId: session.step.id, elapsedMs: 100, attemptId: "first", answer: "あす" };
   study.answer(user, answer);
-  session = study.next(user, answer).session!;
-  assert.equal(session.step.kind, "card");
-  assert.equal(session.step.startsPractice, undefined);
-  const paused = study.next(user, { sessionId, stepId: session.step.id });
+  const paused = study.next(user, answer);
   assert.equal(paused.session, undefined);
   assert.equal(paused.modules[0].lessons[0].status, "ready");
   assert.equal(paused.newStudy?.timeAvailable, false);
   assert.throws(() => study.start(user, "long"), N4StudyError);
   nextDay();
+  database.prepare("UPDATE account_profiles SET minutes = 2 WHERE user_id = ?").run(user);
   const resumed = service().start(user, "long").session!;
   assert.equal(resumed.id, sessionId);
   assert.equal(resumed.cursor, 3);
@@ -76,7 +79,7 @@ test("长课按每日剩余时间分段，次日续同一课且保持断点", (c
 test("卡片只在紧接练习时提示开始练习，简卡可以直接继续或完成", (context) => {
   const full = lesson("lesson1", "w.example");
   const simple = { ...full.cards[0], id: "card.simple" };
-  const closing = { ...full.cards[0], id: "card.closing" };
+  const closing = { ...full.cards[0], id: "card.closing", kind: "grammar" as const };
   full.cards = [simple, ...full.cards, closing];
   const { database, service } = fixture({ version: "r1", modules: [{ id: "module", title: "课程", lessons: [full] }] });
   context.after(() => database.close());
@@ -164,6 +167,52 @@ test("N4 音频只向已经到达当前步骤的学员返回所属录音", (cont
   assert.equal(study.audioReference("other", clipKey), null);
 });
 
+test("N4 本组回顾卡先于对应复习题，刷新保持步骤，答对记录为弱证据", (context) => {
+  const parts = [lesson("first", "w.1"), lesson("second", "w.2"), lesson("third", "w.3")];
+  const { database, service } = fixture({ version: "r1", modules: [{ id: "module", title: "课程", lessons: parts }] });
+  context.after(() => database.close());
+  for (const part of parts) {
+    recordFormalStudyEncounter(database, { userId: user, level: "N4", lessonId: part.id, targetId: part.cards[0].id,
+      occurredAt: "2026-12-01T03:00:00Z" });
+  }
+  const source = service();
+  const schedule = new FormalStudySchedule(database, (learner) => source.reviewCandidates(learner),
+    (level, reference) => level === "N4" && reference === "first.word" ? "revision" : undefined);
+  const reopen = () => {
+    const review = new CourseStudyService(database, "review", undefined, { clock: () => new Date("2026-12-04T03:00:00Z") });
+    review.useSchedule(schedule);
+    return review;
+  };
+  const study = reopen();
+  let session = study.review(user).session!;
+  assert.deepEqual(reopen().view(user).session, session);
+  for (const [index, part] of parts.entries()) {
+    assert.ok(session.step.kind === "card" && session.step.reviewPreview);
+    assert.equal(session.step.card.id, part.cards[0].id);
+    assert.equal(session.step.canDeclareMastered, undefined);
+    assert.equal(session.step.startsPractice, index === parts.length - 1 ? true : undefined);
+    const report = study.currentReportTarget(user, { sessionId: session.id, stepId: session.step.id });
+    assert.equal(report?.lessonId, part.id);
+    assert.equal(report?.contentVersion, "r1");
+    assert.equal(report?.questionId, undefined);
+    const audio = study.audioReference(user, `${session.step.id}-card`);
+    assert.deepEqual(audio, { reference: `${part.id}.word`, level: "N4", revision: index === 0 ? "revision" : undefined });
+    session = study.next(user, { sessionId: session.id, stepId: session.step.id }).session!;
+  }
+  const answered: string[] = [];
+  while (session) {
+    assert.ok(session.step.kind === "question");
+    answered.push(session.step.question.id);
+    const position = { sessionId: session.id, stepId: session.step.id };
+    study.answer(user, { ...position, attemptId: session.step.id, elapsedMs: 100, answer: "あす" });
+    session = study.next(user, position).session!;
+  }
+  assert.notEqual(answered[0], parts.at(-1)!.questions[0].id);
+  assert.deepEqual(answered.sort(), parts.map(({ questions }) => questions[0].id).sort());
+  assert.deepEqual(readLearnerEvidence(database, user).map((event) => "evidence" in event ? event.evidence : null),
+    ["weak", "weak", "weak"]);
+});
+
 test("N4 到期复习只选已学内容并保留 N5 与独立考查要求各自的记录", (context) => {
   const { database, service, nextDay } = fixture();
   context.after(() => database.close());
@@ -184,16 +233,25 @@ test("N4 到期复习只选已学内容并保留 N5 与独立考查要求各自�
   study.next(user, input);
   nextDay();
   assert.equal(service().view(user).due, 1);
-  const review = service().review(user).session!;
-  assert.equal(review.mode, "review");
-  assert.equal(review.total, 1);
+  const preview = service().review(user).session!;
+  assert.equal(preview.mode, "review");
+  assert.equal(preview.total, 2);
+  assert.ok(preview.step.kind === "card" && preview.step.reviewPreview);
+  const review = service().next(user, { sessionId: preview.id, stepId: preview.step.id }).session!;
   const reviewInput = { sessionId: review.id, stepId: review.step.id };
   study.answer(user, { ...reviewInput, attemptId: "right", answer: "アス", elapsedMs: 260 });
   study.next(user, reviewInput);
+  nextDay();
+  const check = service().review(user).session!;
+  assert.equal(check.total, 1);
+  assert.equal(check.step.kind, "question");
+  const checkInput = { sessionId: check.id, stepId: check.step.id };
+  study.answer(user, { ...checkInput, attemptId: "independent", answer: "アス", elapsedMs: 260 });
+  study.next(user, checkInput);
   assert.deepEqual(readLearnerEvidence(database, user).flatMap((event) => "outcome" in event ?
     [[event.item, event.outcome, event.evidence]] : []), [
     ["w.明日.1", "pass", "strong"], ["req.w.明日.1.formal-reading", "fail", "strong"],
-    ["req.w.明日.1.formal-reading", "pass", "strong"],
+    ["req.w.明日.1.formal-reading", "pass", "weak"], ["req.w.明日.1.formal-reading", "pass", "strong"],
   ]);
   assert.equal(service().view(user).modules[1]?.lessons[0]?.status, "ready");
 });

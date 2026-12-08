@@ -8,18 +8,22 @@ import { readStartingLevel } from "./accounts.ts";
 import { studyDay } from "./learning-activity.ts";
 import { readLearnerEvidence } from "./learner-events.ts";
 import { replayMastery, type MasteryCard, type ReviewImportance } from "./mastery.ts";
+import { selectReviewChecks } from "./review-groups.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 import { planStudyDay } from "./study-planner.ts";
 
-type RankedReview = { question: FormalStudyQuestion; importance?: FormalStudyCard["importance"] };
+export type ScheduledReviewQuestion = FormalStudyQuestion & { reviewPreview?: true; reviewCostSeconds?: number };
+type RankedReview = { question: ScheduledReviewQuestion; importance?: FormalStudyCard["importance"]; card?: FormalStudyCard; deferred?: true };
 export type FormalReviewCandidate = RankedReview & { introduced: boolean };
 type ReviewSource = (user: string) => readonly FormalReviewCandidate[];
 type Evidence = { events: LearnerEvent[]; mastery: MasteryCard[] };
 type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: string[]; extraUsed?: true };
-type ReviewAssessment = Pick<FormalStudyQuestion, "item" | "dimension" | "spotCheckFor"> & { estimatedSeconds?: number };
+type ReviewAssessment = Pick<ScheduledReviewQuestion, "item" | "dimension" | "spotCheckFor" | "reviewCostSeconds"> &
+  { estimatedSeconds?: number };
 type StoredReviewStep = { step?: { kind: string }; grading?: ReviewAssessment; question?: ReviewAssessment };
 const spotCheckOrder: readonly MasteryDimension[] = ["读音", "产出", "接续", "听辨", "理解", "知义", "认读"];
 const importanceRank = { low: 0, normal: 1, high: 2 } as const;
+const reviewCardSeconds = 12;
 
 function masteryForCandidates(events: LearnerEvent[], user: string, now: Date, candidates: readonly FormalReviewCandidate[],
   baseline?: MasteryCard[]) {
@@ -39,6 +43,21 @@ function assessmentKey(item: string, dimension: MasteryDimension) {
   return JSON.stringify([item, dimension]);
 }
 
+function fitReviews(due: readonly RankedReview[], seconds: number) {
+  const cards = new Set<string>();
+  const planned = due.flatMap((entry) => {
+    if (entry.deferred) return [];
+    const { question } = entry;
+    const card = question.reviewPreview ? JSON.stringify([question.level, question.cardId, question.item]) : undefined;
+    const cost = question.estimatedSeconds + (card && !cards.has(card) ? reviewCardSeconds : 0);
+    if (cost > seconds) return [];
+    seconds -= cost;
+    if (card) cards.add(card);
+    return [{ ...entry, question: { ...question, ...(cost !== question.estimatedSeconds && { reviewCostSeconds: cost }) } }];
+  });
+  return { planned, newSeconds: seconds };
+}
+
 export function formalStudyMinutes(database: DatabaseSync, user: string) {
   const profile = database.prepare("SELECT minutes FROM account_profiles WHERE user_id = ?").get(user);
   return typeof profile?.minutes === "number" ? profile.minutes : 20;
@@ -56,6 +75,16 @@ export class FormalStudySchedule {
     this.audioVersion = audioVersion;
   }
 
+  reviewCards(user: string, questions: readonly ScheduledReviewQuestion[]): Map<ScheduledReviewQuestion, FormalStudyCard> {
+    if (!questions.some(({ reviewPreview }) => reviewPreview)) return new Map();
+    const key = ({ level, cardId }: FormalStudyQuestion) => JSON.stringify([level, cardId]);
+    const byKey = new Map(this.#candidates(user).flatMap(({ question, card }) => card ? [[key(question), card] as const] : []));
+    return new Map(questions.flatMap((question) => {
+      const card = question.reviewPreview && byKey.get(key(question));
+      return card ? [[question, card] as const] : [];
+    }));
+  }
+
   #reservations(user: string, day: string): Reservations {
     const row = this.#database.prepare("SELECT plan FROM formal_study_daily_plans WHERE user_id = ? AND day = ?").get(user, day);
     const defaults = { usedSeconds: 0, reviewKeys: [], spotCheckIds: [] };
@@ -71,20 +100,26 @@ export class FormalStudySchedule {
     const active = this.#database.prepare(`
       SELECT scope, plan, cursor FROM formal_study_sessions WHERE user_id = ?
         AND cursor < json_array_length(plan, '$.steps')
-        AND (scope = 'N5' OR json_extract(plan, '$.mode') = 'review')
-    `).all(user) as { scope: string; plan: string; cursor: number }[];
+      UNION ALL
+      SELECT e.scope, e.plan, e.cursor FROM formal_study_elective_sessions e
+      JOIN account_profiles p ON p.user_id = e.user_id AND p.include_advanced_electives = 1
+      WHERE e.user_id = ? AND e.cursor < json_array_length(e.plan, '$.steps')
+    `).all(user, user) as { scope: string; plan: string; cursor: number }[];
+    const timed = new Set(reserved);
     let seconds = 0;
     for (const { scope, plan, cursor } of active) {
-      const { steps } = JSON.parse(plan) as { steps: StoredReviewStep[] };
+      const { steps, mode } = JSON.parse(plan) as { steps: StoredReviewStep[]; mode?: string };
       const isN5 = scope === "N5";
       for (const step of steps.slice(cursor)) {
-        const assessment = isN5 ? (step.step?.kind === "review" ? step.grading : undefined) : step.question;
+        const assessment = isN5 ? step.grading : step.question;
         if (!assessment) continue;
         if (assessment.spotCheckFor) reservedChecks.add(assessment.spotCheckFor);
         const key = assessmentKey(assessment.item, assessment.dimension);
-        if (reserved.has(key)) continue;
         reserved.add(key);
-        seconds += assessment.estimatedSeconds ?? (isN5 ? 12 : 30);
+        const isReview = isN5 ? step.step?.kind === "review" : mode === "review";
+        if (!isReview || timed.has(key)) continue;
+        timed.add(key);
+        seconds += assessment.reviewCostSeconds ?? assessment.estimatedSeconds ?? (isN5 ? 12 : 30);
       }
     }
     return seconds;
@@ -107,7 +142,7 @@ export class FormalStudySchedule {
     const spotChecks = new Map<string, RankedReview>();
     const introduced = new Set<string>();
     let allSeconds = 0;
-    for (const { question, introduced: seen, importance } of candidates) {
+    for (const { question, introduced: seen, importance, card } of candidates) {
       const { item, dimension } = question;
       if (question.evidence === "weak" || (importance === "low" && dimension === "产出") || !isFormalReviewQuestionEligible(question)) continue;
       if (seen) introduced.add(item);
@@ -126,7 +161,7 @@ export class FormalStudySchedule {
       const dimensions = represented.get(item) ?? new Map<MasteryDimension, RankedReview>();
       const current = dimensions.get(dimension);
       if (current && (!preferred || current.question.level === preferredLevel)) continue;
-      dimensions.set(dimension, { question, importance });
+      dimensions.set(dimension, { question, importance, card });
       represented.set(item, dimensions);
       allSeconds += question.estimatedSeconds - (current?.question.estimatedSeconds ?? 0);
     }
@@ -137,14 +172,19 @@ export class FormalStudySchedule {
     const { steps } = planStudyDay({ date: day, now, targets, mastery, reviewOnly: true, introducedTargets: introduced,
       budgetMinutes: Math.ceil(allSeconds / 60) });
     const regular = steps.flatMap((step) => step.kind === "review" ? [represented.get(step.item)!.get(step.dim)!] : []);
-    const due = [...spotChecks.values(), ...regular].sort((first, second) =>
+    const alreadyReserved = new Set([...reserved].map((entry) => (JSON.parse(entry) as [string, string])[0]));
+    const available = Math.max(0, formalStudyMinutes(this.#database, user) * 60 - state.usedSeconds - pendingSeconds);
+    const pending = selectReviewChecks(regular.filter(({ card, question }) => card && !alreadyReserved.has(question.item)),
+      ({ question }) => question.item, ({ question }) => question.dimension, events, day, Infinity);
+    const checks = pending.toSorted((a, b) => Number(a.importance === "low") - Number(b.importance === "low"))
+      .slice(0, Math.max(1, Math.floor(available / 210)));
+    const pendingItems = new Set(pending.map(({ question }) => question.item));
+    const guided = regular.filter((entry) => !checks.includes(entry)).map((entry): RankedReview =>
+      pendingItems.has(entry.question.item) ? { ...entry, deferred: true }
+        : entry.card ? { ...entry, question: { ...entry.question, reviewPreview: true } } : entry);
+    const due = [...spotChecks.values(), ...checks, ...guided].sort((first, second) =>
       Number(first.importance === "low") - Number(second.importance === "low"));
-    let newSeconds = Math.max(0, formalStudyMinutes(this.#database, user) * 60 - state.usedSeconds - pendingSeconds);
-    const planned = due.filter(({ question }) => {
-      if (question.estimatedSeconds > newSeconds) return false;
-      newSeconds -= question.estimatedSeconds;
-      return true;
-    });
+    const { planned, newSeconds } = fitReviews(due, available);
     return { day, state, due, planned, newSeconds };
   }
 
@@ -158,7 +198,7 @@ export class FormalStudySchedule {
   }
 
   #extraAvailable(user: string, state: Reservations, due: RankedReview[], planned: RankedReview[]) {
-    return !state.extraUsed && planned.length === 0 && due.some(({ question }) => question.estimatedSeconds <= this.#extraSeconds(user));
+    return !state.extraUsed && planned.length === 0 && fitReviews(due, this.#extraSeconds(user)).planned.length > 0;
   }
 
   #extraSeconds(user: string) {
@@ -168,32 +208,31 @@ export class FormalStudySchedule {
   #rememberReview(state: Reservations, question: ReviewAssessment, scheduleTime: boolean) {
     const key = assessmentKey(question.item, question.dimension);
     if (state.reviewKeys.includes(key)) return false;
-    if (scheduleTime) state.usedSeconds += question.estimatedSeconds ?? 30;
+    if (scheduleTime) state.usedSeconds += question.reviewCostSeconds ?? question.estimatedSeconds ?? 30;
     state.reviewKeys.push(key);
     if (question.spotCheckFor) state.spotCheckIds.push(question.spotCheckFor);
     return true;
   }
 
   // Call within the same immediate transaction that saves the generated session.
-  takeReview(user: string, now: Date, level?: FormalStudyLevel, evidence?: Evidence): FormalStudyQuestion[] {
+  takeReview(user: string, now: Date, level?: FormalStudyLevel, evidence?: Evidence): ScheduledReviewQuestion[] {
     const { day, state, planned } = this.#plan(user, now, evidence);
-    const taken = planned.map(({ question }) => question).filter((question) => !level || question.level === level);
+    const relevant = planned.filter(({ question }) => !level || question.level === level).map(({ question }) => {
+      const { reviewCostSeconds, ...assessment } = question;
+      return assessment;
+    });
+    const taken = fitReviews(relevant.map((question) => ({ question })), Infinity).planned.map(({ question }) => question);
     if (!taken.length) return [];
     for (const question of taken) this.#rememberReview(state, question, true);
     this.#write(user, day, state);
     return taken;
   }
 
-  takeExtraReview(user: string, now: Date): FormalStudyQuestion[] {
+  takeExtraReview(user: string, now: Date): ScheduledReviewQuestion[] {
     const { day, state, due, planned } = this.#plan(user, now);
     if (!this.#extraAvailable(user, state, due, planned)) return [];
-    let seconds = this.#extraSeconds(user);
-    const taken = due.flatMap(({ question }) => {
-      if (question.estimatedSeconds > seconds) return [];
-      seconds -= question.estimatedSeconds;
-      this.#rememberReview(state, question, false);
-      return [question];
-    });
+    const taken = fitReviews(due, this.#extraSeconds(user)).planned.map(({ question }) => question);
+    for (const question of taken) this.#rememberReview(state, question, false);
     state.extraUsed = true;
     this.#write(user, day, state);
     return taken;

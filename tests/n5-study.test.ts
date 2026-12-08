@@ -24,6 +24,83 @@ function fixture(units: N5StudyUnit[]) {
     passKatakana: () => { katakana = true; } };
 }
 
+test("N5 新词先连续教学，再在同组穿插作答，刷新恢复已经保存的题序", (context) => {
+  const words = ["詞一", "詞二", "詞三", "詞四", "詞五"].map((title, index) => ({
+    ...unit("word.group." + index), title,
+    questions: [{ ...unit("example").questions[0], prompt: title + "の読み" }],
+  }));
+  const { db, course } = fixture(words);
+  context.after(() => db.close());
+  const study = course();
+  let state = study.start("learner");
+  for (const [index, word] of words.entries()) {
+    const { id, step } = state.session!;
+    assert.equal(step.kind, "learn");
+    assert.equal(step.title, word.title);
+    assert.equal(step.startsPractice, index === words.length - 1 ? true : undefined);
+    state = study.next("learner", { sessionId: id, stepId: step.id });
+  }
+
+  const reopened = course();
+  assert.deepEqual(reopened.start("learner"), state);
+  const seen = [];
+  while (state.session) {
+    const { id, step } = state.session;
+    assert.equal(step.kind, "practice");
+    assert.ok(step.question);
+    seen.push(step.question.prompt);
+    reopened.answer("learner", {
+      sessionId: id, questionId: step.question.id, attemptId: step.id, elapsedMs: 20, answer: "あたたかい",
+    });
+    state = reopened.next("learner", { sessionId: id, stepId: step.id });
+  }
+  assert.deepEqual(seen.toSorted(), words.map(({ questions }) => questions[0].prompt).toSorted());
+  assert.notEqual(seen[0], words[4].questions[0].prompt, "首题避开教学刚结束的词");
+  assert.notDeepEqual(seen, words.map(({ questions }) => questions[0].prompt));
+  assert.equal(state.progress?.covered, 5);
+});
+
+test("N5 到期复习先回顾一组再交叉作答，这次答对记录为弱证据", (context) => {
+  const words = ["甲", "乙", "丙"].map((title, index) => ({
+    ...unit("word.review." + index), title,
+    questions: [{ ...unit("example").questions[0], prompt: title + "の読み" }],
+  }));
+  const { db, course } = fixture(words);
+  context.after(() => db.close());
+  for (const word of words) {
+    const ts = "2026-11-03T03:00:00.000Z";
+    appendN5StudyAttempt(db, {
+      userId: "learner", attemptId: word.id, day: ts.slice(0, 10), sessionId: "previous", reviewDue: false,
+      evidence: { user: "learner", ts, item: word.id, dim: "读音", outcome: "fail", evidence: "strong", modality: "typed" },
+      submission: { kind: "typed", value: "わかりません" },
+    });
+  }
+  const study = course();
+  let state = study.start("learner");
+  for (const word of words) {
+    const { id, step } = state.session!;
+    assert.equal(step.reviewPreview, true);
+    assert.equal(step.title, word.title);
+    assert.equal(step.canDeclareMastered, undefined);
+    assert.equal(step.question, undefined);
+    state = study.next("learner", { sessionId: id, stepId: step.id });
+  }
+  assert.deepEqual(course().view("learner"), state);
+  while (state.session) {
+    const { id, step } = state.session;
+    assert.equal(step.kind, "review");
+    assert.ok(step.question);
+    study.answer("learner", {
+      sessionId: id, questionId: step.question.id, attemptId: step.id, elapsedMs: 20, answer: "あたたかい",
+    });
+    state = study.next("learner", { sessionId: id, stepId: step.id });
+  }
+  assert.deepEqual(readLearnerEvents(db, "learner").flatMap((event) =>
+    event.kind === "attempt" && event.sessionId !== "previous" ? [[event.correct, event.strength]] : []),
+  [[true, "weak"], [true, "weak"], [true, "weak"]]);
+  assert.equal(readLearnerEvents(db, "learner").some((event) => event.kind === "study_card_encountered"), false);
+});
+
 test("常规练习跨刷新保存进度，同一次错答重试不冒充独立掌握", () => {
   const { db, course, nextDay } = fixture([unit("w.温かい.1")]);
   try {
@@ -48,10 +125,18 @@ test("常规练习跨刷新保存进度，同一次错答重试不冒充独立�
       [false, "strong", 340], [true, "weak", 340],
     ]);
     nextDay();
-    const review = course().start("learner").session!;
+    const preview = course().start("learner").session!;
+    assert.equal(preview.step.reviewPreview, true);
+    const review = s.next("learner", { sessionId: preview.id, stepId: preview.step.id }).session!;
     assert.equal(review.step.kind, "review");
     s.answer("learner", { sessionId: review.id, questionId: review.step.question!.id, attemptId: "review", answer: "あたたかい", elapsedMs: 800 });
-    const state = s.next("learner", { sessionId: review.id, stepId: review.step.id });
+    const reviewed = s.next("learner", { sessionId: review.id, stepId: review.step.id });
+    assert.equal(reviewed.progress?.covered, 0);
+    nextDay();
+    const independent = course().start("learner").session!;
+    assert.equal(independent.step.kind, "review");
+    s.answer("learner", { sessionId: independent.id, questionId: independent.step.question!.id, attemptId: "later-check", answer: "あたたかい", elapsedMs: 800 });
+    const state = s.next("learner", { sessionId: independent.id, stepId: independent.step.id });
     assert.equal(state.progress?.covered, 1);
     assert.equal(state.progress?.mastered, 1);
   } finally {
@@ -74,8 +159,8 @@ test("片假名和知识点先修达成前，后续内容不会进日课", () =>
     passKatakana();
     nextDay();
     const secondDay = s.start("learner").session!;
-    assert.equal(secondDay.step.kind, "review");
-    assert.equal(secondDay.total, 3);
+    assert.equal(secondDay.step.reviewPreview, true);
+    assert.equal(secondDay.total, 4);
   } finally {
     db.close();
   }
@@ -154,7 +239,7 @@ test("N5 正式日课完成使用历次独立正确作答和已接受的掌握�
   assert.equal(reopened.hasCompletedCurriculum(userId), true);
   assert.equal(reopened.view(userId).progress?.covered, 2);
   assert.equal(reopened.view(userId).progress?.mastered, 0);
-  assert.equal(reopened.start(userId).session?.step.kind, "review");
+  assert.equal(reopened.start(userId).session?.step.reviewPreview, true);
   assert.equal(reopened.hasCompletedCurriculum(userId), true, "复习中的日课断点不影响 N5 已完成");
 });
 
@@ -226,10 +311,10 @@ test("N5 日课每天最多安排 40 个新知识点，复习、跨日续做和�
     clock: () => now, eligible: (user) => user === userId,
   });
   function finishDay(service: N5StudyService, state: N5StudyState) {
-    const steps = { learn: 0, practice: 0, review: 0 };
+    const steps = { learn: 0, practice: 0, review: 0, reviewPreview: 0 };
     while (state.session) {
       const { id, step } = state.session;
-      steps[step.kind]++;
+      steps[step.reviewPreview ? "reviewPreview" : step.kind]++;
       if (step.question) service.answer(userId, {
         sessionId: id, questionId: step.question.id, attemptId: step.id, answer: "あたたかい", elapsedMs: 600,
       });
@@ -240,14 +325,14 @@ test("N5 日课每天最多安排 40 个新知识点，复习、跨日续做和�
 
   accounts.saveProfile(userId, { minutes: 1, goals: ["jlpt"], domains: [] });
   const first = course();
-  assert.deepEqual(finishDay(first, first.start(userId)).steps, { learn: 2, practice: 2, review: 0 });
+  assert.deepEqual(finishDay(first, first.start(userId)).steps, { learn: 2, practice: 2, review: 0, reviewPreview: 0 });
 
   accounts.saveProfile(userId, { minutes: 1440, goals: ["jlpt"], domains: [] });
   now = new Date("2026-12-04T15:59:59Z");
   const second = course();
   const started = second.start(userId);
-  assert.equal(started.session?.total, 82);
-  assert.equal(started.session?.step.kind, "review");
+  assert.equal(started.session?.total, 84);
+  assert.equal(started.session?.step.reviewPreview, true);
   assert.equal(started.budgetMinutes, 1440);
   assert.equal(started.day, "2026-12-04");
 
@@ -257,7 +342,7 @@ test("N5 日课每天最多安排 40 个新知识点，复习、跨日续做和�
   assert.equal(continued.session?.id, started.session?.id);
   assert.equal(continued.session?.step.id, started.session?.step.id);
   const finished = finishDay(reopened, continued);
-  assert.deepEqual(finished.steps, { learn: 40, practice: 40, review: 2 });
+  assert.deepEqual(finished.steps, { learn: 40, practice: 40, review: 2, reviewPreview: 2 });
   assert.equal(finished.state.progress?.covered, 42);
   assert.equal(finished.state.day, "2026-12-05");
   assert.equal(course().start(userId).phase, "done");

@@ -37,6 +37,46 @@ function reviewedN4Course(): N4Course {
   }] }] }] };
 }
 
+test("N3 新建词汇课先展示全部词卡，再混排产出和读音，并保持已保存顺序", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const course = textCourse();
+  const lesson = course.modules[0].lessons[0];
+  const originalCard = lesson.cards[0];
+  const originalQuestion = lesson.questions[0];
+  lesson.cards = ["一", "二", "三", "四", "五"].map((title) => ({
+    ...originalCard, id: `card-${title}`, title, pointIds: [`word-${title}`],
+  }));
+  lesson.questions = lesson.cards.flatMap(({ id: cardId, title }) => [
+    { ...originalQuestion, id: `reading-${title}`, cardId, item: `word-${title}` },
+    { ...originalQuestion, id: `blank-${title}`, cardId, item: `word-${title}`, kind: "text" as const, dimension: "产出" as const },
+  ]);
+  const open = () => new N3StudyService(database, course, { clock: () => firstDay });
+  const service = open();
+  let session = service.start(learner, lesson.id).session!;
+  for (const card of lesson.cards) {
+    assert.ok(session.step.kind === "card");
+    assert.equal(session.step.card.id, card.id);
+    session = service.next(learner, { sessionId: session.id, stepId: session.step.id }).session!;
+  }
+  assert.ok(session.step.kind === "question");
+  assert.notEqual(session.step.question.id, "blank-五");
+  assert.deepEqual(open().start(learner, lesson.id).session, session);
+  const ids: string[] = [];
+  while (session) {
+    assert.ok(session.step.kind === "question");
+    ids.push(session.step.question.id);
+    const position = { sessionId: session.id, stepId: session.step.id };
+    service.answer(learner, { ...position, attemptId: session.step.id, answer: "かくにん", elapsedMs: 100 });
+    session = service.next(learner, position).session!;
+  }
+  assert.equal(ids.length, 10);
+  for (const { title } of lesson.cards) {
+    assert.ok(ids.indexOf(`blank-${title}`) < ids.indexOf(`reading-${title}`));
+  }
+  assert.equal(new Set(ids).size, 10);
+});
+
 test("N3 文字课程支持简卡和词义提醒，只在词卡允许省略例句", () => {
   const course = textCourse();
   assert.deepEqual(N3CourseSchema.parse(course), course);
@@ -151,7 +191,9 @@ test("N3 和 N4 分别保存进度，对同一知识点复用复习证据并共�
   now = new Date(firstDay.getTime() + 86_400_000);
   assert.equal(n4.view(learner).due, 1);
   assert.equal(n3().view(learner).due, 1);
-  const review = n3().review(learner).session!;
+  const preview = n3().review(learner).session!;
+  assert.ok(preview.step.kind === "card" && preview.step.reviewPreview);
+  const review = n3().next(learner, { sessionId: preview.id, stepId: preview.step.id }).session!;
   const reviewAnswer = { sessionId: review.id, stepId: review.step.id, attemptId: "n3-review", elapsedMs: 300, answer: "kakunin" };
   n3().answer(learner, reviewAnswer);
   n3().next(learner, reviewAnswer);

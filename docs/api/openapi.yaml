@@ -422,7 +422,7 @@ paths:
         "500": {$ref: "#/components/responses/UnexpectedError"}
     post:
       operationId: updateStarterReview
-      summary: "开始复习、作答或声明掌握"
+      summary: "开始复习、确认回顾、作答或声明掌握"
       tags: ["起步课"]
       requestBody:
         required: true
@@ -434,7 +434,7 @@ paths:
               focus: "听辨"
       responses:
         "200":
-          description: "start/answer 返回 state、feedback。declare 返回 state、nextDue。"
+          description: "start、continue-preview 和 answer 返回 state、feedback。declare 返回 state、nextDue。"
           content:
             application/json:
               schema: {$ref: "#/components/schemas/StarterReviewResult"}
@@ -2069,6 +2069,7 @@ components:
             kind: {const: card}
             canDeclareMastered: {type: boolean, const: true, description: "当前教学卡可声明已完全掌握。"}
             startsPractice: {type: boolean, const: true, description: "推进当前卡后立即进入练习。进入下一张卡、当日暂停或结束课次时缺省。"}
+            reviewPreview: {type: boolean, const: true, description: "复习组的回顾卡，沿用卡片的推进动作。"}
             card:
               type: object
               required: [id, kind, title, explanation, examples]
@@ -2141,6 +2142,7 @@ components:
         kind:
           type: string
           enum: [learn, read, listen, contrast, word, exit]
+        reviewPreview: {type: boolean, const: true, description: "复习组的回顾页，通过原有 learn 步骤继续。"}
         prompt: {type: string}
         reading: {type: string}
         audio:
@@ -2794,6 +2796,22 @@ components:
                   oneOf:
                     - {$ref: "#/components/schemas/StarterReviewQuestion"}
                     - {type: "null"}
+                preview:
+                  type: object
+                  required: [id, cards]
+                  description: "存在时先展示本组回顾卡，确认后再展示 question。"
+                  properties:
+                    id: {type: string, format: uuid}
+                    cards:
+                      type: array
+                      items:
+                        type: object
+                        required: [text, reading, meaning]
+                        properties:
+                          text: {type: string}
+                          reading: {type: string}
+                          meaning: {type: string}
+                          audio: {type: string, format: uri-reference}
             - {type: "null"}
 
     StarterReviewQuestion:
@@ -2853,6 +2871,15 @@ components:
             focus:
               type: string
               enum: ["读音", "听辨", "产出"]
+            grouped:
+              type: boolean
+              description: "启用带回顾步骤的分组复习。"
+          additionalProperties: false
+        - type: object
+          required: [action, previewId]
+          properties:
+            action: {type: string, const: continue-preview}
+            previewId: {type: string, format: uuid}
           additionalProperties: false
         - type: object
           required: [action, itemId]
@@ -3025,6 +3052,8 @@ components:
         reading: {type: string}
         meaning: {type: string}
         canDeclareMastered: {type: boolean, const: true, description: "当前教学步骤可声明已完全掌握。"}
+        reviewPreview: {type: boolean, const: true, description: "复习组的回顾页，沿用 learn 步骤。"}
+        startsPractice: {type: boolean, const: true, description: "推进该卡后立即进入试题。"}
         audio:
           type: string
           format: uri-reference

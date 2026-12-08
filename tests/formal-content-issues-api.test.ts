@@ -81,6 +81,7 @@ test("正式课及统一复习的报错使用本人当前会话中保存的卡�
   const reviewOpening = await review(request("formal-review", { action: "review" }, another.token));
   assert.equal(reviewOpening.status, 200);
   const plannedReview = (await reviewOpening.json() as N4StudyState).session!;
+  assert.ok(plannedReview.step.kind === "card" && plannedReview.step.reviewPreview);
   assert.equal((await report(request("content-issues", { scope: "review", sessionId: plannedReview.id, stepId: plannedReview.step.id,
     kind: "text" }, another.token))).status, 201);
 
@@ -103,7 +104,7 @@ test("正式课及统一复习的报错使用本人当前会话中保存的卡�
       kind: "text", note: "解释有误" },
     { level: "N4", content_version: "fixture-v1", lesson_id: "lesson", card_id: "card", question_id: "reading",
       kind: "text", note: "" },
-    { level: "N4", content_version: "course-updated", lesson_id: "lesson", card_id: "card", question_id: "reading",
+    { level: "N4", content_version: "course-updated", lesson_id: "lesson", card_id: "card", question_id: null,
       kind: "text", note: "" },
     { level: "N3", content_version: "n3-original", lesson_id: "n3-lesson", card_id: "card", question_id: "reading",
       kind: "audio", note: "" },

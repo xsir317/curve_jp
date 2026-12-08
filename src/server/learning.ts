@@ -9,7 +9,7 @@ import { getDatabase } from "./database.ts";
 import { buildFormalStudyProgress } from "./formal-study-progress.ts";
 import { KanaAudio } from "./kana-audio.ts";
 import { remainingKanaSeconds } from "./kana-budget.ts";
-import { didPassKanaExit, KanaLesson, type KanaStep } from "./kana-lesson.ts";
+import { didPassKanaExit, KanaLesson, kanaReviewsCompletedToday, type KanaStep } from "./kana-lesson.ts";
 import { isKanaMastered, kanaAnswerSeconds, replayKanaEvents, type KanaScript } from "./kana-study.ts";
 import { katakanaEligible } from "./katakana-content.ts";
 import {
@@ -173,14 +173,16 @@ export class LearningCycle {
     const current = session?.steps[session.cursor];
     const remainingSeconds = remainingKanaSeconds(this.#database, user, day, minutes);
     const exhausted = remainingSeconds < kanaAnswerSeconds;
-    const due = active ? mastery.filter(({ due }) => Date.parse(due) <= now.getTime()).length : 0;
+    const reviewedToday = kanaReviewsCompletedToday(events, day);
+    const due = active ? mastery.filter(({ item, dim, due }) => Date.parse(due) <= now.getTime()
+      && !reviewedToday.has(`${item}:${dim}`)).length : 0;
     const dailyCompleted = Boolean(this.#database.prepare(`
       SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily' AND cursor >= step_count
     `).get(user, this.#script, day));
     let newItems = 0;
     if (active && !dailyCompleted) {
       if (session?.day === day && session.mode === "daily") {
-        newItems = session.steps.filter(({ kind }) => kind === "learn").length;
+        newItems = session.steps.filter(({ kind, reviewPreview }) => kind === "learn" && !reviewPreview).length;
       } else if (!exhausted) {
         const { plan, sokuon } = this.#kanaLesson.dailyPlan(day, now, remainingSeconds / 60, mastery, events);
         newItems = plan.steps.filter(({ kind }) => kind === "learn").length + Number(Boolean(sokuon));
@@ -234,7 +236,6 @@ export class LearningCycle {
         if (exhausted !== extra) return this.view(user, minutes);
         const events = this.#events(user);
         const mastery = replayKanaEvents(events, user, now, this.#kanaLesson.items);
-        if (extra && !mastery.some(({ due }) => Date.parse(due) <= now.getTime())) return this.view(user, minutes);
         const reviewOnly = extra || Boolean(this.#database.prepare(
           "SELECT 1 FROM learning_sessions WHERE user_id = ? AND kana_script = ? AND day = ? AND mode = 'daily'",
         ).get(user, this.#script, day));

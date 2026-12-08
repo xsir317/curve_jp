@@ -137,6 +137,10 @@ try {
 
 ### 正式课程作答、续学和客户端验收
 
+新建的假名和正式课会话按服务端顺序呈现整组内容，再做混排题。复习响应可能返回带 `reviewPreview: true` 的现有教学卡或 `learn` 步骤，使用原推进动作。存在 `startsPractice: true` 时下一步是题，连续卡片会照常继续。回顾后的作答记为弱证据，独立抽查按原判分和证据规则处理。刷新和跨设备切换照服务端返回的快照续学。
+
+起步复习调用 `POST /starter-review` 时用 `{action: "start", grouped: true}` 启用分组。若响应的 `session.preview` 存在，先展示 `cards`，并用 `{action: "continue-preview", previewId}` 进入本组考查。使用回顾卡上的音频地址。在确认回顾前暂不展示 `session.question`。旧客户端可以沿用原始开始和答题协议。
+
 - N4 至 N1 的教学卡在下一步立即进入练习时返回 `session.step.startsPractice: true`，主按钮可显示「开始练习」。其余非末步显示「继续」，课末显示「完成」。推进仍提交 `next`，刷新或续学时使用当前返回的步骤。
 
 - N4、N3 和跨级复习的 `answer` 提交 `sessionId`、当前 `stepId`、新 UUID `attemptId`、`answer` 和整数毫秒 `elapsedMs`。N5 作答用 `questionId`，其 `next`、`reveal` 和 `declare` 仍用 `stepId`。选择题提交响应中的完整选项字符串，读音和键入题提交用户确认的原始输入，转写和判分由服务端处理。

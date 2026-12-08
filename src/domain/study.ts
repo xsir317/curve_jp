@@ -34,6 +34,7 @@ export type SokuonFocus = Pick<KanaConceptLesson["body"], "title" | "paragraphs"
 export type Question = {
   id: string;
   kind: "learn" | "read" | "listen" | "contrast" | "word" | "exit";
+  reviewPreview?: true;
   prompt?: string;
   reading?: string;
   audio?: string;
@@ -207,7 +208,10 @@ export type StarterReviewQuestion =
 export type StarterReviewState = {
   due: number;
   nextDue: string | null;
-  session: { id: string; position: number; total: number; question: StarterReviewQuestion | null } | null;
+  session: {
+    id: string; position: number; total: number; question: StarterReviewQuestion | null;
+    preview?: { id: string; cards: { text: string; reading: string; meaning: string; audio?: string }[] };
+  } | null;
 };
 
 export type StarterReviewFeedback = {

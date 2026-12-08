@@ -4,12 +4,81 @@ import { toRomaji } from "wanakana";
 import { loadContent } from "../src/content/load.ts";
 import { legacyKanaAudioPath } from "../src/content/release-scope.ts";
 import { openDatabase } from "../src/server/database.ts";
+import { estimatedKanaStepSeconds, type KanaStep } from "../src/server/kana-lesson.ts";
 import { appendLearnerAttempt, appendLearnerMilestone, catchUpLearnerEvents, readLearnerEvents, type LearnerMilestoneEvent } from "../src/server/learner-events.ts";
 import { LearningCycle } from "../src/server/learning.ts";
 import { StarterStudy } from "../src/server/starter-study.ts";
 import { openDatabaseWithStudyBridge } from "./fixtures/study-bridge.ts";
 
 type Question = NonNullable<NonNullable<ReturnType<LearningCycle["view"]>["lesson"]>["question"]>;
+
+test("平假名日课先集中介绍，再混排认读和听辨", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const learner = new LearningCycle(database, loadContent(), () => new Date("2026-11-30T01:00:00.000Z"));
+  learner.start("grouped-kana-new", 4);
+  const stored = database.prepare("SELECT steps_json FROM learning_sessions").get();
+  assert.ok(stored && typeof stored.steps_json === "string");
+  const steps = JSON.parse(stored.steps_json) as { kind: string; item?: string }[];
+  const firstQuestion = steps.findIndex(({ kind }) => kind !== "learn");
+  assert.ok(firstQuestion >= 3);
+  const cards = steps.slice(0, firstQuestion);
+  const questions = steps.slice(firstQuestion, firstQuestion * 3);
+  assert.equal(questions.length, cards.length * 2);
+  assert.notEqual(questions[0].item, cards.at(-1)?.item);
+  for (const { item } of cards) {
+    assert.deepEqual(questions.filter((step) => step.item === item).map(({ kind }) => kind), ["listen", "read"]);
+  }
+});
+
+test("假名复习先看一组再做题，次日补独立检查且回顾后的答案记为弱证据", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const catalog = loadContent();
+  let now = new Date("2026-11-30T01:00:00.000Z");
+  const user = "grouped-kana-review";
+  const learner = new LearningCycle(database, catalog, () => now, "published");
+  seedKanaReviews(database, user, catalog);
+  let state = learner.start(user, 5);
+  const sessionId = state.lesson?.id;
+  assert.ok(sessionId);
+  const countSelected = () => database.prepare("SELECT steps_json FROM learning_sessions WHERE id = ?").get(sessionId)!.steps_json;
+  const initial = JSON.parse(String(countSelected())) as { kind: string; item?: string; kana: string }[];
+  const firstQuestion = initial.findIndex(({ kind }) => kind !== "learn");
+  assert.ok(firstQuestion >= 3);
+  assert.equal(state.lesson?.question?.reviewPreview, true);
+  assert.equal(state.newItems, 0);
+  for (const step of initial) {
+    const current = state.lesson?.question;
+    assert.ok(current);
+    state = learner.answer(user, 5, current.id, step.kind === "learn" ? "" : step.kana, 500).state;
+  }
+  assert.equal(state.lesson?.question, null);
+  const firstDayChecks = readLearnerEvents(database, user).filter((event) =>
+    event.kind === "attempt" && event.occurredAt === now.toISOString());
+  assert.equal(firstDayChecks.length, initial.filter(({ kind }) => kind !== "learn").length);
+  assert.ok(firstDayChecks.every((event) => event.kind === "attempt" && event.strength === "weak"));
+
+  now = new Date("2026-12-01T01:00:00.000Z");
+  const following = learner.start(user, 5);
+  const pending = following.lesson?.question;
+  assert.ok(pending?.kind === "read" || pending?.kind === "listen");
+  const stored = database.prepare("SELECT steps_json FROM learning_sessions WHERE id = ?").get(following.lesson!.id)!;
+  const nextSteps = JSON.parse(String(stored.steps_json)) as (typeof initial[number] & { independentReview?: true })[];
+  const [check, ...rest] = nextSteps;
+  assert.ok(initial.some(({ kind, item }) => kind === "learn" && item === check.item));
+  assert.ok(!rest.some(({ item }) => item === check.item));
+  const pendingKinds = new Set(initial.filter(({ kind }) => kind === "read" || kind === "listen")
+    .map(({ item, kind }) => `${item}:${kind}`));
+  assert.ok(nextSteps.every(({ item, kind, independentReview }) => !pendingKinds.has(`${item}:${kind}`) || independentReview));
+  assert.ok(nextSteps.filter(({ independentReview }) => independentReview).length <= 4);
+  const resumed = new LearningCycle(database, catalog, () => now, "published").start(user, 5);
+  assert.equal(resumed.lesson?.question?.id, pending.id);
+  learner.answer(user, 5, pending.id, check.kana, 500);
+  const checkEvent = readLearnerEvents(database, user).find((event) => event.kind === "attempt" && event.attemptId === pending.id);
+  assert.ok(checkEvent?.kind === "attempt");
+  assert.equal(checkEvent.strength, "strong");
+});
 
 test("通过出口即停止排平假名，保留旧课次和作答并开放起步课", (context) => {
   const database = openDatabase(":memory:");
@@ -179,7 +248,8 @@ test("平假名课可继续，答案只由服务器判定，下一次到期可�
     now = new Date("2026-12-03T01:00:00.000Z");
     assert.ok(learner.view(user, 5).due > 0);
     const review = learner.start(user, 5).lesson?.question;
-    assert.ok(review?.kind === "read" || review?.kind === "listen");
+    assert.equal(review?.kind, "learn");
+    assert.ok(review.reviewPreview);
   } finally {
     database.close();
   }
@@ -241,13 +311,14 @@ test("首次练习促音时先单独讲解，再用同一组词听辨，答对�
   assert.equal(learner.view(user, 3).newItems, 3);
   let state = learner.start(user, 3);
   assert.equal(state.progress.total, 2);
-  for (const [kana, romaji] of [["か", "ka"], ["さ", "sa"]]) {
-    for (const [kind, answer] of [["learn", ""], ["read", romaji], ["listen", kana]]) {
-      const question = state.lesson?.question;
-      assert.ok(question);
-      assert.equal(question.kind, kind);
-      state = learner.answer(user, 3, question.id, answer, 500).state;
-    }
+  const saved = database.prepare("SELECT steps_json FROM learning_sessions WHERE user_id = ?").get(user)?.steps_json;
+  const steps = JSON.parse(String(saved)) as KanaStep[];
+  assert.deepEqual(steps.slice(0, 2).map(({ kind, kana }) => [kind, kana]), [["learn", "か"], ["learn", "さ"]]);
+  for (const { kind, kana } of steps.slice(0, 6)) {
+    const question = state.lesson?.question;
+    assert.ok(question);
+    assert.equal(question.kind, kind);
+    state = learner.answer(user, 3, question.id, kind === "learn" ? "" : kana, 500).state;
   }
 
   const lesson = state.lesson?.question;
@@ -532,7 +603,8 @@ test("日课用去当天预算后，同一天到期的卡片可以主动加练",
     const review = learner.start(user, 1, "extra-review");
     assert.equal(review.day, initial.day);
     assert.notEqual(review.lesson?.id, initial.lesson?.id);
-    assert.match(review.lesson?.question?.kind ?? "", /^(read|listen)$/);
+    assert.equal(review.lesson?.question?.kind, "learn");
+    assert.ok(review.lesson.question.reviewPreview);
     assert.equal(review.newItems, 0);
     assert.equal(review.kanaBudget?.extraReviewAvailable, false);
   } finally {
@@ -579,7 +651,8 @@ test("普通复习使用剩余时间，耗尽后每次主动加练至多安排�
   assert.equal(learner.start(user, 7, "extra-review").lesson?.question, null);
   let state = learner.start(user, 7);
   assert.equal(state.lesson?.total, 2);
-  assert.equal(state.kanaBudget?.remainingSeconds, 0);
+  assert.equal(state.kanaBudget?.remainingSeconds, 3);
+  assert.equal(state.lesson?.question?.reviewPreview, true);
   while (state.lesson?.question) {
     state = learner.answer(user, 7, state.lesson.question.id, "", 500).state;
   }
@@ -588,7 +661,10 @@ test("普通复习使用剩余时间，耗尽后每次主动加练至多安排�
   assert.equal(learner.start(user, 7).lesson?.question, null);
   const extra = learner.start(user, 7, "extra-review");
   assert.equal(extra.lesson?.mode, "daily");
-  assert.equal(extra.lesson?.total, 20);
+  const saved = database.prepare("SELECT steps_json FROM learning_sessions WHERE id = ?").get(extra.lesson.id)?.steps_json;
+  const steps = JSON.parse(String(saved)) as KanaStep[];
+  assert.equal(steps[0].reviewPreview, true);
+  assert.ok(steps.reduce((sum, step) => sum + estimatedKanaStepSeconds(step), 0) <= 300);
 });
 
 test("只计入旧日课当天答过的题，跨日仍续做原课次", (context) => {

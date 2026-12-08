@@ -13,10 +13,13 @@ import { assessedGrammarDimensions as grammarDimensions, wordMasteryDimensions }
 import { replayDeclarations } from "./starter-mastery.ts";
 import { gradeSentence } from "./starter-study.ts";
 import { planStudyDay, type StudyTarget } from "./study-planner.ts";
+import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
+import { groupedReviewContext, selectReviewChecks } from "./review-groups.ts";
 
 type GrammarDimension = (typeof grammarDimensions)[number];
 type ReviewDimension = WordPracticeDimension | GrammarDimension;
 const questionSeconds = 30;
+const reviewCardSeconds = 12;
 
 type ReviewAnswer = {
   item: string; lessonId: string; text: string; reading: string; meaning: string;
@@ -28,6 +31,7 @@ type GrammarAnswer = { materialId?: string; acceptedWriting?: string };
 type ReviewGrammar = ReviewAnswer & GrammarAnswer & { dim: GrammarDimension; prompt: string; hint: string };
 type ReviewStep = ReviewAnswer & {
   question: StarterReviewQuestion; dim: ReviewDimension; reviewDue: boolean; correctOption?: string; spotCheckFor?: string;
+  reviewGroup?: string; previewOrder?: number; previewSeen?: true;
 } & GrammarAnswer;
 type SavedFeedback = { questionId: string; value: StarterReviewFeedback };
 type ReviewSession = { id: string; steps: ReviewStep[]; cursor: number; feedback: SavedFeedback | null };
@@ -133,6 +137,13 @@ function target(id: string, dims: readonly ReviewDimension[]): StudyTarget<Revie
   return { id, dimensions: dims, prerequisites: [], introductionSeconds: 0, answerSeconds: questionSeconds };
 }
 
+function previewSteps(session: ReviewSession | null) {
+  const step = session?.steps[session.cursor];
+  return session && step?.reviewGroup && !step.previewSeen
+    ? session.steps.slice(session.cursor).filter(({ reviewGroup }) => reviewGroup === step.reviewGroup)
+      .sort((left, right) => (left.previewOrder ?? 0) - (right.previewOrder ?? 0)) : [];
+}
+
 export class StarterReviewError extends Error {}
 
 export class StarterReview {
@@ -188,6 +199,9 @@ export class StarterReview {
     const wordDimensions = new Map([...words].map(([id, word]) => [id, wordMasteryDimensions(word.text, Boolean(word.asset && cues.length > 1))]));
     const events = history.filter((event) =>
       "item" in event && (words.has(event.item) || grammar.has(event.item)));
+    const day = studyDay(now);
+    const reviewedToday = new Set(events.flatMap((event) => "outcome" in event && event.context === groupedReviewContext &&
+      studyDay(new Date(event.ts)) === day ? [event.item] : []));
     const declarations = replayDeclarations(events, user, now);
     const mastery = replayMastery(events, user, now).filter((card) => {
       if (card.dim === "接续" || card.dim === "产出") {
@@ -240,16 +254,20 @@ export class StarterReview {
       }
     }
 
-    return {
-      words, grammar, cues, mastery, scheduledMastery, declarations, scheduled, firstPractice, wordDimensions, byItem, due: ready.size,
-      nextDue: scheduledMastery.map(({ due }) => due).sort()[0] ?? null,
-    };
+    for (const item of reviewedToday) ready.delete(item);
+    const dueDates = scheduledMastery.filter(({ item }) => !reviewedToday.has(item)).map(({ due }) => due);
+    if (reviewedToday.size) dueDates.push(new Date(Date.parse(`${day}T00:00:00+08:00`) + 86_400_000).toISOString());
+    return { words, grammar, cues, mastery, scheduledMastery, declarations, scheduled, firstPractice, wordDimensions, byItem,
+      reviewedToday, due: ready.size, nextDue: dueDates.sort()[0] ?? null };
   }
 
   #view(session: ReviewSession | null, { due, nextDue }: Pick<StarterReviewState, "due" | "nextDue">): StarterReviewState {
+    const pending = previewSteps(session);
     return { due, nextDue, session: session && {
       id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
       question: session.steps[session.cursor]?.question ?? null,
+      ...(pending.length && { preview: { id: pending[0].reviewGroup!, cards: pending.map(({ text, reading, meaning, asset, question }) =>
+        ({ text, reading, meaning, ...(asset && { audio: `/api/starter-review/audio/${question.id}-preview` }) })) } }),
     } };
   }
 
@@ -273,7 +291,7 @@ export class StarterReview {
     });
   }
 
-  start(user: string, minutes: number, focus?: WordPracticeDimension): StarterReviewState {
+  start(user: string, minutes: number, focus?: WordPracticeDimension, grouped = false): StarterReviewState {
     return this.#transaction(() => {
       const now = this.#clock();
       const projected = this.#projection(user, now);
@@ -283,14 +301,17 @@ export class StarterReview {
       const input = { date: studyDay(now), now };
       const focusedTargets = focus && [...projected.wordDimensions].flatMap(([id, dims]) =>
         dims.includes(focus) && !projected.declarations.has(id) ? [target(id, [focus])] : []);
-      const due = planStudyDay({ ...input, budgetMinutes: minutes, targets: focusedTargets || projected.scheduled,
+      const eligibleTargets = (targets: StudyTarget<ReviewDimension>[]) => targets
+        .filter(({ id }) => !projected.reviewedToday.has(id));
+      const listingMinutes = grouped ? Math.max(minutes, (projected.words.size + projected.grammar.size) * questionSeconds / 60) : minutes;
+      const due = planStudyDay({ ...input, budgetMinutes: listingMinutes, targets: eligibleTargets(focusedTargets || projected.scheduled),
         mastery: projected.scheduledMastery, reviewOnly: true, oneReviewPerItem: true });
       const seen = new Set(due.steps.map(({ item }) => item));
       const firstPractice = focus && focusedTargets ? focusedTargets.filter(({ id }) => !isMastered(projected.byItem.get(id)?.get(focus)))
         : projected.firstPractice;
-      const intro = planStudyDay({ ...input, budgetMinutes: minutes - due.estimatedSeconds / 60,
-        targets: firstPractice.filter(({ id }) => !seen.has(id)), mastery: [] });
-      const steps = [...due.steps, ...intro.steps].flatMap((step) => {
+      const intro = planStudyDay({ ...input, budgetMinutes: listingMinutes - due.estimatedSeconds / 60,
+        targets: eligibleTargets(firstPractice.filter(({ id }) => !seen.has(id))), mastery: [] });
+      const questions = [...due.steps, ...intro.steps].flatMap((step) => {
         if (step.kind === "learn") return [];
         const word = projected.words.get(step.item);
         const reviewDue = step.kind === "review";
@@ -301,6 +322,7 @@ export class StarterReview {
         const exercise = step.dim === "接续" || step.dim === "产出" ? projected.grammar.get(step.item)?.get(step.dim) : undefined;
         return exercise ? [makeGrammarStep(exercise, reviewDue)] : [];
       });
+      const steps = grouped ? this.#groupSteps(user, questions, input.date, minutes) : questions;
       if (!steps.length) return this.#view(prior, projected);
 
       const session: ReviewSession = { id: randomUUID(), steps, cursor: 0, feedback: null };
@@ -308,6 +330,39 @@ export class StarterReview {
         INSERT INTO starter_review_sessions (user_id, id, questions_json, cursor) VALUES (?, ?, ?, 0)
         ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, questions_json = excluded.questions_json, cursor = 0, feedback_json = NULL
       `).run(user, session.id, JSON.stringify(steps));
+      return this.#view(session, projected);
+    });
+  }
+
+  #groupSteps(user: string, questions: ReviewStep[], day: string, minutes: number) {
+    let seconds = minutes * 60;
+    const regular = questions.filter(({ spotCheckFor }) => !spotCheckFor);
+    const pending = selectReviewChecks(regular, ({ item }) => item, ({ dim }) => dim,
+      readLearnerEvidence(this.#database, user), day, Infinity);
+    const pendingItems = new Set(pending.map(({ item }) => item));
+    const checks = [...questions.filter(({ spotCheckFor }) => spotCheckFor),
+      ...pending.slice(0, Math.max(1, Math.floor(seconds / 210)))].slice(0, Math.floor(seconds / questionSeconds));
+    seconds -= checks.length * questionSeconds;
+    const guided = regular.filter(({ item }) => !pendingItems.has(item)).slice(0, Math.floor(seconds / (questionSeconds + reviewCardSeconds)));
+    return [...checks, ...splitStudyGroups(guided).flatMap((group) => {
+      const reviewGroup = randomUUID();
+      const positions = new Map(group.map((step, index) => [step, index]));
+      return mixStudyQuestions(group, ({ item }) => item, undefined, group.at(-1)?.item)
+        .map((question) => ({ ...question, reviewGroup, previewOrder: positions.get(question) }));
+    })];
+  }
+
+  continuePreview(user: string, previewId: string): StarterReviewState {
+    return this.#transaction(() => {
+      const projected = this.#projection(user, this.#clock());
+      const session = this.#session(user, projected.declarations);
+      const step = session?.steps[session.cursor];
+      if (!session || step?.reviewGroup !== previewId) throw new StarterReviewError("复习小组已更新，请重新载入后继续。");
+      if (!step.previewSeen) {
+        for (const question of previewSteps(session)) question.previewSeen = true;
+        this.#database.prepare("UPDATE starter_review_sessions SET questions_json = ? WHERE user_id = ?")
+          .run(JSON.stringify(session.steps), user);
+      }
       return this.#view(session, projected);
     });
   }
@@ -326,8 +381,9 @@ export class StarterReview {
       const correct = grade(step, answer);
       const occurredAt = now.toISOString();
       const evidence = EventSchema.parse({
-        user, item: step.item, dim: step.dim, outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
-        context: `starter-review:${session.id}`, ts: occurredAt, response_ms: responseMs ?? undefined,
+        user, item: step.item, dim: step.dim, outcome: correct ? "pass" : "fail",
+        evidence: step.reviewGroup ? "weak" : "strong", modality: "typed",
+        context: step.reviewGroup ? groupedReviewContext : `starter-review:${session.id}`, ts: occurredAt, response_ms: responseMs ?? undefined,
         ...(step.spotCheckFor && { spot_check_for: step.spotCheckFor }),
       });
       const appended = appendLearnerAttempt(this.#database, {
@@ -356,6 +412,9 @@ export class StarterReview {
 
   audioFile(user: string, questionId: string): string | null {
     const session = this.#session(user, replayDeclarations(readLearnerEvidence(this.#database, user), user, this.#clock()));
+    if (questionId.endsWith("-preview")) {
+      return previewSteps(session).find(({ question }) => `${question.id}-preview` === questionId)?.asset ?? null;
+    }
     const step = session?.steps[session.cursor];
     return step?.question.id === questionId && step.question.kind === "listen" ? step.asset ?? null : null;
   }

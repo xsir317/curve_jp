@@ -162,7 +162,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         <Link className="button full" href="/starter">进入起步期</Link>
       </section>}
       {session && step && <section className="panel stack" aria-busy={busy}>
-        <p className="muted">{stepLabels[step.kind]}</p>
+        <p className="muted">{step.reviewPreview ? "复习回顾" : stepLabels[step.kind]}</p>
         <h2 ref={heading} tabIndex={-1}>{step.title}</h2>
         {step.reading && step.reading !== step.title && <p lang="ja">{step.reading}</p>}
         {step.meaning && <p>{step.meaning}</p>}
@@ -179,7 +179,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
           onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>查看答案</button>}
         {canContinue && <button className="button primary full" type="button"
           disabled={disabled} onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
-          {step.kind === "learn" ? "开始练习" : "继续"}
+          {step.startsPractice ? "开始练习" : "继续"}
         </button>}
         {step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}

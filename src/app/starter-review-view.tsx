@@ -28,7 +28,8 @@ const reviewTime = new Intl.DateTimeFormat("zh-CN", {
   month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", timeZone: "Asia/Shanghai",
 });
 
-type Action = { action: "start"; focus?: WordPracticeDimension } | { action: "answer"; questionId: string; answer: string; responseMs: number };
+type Action = { action: "start"; focus?: WordPracticeDimension; grouped: true } | { action: "continue-preview"; previewId: string } |
+  { action: "answer"; questionId: string; answer: string; responseMs: number };
 
 function NextReview({ nextDue, spotCheck = false }: { nextDue: string | null; spotCheck?: boolean }) {
   return nextDue && (
@@ -94,7 +95,7 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
   useEffect(() => {
     const controller = new AbortController();
     const load = focus
-      ? requestApi<StarterReviewResult>(endpoint, { action: "start", focus }, controller.signal).then(({ state }) => state)
+      ? requestApi<StarterReviewResult>(endpoint, { action: "start", focus, grouped: true }, controller.signal).then(({ state }) => state)
       : requestApi<StarterReviewState>(endpoint, undefined, controller.signal);
     void load.then((value) => { if (!controller.signal.aborted) setState(value); })
       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
@@ -119,10 +120,11 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
   }, []);
 
   const session = state?.session;
-  const question = session?.question;
+  const preview = session?.preview;
+  const question = preview ? null : session?.question;
   const questionId = question?.id;
   const feedback = graded?.feedback;
-  const sectionKey = feedback ? "feedback" : questionId ?? (state ? "schedule" : null);
+  const sectionKey = feedback ? "feedback" : preview?.id ?? questionId ?? (state ? "schedule" : null);
   const responseDuration = useAnswerDuration(questionId);
   const answer = useCallback((value = "") => {
     if (questionId) submit({ action: "answer", questionId, answer: value, responseMs: responseDuration() });
@@ -181,8 +183,25 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
               declaredUntil={feedback.declaredUntil} onDeclared={updateMastery} />}
             <StarterConceptLinks key={questionId} revisitOnly={!feedback.correct} />
             <button className="button primary full" type="button" onClick={proceed}>
-              {graded?.state.session?.question ? "下一题" : "完成本轮"}
+              {graded?.state.session?.preview ? "下一组" : graded?.state.session?.question ? "下一题" : "完成本轮"}
             </button>
+          </section>
+        )}
+        {!feedback && preview && (
+          <section className="panel stack" aria-labelledby="starter-review-heading" aria-busy={busy}>
+            <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>复习回顾</h2>
+            <ul className={styles.examples}>
+              {preview.cards.map(({ text, reading, meaning, audio }, index) => (
+                <li key={index}>
+                  <p className={styles.sentence} lang="ja">{text}</p>
+                  {reading !== text && <p lang="ja">{reading}</p>}
+                  <p>{meaning}</p>
+                  {audio && <AudioControls src={audio} label="播放读音" />}
+                </li>
+              ))}
+            </ul>
+            <button className="button primary full" type="button" disabled={busy}
+              onClick={() => submit({ action: "continue-preview", previewId: preview.id })}>开始练习</button>
           </section>
         )}
         {!feedback && question && (
@@ -191,13 +210,13 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
             <ReviewPrompt key={question.id} question={question} busy={busy} onAnswer={answer} />
           </section>
         )}
-        {state && !question && !feedback && (
+        {state && !question && !feedback && !preview && (
           <section className="panel stack" aria-labelledby="starter-review-heading">
             <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>
               {session ? "本轮复习完成" : state.due > 0 ? `待复习 ${state.due} 项` : "暂无待复习内容"}
             </h2>
             {state.due > 0 ? (
-              <button className="button primary full" type="button" disabled={busy} onClick={() => submit({ action: "start" })}>
+              <button className="button primary full" type="button" disabled={busy} onClick={() => submit({ action: "start", grouped: true })}>
                 {busy ? "正在准备…" : session ? `继续复习（${state.due} 项）` : "开始复习"}
               </button>
             ) : <NextReview nextDue={state.nextDue} />}
