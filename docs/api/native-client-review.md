@@ -2,6 +2,23 @@
 
 2026-12-04 代码审查发现原生客户端更新 `4bcff19` 有以下问题，由客户端团队整改并在原生界面复验。Android Debug 构建、5 项单元测试和 1 项本机服务联调测试通过。Apple 端待在 Xcode 构建和验证。 [客户端接入与交互](client-guide.md) · [外观约定](client-appearance.md)
 
+## 分组教学、复习与起步课参考答案
+
+**Android、Apple 待接入并实机复验。** 新课和复习的步序由服务端保存，客户端按每次返回的当前步骤推进。需要支持连续教学卡、连续题目、回顾后混排做题，以及直接进入题目的独立抽查。 [分组排题](../architecture.md#42-小组教学与混排考查)
+
+| 入口 | 原生客户端动作 |
+| --- | --- |
+| `/api/v1/study`、`/api/v1/katakana` | `lesson.question.kind: learn` 且 `reviewPreview: true` 时显示「复习回顾」。提交 `{"action":"answer","questionId":"<当前 ID>"}` 确认卡片，从响应 `state.lesson.question` 继续，`feedback` 为 `null`。 |
+| `/api/v1/n5-study`、`/api/v1/n4-study` 至 `/api/v1/n1-study`、`/api/v1/formal-review` | 现有 `learn` 或 `card` 步骤带 `reviewPreview: true` 时显示回顾内容和服务端返回的录音。若有 `startsPractice: true`，推进按钮显示「开始练习」，否则按返回的课次位置显示「继续」或「完成」。推进仍提交 `next`、`sessionId` 和 `stepId`。仅在 `canDeclareMastered: true` 时显示掌握声明。 |
+| `/api/v1/starter-review` | 开始时发送 `{"action":"start","grouped":true}`，可保留 `focus`。若有 `state.session.preview`，先展示 `cards` 的字形、读音、词义和可选音频，确认按钮提交 `continue-preview` 和 `previewId: preview.id`。确认后从响应 `state.session.question` 开始计时和作答。恢复会话时同样优先展示 GET 返回的 `session.preview`。 |
+| `/api/v1/starter` | 句型替换保留原句或句型提示，并在同题答错时保留输入。次要操作「不知道，查看答案」提交 `reveal`、`lessonId` 和当前 `version`。收到 `substitution-result` 且 `revealed: true` 后显示参考答案和「完成本课」，用响应中的最新版本提交 `advance`。 |
+
+联调检查：
+
+- 用新会话验证 N3 第 1 课先呈现五张词卡，再出现两道词汇填空。假名、N5 和跨级复习各走一轮「回顾 → 开始练习 → 混排考查」。在旧会话、少于三项的短组和独立抽查上分别核对实际返回的步骤。
+- 起步复习在回顾页退出并用另一台设备续做。再次确认同一个 `previewId` 应回到当前组的考题。若收到 `409`，GET 当前状态恢复。录音使用响应里的相对 URL 和同一个登录会话，覆盖回顾时播放与切换到考题后播放。
+- 第 4 课的替换题验证正常答对、错答后编辑和查看答案三条路径。刷新后按 `revealed` 区分参考答案页和正确反馈。回顾后答对与独立掌握的记录由服务端处理，进度使用服务端返回值。 [接入流程](client-guide.md#分组教学和复习) · [外观约定](client-appearance.md#手机布局) · [OpenAPI](openapi.yaml)
+
 ## 学习起点的首次确认
 
 - **Android 旧账号。** 账号已有学习资料但从未提交 `startingLevel` 时，只修改分钟数、学习目的或兴趣也会被要求选择起点。复验时用这类账号修改分钟数，确认客户端可以省略 `startingLevel` 保存，账号仍可在以后主动确认起点。 [Android 学习设置](../../clients/android/app/src/main/java/com/curvejp/app/ui/AuthScreens.kt)

@@ -135,15 +135,16 @@ try {
 - 分课学习的接口返回 `newStudy` 时，`remaining` 是正式课程共用的剩余新学额度，`nextLessonSize` 是下一课需要的项数。超过剩余额度或 `timeAvailable: false` 时，根据服务端状态提示当天的开始或续做条件。长课暂停时 `continuing: true`、`nextLessonSize: 0`。时间可用后，按原 `lessonId` 发送 `start` 恢复同一课次，续学不会重复预留新学额度。
 - 正式课程的教学步骤返回 `canDeclareMastered: true` 时显示「已完全掌握」。用户确认后向当前课程接口提交 `declare`、`sessionId` 和 `stepId`，再呈现返回的新步骤。服务端会跳过针对该已掌握项的当前练习，并按掌握声明规则安排抽查。独立考查要求仍按自己的学习记录处理。
 
+### 分组教学和复习
+
+- 新建的假名和正式课会话按服务端顺序呈现整组内容，再做混排题。客户端逐步呈现当前返回的卡片或题目，并使用保存的断点、步序和选项续学。
+- 假名 `/study` 和 `/katakana` 的回顾卡使用 `lesson.question.kind: learn` 和可选的 `reviewPreview: true`，沿用 `answer` 与 `questionId` 确认。N5 日课的回顾卡使用 `session.step.kind: learn`，N4 至 N1 和跨级复习使用 `session.step.kind: card`。这两类正式课回顾卡均以 `reviewPreview: true` 标识，沿用 `next`、`sessionId` 和 `stepId` 推进。正式课卡片有 `startsPractice: true` 时下一步是题，连续卡片会照常继续。
+- 起步复习用 `POST /starter-review` 的 `{"action":"start","grouped":true}` 启用分组，支持可选的 `focus`。有 `session.preview` 时先展示 `preview.cards` 及可选音频，用 `{"action":"continue-preview","previewId":"<preview.id>"}` 确认。该动作返回 `{state, feedback: null}`，再显示 `state.session.question`。GET 恢复时响应为状态对象，也优先读 `session.preview`。收到过期回顾组的 `409` 时重新 GET。旧客户端省略 `grouped` 仍可开启原来的复习，在途会话照保存的步骤恢复。
+- 跨日独立抽查可直接返回题目。回顾后的作答按弱证据记录，独立抽查按原判分和证据规则处理。掌握进度与到期状态以服务端返回为准。 [原生验收清单](native-client-review.md#分组教学复习与起步课参考答案)
+
 ### 正式课程作答、续学和客户端验收
 
-新建的假名和正式课会话按服务端顺序呈现整组内容，再做混排题。复习响应可能返回带 `reviewPreview: true` 的现有教学卡或 `learn` 步骤，使用原推进动作。存在 `startsPractice: true` 时下一步是题，连续卡片会照常继续。回顾后的作答记为弱证据，独立抽查按原判分和证据规则处理。刷新和跨设备切换照服务端返回的快照续学。
-
-起步复习调用 `POST /starter-review` 时用 `{action: "start", grouped: true}` 启用分组。若响应的 `session.preview` 存在，先展示 `cards`，并用 `{action: "continue-preview", previewId}` 进入本组考查。使用回顾卡上的音频地址。在确认回顾前暂不展示 `session.question`。旧客户端可以沿用原始开始和答题协议。
-
-- N4 至 N1 的教学卡在下一步立即进入练习时返回 `session.step.startsPractice: true`，主按钮可显示「开始练习」。其余非末步显示「继续」，课末显示「完成」。推进仍提交 `next`，刷新或续学时使用当前返回的步骤。
-
-- N4、N3 和跨级复习的 `answer` 提交 `sessionId`、当前 `stepId`、新 UUID `attemptId`、`answer` 和整数毫秒 `elapsedMs`。N5 作答用 `questionId`，其 `next`、`reveal` 和 `declare` 仍用 `stepId`。选择题提交响应中的完整选项字符串，读音和键入题提交用户确认的原始输入，转写和判分由服务端处理。
+- N4 至 N1 和跨级复习的 `answer` 提交 `sessionId`、当前 `stepId`、新 UUID `attemptId`、`answer` 和整数毫秒 `elapsedMs`，选项题提交响应中的完整选项字符串。N5 作答用 `questionId`，选项题提交 `option.id`，其 `next`、`reveal` 和 `declare` 仍用 `stepId`。读音和键入题提交用户确认的原始输入，转写和判分由服务端处理。
 - 同一次作答超时或未收到响应时，用原 `attemptId` 和原请求体重发。学员实际重答才使用新 `attemptId`。恢复页面、换设备或收到过期状态的 `409` 时，从当前接口 GET 最新 `session`、题面、选项和反馈，按返回的断点继续。合并连续点击，写入期间忽略早于本次作答的状态响应。
 - 联调分别核对新旧资料读取和锁定入口，确认跨级复习一轮可出现多个来源，重复开始能回到同一课次，恢复后仍看到原题和相同顺序的选项。验证普通预算用完时显示延期提示，`extraReviewAvailable: true` 时能主动加练，已完成加练的当天不再提供新组。
 - 用既有 N3 课次切换设备并完成原题，再从新的课次验证日文段落、`【】`、无空格假名语境及反馈。也覆盖 POST 已写入但响应丢失时的重复提交、答错后的主动重答、过期步骤 `409` 后的恢复，以及受保护复习音频的登录态和 Range 播放。

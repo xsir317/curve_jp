@@ -432,6 +432,7 @@ paths:
             example:
               action: start
               focus: "听辨"
+              grouped: true
       responses:
         "200":
           description: "start、continue-preview 和 answer 返回 state、feedback。declare 返回 state、nextDue。"
