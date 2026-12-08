@@ -95,6 +95,8 @@ try {
 
 表中简写路径均从 `/api/v1` 开始。试用范围、学习记录和内容包共同决定当日开放项。日期和进度使用服务端返回的记录，保留原始时间戳。
 
+句型替换作答后，若同一课仍返回 `step.kind: substitution` 且 `incorrect: true`，保留当前输入供学员修改或清空，重试使用响应里的最新 `version`。
+
 ### 内容报错
 
 `POST /content-issues` 接受 `kind`（`audio`、`text`、`other`）及可选的 `note`、`input`。起步课提交当前 `lessonId` 和 `version`。正式课提交 `scope`（`N5` 至 `N1` 或 `review`）、当前 `sessionId` 和 `stepId`。`scope` 与展示该步骤的课程或统一复习入口对应。题面、可见的判分信息及内容版本由服务端从当前步骤取得。

@@ -586,6 +586,23 @@ h2 {
   border-color: var(--incorrect);
 }
 
+.answer-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.answer-input-row .answer-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.answer-clear {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.25rem;
+}
+
 .input-preview {
   min-height: 1.2rem;
   color: var(--accent);

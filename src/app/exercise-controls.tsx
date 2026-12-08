@@ -83,11 +83,12 @@ export function AudioControls({ src, autoPlay = false, label = "播放", preload
   );
 }
 
-export function AnswerForm({ instruction, busy, onAnswer, onDraft, script, showInputGuide = true, inputFormat, result }: {
+export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = false, script, showInputGuide = true, inputFormat, result }: {
   instruction: string;
   busy: boolean;
   onAnswer: (answer?: string, kana?: string) => void;
   onDraft?: (value: string) => void;
+  allowClear?: boolean;
   script?: "katakana";
   showInputGuide?: boolean;
   inputFormat?: "letter-order";
@@ -103,6 +104,7 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, script, showI
   const input = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLSpanElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
+  const [hasInput, setHasInput] = useState(false);
   const answered = Boolean(result);
   const letterOrder = inputFormat === "letter-order";
 
@@ -122,6 +124,35 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, script, showI
   }, [answered]);
 
   const smallKana = script === "katakana" ? { a: "ァ", ya: "ャ", tsu: "ッ" } : { a: "ぁ", ya: "ゃ", tsu: "っ" };
+  const answerInput = <input
+    className="answer-input"
+    id="lesson-answer"
+    ref={input}
+    onInput={allowClear || onDraft ? (event) => {
+      const value = event.currentTarget.value;
+      if (allowClear) setHasInput(value.length > 0);
+      onDraft?.(value);
+    } : undefined}
+    type="text"
+    lang={letterOrder ? "en" : "ja"}
+    enterKeyHint="done"
+    inputMode="text"
+    autoComplete="off"
+    autoCorrect="off"
+    autoCapitalize={letterOrder ? "characters" : "none"}
+    spellCheck={false}
+    data-result={result ? (result.correct ? "correct" : "incorrect") : undefined}
+    aria-describedby={result ? "lesson-answer-feedback" : undefined}
+    readOnly={busy || answered}
+  />;
+
+  function clearAnswer() {
+    const field = input.current;
+    if (!field || busy || answered) return;
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.focus();
+  }
 
   return (
     <form className="answer-form" ref={form} onSubmit={(event) => {
@@ -145,23 +176,11 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, script, showI
           {script === "katakana" && <p>长音符号<span lang="ja">「ー」</span>可以用 <kbd>-</kbd> 输入，例如 <kbd>su-pa-</kbd> 输入<span lang="ja">「スーパー」</span>。</p>}
         </details>
       )}
-      <input
-        className="answer-input"
-        id="lesson-answer"
-        ref={input}
-        onInput={onDraft ? (event) => onDraft(event.currentTarget.value) : undefined}
-        type="text"
-        lang={letterOrder ? "en" : "ja"}
-        enterKeyHint="done"
-        inputMode="text"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize={letterOrder ? "characters" : "none"}
-        spellCheck={false}
-        data-result={result ? (result.correct ? "correct" : "incorrect") : undefined}
-        aria-describedby={result ? "lesson-answer-feedback" : undefined}
-        readOnly={busy || answered}
-      />
+      {allowClear ? <div className="answer-input-row">
+        {answerInput}
+        {hasInput && !answered && <button className="button minimal answer-clear" type="button" aria-label="清空答案"
+          disabled={busy} onClick={clearAnswer}>×</button>}
+      </div> : answerInput}
       {result ? (
         <>
           {!letterOrder && result.kana && <span className="input-preview" key="submitted" lang="ja">{result.kana}</span>}
