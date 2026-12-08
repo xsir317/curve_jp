@@ -62,46 +62,88 @@ export function summarizeReviewLoad(runs: readonly DailyLoad[][], firstDay: numb
   };
 }
 
+export function peakReviewLoad(runs: readonly DailyLoad[][], lastDay: number, windowDays = 30) {
+  let mean = 0;
+  let p95 = 0;
+  for (let end = Math.min(windowDays, lastDay); end <= lastDay; end++) {
+    const window = summarizeReviewLoad(runs, Math.max(1, end - windowDays + 1), end);
+    mean = Math.max(mean, window.mean);
+    p95 = Math.max(p95, window.p95!);
+  }
+  return { mean, p95 };
+}
+
+type TimeTier = { newPerDay: number; meanMinutes: number; p95Minutes: number };
+const p95BudgetFactor = 1.1;
+
+export function recommendNewPerDay(tiers: readonly TimeTier[], budget: number) {
+  return tiers.filter(({ meanMinutes, p95Minutes }) => meanMinutes <= budget && p95Minutes <= budget * p95BudgetFactor)
+    .reduce<number | null>((best, { newPerDay }) => Math.max(best ?? 0, newPerDay), null);
+}
+
 function positiveInteger(value: string) {
   const number = Number(value);
   if (!Number.isSafeInteger(number) || number < 1) throw new Error(`需要正整数，收到 ${value}`);
   return number;
 }
 
+function runScenario(words: number, newPerDay: number, days: number, runCount: number, errorRate: number,
+  newSeconds: number, reviewSeconds: number) {
+  const lastNewDay = Math.ceil(words / newPerDay);
+  const checkpoints = [...new Set([30, 100, 200, lastNewDay, days])]
+    .filter((day) => day <= days).sort((a, b) => a - b);
+  const runs = Array.from({ length: runCount }, (_, index) => simulateReviewLoad({
+    words, newPerDay, days, errorRate, seed: Math.imul(index + 1, 0x85EBCA6B),
+  }));
+  let reviewCount = 0;
+  let errorCount = 0;
+  for (const run of runs) {
+    for (const { reviews, errors } of run) {
+      reviewCount += reviews;
+      errorCount += errors;
+    }
+  }
+  const peak = peakReviewLoad(runs, Math.min(lastNewDay, days));
+  return {
+    newPerDay, errorRate, lastNewDay,
+    observedErrorRate: reviewCount ? errorCount / reviewCount : null,
+    meanTotalReviews: reviewCount / runCount,
+    peakReviews: peak,
+    meanMinutes: (newPerDay * newSeconds + peak.mean * reviewSeconds) / 60,
+    p95Minutes: (newPerDay * newSeconds + peak.p95 * reviewSeconds) / 60,
+    windows: checkpoints.map((lastDay) => {
+      const firstDay = Math.max(1, lastDay - 29);
+      return { firstDay, lastDay, ...summarizeReviewLoad(runs, firstDay, lastDay) };
+    }),
+  };
+}
+
 if (import.meta.main) {
   const { values } = parseArgs({ options: {
     words: { type: "string", default: "2500" },
-    "new-per-day": { type: "string", default: "10" },
-    days: { type: "string", default: "300" },
+    "new-per-day": { type: "string" },
+    days: { type: "string" },
     runs: { type: "string", default: "32" },
+    "new-seconds": { type: "string", default: "30" },
+    "review-seconds": { type: "string", default: "20" },
   } });
   const words = positiveInteger(values.words);
-  const newPerDay = positiveInteger(values["new-per-day"]);
-  const days = positiveInteger(values.days);
+  const rates = values["new-per-day"] ? [positiveInteger(values["new-per-day"])] : [4, 6, 8, 10, 12];
+  const days = values.days ? positiveInteger(values.days) : Math.max(300, Math.ceil(words / Math.min(...rates)) + 50);
   const runCount = positiveInteger(values.runs);
-  const checkpoints = [...new Set([30, 100, 200, Math.ceil(words / newPerDay), days])]
-    .filter((day) => day <= days).sort((a, b) => a - b);
-  const scenarios = [0.10, 0.13].map((errorRate) => {
-    const runs = Array.from({ length: runCount }, (_, index) => simulateReviewLoad({
-      words, newPerDay, days, errorRate, seed: Math.imul(index + 1, 0x85EBCA6B),
-    }));
-    let reviewCount = 0;
-    let errorCount = 0;
-    for (const run of runs) {
-      for (const { reviews, errors } of run) {
-        reviewCount += reviews;
-        errorCount += errors;
-      }
-    }
-    return {
-      errorRate,
-      observedErrorRate: reviewCount ? errorCount / reviewCount : null,
-      meanTotalReviews: reviewCount / runCount,
-      windows: checkpoints.map((lastDay) => {
-        const firstDay = Math.max(1, lastDay - 29);
-        return { firstDay, lastDay, ...summarizeReviewLoad(runs, firstDay, lastDay) };
-      }),
-    };
-  });
-  console.log(JSON.stringify({ words, newPerDay, days, runCount, scenarios }, null, 2));
+  const newSeconds = positiveInteger(values["new-seconds"]);
+  const reviewSeconds = positiveInteger(values["review-seconds"]);
+  const errorRates = [0.05, 0.10, 0.13];
+  const scenarios = rates.flatMap((rate) => errorRates.map((errorRate) =>
+    runScenario(words, rate, days, runCount, errorRate, newSeconds, reviewSeconds)));
+  const recommendations = [10, 15, 20, 25, 30, 40, 45, 60].map((budgetMinutes) => ({
+    budgetMinutes,
+    byErrorRate: errorRates.map((errorRate) => ({ errorRate,
+      newPerDay: recommendNewPerDay(scenarios.filter((scenario) => scenario.errorRate === errorRate), budgetMinutes),
+    })),
+  }));
+  console.log(JSON.stringify({
+    words, days, runCount, newSeconds, reviewSeconds, p95BudgetFactor, scenarios, recommendations,
+    coversFullIntroduction: scenarios.every(({ lastNewDay }) => days >= lastNewDay),
+  }, null, 2));
 }
