@@ -2539,6 +2539,16 @@ components:
             kind: {type: string, const: substitution}
             zh: {type: string}
             incorrect: {type: boolean}
+            sourceSentence:
+              type: object
+              description: 可选的对话原句，与 patternHint 至多出现一个。
+              required: [text, reading]
+              properties:
+                text: {type: string}
+                reading: {type: string}
+            patternHint:
+              type: string
+              description: 缺少适合引用的原句时可返回句型提示。
         - type: object
           required: [kind]
           properties:

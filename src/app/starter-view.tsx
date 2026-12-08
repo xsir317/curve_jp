@@ -186,6 +186,14 @@ function StarterExercise({ lesson, busy, submit, onDraft }: {
       const isDictation = step.kind === "dictation";
       return (
         <section className={`panel stack ${styles.centered}`} aria-label={isDictation ? "听写" : "句型替换"}>
+          {step.kind === "substitution" && step.sourceSentence && <div className={styles.substitutionCue}>
+            <p className="field-note">对照原句</p>
+            <p className={styles.sentence} lang="ja">{step.sourceSentence.text}</p>
+          </div>}
+          {step.kind === "substitution" && step.patternHint && <div className={styles.substitutionCue}>
+            <p className="field-note">句型提示</p>
+            <p>{step.patternHint}</p>
+          </div>}
           {isDictation
             ? <AudioControls src={step.audio} autoPlay label="播放听写句" />
             : <p className={styles.chinesePrompt}>{step.zh}</p>}

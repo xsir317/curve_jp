@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
 import { contentAudioFile } from "../content/n5-mounted-content.ts";
 import { resolveContentScope, studyContentForScope } from "../content/release-scope.ts";
+import { starterSubstitutionCues } from "../content/starter-substitution-cues.ts";
 import type { StarterLesson } from "../domain/content.ts";
 import { EventSchema } from "../domain/learner.ts";
 import type {
@@ -26,6 +27,7 @@ type SentencePlan = { result: SentenceResult; materialId: string; materialVersio
 type WordPlan = StarterWord & { id: string; prompt: string; text: string; contentVersion: string };
 type LookupWord = { id: string; text: string; reading: string; meaning: string; taughtIn: string };
 type DialoguePlan = SentenceResult & { lookups: LookupWord[] };
+type SubstitutionCue = Pick<Extract<StarterStudyStep, { kind: "substitution" }>, "sourceSentence" | "patternHint">;
 type LessonPlan = LessonInfo & {
   content: StarterLesson;
   dialogue: DialoguePlan[];
@@ -35,6 +37,7 @@ type LessonPlan = LessonInfo & {
   patterns: StarterPattern[];
   dictation: SentencePlan;
   substitution: SentencePlan;
+  substitutionCue?: SubstitutionCue;
 };
 
 type StepKind = Exclude<StarterStudyStep["kind"], "word" | "word-result"> | "review-dialogue";
@@ -90,6 +93,26 @@ export function createStarterAudioLookup() {
   };
 }
 
+function resolveSubstitutionCue(lesson: StarterLesson, dialogue: DialoguePlan[], answer: SentenceResult): SubstitutionCue | undefined {
+  const cue = starterSubstitutionCues[lesson.substitution];
+  if (!cue) return;
+  if ("hint" in cue) return { patternHint: cue.hint };
+
+  const [material, index = 0, skipClauses = 0] = cue;
+  const line = dialogue[lesson.dialogue.indexOf(material)];
+  if (!line) return;
+  const sentences = (value: string) => value.match(/[^。！？!?]+[。！？!?]*/gu)?.map((part) => part.trim());
+  const written = sentences(line.text);
+  const spoken = sentences(line.reading);
+  if (written?.length !== spoken?.length) return;
+  const text = written?.[index]?.split("、").slice(skipClauses).join("、").trim();
+  const reading = spoken?.[index]?.split("、").slice(skipClauses).join("、").trim();
+  if (!text || !reading) return;
+  const accepted = [answer, ...(lesson.substitutionPractice?.accepted ?? [])];
+  if (accepted.some((target) => gradeSentence(target, text) || gradeSentence(target, reading))) return;
+  return { sourceSentence: { text, reading } };
+}
+
 function makePlans(catalog: ContentCatalog): LessonPlan[] {
   const materialById = new Map(catalog.materials.map((material) => [material.id, material]));
   const itemById = new Map(catalog.knowledgePoints.map((item) => [item.id, item]));
@@ -140,11 +163,13 @@ function makePlans(catalog: ContentCatalog): LessonPlan[] {
         patterns.push({ pattern: item.pattern, meaning: item.meaning });
       }
     }
+    const substitution = sentence(lesson.substitution, lesson.substitutionPractice);
     return {
       id: lesson.id, title: lesson.title, number: index + 1, optional: lesson.optional,
       content: lesson,
       dialogue, words, wordPractice, chineseUsageNotes, patterns,
-      dictation: sentence(lesson.dictation), substitution: sentence(lesson.substitution, lesson.substitutionPractice),
+      dictation: sentence(lesson.dictation), substitution,
+      substitutionCue: resolveSubstitutionCue(lesson, dialogue, substitution.result),
     };
   });
 }
@@ -254,7 +279,7 @@ export class StarterStudy {
         const incorrect = previous?.correct === 0;
         return stage === "dictation"
           ? { kind: stage, audio: plan.dictation.result.audio, incorrect }
-          : { kind: stage, zh: plan.content.substitutionPractice?.prompt ?? plan.substitution.result.zh, incorrect };
+          : { kind: stage, zh: plan.content.substitutionPractice?.prompt ?? plan.substitution.result.zh, incorrect, ...plan.substitutionCue };
       }
       case "dictation-result":
         return { kind: stage, ...plan.dictation.result };

@@ -52,6 +52,11 @@
   text-align: center;
 }
 
+.substitutionCue {
+  display: grid;
+  gap: 0.25rem;
+}
+
 .dialogue,
 .examples,
 .result {

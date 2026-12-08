@@ -27,6 +27,53 @@ function current(state: StarterStudyState) {
   return { lessonId: id, version };
 }
 
+test("已审教学包的每道替换题都有原句或句型提示，第 4 课只引用学生句", {
+  skip: !process.env.CURVE_N5_CURRICULUM_CHECK_DIR && "需设置 CURVE_N5_CURRICULUM_CHECK_DIR",
+}, () => {
+  const priorDirectory = process.env.CURVE_N5_CONTENT_DIR;
+  process.env.CURVE_N5_CONTENT_DIR = process.env.CURVE_N5_CURRICULUM_CHECK_DIR!;
+  const database = openDatabase(":memory:");
+  try {
+    const mounted = loadContent();
+    const study = new StarterStudy(database, mounted, () => now);
+    const hintLessons: string[] = [];
+    let referenceCount = 0;
+    assert.equal(mounted.starterLessons.length, 34);
+    for (const lesson of mounted.starterLessons) {
+      const userId = lesson.id;
+      if (lesson.optional) {
+        for (const core of mounted.starterLessons.filter(({ optional }) => !optional)) {
+          appendLearnerMilestone(database, { userId, kind: "starter_completed", targetId: core.id, occurredAt: now.toISOString() });
+        }
+      }
+      database.prepare("INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, ?, 'substitution', 0)")
+        .run(userId, lesson.id);
+      const state = study.view(userId, true);
+      const step = state.lesson?.step;
+      assert.ok(step?.kind === "substitution", lesson.id);
+      if (step.patternHint) {
+        assert.equal(step.sourceSentence, undefined, lesson.id);
+        hintLessons.push(lesson.id);
+        continue;
+      }
+      assert.ok(step.sourceSentence, lesson.id);
+      referenceCount++;
+      const material = mounted.materials.find(({ id }) => id === lesson.substitution)!;
+      const accepted = study.act(userId, true, { action: "answer", ...current(state), answer: material.reading });
+      assert.equal(accepted.lesson?.step.kind, "substitution-result", lesson.id);
+      if (lesson.id === "starter.04") {
+        assert.deepEqual(step.sourceSentence, { text: "私は学生です。", reading: "わたしはがくせいです。" });
+      }
+    }
+    assert.equal(referenceCount, 31);
+    assert.deepEqual(hintLessons, ["starter.11", "starter.17", "starter.30"]);
+  } finally {
+    database.close();
+    if (priorDirectory === undefined) delete process.env.CURVE_N5_CONTENT_DIR;
+    else process.env.CURVE_N5_CONTENT_DIR = priorDirectory;
+  }
+});
+
 const lessonReadings = new Map([
   ["starter.01", ["それ", "これ", "みず", "おちゃ"]],
   ["starter.02", ["へや", "ほん", "としょかん", "ある"]],
@@ -165,6 +212,7 @@ test("句型替换显示审定的练习提示并接受另一个正确写法", (c
   const substitution = step(step(dictation, "それはみずですか"));
   assert.deepEqual(substitution.lesson?.step, {
     kind: "substitution", zh: "用本课的判断句问这是不是茶。", incorrect: false,
+    sourceSentence: { text: "それは水ですか。", reading: "それはみずですか。" },
   });
   assert.equal(step(substitution, "kore ha ocha desu ka").lesson?.step.kind, "substitution-result");
 });
@@ -290,16 +338,17 @@ test("起步课通过出口测试后开放，先听再读，听写答对后才�
     assert.deepEqual(correct.lesson?.step, { kind: "dictation-result", audio: firstLine,
       reading: "それはみずですか。", text: "それは水ですか。", zh: "那是水吗？" });
     const replacement = study.act(user, true, { action: "advance", ...current(correct) });
-    assert.deepEqual(replacement.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: false });
+    const sourceSentence = { text: "それは水ですか。", reading: "それはみずですか。" };
+    assert.deepEqual(replacement.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: false, sourceSentence });
     const wrongReplacement = study.act(user, true, { action: "answer", ...current(replacement), answer: "それはみずですか" });
-    assert.deepEqual(wrongReplacement.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: true });
+    assert.deepEqual(wrongReplacement.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: true, sourceSentence });
     const reread = study.act(user, true, { action: "reread", ...current(wrongReplacement) });
     assert.equal(reread.lesson?.step.kind, "read");
     assert.equal(reread.lesson.step.resumeAt, "substitution");
     study = new StarterStudy(database, catalog, () => now);
     assert.deepEqual(study.view(user, true), reread);
     const resumed = study.act(user, true, { action: "advance", ...current(reread) });
-    assert.deepEqual(resumed.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: false });
+    assert.deepEqual(resumed.lesson?.step, { kind: "substitution", zh: "那是茶吗？", incorrect: false, sourceSentence });
     assert.deepEqual(database.prepare(`
       SELECT kind, submitted_at, correct, response_ms FROM starter_study_answers WHERE user_id = ? ORDER BY version
     `).all(user).map((row) => ({ ...row })), [

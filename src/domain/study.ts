@@ -178,7 +178,7 @@ export type StarterStudyStep =
   | ({ kind: "word-result"; text: string; next: "word" | "dictation" } & StarterWord)
   | { kind: "dictation"; audio: string; incorrect: boolean }
   | ({ kind: "dictation-result" } & SentenceResult)
-  | { kind: "substitution"; zh: string; incorrect: boolean }
+  | { kind: "substitution"; zh: string; incorrect: boolean; sourceSentence?: Pick<SentenceResult, "text" | "reading">; patternHint?: string }
   | ({ kind: "substitution-result" } & SentenceResult)
   | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[]; lessonNotes?: string[] };
 
