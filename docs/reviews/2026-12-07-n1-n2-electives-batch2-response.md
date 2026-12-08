@@ -10,7 +10,7 @@
 |---|---|
 | 個所／箇所 | N2 第 02 册以「箇所」立一张选修词卡，「個所」「か所」作为可识别表记。N1 第 03 册跨级复用，保留「該当箇所」语境。 [N2 主卡](../content-staging/n2/electives/02-b.md) · [N1 复用](../content-staging/n1/electives/03-b.md) |
 | 新幹線、乾電池 | 核对 r18 和低级别词卡后，两条都按选修新增。 [新幹線](../content-staging/n2/electives/04-b.md) · [乾電池](../content-staging/n2/electives/02-b.md) |
-| 逆さま | 明确对照的是尚未送审的「逆さ」（`c55bcca116`）。待它送审时一起确定主卡和优先级，看板保留此项。 [逆さま](../content-staging/n2/electives/03-b.md) · [待办](../kanban.md#后续增补送审) |
+| 逆さま | 明确对照的是尚未送审的「逆さ」（`c55bcca116`）。待它送审时一起确定主卡和优先级，看板保留此项。 [逆さま](../content-staging/n2/electives/03-b.md) · [待办](../kanban-archive.md#后续增补送审) |
 | 的確／適確 | 「的確」为主表记及唯一立卡行，卡面与题面统一写「的確」；「適確」保留来源记录和异写提醒，沿用同卡练习。 [N2 第 06 册](../content-staging/n2/electives/06-b.md) |
 | 画期 | 教学词形改为「画期的（かっきてき）」，用「画期的な方法」识别“划时代的、开创一个新阶段的”。来源字段仍登记「画期（かっき）」，条数仍为 18。 [N1 第 03 册](../content-staging/n1/electives/03-b.md) · [《デジタル大辞泉》画期的](https://kotobank.jp/word/%E7%94%BB%E6%9C%9F%E7%9A%84-464166) |
 
@@ -26,4 +26,4 @@
 | 遅らす | 新增选修，教“使时间推迟”，给出同义形式「遅らせる」。「ずらす」表示挪动时间或位置，可把原时间提前也可推后，保留辨析。 [N1 第 01–04 册](../content-staging/n1/electives/01-04-low-follow-up.md) |
 | 下線 | 调整为选修术语，放在题面指示语境中识别。 [N2 第 01–03 册](../content-staging/n2/electives/01-03-low-follow-up.md) |
 
-「振り仮名」与「送り仮名」「副詞」「部首」统一列为选修术语。「志望」「売り切れ」「大通り」「突き当たり」保留核心候选。当前 184 条包含 177 条拟新增选修、4 条核心候选和 3 条合并或复用。 [N2 术语组](../content-staging/n2/electives/07-09-low-follow-up.md) · [看板](../kanban.md#低优先补充送审)
+「振り仮名」与「送り仮名」「副詞」「部首」统一列为选修术语。「志望」「売り切れ」「大通り」「突き当たり」保留核心候选。当前 184 条包含 177 条拟新增选修、4 条核心候选和 3 条合并或复用。 [N2 术语组](../content-staging/n2/electives/07-09-low-follow-up.md) · [看板](../kanban-archive.md#低优先补充送审)
