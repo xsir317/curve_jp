@@ -132,7 +132,8 @@ try {
 - 混合复习中的录音使用步骤返回的 `/api/formal-review/audio/{asset}`。请求使用同一登录 Cookie，录音由当前复习步骤开放。可用 `GET`、`HEAD` 和单段 `Range`，范围请求返回 `206`，无效范围返回 `416`。
 - 已可学的各级正式课程与跨级复习共用账号在北京时间当日的一份正式学习时间预算。同一知识点的同一能力只安排一次，先为已有学习记录产生的到期复习分配时间。同一能力有多级题目时，优先使用已学过的起点级题目。按当前入口返回的 `due` 展示，它们来自同一份预算。学员主动打开各级正课后才开始该级新学。同级 `review` 请求也从共享预算安排。
 - 正式复习的到期时间由服务端按历史作答和词条重要性计算。客户端显示当前接口给出的 `due`、`outstandingDue` 等状态。选修偏好变更后重新读取这些字段。
-- 分课学习的接口返回 `newStudy` 时，`remaining` 是正式课程共用的剩余新学额度，`nextLessonSize` 是下一课需要的项数。超过剩余额度或 `timeAvailable: false` 时，根据服务端状态提示当天的开始或续做条件。长课暂停时 `continuing: true`、`nextLessonSize: 0`。时间可用后，按原 `lessonId` 发送 `start` 恢复同一课次，续学不会重复预留新学额度。
+- 分课学习的接口返回 `newStudy` 时，`remaining` 是正式课程共用的剩余新学额度，`nextLessonSize` 是下一课需要的项数。超过剩余额度或 `timeAvailable: false` 时，根据服务端状态提示当天的开始或续做条件。
+- `newStudy.continuing: true` 表示原课次已有断点。此时返回 `nextLessonSize: 0`，目录中的原课次为 `ready`，当前响应可省略 `session`。同时收到 `timeAvailable: false` 时，说明该课暂停且进度已保存，禁用该课的「继续」。后续读取课次发现时间可用时，按原 `lessonId` 发送 `start`，从同一课次的下一步继续，续学不会重复预留新学额度。 [暂停文案](client-appearance.md#手机布局)
 - 正式课程的教学步骤返回 `canDeclareMastered: true` 时显示「已完全掌握」。用户确认后向当前课程接口提交 `declare`、`sessionId` 和 `stepId`，再呈现返回的新步骤。服务端会跳过针对该已掌握项的当前练习，并按掌握声明规则安排抽查。独立考查要求仍按自己的学习记录处理。
 
 ### 分组教学和复习

@@ -98,7 +98,7 @@ function Question({ step, disabled, answer, activeAudio, onDraft }: {
   </>;
 }
 
-function CourseList({ state, disabled, advanced, start }: {
+export function CourseList({ state, disabled, advanced, start }: {
   state: N4StudyState; disabled: boolean; advanced: boolean; start: (lessonId: string) => void;
 }) {
   const core = state.modules.filter(({ elective }) => !elective);
@@ -112,7 +112,9 @@ function CourseList({ state, disabled, advanced, start }: {
     <p aria-live="polite">{advanced ? "核心课已完成" : "已完成"} {completed} / {total} 课</p>
     {advanced && <Link href="/settings#advanced-electives-help">选修词汇设置</Link>}
     {newStudy && !hasNewItems && <p role="status">今日还能安排 {newStudy.remaining} 项新学，这课需要 {newStudy.nextLessonSize} 项，明天可以继续。</p>}
-    {!hasTime && <p role="status">今天的学习时间已安排，明天可以开始新课。</p>}
+    {!hasTime && <p role="status">{newStudy?.continuing
+      ? "这节课已暂停，进度已保存。下次有可用学习时间时可以继续。"
+      : "今天的学习时间已安排，明天可以开始新课。"}</p>}
     {state.modules.map(({ id, title, lessons }) => {
       const done = lessons.filter(({ status }) => status === "done").length;
       const active = lessons.some(({ status }) => status === "ready");

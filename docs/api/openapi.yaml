@@ -2043,8 +2043,8 @@ components:
           properties:
             remaining: {type: integer, minimum: 0, description: "正式课程共用的当日新学剩余额度。"}
             nextLessonSize: {type: integer, minimum: 0, description: "下一课要预留的新学项数。暂停的长课续学为 0。"}
-            continuing: {type: boolean, const: true, description: "已有暂停的长课。时间可用时按原 lessonId 提交 start 继续原课次。"}
-            timeAvailable: {type: boolean, const: false, description: "当前正式课程的剩余时间不足以开始或续做下一步。"}
+            continuing: {type: boolean, const: true, description: "原课次已暂停且保存断点，目录中该课为 ready。时间可用时按原 lessonId 提交 start 继续。"}
+            timeAvailable: {type: boolean, const: false, description: "当前正式课程剩余时间不足。若同时有 continuing: true，提示原课暂停且进度已保存，等待时间可用后继续。"}
         session:
           type: object
           description: "服务端保存的课次快照。重新打开或切换设备时以 GET 返回的步骤、题面和选项为准。"

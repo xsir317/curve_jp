@@ -5,7 +5,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import type { N4StudyStep } from "../src/domain/n4-study-session.ts";
+import type { N4StudyState, N4StudyStep } from "../src/domain/n4-study-session.ts";
 import { advancedCourseFixture } from "./fixtures/formal-study-courses.ts";
 
 const hooks = registerHooks({
@@ -22,7 +22,7 @@ const hooks = registerHooks({
     return { format: "module", source: outputText, shortCircuit: true };
   },
 });
-const { courseStepAdvanceLabel } = await import("../src/app/course-study-view.tsx");
+const { CourseList, courseStepAdvanceLabel } = await import("../src/app/course-study-view.tsx");
 const { ReportContentIssue } = await import("../src/app/report-content-issue.tsx");
 hooks.deregister();
 
@@ -49,4 +49,25 @@ test("正式课推进按钮区分下一张卡、练习和课次完成", () => {
   assert.equal(courseStepAdvanceLabel(card, false), "完成");
   assert.equal(courseStepAdvanceLabel(question, true), "继续");
   assert.equal(courseStepAdvanceLabel(question, false), "完成");
+});
+
+test("正式课目录区分暂停续学和暂时无法开新课", () => {
+  const render = (newStudy: N4StudyState["newStudy"]) => renderToStaticMarkup(createElement(CourseList, {
+    state: { phase: "ready", due: 0, newStudy, modules: [{ id: "module", title: "第一单元", lessons: [
+      { id: "first", title: "第一课", status: "done" },
+      { id: "second", title: "事发瞬间和先后", status: "ready" },
+    ] }] }, disabled: false, advanced: false, start: () => {},
+  }));
+  const paused = render({ continuing: true, nextLessonSize: 0, remaining: 20, timeAvailable: false });
+  assert.match(paused, /这节课已暂停，进度已保存。/u);
+  assert.match(paused, /<button[^>]* disabled=""[^>]*>继续「事发瞬间和先后」/u);
+  assert.doesNotMatch(paused, /明天可以开始新课/u);
+
+  const readyToResume = render({ continuing: true, nextLessonSize: 0, remaining: 20 });
+  assert.match(readyToResume, /<button[^>]*>继续「事发瞬间和先后」/u);
+  assert.doesNotMatch(readyToResume, / disabled=|这节课已暂停/u);
+
+  const waitingToStart = render({ nextLessonSize: 10, remaining: 20, timeAvailable: false });
+  assert.match(waitingToStart, /明天可以开始新课/u);
+  assert.match(waitingToStart, /<button[^>]* disabled=""[^>]*>开始「事发瞬间和先后」/u);
 });
