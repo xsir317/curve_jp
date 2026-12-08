@@ -169,6 +169,12 @@ publish_media publish /app-media-stage/media-recommendations.json
 
 启用常规期练习后，回退演练需包含已有 `production_hinted`、`production_revised`、`reading_followup`、`fixed_listening_played` 的数据库。选择仍使用旧事件表的现网基线，或能跳过未知事件类型的新版镜像作为候选回退目标，并实际验证学习及导出。早期只接受固定事件类型的 v2 开发镜像仍需单独做兼容检查。
 
+### 分组学习发布的兼容回退
+
+分组学习开始保存回顾步骤后，首次发布使用基于原现网版本 `33361db906d6` 的兼容镜像回退。兼容镜像沿用原排题，能继续新版生成的会话，并把已经回顾过的作答按弱证据记录。起步课已揭晓的参考答案和复习回顾位置也可续做。回退继续使用现场学员卷。
+
+在仓库根目录运行 [兼容镜像构建脚本](../tools/build-grouped-study-rollback.ps1)。脚本给镜像添加基线提交标签和[兼容补丁](../tools/curve-grouped-study-rollback.patch)的 SHA-256 标签。用[演练脚本](../tools/rehearse-grouped-study-rollback.mjs)在隔离学员库上依次验证旧会话、候选会话、兼容回退写入和候选读回，再部署候选。在发布记录保留兼容镜像引用、OCI 清单摘要和具体回退参数。
+
 ### 学习库兼容层退役
 
 先发布共用日志和正式课会话的直接写入版本。学员库仍为 v15，旧表和镜像写入继续支持原生产镜像同卷回退。这一版本须能读取 v16 并仅使用共用表，以便成为下一批的同卷回退目标。

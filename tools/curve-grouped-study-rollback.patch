@@ -1,0 +1,704 @@
+diff --git a/src/app/api/v1/starter-review/route.ts b/src/app/api/v1/starter-review/route.ts
+--- a/src/app/api/v1/starter-review/route.ts
++++ b/src/app/api/v1/starter-review/route.ts
+@@ -7,7 +7,8 @@
+ export const runtime = "nodejs";
+ 
+ const ReviewRequest = z.discriminatedUnion("action", [
+-  z.strictObject({ action: z.literal("start"), focus: z.enum(wordPracticeDimensions).optional() }),
++  z.strictObject({ action: z.literal("start"), focus: z.enum(wordPracticeDimensions).optional(), grouped: z.boolean().optional() }),
++  z.strictObject({ action: z.literal("continue-preview"), previewId: z.uuid() }),
+   z.strictObject({ action: z.literal("declare"), itemId: z.string().min(1).max(128) }),
+   z.strictObject({
+     action: z.literal("answer"), questionId: z.uuid(), answer: z.string().max(200),
+@@ -23,8 +24,9 @@
+ export const POST = route(async (request: Request) => {
+   const { userId, minutes, review } = starterReviewLearner(request);
+   const action = ReviewRequest.parse(await requestJson(request));
+-  if (action.action === "start") return json({ state: review.start(userId, minutes, action.focus), feedback: null });
++  if (action.action === "start") return json({ state: review.start(userId, minutes, action.focus, action.grouped), feedback: null });
+   try {
++    if (action.action === "continue-preview") return json({ state: review.continuePreview(userId, action.previewId), feedback: null });
+     if (action.action === "declare") return json(review.declare(userId, minutes, action.itemId));
+     return json(review.answer(userId, minutes, action.questionId, action.answer, action.responseMs ?? null));
+   } catch (error) {
+diff --git a/src/app/api/v1/starter/route.ts b/src/app/api/v1/starter/route.ts
+--- a/src/app/api/v1/starter/route.ts
++++ b/src/app/api/v1/starter/route.ts
+@@ -15,6 +15,7 @@
+   z.strictObject({ action: z.literal("start-optional") }),
+   z.strictObject({ action: z.literal("advance"), ...step }),
+   z.strictObject({ action: z.literal("reread"), ...step }),
++  z.strictObject({ action: z.literal("reveal"), ...step }),
+   z.strictObject({ action: z.literal("lookup"), itemId: z.string().min(1).max(128), ...step }),
+   z.strictObject({
+     action: z.literal("answer"), ...step, answer: z.string().max(200),
+diff --git a/src/app/course-study-view.tsx b/src/app/course-study-view.tsx
+--- a/src/app/course-study-view.tsx
++++ b/src/app/course-study-view.tsx
+@@ -223,7 +223,8 @@
+         <Link className="button full" href="/">返回今日</Link>
+       </section>}
+       {session && step && <section className="panel stack" key={step.id}>
+-        <p className="muted">{mixed && step.kind === "question" ? step.question.level : session.title}</p>
++        <p className="muted">{step.kind === "card" && step.reviewPreview ? "复习内容"
++          : mixed && step.kind === "question" ? step.question.level : session.title}</p>
+         <h2 ref={heading} tabIndex={-1}
+           lang={step.kind === "card" && (step.card.kind === "vocabulary" || step.card.kind === "kanji") ? "ja" : undefined}>
+           {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}
+diff --git a/src/app/regular/study/view.tsx b/src/app/regular/study/view.tsx
+--- a/src/app/regular/study/view.tsx
++++ b/src/app/regular/study/view.tsx
+@@ -162,7 +162,7 @@
+         <Link className="button full" href="/starter">进入起步期</Link>
+       </section>}
+       {session && step && <section className="panel stack" aria-busy={busy}>
+-        <p className="muted">{stepLabels[step.kind]}</p>
++        <p className="muted">{step.reviewPreview ? "复习回顾" : stepLabels[step.kind]}</p>
+         <h2 ref={heading} tabIndex={-1}>{step.title}</h2>
+         {step.reading && step.reading !== step.title && <p lang="ja">{step.reading}</p>}
+         {step.meaning && <p>{step.meaning}</p>}
+@@ -179,7 +179,7 @@
+           onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>查看答案</button>}
+         {canContinue && <button className="button primary full" type="button"
+           disabled={disabled} onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
+-          {step.kind === "learn" ? "开始练习" : "继续"}
++          {step.startsPractice ? "开始练习" : "继续"}
+         </button>}
+         {step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
+           onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
+diff --git a/src/app/starter-review-view.tsx b/src/app/starter-review-view.tsx
+--- a/src/app/starter-review-view.tsx
++++ b/src/app/starter-review-view.tsx
+@@ -28,7 +28,8 @@
+   month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", timeZone: "Asia/Shanghai",
+ });
+ 
+-type Action = { action: "start"; focus?: WordPracticeDimension } | { action: "answer"; questionId: string; answer: string; responseMs: number };
++type Action = { action: "start"; focus?: WordPracticeDimension; grouped: true } | { action: "continue-preview"; previewId: string } |
++  { action: "answer"; questionId: string; answer: string; responseMs: number };
+ 
+ function NextReview({ nextDue, spotCheck = false }: { nextDue: string | null; spotCheck?: boolean }) {
+   return nextDue && (
+@@ -94,7 +95,7 @@
+   useEffect(() => {
+     const controller = new AbortController();
+     const load = focus
+-      ? requestApi<StarterReviewResult>(endpoint, { action: "start", focus }, controller.signal).then(({ state }) => state)
++      ? requestApi<StarterReviewResult>(endpoint, { action: "start", focus, grouped: true }, controller.signal).then(({ state }) => state)
+       : requestApi<StarterReviewState>(endpoint, undefined, controller.signal);
+     void load.then((value) => { if (!controller.signal.aborted) setState(value); })
+       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
+@@ -119,10 +120,11 @@
+   }, []);
+ 
+   const session = state?.session;
+-  const question = session?.question;
++  const preview = session?.preview;
++  const question = preview ? null : session?.question;
+   const questionId = question?.id;
+   const feedback = graded?.feedback;
+-  const sectionKey = feedback ? "feedback" : questionId ?? (state ? "schedule" : null);
++  const sectionKey = feedback ? "feedback" : preview?.id ?? questionId ?? (state ? "schedule" : null);
+   const responseDuration = useAnswerDuration(questionId);
+   const answer = useCallback((value = "") => {
+     if (questionId) submit({ action: "answer", questionId, answer: value, responseMs: responseDuration() });
+@@ -181,8 +183,25 @@
+               declaredUntil={feedback.declaredUntil} onDeclared={updateMastery} />}
+             <StarterConceptLinks key={questionId} revisitOnly={!feedback.correct} />
+             <button className="button primary full" type="button" onClick={proceed}>
+-              {graded?.state.session?.question ? "下一题" : "完成本轮"}
++              {graded?.state.session?.preview ? "下一组" : graded?.state.session?.question ? "下一题" : "完成本轮"}
+             </button>
++          </section>
++        )}
++        {!feedback && preview && (
++          <section className="panel stack" aria-labelledby="starter-review-heading" aria-busy={busy}>
++            <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>复习回顾</h2>
++            <ul className={styles.examples}>
++              {preview.cards.map(({ text, reading, meaning, audio }, index) => (
++                <li key={index}>
++                  <p className={styles.sentence} lang="ja">{text}</p>
++                  {reading !== text && <p lang="ja">{reading}</p>}
++                  <p>{meaning}</p>
++                  {audio && <AudioControls src={audio} label="播放读音" />}
++                </li>
++              ))}
++            </ul>
++            <button className="button primary full" type="button" disabled={busy}
++              onClick={() => submit({ action: "continue-preview", previewId: preview.id })}>开始练习</button>
+           </section>
+         )}
+         {!feedback && question && (
+@@ -191,13 +210,13 @@
+             <ReviewPrompt key={question.id} question={question} busy={busy} onAnswer={answer} />
+           </section>
+         )}
+-        {state && !question && !feedback && (
++        {state && !question && !feedback && !preview && (
+           <section className="panel stack" aria-labelledby="starter-review-heading">
+             <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>
+               {session ? "本轮复习完成" : state.due > 0 ? `待复习 ${state.due} 项` : "暂无待复习内容"}
+             </h2>
+             {state.due > 0 ? (
+-              <button className="button primary full" type="button" disabled={busy} onClick={() => submit({ action: "start" })}>
++              <button className="button primary full" type="button" disabled={busy} onClick={() => submit({ action: "start", grouped: true })}>
+                 {busy ? "正在准备…" : session ? `继续复习（${state.due} 项）` : "开始复习"}
+               </button>
+             ) : <NextReview nextDue={state.nextDue} />}
+diff --git a/src/app/starter-view.tsx b/src/app/starter-view.tsx
+--- a/src/app/starter-view.tsx
++++ b/src/app/starter-view.tsx
+@@ -204,14 +204,19 @@
+           <AnswerForm key={isDictation ? version : undefined} instruction={isDictation ? "键入听到的句子" : "用学过的句型写出这句话"}
+             busy={busy} onAnswer={answer} onDraft={onDraft} allowClear={!isDictation} />
+           <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
++          {!isDictation && <button type="button" className="button minimal" disabled={busy}
++            onClick={() => submit({ action: "reveal", lessonId, version })}>不知道，查看答案</button>}
+         </section>
+       );
+     }
+     case "dictation-result":
+-    case "substitution-result":
+-      return (
+-        <section className={`panel stack ${styles.centered}`} aria-label="正确写法">
+-          <h2 className="feedback-correct" role="status">{step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}</h2>
++    case "substitution-result": {
++      const revealed = step.kind === "substitution-result" && step.revealed;
++      return (
++        <section className={`panel stack ${styles.centered}`} aria-label={revealed ? "参考答案" : "正确写法"}>
++          <h2 className={revealed ? undefined : "feedback-correct"} role="status">
++            {revealed ? "参考答案" : step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}
++          </h2>
+           <dl className={styles.result}>
+             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
+             <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>
+@@ -221,6 +226,7 @@
+           <SubmittingButton busy={busy} onClick={advance}>{step.kind === "dictation-result" ? "开始替换练习" : "完成本课"}</SubmittingButton>
+         </section>
+       );
++    }
+     case "complete":
+       return null;
+   }
+diff --git a/src/app/study-view.tsx b/src/app/study-view.tsx
+--- a/src/app/study-view.tsx
++++ b/src/app/study-view.tsx
+@@ -270,7 +270,7 @@
+   const exitResult = mode === "exit" ? state.exitResult : null;
+   const exitLabel = katakana ? "入门验证结果" : "阶段测试结果";
+   const offerStarterChoice = !katakana && exitResult?.passed && state.starterEnabled && state.kanaBudget?.exhausted;
+-  const title = question ? (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
++  const title = question ? question.reviewPreview ? "复习" : (katakana && KATAKANA_LABELS[question.kind]) || QUESTION_LABELS[question.kind]
+     : exitResult ? exitLabel : "学习小结";
+   const continueLabel = lesson?.question ? "下一题" : mode === "exit" ? "查看结果" : "查看小结";
+ 
+diff --git a/src/domain/n4-study-session.ts b/src/domain/n4-study-session.ts
+--- a/src/domain/n4-study-session.ts
++++ b/src/domain/n4-study-session.ts
+@@ -3,7 +3,8 @@
+ 
+ export type N4StudyFeedback = { correct: boolean; message: string; accepted?: string[] };
+ 
+-export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDeclareMastered?: true; startsPractice?: true } | {
++export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDeclareMastered?: true; startsPractice?: true;
++  reviewPreview?: true } | {
+   id: string;
+   kind: "question";
+   question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips"> & {
+diff --git a/src/domain/n5-study.ts b/src/domain/n5-study.ts
+--- a/src/domain/n5-study.ts
++++ b/src/domain/n5-study.ts
+@@ -27,6 +27,8 @@
+   explanation?: string;
+   examples?: N5StudyExample[];
+   canDeclareMastered?: true;
++  reviewPreview?: true;
++  startsPractice?: true;
+   question?: N5StudyQuestion;
+   feedback?: { correct: boolean; message: string; answer?: string };
+ };
+diff --git a/src/domain/study.ts b/src/domain/study.ts
+--- a/src/domain/study.ts
++++ b/src/domain/study.ts
+@@ -34,6 +34,7 @@
+ export type Question = {
+   id: string;
+   kind: "learn" | "read" | "listen" | "contrast" | "word" | "exit";
++  reviewPreview?: true;
+   prompt?: string;
+   reading?: string;
+   audio?: string;
+@@ -179,7 +180,7 @@
+   | { kind: "dictation"; audio: string; incorrect: boolean }
+   | ({ kind: "dictation-result" } & SentenceResult)
+   | { kind: "substitution"; zh: string; incorrect: boolean; sourceSentence?: Pick<SentenceResult, "text" | "reading">; patternHint?: string }
+-  | ({ kind: "substitution-result" } & SentenceResult)
++  | ({ kind: "substitution-result"; revealed?: true } & SentenceResult)
+   | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[]; lessonNotes?: string[] };
+ 
+ export type StarterStudyState = {
+@@ -195,7 +196,7 @@
+ export type StarterStudyAction =
+   | { action: "start" }
+   | { action: "start-optional" }
+-  | ({ action: "advance" | "reread" } & LessonVersion)
++  | ({ action: "advance" | "reread" | "reveal" } & LessonVersion)
+   | ({ action: "lookup"; itemId: string } & LessonVersion)
+   | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
+ 
+@@ -207,7 +208,10 @@
+ export type StarterReviewState = {
+   due: number;
+   nextDue: string | null;
+-  session: { id: string; position: number; total: number; question: StarterReviewQuestion | null } | null;
++  session: {
++    id: string; position: number; total: number; question: StarterReviewQuestion | null;
++    preview?: { id: string; cards: { text: string; reading: string; meaning: string; audio?: string }[] };
++  } | null;
+ };
+ 
+ export type StarterReviewFeedback = {
+diff --git a/src/server/formal-lesson-study.ts b/src/server/formal-lesson-study.ts
+--- a/src/server/formal-lesson-study.ts
++++ b/src/server/formal-lesson-study.ts
+@@ -8,16 +8,19 @@
+ import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
+ import { includesAdvancedElectives } from "./accounts.ts";
+ import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
+-import { FormalStudySchedule, type FormalReviewCandidate } from "./formal-study-schedule.ts";
++import { FormalStudySchedule, type FormalReviewCandidate, type ScheduledReviewQuestion } from "./formal-study-schedule.ts";
+ import { readFormalStudyCompletions, readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
+   recordFormalStudyEncounter, saveFormalStudySession, type FormalStudyScope } from "./formal-study-store.ts";
+ import { gradeKanaAnswer } from "./kana-study.ts";
+ import { studyDay } from "./learning-activity.ts";
+ import { appendFormalStudyDeclaration, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
++import { groupedReviewContext } from "./review-groups.ts";
+ 
+ type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
+-  "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">>;
+-type SavedStep = { id: string; kind: "card"; card: CourseCard } | { id: string; kind: "question"; question: SavedQuestion };
++  "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">> &
++  Pick<ScheduledReviewQuestion, "reviewPreview" | "reviewCostSeconds">;
++type SavedStep = { id: string; kind: "card"; card: CourseCard; reviewQuestion?: ScheduledReviewQuestion } |
++  { id: string; kind: "question"; question: SavedQuestion };
+ type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
+   audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel; elective?: true };
+ type Session = { id: string; day: string | null; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
+@@ -100,7 +103,7 @@
+     const startsPractice = next < (plan.dailyStop ?? plan.steps.length) && plan.steps[next]?.kind === "question";
+     return {
+       id, kind: "card",
+-      ...(declarationTarget(session, step) && { canDeclareMastered: true }),
++      ...(step.reviewQuestion ? { reviewPreview: true } : declarationTarget(session, step) && { canDeclareMastered: true }),
+       ...(startsPractice && { startsPractice: true }),
+       card: {
+         ...step.card,
+@@ -267,8 +270,9 @@
+   #displayStep(session: Session, current: SavedStep) {
+     const display = publicStep(current, session, this.#scope);
+     const question = current.kind === "question" ? current.question : undefined;
+-    const level = question?.level ?? this.#scope;
+-    const version = question?.contentVersion ?? session.plan.version;
++    const source = current.kind === "card" ? current.reviewQuestion : question;
++    const level = source?.level ?? this.#scope;
++    const version = source?.contentVersion ?? session.plan.version;
+     return level !== "review" ? this.#presentStep?.(level, version, display, question) ?? display : display;
+   }
+ 
+@@ -324,13 +328,14 @@
+     const step = activeStep(session);
+     if (!session || session.id !== sessionId || step?.id !== stepId || pausedLesson(session)) return;
+     const question = step.kind === "question" ? step.question : undefined;
+-    const level = question?.level ?? (this.#scope === "review" ? session.plan.reviewLevel : this.#scope);
++    const source = step.kind === "card" ? step.reviewQuestion : step.question;
++    const level = source?.level ?? (this.#scope === "review" ? session.plan.reviewLevel : this.#scope);
+     if (!level) return;
+-    const contentVersion = question?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version);
++    const contentVersion = source?.contentVersion ?? (this.#scope === "review" ? undefined : session.plan.version);
+     return {
+       level,
+       contentVersion,
+-      lessonId: session.plan.lessonId ?? question?.lessonId,
++      lessonId: session.plan.lessonId ?? source?.lessonId,
+       cardId: step.kind === "card" ? step.card.id : step.question.cardId,
+       questionId: question?.id,
+       acceptsInput: step.kind === "question",
+@@ -473,7 +478,7 @@
+         evidence: { user, ts: now.toISOString(), item: question.item, dim: question.dimension,
+           outcome: correct ? "pass" : "fail", evidence: question.evidence === "weak" || session.feedback ||
+             !isFormalReviewQuestionEligible(question) ? "weak" : "strong",
+-          modality: "typed", context: `${source}:${question.id}`, response_ms: input.elapsedMs,
++          modality: "typed", context: question.reviewPreview ? groupedReviewContext : `${source}:${question.id}`, response_ms: input.elapsedMs,
+           ...(question.spotCheckFor && { spot_check_for: question.spotCheckFor }) },
+         submission: { kind: question.kind === "choice" ? "choice" : "typed", value: input.answer },
+       });
+@@ -514,7 +519,10 @@
+ 
+   #advance(user: string, now: Date, session: Session, step: SavedStep) {
+     const { lessonId, steps, version: contentVersion } = session.plan;
+-    if (this.#scope !== "review") {
++    if (session.plan.mode === "review" && step.kind === "card" && step.reviewQuestion) {
++      this.#schedule.recordCarriedReview(user, now, step.reviewQuestion);
++    }
++    if (this.#scope !== "review" && session.plan.mode === "lesson") {
+       const milestone = { userId: user, level: this.#scope, occurredAt: now.toISOString(), sessionId: session.id, contentVersion, lessonId };
+       if (step.kind === "card") recordFormalStudyEncounter(this.#database, { ...milestone, targetId: step.card.id });
+       if (session.cursor + 1 === steps.length && lessonId) {
+@@ -534,7 +542,8 @@
+       const session = this.#session(user, sessionId);
+       if (session?.id === sessionId && session.plan.steps[session.cursor - 1]?.id === stepId) return this.#view(user, now, session);
+       const step = activeStep(session);
+-      if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "card" || this.#scope === "review" || pausedLesson(session)) {
++      if (!session || session.id !== sessionId || step?.id !== stepId || step.kind !== "card" || session.plan.mode !== "lesson" ||
++        this.#scope === "review" || pausedLesson(session)) {
+         throw new CourseStudyError("请在当前教学卡上声明已掌握。");
+       }
+       const item = declarationTarget(session, step);
+@@ -564,7 +573,7 @@
+       reference = key === `${step.id}-card` ? step.card.audio
+         : step.card.examples.find((_, index) => key === `${step.id}-example-${index}`)?.audio;
+     }
+-    const level = this.#scope === "review" && step.kind === "question" ? step.question.level : undefined;
++    const level = this.#scope === "review" ? (step.kind === "card" ? step.reviewQuestion?.level : step.question.level) : undefined;
+     return reference ? { reference, revision: session.plan.audioVersions?.[reference], ...(level && { level }) } : null;
+   }
+ }
+diff --git a/src/server/formal-study-schedule.ts b/src/server/formal-study-schedule.ts
+--- a/src/server/formal-study-schedule.ts
++++ b/src/server/formal-study-schedule.ts
+@@ -11,12 +11,13 @@
+ import { replayDeclarations } from "./starter-mastery.ts";
+ import { planStudyDay } from "./study-planner.ts";
+ 
++export type ScheduledReviewQuestion = FormalStudyQuestion & { reviewPreview?: true; reviewCostSeconds?: number };
+ type RankedReview = { question: FormalStudyQuestion; importance?: FormalStudyCard["importance"] };
+ export type FormalReviewCandidate = RankedReview & { introduced: boolean };
+ type ReviewSource = (user: string) => readonly FormalReviewCandidate[];
+ type Evidence = { events: LearnerEvent[]; mastery: MasteryCard[] };
+ type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: string[]; extraUsed?: true };
+-type ReviewAssessment = Pick<FormalStudyQuestion, "item" | "dimension" | "spotCheckFor"> & { estimatedSeconds?: number };
++type ReviewAssessment = Pick<FormalStudyQuestion, "item" | "dimension" | "spotCheckFor"> & { estimatedSeconds?: number; reviewCostSeconds?: number };
+ type StoredReviewStep = { step?: { kind: string }; grading?: ReviewAssessment; question?: ReviewAssessment };
+ const spotCheckOrder: readonly MasteryDimension[] = ["读音", "产出", "接续", "听辨", "理解", "知义", "认读"];
+ const importanceRank = { low: 0, normal: 1, high: 2 } as const;
+@@ -84,7 +85,7 @@
+         const key = assessmentKey(assessment.item, assessment.dimension);
+         if (reserved.has(key)) continue;
+         reserved.add(key);
+-        seconds += assessment.estimatedSeconds ?? (isN5 ? 12 : 30);
++        seconds += assessment.reviewCostSeconds ?? assessment.estimatedSeconds ?? (isN5 ? 12 : 30);
+       }
+     }
+     return seconds;
+@@ -168,7 +169,7 @@
+   #rememberReview(state: Reservations, question: ReviewAssessment, scheduleTime: boolean) {
+     const key = assessmentKey(question.item, question.dimension);
+     if (state.reviewKeys.includes(key)) return false;
+-    if (scheduleTime) state.usedSeconds += question.estimatedSeconds ?? 30;
++    if (scheduleTime) state.usedSeconds += question.reviewCostSeconds ?? question.estimatedSeconds ?? 30;
+     state.reviewKeys.push(key);
+     if (question.spotCheckFor) state.spotCheckIds.push(question.spotCheckFor);
+     return true;
+diff --git a/src/server/kana-lesson.ts b/src/server/kana-lesson.ts
+--- a/src/server/kana-lesson.ts
++++ b/src/server/kana-lesson.ts
+@@ -10,6 +10,7 @@
+   gradeKanaAnswer, isKanaMastered, kanaAnswerSeconds, kanaIntroductionSeconds, planKanaDay,
+   type KanaDailyPlan, type KanaItem, type KanaMastery, type KanaScript,
+ } from "./kana-study.ts";
++import { groupedReviewContext } from "./review-groups.ts";
+ 
+ export type KanaStep = {
+   id: string;
+@@ -25,6 +26,9 @@
+   due?: boolean;
+   retry?: boolean;
+   meaning?: string;
++  reviewPreview?: true;
++  assistedReview?: true;
++  independentReview?: true;
+ };
+ 
+ const practiceStepSeconds = 12;
+@@ -38,8 +42,9 @@
+ };
+ 
+ export function estimatedKanaStepSeconds(step: KanaStep) {
+-  return step.kind === "learn" && step.sokuonPair ? practiceStepSeconds : stepSeconds[step.kind];
++  return step.kind === "learn" && (step.sokuonPair || step.reviewPreview) ? practiceStepSeconds : stepSeconds[step.kind];
+ }
++
+ 
+ function canUseContrast({ options }: KanaDiscrimination, available: ReadonlySet<string>, conceptMarks: ReadonlySet<string>) {
+   return options.every(({ kana, audio }) => audio && [...kana].every((char) => available.has(char) || conceptMarks.has(char)));
+@@ -262,6 +267,7 @@
+     const prompt = ["learn", "read", "word", "exit"].includes(step.kind) ? step.kana : undefined;
+     return {
+       id: step.id, kind: step.kind, prompt, options: step.options,
++      ...(step.reviewPreview && { reviewPreview: true as const }),
+       audio: step.kind === "read" ? undefined : this.#audioUrl(step),
+       reading: step.kind === "learn" ? kana?.reading : undefined,
+       origin: step.kind === "learn" ? kana?.origin : undefined,
+@@ -287,7 +293,9 @@
+     };
+     const evidence = step.item && (kind === "read" || kind === "listen") ? EventSchema.parse({
+       user, item: step.item, dim: kind === "read" ? "认读" : "听辨",
+-      outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
++      outcome: correct ? "pass" : "fail",
++      evidence: step.assistedReview || (step.independentReview && step.retry) ? "weak" : "strong", modality: "typed",
++      context: step.assistedReview ? groupedReviewContext : undefined,
+       ts: occurredAt, response_ms: responseMs,
+     }) : kind === "contrast" && lesson && correct ? EventSchema.parse({
+       user, kind: "concept_read", concept: lesson.concept.id, ts: occurredAt,
+diff --git a/src/server/learner-events.ts b/src/server/learner-events.ts
+--- a/src/server/learner-events.ts
++++ b/src/server/learner-events.ts
+@@ -95,7 +95,7 @@
+   attemptId: string;
+   occurredAt: string;
+   responseMs: number | null;
+-  correct: boolean;
++  correct: boolean | null;
+   reviewDue?: boolean;
+   evidence?: LearnerEvent | null;
+   sentence?: StarterSentenceEvidence;
+diff --git a/src/server/learning.ts b/src/server/learning.ts
+--- a/src/server/learning.ts
++++ b/src/server/learning.ts
+@@ -180,7 +180,7 @@
+     let newItems = 0;
+     if (active && !dailyCompleted) {
+       if (session?.day === day && session.mode === "daily") {
+-        newItems = session.steps.filter(({ kind }) => kind === "learn").length;
++        newItems = session.steps.filter(({ kind, reviewPreview }) => kind === "learn" && !reviewPreview).length;
+       } else if (!exhausted) {
+         const { plan, sokuon } = this.#kanaLesson.dailyPlan(day, now, remainingSeconds / 60, mastery, events);
+         newItems = plan.steps.filter(({ kind }) => kind === "learn").length + Number(Boolean(sokuon));
+diff --git a/src/server/n5-study.ts b/src/server/n5-study.ts
+--- a/src/server/n5-study.ts
++++ b/src/server/n5-study.ts
+@@ -22,6 +22,7 @@
+ import { studyDay } from "./learning-activity.ts";
+ import { appendFormalStudyDeclaration, appendStudyAttempt, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
+ import { isMastered, replayMastery } from "./mastery.ts";
++import { groupedReviewContext } from "./review-groups.ts";
+ import { planStudyDay, type StudyTarget } from "./study-planner.ts";
+ import { replayDeclarations } from "./starter-mastery.ts";
+ 
+@@ -34,8 +35,10 @@
+   answerMode: FormalStudyQuestion["answerMode"];
+   questionId?: string;
+   spotCheckFor?: string;
++  reviewPreview?: true;
++  estimatedSeconds?: number;
+ };
+-type SavedPlan = { estimatedSeconds: number; version?: string; steps: { step: N5StudyStep; grading?: Grading; cardId?: string }[] };
++type SavedPlan = { estimatedSeconds: number; version?: string; steps: { step: N5StudyStep; grading?: Grading; cardId?: string; reviewPreviewItem?: string }[] };
+ type Session = { id: string; day: string; cursor: number; plan: SavedPlan; feedback: Feedback | null };
+ type Options = { clock?: () => Date; eligible?: (user: string) => boolean; katakanaPassed?: (user: string) => boolean; version?: string };
+ type StudyEvidence = { events: LearnerEvent[]; mastery: ReturnType<typeof replayMastery> };
+@@ -207,6 +210,7 @@
+       return { phase: "active", day, budgetMinutes, session: {
+         id: session.id, completed: session.cursor, total: session.plan.steps.length, estimatedSeconds: session.plan.estimatedSeconds,
+         step: { ...current.step, ...(question && { question }), ...(session.feedback && { feedback: session.feedback }),
++          ...(current.step.kind === "learn" && session.plan.steps[session.cursor + 1]?.step.question && { startsPractice: true }),
+           ...(current.cardId && { canDeclareMastered: true }) },
+       } };
+     }
+@@ -280,7 +284,7 @@
+       const reviews = this.#schedule.takeReview(user, now, "N5", savedEvidence);
+       const { estimatedSeconds, steps } = planStudyDay({
+         date: day, now, budgetMinutes: newSeconds / 60, mastery, includeReviews: false,
+-        targets,
++        targets, introducedTargets: readFormalStudyEncounters(this.#database, user, "N5"),
+         prerequisiteTargets: this.#prerequisiteTargets,
+         maxNewTargets: formalStudyRemaining(this.#database, user, now),
+       });
+@@ -332,7 +336,7 @@
+     const session = this.#session(user);
+     const current = session?.plan.steps[session.cursor];
+     if (!session || session.id !== sessionId || current?.step.id !== stepId) return;
+-    const cardId = current.cardId ?? current.grading?.item;
++    const cardId = current.cardId ?? current.reviewPreviewItem ?? current.grading?.item;
+     if (!cardId) return;
+     const step = this.#state(user, this.#clock(), session).session?.step;
+     return { level: "N5" as const, contentVersion: session.plan.version, lessonId: n5DailyLessonId,
+@@ -356,14 +360,14 @@
+         reviewDue: row.step.kind === "review", contentVersion: session.plan.version, questionId: row.grading.questionId,
+         evidence: {
+           user, ts: now.toISOString(), item: row.grading.item, dim: row.grading.dimension,
+-          outcome: correct ? "pass" : "fail", evidence: session.feedback ? "weak" : "strong",
+-          modality: "typed", context: `n5-study:${session.id}`, response_ms: answer.elapsedMs,
++          outcome: correct ? "pass" : "fail", evidence: session.feedback || row.grading.reviewPreview ? "weak" : "strong",
++          modality: "typed", context: row.grading.reviewPreview ? groupedReviewContext : `n5-study:${session.id}`, response_ms: answer.elapsedMs,
+           ...(row.grading.spotCheckFor && { spot_check_for: row.grading.spotCheckFor }),
+         },
+         submission: { kind: row.step.question.kind === "choice" ? "choice" : "typed", value: answer.answer },
+       });
+       if (appended) {
+-        if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: 12 });
++        if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: row.grading.estimatedSeconds ?? 12 });
+         session.day = day;
+         session.feedback = { correct, message: correct ? "答对了。" : "再试一次。" };
+         this.#save(user, session);
+diff --git a/src/server/review-groups.ts b/src/server/review-groups.ts
+new file mode 100644
+--- /dev/null
++++ b/src/server/review-groups.ts
+@@ -0,0 +1,2 @@
++// Shared context marker for attempts made after a grouped preview.
++export const groupedReviewContext = "grouped-review";
+diff --git a/src/server/starter-review.ts b/src/server/starter-review.ts
+--- a/src/server/starter-review.ts
++++ b/src/server/starter-review.ts
+@@ -13,6 +13,7 @@
+ import { replayDeclarations } from "./starter-mastery.ts";
+ import { gradeSentence } from "./starter-study.ts";
+ import { planStudyDay, type StudyTarget } from "./study-planner.ts";
++import { groupedReviewContext } from "./review-groups.ts";
+ 
+ type GrammarDimension = (typeof grammarDimensions)[number];
+ type ReviewDimension = WordPracticeDimension | GrammarDimension;
+@@ -28,6 +29,7 @@
+ type ReviewGrammar = ReviewAnswer & GrammarAnswer & { dim: GrammarDimension; prompt: string; hint: string };
+ type ReviewStep = ReviewAnswer & {
+   question: StarterReviewQuestion; dim: ReviewDimension; reviewDue: boolean; correctOption?: string; spotCheckFor?: string;
++  reviewGroup?: string; previewOrder?: number; previewSeen?: true;
+ } & GrammarAnswer;
+ type SavedFeedback = { questionId: string; value: StarterReviewFeedback };
+ type ReviewSession = { id: string; steps: ReviewStep[]; cursor: number; feedback: SavedFeedback | null };
+@@ -133,6 +135,13 @@
+   return { id, dimensions: dims, prerequisites: [], introductionSeconds: 0, answerSeconds: questionSeconds };
+ }
+ 
++function previewSteps(session: ReviewSession | null) {
++  const step = session?.steps[session.cursor];
++  return session && step?.reviewGroup && !step.previewSeen
++    ? session.steps.slice(session.cursor).filter(({ reviewGroup }) => reviewGroup === step.reviewGroup)
++      .sort((left, right) => (left.previewOrder ?? 0) - (right.previewOrder ?? 0)) : [];
++}
++
+ export class StarterReviewError extends Error {}
+ 
+ export class StarterReview {
+@@ -247,9 +256,12 @@
+   }
+ 
+   #view(session: ReviewSession | null, { due, nextDue }: Pick<StarterReviewState, "due" | "nextDue">): StarterReviewState {
++    const pending = previewSteps(session);
+     return { due, nextDue, session: session && {
+       id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
+       question: session.steps[session.cursor]?.question ?? null,
++      ...(pending.length && { preview: { id: pending[0].reviewGroup!, cards: pending.map(({ text, reading, meaning, asset, question }) =>
++        ({ text, reading, meaning, ...(asset && { audio: `/api/starter-review/audio/${question.id}-preview` }) })) } }),
+     } };
+   }
+ 
+@@ -273,7 +285,7 @@
+     });
+   }
+ 
+-  start(user: string, minutes: number, focus?: WordPracticeDimension): StarterReviewState {
++  start(user: string, minutes: number, focus?: WordPracticeDimension, _grouped?: boolean): StarterReviewState {
+     return this.#transaction(() => {
+       const now = this.#clock();
+       const projected = this.#projection(user, now);
+@@ -312,6 +324,21 @@
+     });
+   }
+ 
++  continuePreview(user: string, previewId: string): StarterReviewState {
++    return this.#transaction(() => {
++      const projected = this.#projection(user, this.#clock());
++      const session = this.#session(user, projected.declarations);
++      const step = session?.steps[session.cursor];
++      if (!session || step?.reviewGroup !== previewId) throw new StarterReviewError("复习小组已更新，请重新载入后继续。");
++      if (!step.previewSeen) {
++        for (const question of previewSteps(session)) question.previewSeen = true;
++        this.#database.prepare("UPDATE starter_review_sessions SET questions_json = ? WHERE user_id = ?")
++          .run(JSON.stringify(session.steps), user);
++      }
++      return this.#view(session, projected);
++    });
++  }
++
+   answer(user: string, _minutes: number, questionId: string, answer: string, responseMs: number | null): StarterReviewResult {
+     return this.#transaction(() => {
+       const now = this.#clock();
+@@ -326,8 +353,9 @@
+       const correct = grade(step, answer);
+       const occurredAt = now.toISOString();
+       const evidence = EventSchema.parse({
+-        user, item: step.item, dim: step.dim, outcome: correct ? "pass" : "fail", evidence: "strong", modality: "typed",
+-        context: `starter-review:${session.id}`, ts: occurredAt, response_ms: responseMs ?? undefined,
++        user, item: step.item, dim: step.dim, outcome: correct ? "pass" : "fail",
++        evidence: step.reviewGroup ? "weak" : "strong", modality: "typed",
++        context: step.reviewGroup ? groupedReviewContext : `starter-review:${session.id}`, ts: occurredAt, response_ms: responseMs ?? undefined,
+         ...(step.spotCheckFor && { spot_check_for: step.spotCheckFor }),
+       });
+       const appended = appendLearnerAttempt(this.#database, {
+@@ -356,6 +384,9 @@
+ 
+   audioFile(user: string, questionId: string): string | null {
+     const session = this.#session(user, replayDeclarations(readLearnerEvidence(this.#database, user), user, this.#clock()));
++    if (questionId.endsWith("-preview")) {
++      return previewSteps(session).find(({ question }) => `${question.id}-preview` === questionId)?.asset ?? null;
++    }
+     const step = session?.steps[session.cursor];
+     return step?.question.id === questionId && step.question.kind === "listen" ? step.asset ?? null : null;
+   }
+diff --git a/src/server/starter-study.ts b/src/server/starter-study.ts
+--- a/src/server/starter-study.ts
++++ b/src/server/starter-study.ts
+@@ -53,6 +53,7 @@
+ };
+ 
+ const lookupContext = (lessonId: string) => `starter-lookup:${lessonId}`;
++const substitutionRevealId = (lessonId: string, version: number) => `reveal:${starterAttemptId(lessonId, version)}`;
+ 
+ function knownWordParts(line: DialoguePlan, lookups: LookupWord[]): StarterDialogueLine["parts"] {
+   const matches = lookups.flatMap(({ id, text, reading }) => {
+@@ -283,8 +284,12 @@
+       }
+       case "dictation-result":
+         return { kind: stage, ...plan.dictation.result };
+-      case "substitution-result":
+-        return { kind: stage, ...plan.substitution.result };
++      case "substitution-result": {
++        const revealed = this.#database.prepare(`
++          SELECT 1 FROM learner_event_log_v2 WHERE user_id = ? AND kind = 'attempt' AND source = 'starter' AND target_id = ?
++        `).get(user, substitutionRevealId(plan.id, version - 1));
++        return { kind: stage, ...plan.substitution.result, ...(revealed && { revealed: true as const }) };
++      }
+       case "complete":
+         return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes,
+           ...(plan.content.notes?.length && { lessonNotes: plan.content.notes }) };
+@@ -362,8 +367,9 @@
+     const substitution = step.kind === "substitution" || step.kind === "substitution-result";
+     const word = step.kind === "word" || step.kind === "word-result" ? practice?.word : undefined;
+     const prompt = dictation ? "键入听到的句子" : substitution ? lesson.substitutionPractice?.prompt ?? plan.substitution.result.zh : word?.prompt;
+-    const correct = step.kind.endsWith("-result") ? true : "incorrect" in step && step.incorrect ? false : undefined;
+-    const details = { acceptsInput: dictation || substitution || Boolean(word), context: {
++    const revealed = step.kind === "substitution-result" && step.revealed === true;
++    const correct = revealed ? undefined : step.kind.endsWith("-result") ? true : "incorrect" in step && step.incorrect ? false : undefined;
++    const details = { acceptsInput: !revealed && (dictation || substitution || Boolean(word)), context: {
+       step, prompt, correct,
+       contentVersion: createHash("sha256").update(JSON.stringify(plan)).digest("hex"),
+       materialVersion: dictation ? plan.dictation.materialVersion : substitution ? plan.substitution.materialVersion : word?.contentVersion,
+@@ -407,6 +413,15 @@
+     if (input.action === "advance" && nextStage[stage]) return nextStage[stage];
+     const answering = stage === "dictation" || stage === "substitution";
+     if (input.action === "reread" && answering) return stage === "dictation" ? "read" : "review-dialogue";
++    if (input.action === "reveal" && stage === "substitution") {
++      const { materialId, materialVersion, itemIds } = plan.substitution;
++      appendLearnerAttempt(this.#database, {
++        userId: user, source: "starter", attemptId: substitutionRevealId(plan.id, version),
++        occurredAt: this.#clock().toISOString(), responseMs: null, correct: null,
++        sentence: { strength: "weak", lessonId: plan.id, stage, materialId, materialVersion, itemIds },
++      });
++      return "substitution-result";
++    }
+     if (input.action !== "answer" || !answering) throw new StarterStudyError("请按当前课程步骤继续。");
+ 
+     const { result, materialId, materialVersion, itemIds } = plan[stage];

@@ -1,3 +1,4 @@
 /deploy/backup.sh text eol=lf
 /deploy/curve-backup.service text eol=lf
 /deploy/curve-backup.timer text eol=lf
+/tools/curve-grouped-study-rollback.patch text eol=lf whitespace=-blank-at-eol
