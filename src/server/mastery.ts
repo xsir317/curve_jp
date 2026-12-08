@@ -17,6 +17,10 @@ const schedulers = new Map(await Promise.all(Object.entries(retentionByImportanc
   })] as const)));
 const normalScheduler = schedulers.get("normal")!;
 
+export function masteryScheduler(importance: ReviewImportance = "normal") {
+  return schedulers.get(importance)!;
+}
+
 export type MasteryCard<D extends MasteryDimension = MasteryDimension> = Omit<Mastery, "dim"> & {
   dim: D;
   retrievability: number;
@@ -42,7 +46,7 @@ export function replayMastery(events: readonly LearnerEvent[], user: string, now
     const { item, dim, outcome } = event;
     const key = `${item}:${dim}`;
     const previous = cards.get(key);
-    const scheduler = schedulers.get(importance?.get(item) ?? "normal")!;
+    const scheduler = masteryScheduler(importance?.get(item));
     const { card } = scheduler.review({
       card: previous?.card ?? scheduler.newCard({ cardId: key, now: reviewedAt }),
       grade: outcome === "pass" ? Rating.Good : Rating.Again,
