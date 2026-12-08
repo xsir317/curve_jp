@@ -36,7 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.curvejp.app.core.ContentIssueResponse
+import com.curvejp.app.core.ContentIssueInput
+import com.curvejp.app.core.ContentIssueLocation
 import com.curvejp.app.core.CurveAppState
 import com.curvejp.app.core.CurveDateFormatter
 import com.curvejp.app.core.ReplayRecordResponse
@@ -55,6 +56,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 @Composable
@@ -67,6 +69,8 @@ fun StarterLessonScreen(appState: CurveAppState, onExit: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var shownAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var reportKey by remember { mutableStateOf("") }
+    var reportInput by remember { mutableStateOf<ContentIssueInput?>(null) }
 
     val lesson = state?.lesson
     val stages = listOf(
@@ -81,6 +85,8 @@ fun StarterLessonScreen(appState: CurveAppState, onExit: () -> Unit) {
     suspend fun load() {
         busy = true
         errorMessage = ""
+        reportKey = ""
+        reportInput = null
         try {
             state = appState.api.get("/starter")
             concepts = runCatching { appState.api.get<StarterConceptState>("/starter-concepts") }.getOrNull()
@@ -97,9 +103,18 @@ fun StarterLessonScreen(appState: CurveAppState, onExit: () -> Unit) {
         busy = true
         errorMessage = ""
         appState.audio.stop()
+        val actionName = payload["action"]?.jsonPrimitive?.content
         scope.launch {
             try {
-                state = appState.api.post("/starter", payload)
+                val updated: StarterState = appState.api.post("/starter", payload)
+                state = updated
+                if (actionName == "answer" && updated.lesson != null) {
+                    val key = "${updated.lesson.id}:${updated.lesson.version}"
+                    val submittedStr = payload["answer"]?.jsonPrimitive?.content.orEmpty().take(ContentIssueInput.MAX_LENGTH)
+                    val base = if (reportKey == key) (reportInput ?: ContentIssueInput()) else ContentIssueInput()
+                    reportKey = key
+                    reportInput = base.copy(submitted = submittedStr)
+                }
                 concepts = runCatching { appState.api.get<StarterConceptState>("/starter-concepts") }.getOrNull()
             } catch (e: Exception) {
                 appState.handlePossibleAuthError(e)
@@ -112,6 +127,10 @@ fun StarterLessonScreen(appState: CurveAppState, onExit: () -> Unit) {
 
     LaunchedEffect(Unit) { load() }
     LaunchedEffect(lesson?.version) { shownAtMs = System.currentTimeMillis() }
+    LaunchedEffect(lesson?.id, lesson?.step?.kind) {
+        reportKey = ""
+        reportInput = null
+    }
     DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
@@ -163,8 +182,30 @@ fun StarterLessonScreen(appState: CurveAppState, onExit: () -> Unit) {
                         if (lesson.step.kind == "complete") {
                             StarterSummaryCard(appState, s, lesson, concepts, busy, ::submit, onExit)
                         } else {
-                            StarterStepBody(appState, lesson, concepts, busy, shownAtMs, ::submit)
-                            ReportIssueCard(appState, lesson, busy)
+                            val currentKey = "${lesson.id}:${lesson.version}"
+                            StarterStepBody(
+                                appState = appState,
+                                lesson = lesson,
+                                concepts = concepts,
+                                busy = busy,
+                                shownAtMs = shownAtMs,
+                                onDraft = { draft ->
+                                    val clipped = draft.take(ContentIssueInput.MAX_LENGTH).ifEmpty { null }
+                                    val base = if (reportKey == currentKey) (reportInput ?: ContentIssueInput()) else ContentIssueInput()
+                                    val next = base.copy(draft = clipped)
+                                    reportKey = currentKey
+                                    reportInput = if (next.hasContent) next else null
+                                },
+                                onSubmit = ::submit,
+                            )
+                            CurvePanel {
+                                ReportContentIssueSection(
+                                    appState = appState,
+                                    location = ContentIssueLocation.Starter(lesson.id, lesson.version),
+                                    busy = busy,
+                                    input = if (reportKey == currentKey) reportInput else null,
+                                )
+                            }
                         }
                     } else {
                         StarterSummaryCard(appState, s, null, concepts, busy, ::submit, onExit)
@@ -182,6 +223,7 @@ private fun StarterStepBody(
     concepts: StarterConceptState?,
     busy: Boolean,
     shownAtMs: Long,
+    onDraft: (String) -> Unit,
     onSubmit: (JsonObject) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
@@ -327,7 +369,12 @@ private fun StarterStepBody(
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(step.prompt.orEmpty(), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = palette.ink, textAlign = TextAlign.Center)
                 if (step.incorrect == true) Text("读音有出入。可以回看对话再试一次。", fontSize = 14.sp, color = palette.incorrect)
-                CurveAnswerForm("用假名或罗马字写出这个词的读音", busy, resetKey = "${lesson.id}-${lesson.version}") { answer(it.orEmpty()) }
+                CurveAnswerForm(
+                    instruction = "用假名或罗马字写出这个词的读音",
+                    busy = busy,
+                    resetKey = "${lesson.id}-${lesson.version}",
+                    onDraft = onDraft,
+                ) { answer(it.orEmpty()) }
                 CurveMinimalButton("回看对话", enabled = !busy, onClick = ::reread)
             }
         }
@@ -361,9 +408,11 @@ private fun StarterStepBody(
                     }
                     Text("可用汉字、假名或罗马字。用罗马字输入助词时，「は」键入 ha，「を」键入 wo。", fontSize = 13.sp, color = palette.muted, textAlign = TextAlign.Center)
                     CurveAnswerForm(
-                        if (isDictation) "键入听到的句子" else "用学过的句型写出这句话",
-                        busy,
-                        resetKey = "${lesson.id}-${lesson.version}",
+                        instruction = if (isDictation) "键入听到的句子" else "用学过的句型写出这句话",
+                        busy = busy,
+                        allowClear = !isDictation,
+                        resetKey = if (isDictation) "${lesson.id}-${lesson.version}" else "${lesson.id}-substitution",
+                        onDraft = onDraft,
                     ) { answer(it.orEmpty()) }
                     CurveMinimalButton("回看对话", enabled = !busy, onClick = ::reread)
                 }
@@ -455,68 +504,6 @@ private fun SuggestedConceptsBlock(appState: CurveAppState, concepts: StarterCon
             tinted = true,
             onClick = { appState.openStudy(StudyDestination.StarterConcepts(highlightId = c.id)) },
         )
-    }
-}
-
-@Composable
-private fun ReportIssueCard(appState: CurveAppState, lesson: StarterLesson, busy: Boolean) {
-    val palette = LocalCurvePalette.current
-    val scope = rememberCoroutineScope()
-    var expanded by remember(lesson.id, lesson.version) { mutableStateOf(false) }
-    var kind by remember(lesson.id, lesson.version) { mutableStateOf("audio") }
-    var note by remember(lesson.id, lesson.version) { mutableStateOf("") }
-    var status by remember(lesson.id, lesson.version) { mutableStateOf("") }
-
-    CurvePanel {
-        Text(
-            (if (expanded) "▾ " else "▸ ") + "报告内容问题",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.accent,
-            modifier = Modifier.clickable { expanded = !expanded },
-        )
-        if (expanded) {
-            if (status == "saved") {
-                Text("已记录。你可以继续学习。", fontSize = 14.sp, color = palette.correct)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("audio" to "音频", "text" to "文字", "other" to "其他").forEach { (k, label) ->
-                        val active = kind == k
-                        Surface(
-                            shape = CircleShape,
-                            color = if (active) palette.accentTint else palette.paper,
-                            border = BorderStroke(1.dp, if (active) palette.accent else palette.line),
-                            modifier = Modifier.clickable { kind = k },
-                        ) {
-                            Text(label, fontSize = 13.sp, color = if (active) palette.accent else palette.ink, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                        }
-                    }
-                }
-                CurveTextField(note, { note = it.take(200) }, "补充说明（可选）", singleLine = false, minLines = 2)
-                CurveSecondaryButton(if (status == "saving") "正在提交…" else "提交问题", enabled = !busy && status != "saving", onClick = {
-                    scope.launch {
-                        status = "saving"
-                        try {
-                            appState.api.post<ContentIssueResponse>(
-                                "/content-issues",
-                                buildJsonObject {
-                                    put("lessonId", lesson.id)
-                                    put("version", lesson.version)
-                                    put("kind", kind)
-                                    if (note.isNotBlank()) put("note", note.trim())
-                                },
-                            )
-                            status = "saved"
-                        } catch (e: Exception) {
-                            status = e.message ?: "提交失败。"
-                        }
-                    }
-                })
-                if (status.isNotEmpty() && status != "saving") {
-                    Text(status, fontSize = 13.sp, color = palette.incorrect)
-                }
-            }
-        }
     }
 }
 

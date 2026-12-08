@@ -12,7 +12,7 @@ struct ProfileSetupView: View {
                 Text("学习安排")
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(CurveTheme.ink)
-                Text("告诉我们你想学什么，以及每天有多少时间。")
+                Text("选择学习起点和每天可以投入的时间。")
                     .font(.system(size: 15))
                     .foregroundStyle(CurveTheme.muted)
             }
@@ -37,53 +37,47 @@ struct ProfileFormSection: View {
     @State private var selectedGoals: Set<String> = []
     @State private var minutesText: String = "10"
     @State private var domainsText: String = ""
+    @State private var includeAdvancedElectives: Bool = false
     @State private var showLearningActivity: Bool = false
     @State private var errorMessage: String = ""
     @State private var savedBanner: Bool = false
+    @State private var initialized: Bool = false
+
+    private var currentLevel: LearningStartingLevel? {
+        existingProfile?.effectiveStartingLevel
+    }
 
     var body: some View {
         CurvePanel {
-            if let confirmedLevel = existingProfile?.startingLevel {
-                HStack(spacing: 6) {
-                    Text("学习起点")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(CurveTheme.ink)
-                    Text("·")
-                        .foregroundStyle(CurveTheme.muted)
-                    Text(confirmedLevel.label)
-                        .font(.system(size: 15))
-                        .foregroundStyle(CurveTheme.accent)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("学习起点")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(CurveTheme.ink)
-                    Text("学习起点仅需确认一次。选 N4 后，也可以学习 N5。")
-                        .font(.system(size: 13))
-                        .foregroundStyle(CurveTheme.muted)
-                    VStack(spacing: 8) {
-                        ForEach(LearningStartingLevel.allCases) { level in
-                            let selected = selectedStartingLevel == level
-                            Button {
-                                selectedStartingLevel = level
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                                        .font(.system(size: 15))
-                                    Text(level.label)
-                                        .font(.system(size: 15))
-                                    Spacer()
-                                }
-                                .foregroundStyle(selected ? CurveTheme.accent : CurveTheme.ink)
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 44)
-                                .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(selected ? CurveTheme.accentTint : CurveTheme.paper))
-                                .overlay(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).stroke(selected ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+            VStack(alignment: .leading, spacing: 8) {
+                Text("学习起点")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(CurveTheme.ink)
+                Text("调整起点会影响后续的新学安排。已开始的课程可以继续。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(CurveTheme.muted)
+                VStack(spacing: 8) {
+                    ForEach(LearningStartingLevel.allCases) { level in
+                        let selected = selectedStartingLevel == level
+                        Button {
+                            selectedStartingLevel = level
+                            errorMessage = ""
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                                    .font(.system(size: 15))
+                                Text(level.label)
+                                    .font(.system(size: 15))
+                                Spacer()
                             }
-                            .buttonStyle(.plain)
-                            .disabled(appState.busy)
+                            .foregroundStyle(selected ? CurveTheme.accent : CurveTheme.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(selected ? CurveTheme.accentTint : CurveTheme.paper))
+                            .overlay(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).stroke(selected ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
                         }
+                        .buttonStyle(.plain)
+                        .disabled(appState.busy)
                     }
                 }
             }
@@ -159,6 +153,19 @@ struct ProfileFormSection: View {
             }
 
             if existingProfile != nil {
+                Toggle(isOn: $includeAdvancedElectives) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("学习 N2、N1 选修词汇")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(CurveTheme.ink)
+                        Text("核心课完成后可开始选修。关闭会暂停选修新课和后续复习，已学进度保留。")
+                            .font(.system(size: 13))
+                            .foregroundStyle(CurveTheme.muted)
+                    }
+                }
+                .tint(CurveTheme.accent)
+                .disabled(appState.busy)
+
                 Toggle(isOn: $showLearningActivity) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("显示学习日历和今日记录")
@@ -195,27 +202,35 @@ struct ProfileFormSection: View {
             syncFromProfile()
         }
         .onChange(of: existingProfile) { _, _ in
-            syncFromProfile()
+            syncFromProfile(force: true)
         }
     }
 
-    private func syncFromProfile() {
+    private func syncFromProfile(force: Bool = false) {
         if let profile = existingProfile {
-            selectedStartingLevel = profile.startingLevel
+            selectedStartingLevel = profile.effectiveStartingLevel
             selectedGoals = Set(profile.goals)
             minutesText = String(profile.minutes)
             domainsText = profile.domains.joined(separator: "、")
+            includeAdvancedElectives = profile.includeAdvancedElectives == true
             showLearningActivity = profile.showLearningActivity
-        } else if selectedGoals.isEmpty {
-            selectedStartingLevel = .beginner
+            initialized = true
+        } else if !initialized || force {
+            // New account: startingLevel MUST remain unselected until the learner actively chooses one.
+            selectedStartingLevel = nil
             selectedGoals = ["hobby"]
-            minutesText = "15"
+            minutesText = "10"
+            domainsText = ""
+            includeAdvancedElectives = false
+            showLearningActivity = false
+            initialized = true
         }
     }
 
     private func save() {
         errorMessage = ""
         savedBanner = false
+        // Only require startingLevel on initial profile setup; legacy accounts without startingLevel may save other fields.
         if existingProfile == nil && selectedStartingLevel == nil {
             errorMessage = "请选择学习起点。"
             return
@@ -236,12 +251,24 @@ struct ProfileFormSection: View {
             .filter { !$0.isEmpty && seen.insert($0).inserted }
 
         let orderedGoals = LearningGoal.allCases.map(\.rawValue).filter { selectedGoals.contains($0) }
-        let payload = Profile(
+        var startingToSend: LearningStartingLevel? = nil
+        var changeToSend: LearningStartingLevel? = nil
+        if let picked = selectedStartingLevel, picked != currentLevel {
+            if currentLevel != nil {
+                changeToSend = picked
+            } else {
+                startingToSend = picked
+            }
+        }
+
+        let payload = ProfileSavePayload(
             goals: orderedGoals,
             minutes: minutes,
             domains: Array(domains.prefix(12)),
             showLearningActivity: existingProfile != nil ? showLearningActivity : false,
-            startingLevel: existingProfile?.startingLevel == nil ? selectedStartingLevel : nil
+            includeAdvancedElectives: existingProfile != nil ? includeAdvancedElectives : nil,
+            startingLevel: startingToSend,
+            changeStartingLevel: changeToSend
         )
 
         Task {

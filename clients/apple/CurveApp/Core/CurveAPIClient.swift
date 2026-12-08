@@ -68,6 +68,18 @@ enum CurveAPIError: LocalizedError {
         if case .httpError(let status, _, _) = self { return status == 401 }
         return false
     }
+
+    var retryAfterSeconds: Int? {
+        if case .httpError(let status, _, let retryAfter) = self, status == 429 {
+            return max(1, retryAfter ?? 5)
+        }
+        return nil
+    }
+
+    var httpStatusCode: Int? {
+        if case .httpError(let status, _, _) = self { return status }
+        return nil
+    }
 }
 
 /// Thread-safe HTTP client for Curve /api/v1 sharing a persistent cookie jar for both JSON & protected audio.

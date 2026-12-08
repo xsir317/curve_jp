@@ -8,6 +8,9 @@ import com.curvejp.app.core.KanaStudyResult
 import com.curvejp.app.core.KanaStudyState
 import com.curvejp.app.core.KanaTypingHelper
 import com.curvejp.app.core.LearningOverview
+import com.curvejp.app.core.LearningStartingLevel
+import com.curvejp.app.core.MediaRecommendation
+import com.curvejp.app.core.Profile
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.core.ServerEnvironment
 import com.curvejp.app.core.SessionResponse
@@ -106,6 +109,90 @@ class CurveCoreTest {
         assertNull(locked.day)
         assertEquals(0, locked.due)
         assertTrue(locked.modules.isEmpty())
+    }
+
+    @Test
+    fun decodeN2N1ElectivesFormalReviewAndStartingLevel() {
+        val json = Json { ignoreUnknownKeys = true }
+        val profile = json.decodeFromString<Profile>(
+            """
+            {
+              "goals": ["jlpt"],
+              "minutes": 20,
+              "domains": [],
+              "showLearningActivity": false,
+              "includeAdvancedElectives": true,
+              "startingLevel": "N4",
+              "formalStartingLevel": "N1"
+            }
+            """.trimIndent(),
+        )
+        assertEquals(LearningStartingLevel.N1, profile.effectiveStartingLevel)
+        assertEquals(true, profile.includeAdvancedElectives)
+        assertTrue(LearningStartingLevel.startsAtOrAbove(LearningStartingLevel.N1, LearningStartingLevel.N4))
+        assertFalse(LearningStartingLevel.startsAtOrAbove(LearningStartingLevel.N5, LearningStartingLevel.N4))
+
+        val review = json.decodeFromString<CourseStudyState>(
+            """
+            {
+              "phase": "active",
+              "modules": [
+                {
+                  "id": "n2-el",
+                  "title": "选修词汇",
+                  "elective": true,
+                  "lessons": [{ "id": "n2-el-1", "title": "选修第 1 课（选修）", "status": "ready" }]
+                }
+              ],
+              "due": 5,
+              "outstandingDue": 12,
+              "lowImportanceDue": 3,
+              "extraReviewAvailable": true,
+              "newStudy": { "remaining": 10, "nextLessonSize": 0, "timeAvailable": false, "continuing": true },
+              "session": {
+                "id": "s-review-1",
+                "mode": "review",
+                "title": "今日复习",
+                "cursor": 1,
+                "total": 5,
+                "step": {
+                  "id": "st-2",
+                  "kind": "question",
+                  "question": {
+                    "id": "q-1",
+                    "kind": "text",
+                    "level": "N2",
+                    "hint": "按顺序输入四个字母",
+                    "inputFormat": "letter-order",
+                    "prompt": "请排序"
+                  }
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        assertEquals(12, review.outstandingDue)
+        assertEquals(3, review.lowImportanceDue)
+        assertEquals(true, review.extraReviewAvailable)
+        assertEquals(true, review.modules.first().elective)
+        assertEquals(false, review.newStudy?.timeAvailable)
+        assertEquals(true, review.newStudy?.continuing)
+        assertEquals("N2", review.session?.step?.question?.level)
+        assertEquals("letter-order", review.session?.step?.question?.inputFormat)
+
+        val work = MediaRecommendation(
+            id = "w1",
+            titleZh = "日常",
+            titleJa = "日常",
+            format = "series",
+            medium = "animation",
+            tags = listOf("日常"),
+            listeningDifficulty = "easy",
+            description = "测试",
+        )
+        assertEquals("动漫", work.categoryLabel)
+        assertTrue(work.matches("anime", setOf("日常"), "easy"))
+        assertFalse(work.matches("drama", emptySet(), "all"))
     }
 
     @Test

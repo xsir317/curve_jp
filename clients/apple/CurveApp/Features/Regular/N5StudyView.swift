@@ -9,13 +9,17 @@ struct N5StudyView: View {
     @State private var busy: Bool = false
     @State private var failureMessage: String = ""
     @State private var retryPayload: [String: Any]?
+    @State private var retryCooldown: Int = 0
+    @State private var cooldownTask: Task<Void, Never>?
     @State private var shownAt: Date = Date()
-    @State private var attemptCounter: Int = 0
+    @State private var selectedChoiceId: String? = nil
+    @State private var reportInput: ContentIssueInput? = nil
 
     private var session: N5State.Session? { state?.session }
     private var step: N5Step? { session?.step }
     private var revealed: Bool { step?.feedback?.answer != nil }
     private var canContinue: Bool { step?.kind == "learn" || step?.feedback?.correct == true || revealed }
+    private var isBlocked: Bool { busy || retryPayload != nil || retryCooldown > 0 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,18 +46,28 @@ struct N5StudyView: View {
                         Text(failureMessage)
                             .font(.system(size: 15))
                             .foregroundStyle(CurveTheme.incorrect)
+                        if retryCooldown > 0 {
+                            Text("请求频率已达上限，请等待 \(retryCooldown) 秒后再试。")
+                                .font(.system(size: 14))
+                                .foregroundStyle(CurveTheme.muted)
+                        }
                         if let retry = retryPayload {
-                            Button("重试") {
+                            Button(retryCooldown > 0 ? "请等待 \(retryCooldown) 秒…" : "重试") {
                                 submit(retry)
                             }
                             .buttonStyle(CurveSecondaryButtonStyle())
-                            .disabled(busy)
+                            .disabled(busy || retryCooldown > 0)
                         }
                         Button("重新加载") {
-                            Task { await load() }
+                            Task {
+                                reportInput = nil
+                                selectedChoiceId = nil
+                                state = nil
+                                await load()
+                            }
                         }
                         .buttonStyle(CurveSecondaryButtonStyle())
-                        .disabled(busy)
+                        .disabled(busy || retryCooldown > 0)
                     }
                 }
 
@@ -115,13 +129,24 @@ struct N5StudyView: View {
                                 submit(["action": "start"])
                             }
                             .buttonStyle(CurvePrimaryButtonStyle())
-                            .disabled(busy || retryPayload != nil)
+                            .disabled(isBlocked)
+                        }
+                        if state.phase == "done" {
+                            OutsideInputReminderView {
+                                appState.exitStudy()
+                                appState.selectedTab = .media
+                            }
                         }
                     }
                 }
 
                 if let state, state.phase != "locked" && state.phase != "active" {
                     CurvePanel {
+                        Button("今日复习") {
+                            appState.openStudy(.courseStudy(.review))
+                        }
+                        .buttonStyle(CurveSecondaryButtonStyle())
+
                         Button("固定听读与回放") {
                             appState.openStudy(.fixedListening)
                         }
@@ -147,6 +172,12 @@ struct N5StudyView: View {
         }
         .onChange(of: step?.id) { _, _ in
             shownAt = Date()
+            selectedChoiceId = nil
+            reportInput = nil
+        }
+        .onDisappear {
+            cooldownTask?.cancel()
+            appState.audio.stop()
         }
     }
 
@@ -217,27 +248,48 @@ struct N5StudyView: View {
                 if q.kind == "input" {
                     CurveAnswerForm(
                         instruction: q.prompt,
-                        busy: busy || retryPayload != nil,
-                        resetKey: "\(q.id)-\(attemptCounter)"
-                    ) { ans in
-                        submitAnswer(sessionId: session.id, questionId: q.id, value: ans ?? "")
-                    }
+                        busy: isBlocked,
+                        allowClear: true,
+                        resetKey: q.id,
+                        onDraft: { draft in
+                            let clipped = String(draft.prefix(ContentIssueInput.maxLength))
+                            var next = reportInput ?? ContentIssueInput()
+                            next.draft = clipped.isEmpty ? nil : clipped
+                            reportInput = next.hasContent ? next : nil
+                        },
+                        onAnswer: { ans in
+                            submitAnswer(sessionId: session.id, questionId: q.id, value: ans ?? "", displayLabel: ans ?? "")
+                        }
+                    )
                 } else {
                     Text(q.prompt)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(CurveTheme.ink)
                     ForEach(q.options ?? []) { opt in
-                        Button(opt.label) {
-                            submitAnswer(sessionId: session.id, questionId: q.id, value: opt.id)
+                        let isLast = selectedChoiceId == opt.id
+                        Button {
+                            selectedChoiceId = opt.id
+                            submitAnswer(sessionId: session.id, questionId: q.id, value: opt.id, displayLabel: opt.label)
+                        } label: {
+                            HStack {
+                                Text(opt.label)
+                                if isLast {
+                                    Spacer()
+                                    Text("上次选择")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(CurveTheme.accent)
+                                }
+                            }
                         }
-                        .buttonStyle(CurveSecondaryButtonStyle())
-                        .disabled(busy || retryPayload != nil)
+                        .buttonStyle(CurveSecondaryButtonStyle(tinted: isLast))
+                        .disabled(isBlocked)
                     }
                     Button("不知道") {
-                        submitAnswer(sessionId: session.id, questionId: q.id, value: "")
+                        selectedChoiceId = nil
+                        submitAnswer(sessionId: session.id, questionId: q.id, value: "", displayLabel: "")
                     }
                     .buttonStyle(CurveMinimalButtonStyle())
-                    .disabled(busy || retryPayload != nil)
+                    .disabled(isBlocked)
                 }
             }
 
@@ -259,7 +311,7 @@ struct N5StudyView: View {
                     submit(["action": "reveal", "sessionId": session.id, "stepId": step.id])
                 }
                 .buttonStyle(CurveSecondaryButtonStyle())
-                .disabled(busy || retryPayload != nil)
+                .disabled(isBlocked)
             }
 
             if canContinue {
@@ -267,7 +319,35 @@ struct N5StudyView: View {
                     submit(["action": "next", "sessionId": session.id, "stepId": step.id])
                 }
                 .buttonStyle(CurvePrimaryButtonStyle())
-                .disabled(busy || retryPayload != nil)
+                .disabled(isBlocked)
+            }
+
+            if step.canDeclareMastered == true {
+                Button("已完全掌握") {
+                    submit(["action": "declare", "sessionId": session.id, "stepId": step.id])
+                }
+                .buttonStyle(CurveSecondaryButtonStyle())
+                .disabled(isBlocked)
+            }
+
+            Divider().overlay(CurveTheme.line)
+
+            ReportContentIssueView(
+                location: .formal(scope: "N5", sessionId: session.id, stepId: step.id),
+                busy: busy,
+                input: reportInput
+            )
+        }
+    }
+
+    private func startCooldown(seconds: Int) {
+        cooldownTask?.cancel()
+        retryCooldown = max(1, seconds)
+        cooldownTask = Task {
+            while !Task.isCancelled && retryCooldown > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { break }
+                retryCooldown = max(0, retryCooldown - 1)
             }
         }
     }
@@ -284,10 +364,13 @@ struct N5StudyView: View {
         } catch {
             appState.handlePossibleAuthError(error)
             failureMessage = error.localizedDescription
+            if let apiErr = error as? CurveAPIError, let wait = apiErr.retryAfterSeconds {
+                startCooldown(seconds: wait)
+            }
         }
     }
 
-    private func submitAnswer(sessionId: String, questionId: String, value: String) {
+    private func submitAnswer(sessionId: String, questionId: String, value: String, displayLabel: String) {
         let elapsed = max(0, min(86_400_000, Int(Date().timeIntervalSince(shownAt) * 1000)))
         submit([
             "action": "answer",
@@ -296,11 +379,11 @@ struct N5StudyView: View {
             "attemptId": UUID().uuidString.lowercased(),
             "answer": value,
             "elapsedMs": elapsed,
-        ])
+        ], submittedDisplay: displayLabel)
     }
 
-    private func submit(_ body: [String: Any]) {
-        guard !busy else { return }
+    private func submit(_ body: [String: Any], submittedDisplay: String? = nil) {
+        guard !busy, retryCooldown == 0 else { return }
         busy = true
         failureMessage = ""
         retryPayload = nil
@@ -311,13 +394,22 @@ struct N5StudyView: View {
                 let updated: N5State = try await appState.api.post("/n5-study", body: body)
                 state = updated
                 if body["action"] as? String == "answer" {
-                    attemptCounter += 1
+                    let rawAnswer = body["answer"] as? String ?? ""
+                    let label = submittedDisplay
+                        ?? updated.session?.step.question?.options?.first(where: { $0.id == rawAnswer })?.label
+                        ?? rawAnswer
+                    var next = reportInput ?? ContentIssueInput()
+                    next.submitted = String(label.prefix(ContentIssueInput.maxLength))
+                    reportInput = next
                     shownAt = Date()
                 }
             } catch {
                 appState.handlePossibleAuthError(error)
                 failureMessage = error.localizedDescription
                 retryPayload = body
+                if let apiErr = error as? CurveAPIError, let wait = apiErr.retryAfterSeconds {
+                    startCooldown(seconds: wait)
+                }
             }
         }
     }

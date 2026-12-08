@@ -30,16 +30,36 @@ data class Profile(
     val minutes: Int,
     val domains: List<String>,
     val showLearningActivity: Boolean = false,
+    val includeAdvancedElectives: Boolean? = null,
     val startingLevel: String? = null,
+    val formalStartingLevel: String? = null,
+) {
+    val effectiveStartingLevel: LearningStartingLevel?
+        get() = LearningStartingLevel.fromId(formalStartingLevel ?: startingLevel)
+}
+
+data class ProfileSavePayload(
+    val goals: List<String>,
+    val minutes: Int,
+    val domains: List<String>,
+    val showLearningActivity: Boolean,
+    val includeAdvancedElectives: Boolean? = null,
+    val startingLevel: LearningStartingLevel? = null,
+    val changeStartingLevel: LearningStartingLevel? = null,
 )
 
-enum class LearningStartingLevel(val id: String, val label: String, val detail: String) {
-    BEGINNER("beginner", "零基础", "从平假名和起步课开始。"),
-    N5("N5", "已有 N5 基础", "开放正式 N5 日课，用于巩固和复习。"),
-    N4("N4", "已有 N4 基础", "开放 N4 正式课程，同时保留 N5 入口。");
+enum class LearningStartingLevel(val id: String, val label: String, val rank: Int) {
+    BEGINNER("beginner", "从假名入门", 0),
+    N5("N5", "已会假名，从 N5 开始", 1),
+    N4("N4", "已学过 N5，从 N4 开始", 2),
+    N3("N3", "已学过 N4，从 N3 开始", 3),
+    N2("N2", "从 N2 开始", 4),
+    N1("N1", "从 N1 开始", 5);
 
     companion object {
         fun fromId(id: String?): LearningStartingLevel? = entries.find { it.id == id }
+        fun startsAtOrAbove(start: LearningStartingLevel?, threshold: LearningStartingLevel): Boolean =
+            start != null && start != BEGINNER && start.rank >= threshold.rank
     }
 }
 
@@ -103,6 +123,8 @@ data class KanaStudyState(
     val n5StudyEnabled: Boolean? = null,
     val n4StudyEnabled: Boolean? = null,
     val n3StudyEnabled: Boolean? = null,
+    val n2StudyEnabled: Boolean? = null,
+    val n1StudyEnabled: Boolean? = null,
     val regularMaterialEnabled: Boolean? = null,
     val enabled: Boolean? = null,
     val eligible: Boolean? = null,
@@ -240,10 +262,23 @@ data class ActivityDay(
 data class TodayActivityResponse(val today: ActivityDay)
 
 @Serializable
+data class FormalStudyProgress(
+    val dimensions: List<Dimension> = emptyList(),
+    val comparison: Comparison? = null,
+) {
+    @Serializable
+    data class Dimension(val dimension: String, val assessed: Int, val mastered: Int)
+
+    @Serializable
+    data class Comparison(val strength: String, val weakness: String, val comparable: Int, val fewer: Int)
+}
+
+@Serializable
 data class LearningOverview(
     val activity: Activity,
     val phases: Phases,
     val n5: N5Progress,
+    val formalStudy: FormalStudyProgress? = null,
 ) {
     @Serializable
     data class Activity(val today: ActivityDay, val days: List<ActivityDay>)
@@ -532,6 +567,7 @@ data class N5Step(
     val audio: String? = null,
     val explanation: String? = null,
     val examples: List<N5Example>? = null,
+    val canDeclareMastered: Boolean? = null,
     val question: Question? = null,
     val feedback: Feedback? = null,
 ) {
@@ -703,11 +739,30 @@ data class ContentIssueResponse(val saved: Boolean = true)
 @Serializable
 data class ReplayRecordResponse(val recorded: Boolean = true)
 
-// MARK: - N4 / N3 Course Study
+// MARK: - N4 / N3 / N2 / N1 & Formal Review
 
-enum class CourseLevel(val id: String, val title: String, val endpoint: String, val isTextOnly: Boolean) {
+enum class CourseLevel(
+    val id: String,
+    val title: String,
+    val endpoint: String,
+    val isTextOnly: Boolean,
+    val isMixed: Boolean = false,
+    val isAdvanced: Boolean = false,
+) {
     N4("N4", "N4 课程", "/n4-study", false),
-    N3("N3", "N3 课程（纯文本预览）", "/n3-study", true),
+    N3("N3", "N3 文字课程", "/n3-study", true),
+    N2("N2", "N2 文字课程", "/n2-study", true, isAdvanced = true),
+    N1("N1", "N1 文字课程", "/n1-study", true, isAdvanced = true),
+    REVIEW("review", "今日复习", "/formal-review", false, isMixed = true);
+
+    val startingLevel: LearningStartingLevel?
+        get() = when (this) {
+            N4 -> LearningStartingLevel.N4
+            N3 -> LearningStartingLevel.N3
+            N2 -> LearningStartingLevel.N2
+            N1 -> LearningStartingLevel.N1
+            REVIEW -> null
+        }
 }
 
 @Serializable
@@ -715,15 +770,28 @@ data class CourseStudyState(
     val phase: String,
     val day: String? = null,
     val due: Int = 0,
+    val outstandingDue: Int? = null,
+    val lowImportanceDue: Int? = null,
+    val extraReviewAvailable: Boolean? = null,
     val newStudy: NewStudyQuota? = null,
     val modules: List<Module> = emptyList(),
     val session: Session? = null,
 ) {
     @Serializable
-    data class NewStudyQuota(val remaining: Int, val nextLessonSize: Int)
+    data class NewStudyQuota(
+        val remaining: Int,
+        val nextLessonSize: Int,
+        val timeAvailable: Boolean? = null,
+        val continuing: Boolean? = null,
+    )
 
     @Serializable
-    data class Module(val id: String, val title: String, val lessons: List<LessonSummary> = emptyList())
+    data class Module(
+        val id: String,
+        val title: String,
+        val elective: Boolean? = null,
+        val lessons: List<LessonSummary> = emptyList(),
+    )
 
     @Serializable
     data class LessonSummary(val id: String, val title: String, val status: String)
@@ -770,11 +838,15 @@ data class CourseAudioClip(
 
 @Serializable
 data class CourseQuestion(
+    val id: String? = null,
     val kind: String,
     val prompt: String,
     val options: List<String>? = null,
     val audio: String? = null,
     val audioClips: List<CourseAudioClip>? = null,
+    val level: String? = null,
+    val hint: String? = null,
+    val inputFormat: String? = null,
 )
 
 @Serializable
@@ -789,6 +861,90 @@ data class CourseStudyStep(
     val id: String,
     val kind: String,
     val card: CourseCard? = null,
+    val canDeclareMastered: Boolean? = null,
+    val startsPractice: Boolean? = null,
     val question: CourseQuestion? = null,
     val feedback: CourseStudyFeedback? = null,
-)
+) {
+    fun advanceLabel(hasNextStep: Boolean): String {
+        if (!hasNextStep) return "完成"
+        return if (kind == "card" && startsPractice == true) "开始练习" else "继续"
+    }
+}
+
+// MARK: - Content Issue Input & Location
+
+data class ContentIssueInput(
+    val submitted: String? = null,
+    val draft: String? = null,
+) {
+    val hasContent: Boolean get() = submitted != null || draft != null
+
+    companion object {
+        const val MAX_LENGTH = 600
+    }
+}
+
+sealed interface ContentIssueLocation {
+    val resetKey: String
+
+    data class Starter(val lessonId: String, val version: Int) : ContentIssueLocation {
+        override val resetKey: String get() = "starter:$lessonId:$version"
+    }
+
+    data class Formal(val scope: String, val sessionId: String, val stepId: String) : ContentIssueLocation {
+        override val resetKey: String get() = "formal:$scope:$sessionId:$stepId"
+    }
+}
+
+// MARK: - Media Recommendations
+
+@Serializable
+data class MediaRecommendation(
+    val id: String,
+    val titleZh: String,
+    val titleJa: String,
+    val format: String,
+    val medium: String,
+    val tags: List<String> = emptyList(),
+    val listeningDifficulty: String? = null,
+    val description: String,
+    val viewingStatus: String? = null,
+    val douban: DoubanInfo? = null,
+    val watchLinks: List<LinkItem>? = null,
+    val sources: List<LinkItem>? = null,
+) {
+    @Serializable
+    data class LinkItem(val label: String, val url: String)
+
+    @Serializable
+    data class DoubanInfo(val score: Double, val url: String, val checkedOn: String)
+
+    val categoryLabel: String
+        get() = when {
+            format == "other" -> "其他"
+            medium == "animation" -> if (format == "film") "动画电影" else "动漫"
+            else -> if (format == "film") "电影" else "日剧"
+        }
+
+    val listeningDifficultyLabel: String?
+        get() = when (listeningDifficulty) {
+            "easy" -> "较易"
+            "medium" -> "中等"
+            "hard" -> "较难"
+            else -> null
+        }
+
+    fun matches(category: String, selectedTags: Set<String>, difficulty: String): Boolean {
+        val catOk = when (category) {
+            "drama" -> format == "series" && medium == "live-action"
+            "film" -> format == "film"
+            "anime" -> format != "other" && medium == "animation"
+            "other" -> format == "other"
+            else -> true
+        }
+        val tagOk = selectedTags.all { it in tags }
+        val diffOk = difficulty == "all" || listeningDifficulty == difficulty
+        return catOk && tagOk && diffOk
+    }
+}
