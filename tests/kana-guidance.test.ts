@@ -393,6 +393,12 @@ test("初次确认学习起点时需要选择，设置可调整已选起点", ()
   assert.doesNotMatch(selected, /name="startingLevel" checked="" value="N4"/u);
   assert.match(selected, /已开始的课程会保留进度/u);
   assert.match(selected, /name="supplementalLevels" value="N4"/u);
+  const partial = renderToStaticMarkup(createElement(ProfileForm, {
+    profile: { ...legacy, startingLevel: "N1" }, busy: false, error: "", onSubmit() {},
+    advancedLevels: ["N2", "N1"], availableSupplements: ["N2", "N5"],
+  }));
+  assert.match(partial, /name="supplementalLevels" value="N2"/u);
+  assert.doesNotMatch(partial, /name="supplementalLevels" value="N4"/u);
 });
 
 test("调回假名入门后今日优先安排假名，保留正式课续学入口", () => {

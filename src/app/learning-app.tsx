@@ -118,18 +118,19 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
   );
 }
 
-export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [] }: {
+export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [], availableSupplements }: {
   profile: Profile | null;
   busy: boolean;
   error: string;
   onSubmit: (data: ProfileUpdate) => void;
   advancedLevels?: readonly AdvancedLevel[];
+  availableSupplements?: readonly FormalStudyLevel[];
 }) {
   const currentLevel = profile?.formalStartingLevel ?? profile?.startingLevel;
   const levels = [...Object.keys(STARTING_LEVELS) as (keyof typeof STARTING_LEVELS)[], ...advancedLevels];
   const [selectedLevel, setSelectedLevel] = useState(currentLevel);
   const supplementChoices: FormalStudyLevel[] = levels.filter((level): level is FormalStudyLevel =>
-    level !== "beginner" && isSupplementalLevel(selectedLevel ?? currentLevel, level));
+    level !== "beginner" && (availableSupplements?.includes(level) ?? true) && isSupplementalLevel(selectedLevel ?? currentLevel, level));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -414,8 +415,9 @@ export function LearningNav({ screen, placement }: { screen: Screen; placement: 
   );
 }
 
-export function LearningApp({ screen, wordFocus, advancedLevels }: {
+export function LearningApp({ screen, wordFocus, advancedLevels, availableSupplements }: {
   screen: Screen; wordFocus?: WordPracticeDimension; advancedLevels?: readonly AdvancedLevel[];
+  availableSupplements?: readonly FormalStudyLevel[];
 }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
@@ -604,7 +606,8 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
       <main className="dashboard">
         {screen === "settings" ? <>
           <header className="dashboard-title"><h1>设置</h1><p className="muted">{account.username}</p></header>
-          <ProfileForm profile={account.profile} busy={busy} error={error} onSubmit={saveProfile} advancedLevels={advancedLevels} />
+          <ProfileForm profile={account.profile} busy={busy} error={error} onSubmit={saveProfile} advancedLevels={advancedLevels}
+            availableSupplements={availableSupplements} />
           <div className="settings-actions">
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
             <Link className="button minimal" href="/about">关于</Link>
