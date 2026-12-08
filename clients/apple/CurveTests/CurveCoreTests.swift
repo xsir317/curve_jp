@@ -134,6 +134,85 @@ final class CurveCoreTests: XCTestCase {
         XCTAssertEqual(decoded.session?.step.card?.zhTrap, "不是中文的勉强")
     }
 
+    func testDecodeN2N1ElectivesFormalReviewAndStartingLevel() throws {
+        // 1. Starting level ordering & formalStartingLevel precedence
+        let profJSON = """
+        {
+          "goals": ["jlpt"],
+          "minutes": 20,
+          "domains": [],
+          "showLearningActivity": false,
+          "includeAdvancedElectives": true,
+          "startingLevel": "N4",
+          "formalStartingLevel": "N1"
+        }
+        """.data(using: .utf8)!
+        let profile = try JSONDecoder().decode(Profile.self, from: profJSON)
+        XCTAssertEqual(profile.effectiveStartingLevel, .N1)
+        XCTAssertEqual(profile.includeAdvancedElectives, true)
+        XCTAssertTrue(LearningStartingLevel.startsAtOrAbove(.N1, .N4))
+        XCTAssertTrue(LearningStartingLevel.startsAtOrAbove(.N3, .N3))
+        XCTAssertFalse(LearningStartingLevel.startsAtOrAbove(.N5, .N4))
+
+        // 2. Formal review with outstandingDue, lowImportanceDue, extraReviewAvailable, letter-order question
+        let reviewJSON = """
+        {
+          "phase": "active",
+          "modules": [
+            {
+              "id": "n2-elective",
+              "title": "选修词汇",
+              "elective": true,
+              "lessons": [{ "id": "n2-el-1", "title": "选修第 1 课（选修）", "status": "ready" }]
+            }
+          ],
+          "due": 5,
+          "outstandingDue": 12,
+          "lowImportanceDue": 3,
+          "extraReviewAvailable": true,
+          "newStudy": { "remaining": 10, "nextLessonSize": 0, "timeAvailable": false, "continuing": true },
+          "session": {
+            "id": "s-review-1",
+            "mode": "review",
+            "title": "今日复习",
+            "cursor": 1,
+            "total": 5,
+            "step": {
+              "id": "st-2",
+              "kind": "question",
+              "question": {
+                "id": "q-1",
+                "kind": "text",
+                "level": "N2",
+                "hint": "按顺序输入四个字母",
+                "inputFormat": "letter-order",
+                "prompt": "请排序：A / B / C / D"
+              }
+            }
+          }
+        }
+        """.data(using: .utf8)!
+        let reviewState = try JSONDecoder().decode(CourseStudyState.self, from: reviewJSON)
+        XCTAssertEqual(reviewState.outstandingDue, 12)
+        XCTAssertEqual(reviewState.lowImportanceDue, 3)
+        XCTAssertEqual(reviewState.extraReviewAvailable, true)
+        XCTAssertEqual(reviewState.modules.first?.elective, true)
+        XCTAssertEqual(reviewState.newStudy?.timeAvailable, false)
+        XCTAssertEqual(reviewState.newStudy?.continuing, true)
+        XCTAssertEqual(reviewState.session?.step.question?.level, "N2")
+        XCTAssertEqual(reviewState.session?.step.question?.inputFormat, "letter-order")
+
+        // 3. ContentIssueInput serialization & Media recommendations bundle
+        let issueInput = ContentIssueInput(submitted: "", draft: "てすと")
+        let dict = issueInput.toDictionary()
+        XCTAssertEqual(dict?["submitted"] as? String, "")
+        XCTAssertEqual(dict?["draft"] as? String, "てすと")
+
+        let works = MediaRecommendationsLoader.loadBundled()
+        XCTAssertGreaterThanOrEqual(works.count, 50)
+        XCTAssertTrue(works.allSatisfy { !$0.titleZh.isEmpty })
+    }
+
     func testLocalServerEndToEndFlow() async throws {
         let client = CurveAPIClient(baseURLString: "http://127.0.0.1:3000")
         let healthy = (try? await client.checkHealth()) ?? false

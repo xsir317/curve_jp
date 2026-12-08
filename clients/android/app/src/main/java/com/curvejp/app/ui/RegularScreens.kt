@@ -27,6 +27,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.curvejp.app.core.ContentIssueInput
+import com.curvejp.app.core.ContentIssueLocation
+import com.curvejp.app.core.CourseLevel
+import com.curvejp.app.core.CurveAPIException
 import com.curvejp.app.core.CurveAppState
 import com.curvejp.app.core.CurveDateFormatter
 import com.curvejp.app.core.FixedListeningCatalog
@@ -44,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.URLEncoder
 import java.util.UUID
@@ -58,13 +63,23 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
     var busy by remember { mutableStateOf(false) }
     var failureMsg by remember { mutableStateOf("") }
     var retryPayload by remember { mutableStateOf<JsonObject?>(null) }
+    var retryCooldown by remember { mutableIntStateOf(0) }
     var shownAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var attemptCounter by remember { mutableIntStateOf(0) }
+    var selectedChoiceId by remember { mutableStateOf<String?>(null) }
+    var reportInput by remember { mutableStateOf<ContentIssueInput?>(null) }
 
     val session = state?.session
     val step = session?.step
     val revealed = step?.feedback?.answer != null
     val canContinue = step?.kind == "learn" || step?.feedback?.correct == true || revealed
+    val isBlocked = busy || retryPayload != null || retryCooldown > 0
+
+    LaunchedEffect(retryCooldown) {
+        if (retryCooldown > 0) {
+            delay(1000)
+            retryCooldown = (retryCooldown - 1).coerceAtLeast(0)
+        }
+    }
 
     suspend fun load() {
         busy = true
@@ -75,28 +90,40 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
         } catch (e: Exception) {
             appState.handlePossibleAuthError(e)
             failureMsg = e.message ?: "加载 N5 日课失败。"
+            if (e is CurveAPIException && e.statusCode == 429) {
+                retryCooldown = maxOf(1, e.retryAfterSeconds ?: 5)
+            }
         } finally {
             busy = false
         }
     }
 
-    fun submit(payload: JsonObject) {
-        if (busy) return
+    fun submit(payload: JsonObject, submittedDisplay: String? = null) {
+        if (busy || retryCooldown > 0) return
         busy = true
         failureMsg = ""
         retryPayload = null
         appState.audio.stop()
+        val actionName = payload["action"]?.jsonPrimitive?.content
         scope.launch {
             try {
-                state = appState.api.post("/n5-study", payload)
-                if (payload["action"].toString().contains("answer")) {
-                    attemptCounter++
+                val updated: N5State = appState.api.post("/n5-study", payload)
+                state = updated
+                if (actionName == "answer") {
+                    val rawAns = payload["answer"]?.jsonPrimitive?.content.orEmpty()
+                    val display = submittedDisplay
+                        ?: updated.session?.step?.question?.options?.find { it.id == rawAns }?.label
+                        ?: rawAns
+                    reportInput = (reportInput ?: ContentIssueInput()).copy(submitted = display.take(ContentIssueInput.MAX_LENGTH))
                     shownAtMs = System.currentTimeMillis()
                 }
             } catch (e: Exception) {
                 appState.handlePossibleAuthError(e)
                 failureMsg = e.message ?: "日课暂时无法提交。"
                 retryPayload = payload
+                if (e is CurveAPIException && e.statusCode == 429) {
+                    retryCooldown = maxOf(1, e.retryAfterSeconds ?: 5)
+                }
             } finally {
                 busy = false
             }
@@ -104,7 +131,11 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
     }
 
     LaunchedEffect(Unit) { load() }
-    LaunchedEffect(step?.id) { shownAtMs = System.currentTimeMillis() }
+    LaunchedEffect(step?.id) {
+        shownAtMs = System.currentTimeMillis()
+        selectedChoiceId = null
+        reportInput = null
+    }
     DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
@@ -123,10 +154,26 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                 if (failureMsg.isNotEmpty()) {
                     CurvePanel {
                         Text(failureMsg, fontSize = 15.sp, color = palette.incorrect)
-                        retryPayload?.let { r ->
-                            CurveSecondaryButton("重试", enabled = !busy, onClick = { submit(r) })
+                        if (retryCooldown > 0) {
+                            Text("请求频率已达上限，请等待 $retryCooldown 秒后再试。", fontSize = 14.sp, color = palette.muted)
                         }
-                        CurveSecondaryButton("重新加载", enabled = !busy, onClick = { scope.launch { load() } })
+                        retryPayload?.let { r ->
+                            CurveSecondaryButton(
+                                if (retryCooldown > 0) "请等待 $retryCooldown 秒…" else "重试",
+                                enabled = !busy && retryCooldown == 0,
+                                onClick = { submit(r) },
+                            )
+                        }
+                        CurveSecondaryButton(
+                            "重新加载",
+                            enabled = !busy && retryCooldown == 0,
+                            onClick = {
+                                reportInput = null
+                                selectedChoiceId = null
+                                state = null
+                                scope.launch { load() }
+                            },
+                        )
                     }
                 }
                 if (state?.phase == "locked") {
@@ -164,25 +211,53 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                             HorizontalDivider(color = palette.line)
                             q.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放录音") }
                             q.hint?.let { Text(it, fontSize = 14.sp, color = palette.muted) }
-                            fun answerQ(v: String) {
+                            fun answerQ(v: String, displayLabel: String) {
                                 val elapsed = (System.currentTimeMillis() - shownAtMs).coerceIn(0L, 86_400_000L)
-                                submit(buildJsonObject {
-                                    put("action", "answer")
-                                    put("sessionId", session.id)
-                                    put("questionId", q.id)
-                                    put("attemptId", UUID.randomUUID().toString())
-                                    put("answer", v)
-                                    put("elapsedMs", elapsed)
-                                })
+                                submit(
+                                    buildJsonObject {
+                                        put("action", "answer")
+                                        put("sessionId", session.id)
+                                        put("questionId", q.id)
+                                        put("attemptId", UUID.randomUUID().toString())
+                                        put("answer", v)
+                                        put("elapsedMs", elapsed)
+                                    },
+                                    submittedDisplay = displayLabel,
+                                )
                             }
                             if (q.kind == "input") {
-                                CurveAnswerForm(q.prompt, busy || retryPayload != null, resetKey = "${q.id}-$attemptCounter") { answerQ(it.orEmpty()) }
+                                CurveAnswerForm(
+                                    instruction = q.prompt,
+                                    busy = isBlocked,
+                                    allowClear = true,
+                                    resetKey = q.id,
+                                    onDraft = { draft ->
+                                        val clipped = draft.take(ContentIssueInput.MAX_LENGTH).ifEmpty { null }
+                                        val next = (reportInput ?: ContentIssueInput()).copy(draft = clipped)
+                                        reportInput = if (next.hasContent) next else null
+                                    },
+                                ) { ans ->
+                                    val value = ans.orEmpty()
+                                    answerQ(value, value)
+                                }
                             } else {
                                 Text(q.prompt, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.ink)
                                 q.options.orEmpty().forEach { opt ->
-                                    CurveSecondaryButton(opt.label, enabled = !busy && retryPayload == null, onClick = { answerQ(opt.id) })
+                                    val isLast = selectedChoiceId == opt.id
+                                    CurveSecondaryButton(
+                                        text = if (isLast) "${opt.label}（上次选择）" else opt.label,
+                                        tinted = isLast,
+                                        enabled = !isBlocked,
+                                        onClick = {
+                                            selectedChoiceId = opt.id
+                                            answerQ(opt.id, opt.label)
+                                        },
+                                    )
                                 }
-                                CurveMinimalButton("不知道", enabled = !busy && retryPayload == null, onClick = { answerQ("") })
+                                CurveMinimalButton("不知道", enabled = !isBlocked, onClick = {
+                                    selectedChoiceId = null
+                                    answerQ("", "")
+                                })
                             }
                         }
                         step.feedback?.let { fb ->
@@ -190,15 +265,27 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                             fb.answer?.let { Text("参考答案 · $it", style = CurveType.japanese(17f), color = palette.ink) }
                         }
                         if (step.feedback?.correct == false && !revealed) {
-                            CurveSecondaryButton("查看答案", enabled = !busy && retryPayload == null, onClick = {
+                            CurveSecondaryButton("查看答案", enabled = !isBlocked, onClick = {
                                 submit(buildJsonObject { put("action", "reveal"); put("sessionId", session.id); put("stepId", step.id) })
                             })
                         }
                         if (canContinue) {
-                            CurvePrimaryButton(if (step.kind == "learn") "开始练习" else "继续", enabled = !busy && retryPayload == null, onClick = {
+                            CurvePrimaryButton(if (step.kind == "learn") "开始练习" else "继续", enabled = !isBlocked, onClick = {
                                 submit(buildJsonObject { put("action", "next"); put("sessionId", session.id); put("stepId", step.id) })
                             })
                         }
+                        if (step.canDeclareMastered == true) {
+                            CurveSecondaryButton("已完全掌握", enabled = !isBlocked, onClick = {
+                                submit(buildJsonObject { put("action", "declare"); put("sessionId", session.id); put("stepId", step.id) })
+                            })
+                        }
+                        HorizontalDivider(color = palette.line)
+                        ReportContentIssueSection(
+                            appState = appState,
+                            location = ContentIssueLocation.Formal("N5", session.id, step.id),
+                            busy = busy,
+                            input = reportInput,
+                        )
                     }
                 }
                 if (state != null && (state!!.phase == "ready" || state!!.phase == "done")) {
@@ -220,14 +307,21 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                             Text("今日新学额度已用完，可以继续做已安排的复习。", fontSize = 14.sp, color = palette.muted)
                         }
                         if (s.phase == "ready") {
-                            CurvePrimaryButton(if (busy) "请稍等…" else "开始日课", enabled = !busy, onClick = {
+                            CurvePrimaryButton(if (busy) "请稍等…" else "开始日课", enabled = !isBlocked, onClick = {
                                 submit(buildJsonObject { put("action", "start") })
+                            })
+                        }
+                        if (s.phase == "done") {
+                            OutsideInputReminder(onOpenMedia = {
+                                onExit()
+                                appState.selectedTab = MainTab.MEDIA
                             })
                         }
                     }
                 }
                 if (state != null && state!!.phase != "locked" && state!!.phase != "active") {
                     CurvePanel {
+                        CurveSecondaryButton("今日复习", onClick = { appState.openStudy(StudyDestination.CourseStudy(CourseLevel.REVIEW)) })
                         CurveSecondaryButton("固定听读与回放", onClick = { appState.openStudy(StudyDestination.FixedListening) })
                         if (readingEnabled) {
                             CurveSecondaryButton("常规期阅读", onClick = { appState.openStudy(StudyDestination.RegularReading) })

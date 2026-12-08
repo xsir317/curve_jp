@@ -15,10 +15,13 @@ struct Account: Decodable, Equatable {
     let profile: Profile?
 }
 
-enum LearningStartingLevel: String, Codable, CaseIterable, Identifiable {
+enum LearningStartingLevel: String, Codable, CaseIterable, Identifiable, Equatable {
     case beginner
     case N5
     case N4
+    case N3
+    case N2
+    case N1
 
     var id: String { rawValue }
     var label: String {
@@ -26,7 +29,26 @@ enum LearningStartingLevel: String, Codable, CaseIterable, Identifiable {
         case .beginner: return "从假名入门"
         case .N5: return "已会假名，从 N5 开始"
         case .N4: return "已学过 N5，从 N4 开始"
+        case .N3: return "已学过 N4，从 N3 开始"
+        case .N2: return "从 N2 开始"
+        case .N1: return "从 N1 开始"
         }
+    }
+
+    var rank: Int {
+        switch self {
+        case .beginner: return 0
+        case .N5: return 1
+        case .N4: return 2
+        case .N3: return 3
+        case .N2: return 4
+        case .N1: return 5
+        }
+    }
+
+    static func startsAtOrAbove(_ start: LearningStartingLevel?, _ threshold: LearningStartingLevel) -> Bool {
+        guard let start, start != .beginner else { return false }
+        return start.rank >= threshold.rank
     }
 }
 
@@ -35,21 +57,41 @@ struct Profile: Codable, Equatable {
     let minutes: Int
     let domains: [String]
     let showLearningActivity: Bool
+    let includeAdvancedElectives: Bool?
     let startingLevel: LearningStartingLevel?
+    let formalStartingLevel: LearningStartingLevel?
+
+    var effectiveStartingLevel: LearningStartingLevel? {
+        formalStartingLevel ?? startingLevel
+    }
 
     init(
         goals: [String],
         minutes: Int,
         domains: [String],
         showLearningActivity: Bool,
-        startingLevel: LearningStartingLevel? = nil
+        includeAdvancedElectives: Bool? = nil,
+        startingLevel: LearningStartingLevel? = nil,
+        formalStartingLevel: LearningStartingLevel? = nil
     ) {
         self.goals = goals
         self.minutes = minutes
         self.domains = domains
         self.showLearningActivity = showLearningActivity
+        self.includeAdvancedElectives = includeAdvancedElectives
         self.startingLevel = startingLevel
+        self.formalStartingLevel = formalStartingLevel
     }
+}
+
+struct ProfileSavePayload: Equatable {
+    let goals: [String]
+    let minutes: Int
+    let domains: [String]
+    let showLearningActivity: Bool
+    let includeAdvancedElectives: Bool?
+    let startingLevel: LearningStartingLevel?
+    let changeStartingLevel: LearningStartingLevel?
 }
 
 enum LearningGoal: String, CaseIterable, Identifiable {
@@ -114,6 +156,8 @@ struct KanaStudyState: Decodable, Equatable {
     let n5StudyEnabled: Bool?
     let n4StudyEnabled: Bool?
     let n3StudyEnabled: Bool?
+    let n2StudyEnabled: Bool?
+    let n1StudyEnabled: Bool?
     let regularMaterialEnabled: Bool?
     let enabled: Bool?
     let eligible: Bool?
@@ -286,6 +330,23 @@ struct TodayActivityResponse: Decodable, Equatable {
     let today: ActivityDay
 }
 
+struct FormalStudyProgress: Decodable, Equatable {
+    struct Dimension: Decodable, Equatable, Identifiable {
+        let dimension: String
+        let assessed: Int
+        let mastered: Int
+        var id: String { dimension }
+    }
+    struct Comparison: Decodable, Equatable {
+        let strength: String
+        let weakness: String
+        let comparable: Int
+        let fewer: Int
+    }
+    let dimensions: [Dimension]
+    let comparison: Comparison?
+}
+
 struct LearningOverview: Decodable, Equatable {
     struct Activity: Decodable, Equatable {
         let today: ActivityDay
@@ -323,6 +384,7 @@ struct LearningOverview: Decodable, Equatable {
     let activity: Activity
     let phases: Phases
     let n5: N5Progress
+    let formalStudy: FormalStudyProgress?
 }
 
 struct ProgressGroup: Decodable, Equatable, Identifiable {
@@ -665,15 +727,47 @@ struct N5State: Decodable, Equatable {
     let resources: [Resource]?
 }
 
-// MARK: - N4 & N3 Course Study (/api/v1/n4-study, /api/v1/n3-study)
+// MARK: - N4 / N3 / N2 / N1 & Formal Review (/api/v1/n4-study .. /n1-study, /formal-review)
 
 enum CourseLevel: String, Hashable {
     case n4 = "N4"
     case n3 = "N3"
+    case n2 = "N2"
+    case n1 = "N1"
+    case review = "review"
 
-    var endpoint: String { self == .n3 ? "/n3-study" : "/n4-study" }
-    var title: String { self == .n3 ? "N3 文字课程" : "N4 课程" }
-    var isTextOnly: Bool { self == .n3 }
+    var endpoint: String {
+        switch self {
+        case .n4: return "/n4-study"
+        case .n3: return "/n3-study"
+        case .n2: return "/n2-study"
+        case .n1: return "/n1-study"
+        case .review: return "/formal-review"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .n4: return "N4 课程"
+        case .n3: return "N3 文字课程"
+        case .n2: return "N2 文字课程"
+        case .n1: return "N1 文字课程"
+        case .review: return "今日复习"
+        }
+    }
+
+    var isMixed: Bool { self == .review }
+    var isTextOnly: Bool { self == .n3 || self == .n2 || self == .n1 }
+    var isAdvanced: Bool { self == .n2 || self == .n1 }
+    var startingLevel: LearningStartingLevel? {
+        switch self {
+        case .n4: return .N4
+        case .n3: return .N3
+        case .n2: return .N2
+        case .n1: return .N1
+        case .review: return nil
+        }
+    }
 }
 
 struct CourseStudyState: Decodable, Equatable {
@@ -685,11 +779,14 @@ struct CourseStudyState: Decodable, Equatable {
     struct Module: Decodable, Equatable, Identifiable {
         let id: String
         let title: String
+        let elective: Bool?
         let lessons: [LessonRef]
     }
     struct NewStudyQuota: Decodable, Equatable {
         let remaining: Int
         let nextLessonSize: Int
+        let timeAvailable: Bool?
+        let continuing: Bool?
     }
     struct Session: Decodable, Equatable {
         let id: String
@@ -704,6 +801,9 @@ struct CourseStudyState: Decodable, Equatable {
     let phase: String // locked | ready | active | done
     let modules: [Module]
     let due: Int
+    let outstandingDue: Int?
+    let lowImportanceDue: Int?
+    let extraReviewAvailable: Bool?
     let newStudy: NewStudyQuota?
     let session: Session?
 }
@@ -718,7 +818,7 @@ struct CourseExample: Decodable, Equatable {
 
 struct CourseCard: Decodable, Equatable, Identifiable {
     let id: String
-    let kind: String // vocabulary | grammar | contrast | scene
+    let kind: String // vocabulary | grammar | contrast | scene | kanji
     let title: String
     let reading: String?
     let explanation: String
@@ -741,6 +841,9 @@ struct CourseQuestion: Decodable, Equatable, Identifiable {
     let options: [String]?
     let audio: String?
     let audioClips: [CourseAudioClip]?
+    let level: String?
+    let hint: String?
+    let inputFormat: String? // letter-order
 }
 
 struct CourseStudyFeedback: Decodable, Equatable {
@@ -753,8 +856,15 @@ struct CourseStudyStep: Decodable, Equatable, Identifiable {
     let id: String
     let kind: String // card | question
     let card: CourseCard?
+    let canDeclareMastered: Bool?
+    let startsPractice: Bool?
     let question: CourseQuestion?
     let feedback: CourseStudyFeedback?
+
+    func advanceLabel(hasNextStep: Bool) -> String {
+        if !hasNextStep { return "完成" }
+        return (kind == "card" && startsPractice == true) ? "开始练习" : "继续"
+    }
 }
 
 struct N5Step: Decodable, Equatable, Identifiable {
@@ -780,6 +890,7 @@ struct N5Step: Decodable, Equatable, Identifiable {
     let audio: String?
     let explanation: String?
     let examples: [N5Example]?
+    let canDeclareMastered: Bool?
     let question: Question?
     let feedback: Feedback?
 }
@@ -909,4 +1020,112 @@ struct ContentIssueResponse: Decodable {
 
 struct ReplayRecordResponse: Decodable {
     let recorded: Bool
+}
+
+// MARK: - Content Issue Input & Location
+
+struct ContentIssueInput: Equatable {
+    static let maxLength = 600
+    var submitted: String?
+    var draft: String?
+
+    var hasContent: Bool { submitted != nil || draft != nil }
+
+    func toDictionary() -> [String: Any]? {
+        guard hasContent else { return nil }
+        var dict: [String: Any] = [:]
+        if let submitted { dict["submitted"] = String(submitted.prefix(Self.maxLength)) }
+        if let draft { dict["draft"] = String(draft.prefix(Self.maxLength)) }
+        return dict
+    }
+}
+
+enum ContentIssueLocation: Equatable {
+    case starter(lessonId: String, version: Int)
+    case formal(scope: String, sessionId: String, stepId: String)
+
+    var resetIdentity: String {
+        switch self {
+        case .starter(let lessonId, let version): return "starter:\(lessonId):\(version)"
+        case .formal(let scope, let sessionId, let stepId): return "formal:\(scope):\(sessionId):\(stepId)"
+        }
+    }
+
+    func baseDictionary() -> [String: Any] {
+        switch self {
+        case .starter(let lessonId, let version):
+            return ["lessonId": lessonId, "version": version]
+        case .formal(let scope, let sessionId, let stepId):
+            return ["scope": scope, "sessionId": sessionId, "stepId": stepId]
+        }
+    }
+}
+
+// MARK: - Media Recommendations (Synced from content/media-recommendations.json)
+
+struct MediaRecommendation: Decodable, Equatable, Identifiable {
+    struct LinkItem: Decodable, Equatable, Identifiable {
+        let label: String
+        let url: String
+        var id: String { url }
+    }
+    struct DoubanInfo: Decodable, Equatable {
+        let score: Double
+        let url: String
+        let checkedOn: String
+    }
+
+    let id: String
+    let titleZh: String
+    let titleJa: String
+    let format: String // series | film | other
+    let medium: String // live-action | animation | other
+    let tags: [String]
+    let listeningDifficulty: String? // easy | medium | hard
+    let description: String
+    let viewingStatus: String? // watched | unwatched
+    let douban: DoubanInfo?
+    let watchLinks: [LinkItem]?
+    let sources: [LinkItem]?
+
+    var categoryLabel: String {
+        if format == "other" { return "其他" }
+        if medium == "animation" { return format == "film" ? "动画电影" : "动漫" }
+        return format == "film" ? "电影" : "日剧"
+    }
+
+    var listeningDifficultyLabel: String? {
+        switch listeningDifficulty {
+        case "easy": return "较易"
+        case "medium": return "中等"
+        case "hard": return "较难"
+        default: return nil
+        }
+    }
+
+    func matches(category: String, tags selectedTags: Set<String>, difficulty: String) -> Bool {
+        let categoryMatch: Bool = {
+            switch category {
+            case "drama": return format == "series" && medium == "live-action"
+            case "film": return format == "film"
+            case "anime": return format != "other" && medium == "animation"
+            case "other": return format == "other"
+            default: return true
+            }
+        }()
+        let tagsMatch = selectedTags.allSatisfy { tags.contains($0) }
+        let diffMatch = difficulty == "all" || listeningDifficulty == difficulty
+        return categoryMatch && tagsMatch && diffMatch
+    }
+}
+
+enum MediaRecommendationsLoader {
+    static func loadBundled() -> [MediaRecommendation] {
+        guard let url = Bundle.main.url(forResource: "media-recommendations", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let works = try? JSONDecoder().decode([MediaRecommendation].self, from: data) else {
+            return []
+        }
+        return works
+    }
 }

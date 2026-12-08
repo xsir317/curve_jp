@@ -148,9 +148,9 @@ struct MainShellView: View {
                 ProgressOverviewView()
                     .tabItem { Label("进度", systemImage: "chart.bar") }
                     .tag(MainTab.progress)
-                KanaChartView()
-                    .tabItem { Label("五十音图", systemImage: "character.ja") }
-                    .tag(MainTab.kana)
+                MediaCatalogView()
+                    .tabItem { Label("影视推荐", systemImage: "film") }
+                    .tag(MainTab.media)
                 SettingsView()
                     .tabItem { Label("设置", systemImage: "gearshape") }
                     .tag(MainTab.settings)
@@ -165,6 +165,8 @@ struct MainShellView: View {
             TodayView()
         case .progress:
             ProgressOverviewView()
+        case .media:
+            MediaCatalogView()
         case .kana:
             KanaChartView()
         case .settings:
@@ -217,6 +219,10 @@ struct MainShellView: View {
             }
         case .kanaChartStandalone:
             KanaChartView(showBackButton: true) {
+                appState.exitStudy()
+            }
+        case .about:
+            AboutView {
                 appState.exitStudy()
             }
         }

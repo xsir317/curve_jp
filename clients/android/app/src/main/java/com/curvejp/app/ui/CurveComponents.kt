@@ -41,24 +41,36 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.curvejp.app.core.AnswerDiffSegment
 import com.curvejp.app.core.AudioPlayerManager
+import com.curvejp.app.core.ContentIssueInput
+import com.curvejp.app.core.ContentIssueLocation
+import com.curvejp.app.core.ContentIssueResponse
+import com.curvejp.app.core.CurveAppState
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.theme.CurveDimens
 import com.curvejp.app.theme.CurveType
 import com.curvejp.app.theme.LocalCurvePalette
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Composable
 fun CurvePanel(
@@ -362,20 +374,27 @@ fun CurveAnswerForm(
     busy: Boolean,
     script: RomajiConverter.Script = RomajiConverter.Script.HIRAGANA,
     showInputGuide: Boolean = true,
+    inputFormat: String? = null,
+    allowClear: Boolean = false,
     resetKey: String = "",
     inlineResult: CurveInlineAnswerResult? = null,
     inlineDetail: (@Composable () -> Unit)? = null,
+    onDraft: ((String) -> Unit)? = null,
     onAnswer: (String?) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
+    val focusRequester = remember { FocusRequester() }
     var input by remember(resetKey) { mutableStateOf("") }
     var guideExpanded by remember(resetKey) { mutableStateOf(false) }
 
     val isLocked = busy || inlineResult != null
+    val isLetterOrder = inputFormat == "letter-order"
     val displayedInput = inlineResult?.submitted ?: input
-    val preview = remember(displayedInput, script) {
-        val converted = RomajiConverter.preview(displayedInput, script)
-        if (converted == displayedInput) "" else converted
+    val preview = remember(displayedInput, script, isLetterOrder) {
+        if (isLetterOrder) "" else {
+            val converted = RomajiConverter.preview(displayedInput, script)
+            if (converted == displayedInput) "" else converted
+        }
     }
     val smallA = if (script == RomajiConverter.Script.KATAKANA) "ァ" else "ぁ"
     val smallYa = if (script == RomajiConverter.Script.KATAKANA) "ャ" else "ゃ"
@@ -401,7 +420,7 @@ fun CurveAnswerForm(
     ) {
         Text(instruction, fontSize = 15.sp, color = palette.muted, textAlign = TextAlign.Center)
 
-        if (showInputGuide && inlineResult == null) {
+        if (!isLetterOrder && showInputGuide && inlineResult == null) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = (if (guideExpanded) "▾ " else "▸ ") + "小假名怎么输入？",
@@ -441,17 +460,48 @@ fun CurveAnswerForm(
 
         OutlinedTextField(
             value = displayedInput,
-            onValueChange = { if (!isLocked) input = it },
+            onValueChange = {
+                if (!isLocked) {
+                    input = it
+                    onDraft?.invoke(it)
+                }
+            },
             enabled = !isLocked,
             singleLine = true,
             placeholder = {
-                Text("输入假名或罗马字", color = palette.muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Text(
+                    if (isLetterOrder) "输入字母顺序（如 ACBD）" else "输入假名或罗马字",
+                    color = palette.muted,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             },
-            textStyle = CurveType.japanese(20f, lineHeightMultiplier = 1.3f).copy(
-                color = palette.ink,
-                textAlign = TextAlign.Center,
+            trailingIcon = if (allowClear && displayedInput.isNotEmpty() && inlineResult == null) {
+                {
+                    TextButton(
+                        onClick = {
+                            input = ""
+                            onDraft?.invoke("")
+                            runCatching { focusRequester.requestFocus() }
+                        },
+                        enabled = !busy,
+                    ) {
+                        Text("×", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = palette.muted)
+                    }
+                }
+            } else null,
+            textStyle = if (isLetterOrder) {
+                androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Medium, color = palette.ink, textAlign = TextAlign.Center)
+            } else {
+                CurveType.japanese(20f, lineHeightMultiplier = 1.3f).copy(
+                    color = palette.ink,
+                    textAlign = TextAlign.Center,
+                )
+            },
+            keyboardOptions = KeyboardOptions(
+                capitalization = if (isLetterOrder) KeyboardCapitalization.Characters else KeyboardCapitalization.None,
+                imeAction = ImeAction.Done,
             ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             shape = RoundedCornerShape(CurveDimens.ControlRadius),
             colors = OutlinedTextFieldDefaults.colors(
@@ -463,14 +513,18 @@ fun CurveAnswerForm(
                 disabledBorderColor = borderColor,
                 disabledTextColor = palette.ink,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
         )
 
-        Text(
-            text = preview.ifEmpty { " " },
-            style = CurveType.japanese(16f, FontWeight.Medium),
-            color = palette.accent,
-        )
+        if (!isLetterOrder) {
+            Text(
+                text = preview.ifEmpty { " " },
+                style = CurveType.japanese(16f, FontWeight.Medium),
+                color = palette.accent,
+            )
+        }
 
         if (inlineDetail != null) {
             inlineDetail()
@@ -497,6 +551,172 @@ fun CurveAnswerForm(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun ReportContentIssueSection(
+    appState: CurveAppState,
+    location: ContentIssueLocation,
+    busy: Boolean,
+    input: ContentIssueInput?,
+) {
+    val palette = LocalCurvePalette.current
+    val scope = rememberCoroutineScope()
+    var expanded by remember(location.resetKey) { mutableStateOf(false) }
+    var kind by remember(location.resetKey) { mutableStateOf("") }
+    var note by remember(location.resetKey) { mutableStateOf("") }
+    var status by remember(location.resetKey) { mutableStateOf("idle") }
+    var errorMsg by remember(location.resetKey) { mutableStateOf("") }
+    val hasInput = input?.hasContent == true
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = (if (expanded) "▾ " else "▸ ") + "报告内容问题",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.accent,
+            modifier = Modifier.clickable { expanded = !expanded },
+        )
+        if (expanded) {
+            if (status == "saved") {
+                Text("已记录。你可以继续学习。", fontSize = 14.sp, color = palette.correct)
+            } else {
+                Text(
+                    "提交时会附带当前内容和判分信息${if (hasInput) "，以及下方显示的本题输入。" else "。"}",
+                    fontSize = 13.sp,
+                    color = palette.muted,
+                )
+                if (input != null && input.hasContent) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(palette.paper)
+                            .border(1.dp, palette.line, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (input.submitted != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("已提交答案", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.muted)
+                                Text(
+                                    input.submitted.ifEmpty { "（空白）" },
+                                    style = CurveType.japanese(14f),
+                                    color = palette.ink,
+                                )
+                            }
+                        }
+                        if (input.draft != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("输入框里的内容", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.muted)
+                                Text(input.draft, style = CurveType.japanese(14f), color = palette.ink)
+                            }
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("audio" to "音频或发音", "text" to "文字或答案", "other" to "其他问题").forEach { (k, label) ->
+                        val active = kind == k
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (active) palette.accentTint else palette.paper,
+                            border = BorderStroke(1.dp, if (active) palette.accent else palette.line),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(enabled = !busy && status != "saving") {
+                                    kind = k
+                                    errorMsg = ""
+                                },
+                        ) {
+                            Text(
+                                label,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) palette.accent else palette.ink,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 4.dp),
+                            )
+                        }
+                    }
+                }
+                CurveTextField(
+                    value = note,
+                    onValueChange = { note = it.take(200) },
+                    placeholder = "补充说明（可选，可注明是哪一句或哪个词）",
+                    enabled = !busy && status != "saving",
+                    singleLine = false,
+                    minLines = 2,
+                )
+                if (errorMsg.isNotEmpty()) {
+                    Text(errorMsg, fontSize = 13.sp, color = palette.incorrect)
+                }
+                CurveSecondaryButton(
+                    text = if (status == "saving") "正在提交…" else "提交问题",
+                    enabled = !busy && status != "saving",
+                    onClick = {
+                        if (kind.isEmpty()) {
+                            errorMsg = "请先选择问题类型。"
+                            return@CurveSecondaryButton
+                        }
+                        scope.launch {
+                            status = "saving"
+                            errorMsg = ""
+                            try {
+                                val body = buildJsonObject {
+                                    when (location) {
+                                        is ContentIssueLocation.Starter -> {
+                                            put("lessonId", location.lessonId)
+                                            put("version", location.version)
+                                        }
+                                        is ContentIssueLocation.Formal -> {
+                                            put("scope", location.scope)
+                                            put("sessionId", location.sessionId)
+                                            put("stepId", location.stepId)
+                                        }
+                                    }
+                                    put("kind", kind)
+                                    val trimmed = note.trim()
+                                    if (trimmed.isNotEmpty()) put("note", trimmed.take(200))
+                                    if (input != null && input.hasContent) {
+                                        put("input", buildJsonObject {
+                                            input.submitted?.let { put("submitted", it.take(ContentIssueInput.MAX_LENGTH)) }
+                                            input.draft?.let { put("draft", it.take(ContentIssueInput.MAX_LENGTH)) }
+                                        })
+                                    }
+                                }
+                                appState.api.post<ContentIssueResponse>("/content-issues", body)
+                                status = "saved"
+                            } catch (e: Exception) {
+                                appState.handlePossibleAuthError(e)
+                                status = "idle"
+                                errorMsg = e.message ?: "这次未能提交，请再试一次。"
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun OutsideInputReminder(onOpenMedia: () -> Unit) {
+    val palette = LocalCurvePalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "Curve 帮你记忆和巩固。要听懂、读懂日语，还需要多接触真实日语内容。",
+            fontSize = 14.sp,
+            color = palette.muted,
+        )
+        Text(
+            "看看日语影视推荐 →",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.accent,
+            textDecoration = TextDecoration.Underline,
+            modifier = Modifier.clickable(onClick = onOpenMedia),
+        )
     }
 }
 

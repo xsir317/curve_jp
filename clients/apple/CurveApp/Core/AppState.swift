@@ -4,6 +4,7 @@ import Observation
 enum MainTab: String, CaseIterable, Identifiable, Hashable {
     case today
     case progress
+    case media
     case kana
     case settings
 
@@ -13,6 +14,7 @@ enum MainTab: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .today: return "今日"
         case .progress: return "进度"
+        case .media: return "影视推荐"
         case .kana: return "五十音图"
         case .settings: return "设置"
         }
@@ -22,6 +24,7 @@ enum MainTab: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .today: return "book"
         case .progress: return "chart.bar"
+        case .media: return "film"
         case .kana: return "character.ja"
         case .settings: return "gearshape"
         }
@@ -40,6 +43,7 @@ enum StudyDestination: Hashable, Identifiable {
     case regularReading
     case fixedListening
     case kanaChartStandalone
+    case about
 
     var id: String {
         switch self {
@@ -54,6 +58,7 @@ enum StudyDestination: Hashable, Identifiable {
         case .regularReading: return "regular-reading"
         case .fixedListening: return "fixed-listening"
         case .kanaChartStandalone: return "kana-standalone"
+        case .about: return "about"
         }
     }
 
@@ -162,17 +167,23 @@ final class AppState {
         applyAccount(nil)
     }
 
-    func saveProfile(_ profile: Profile) async throws {
+    func saveProfile(_ payload: ProfileSavePayload) async throws {
         busy = true
         defer { busy = false }
         var body: [String: Any] = [
-            "goals": profile.goals,
-            "minutes": profile.minutes,
-            "domains": profile.domains,
-            "showLearningActivity": profile.showLearningActivity,
+            "goals": payload.goals,
+            "minutes": payload.minutes,
+            "domains": payload.domains,
+            "showLearningActivity": payload.showLearningActivity,
         ]
-        if let startingLevel = profile.startingLevel {
-            body["startingLevel"] = startingLevel.rawValue
+        if let electives = payload.includeAdvancedElectives {
+            body["includeAdvancedElectives"] = electives
+        }
+        // Only send one of startingLevel or changeStartingLevel
+        if let changed = payload.changeStartingLevel {
+            body["changeStartingLevel"] = changed.rawValue
+        } else if let starting = payload.startingLevel {
+            body["startingLevel"] = starting.rawValue
         }
         let response: SessionResponse = try await api.post("/profile", body: body)
         applyAccount(response.account)

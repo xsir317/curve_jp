@@ -96,18 +96,39 @@ fun TodayScreen(appState: CurveAppState) {
             } else if (study != null) {
                 val s = study!!
                 val progress = s.progress
-                val startingLevel = LearningStartingLevel.fromId(appState.account?.profile?.startingLevel)
+                val startingLevel = appState.account?.profile?.effectiveStartingLevel
+                val exhausted = s.kanaBudget?.exhausted == true
                 val showStarter = s.starterEnabled && progress.exitPassed
                 val showStarterReview = showStarter && (s.starterReviewEnabled ?: progress.kanaGraduated)
                 val showRegular = (s.regularMaterialEnabled == true) && s.katakanaEligible
-                val showN5 = s.n5StudyEnabled == true
-                val showN4 = s.n4StudyEnabled == true
-                val showN3 = s.n3StudyEnabled == true
-                val preferN4 = startingLevel == LearningStartingLevel.N4 && showN4
+                val advancedStart = LearningStartingLevel.startsAtOrAbove(startingLevel, LearningStartingLevel.N5)
+                val directStart = LearningStartingLevel.startsAtOrAbove(startingLevel, LearningStartingLevel.N4)
+
+                val enabledCourses = listOfNotNull(
+                    if (s.n4StudyEnabled == true) CourseLevel.N4 else null,
+                    if (s.n3StudyEnabled == true) CourseLevel.N3 else null,
+                    if (s.n2StudyEnabled == true) CourseLevel.N2 else null,
+                    if (s.n1StudyEnabled == true) CourseLevel.N1 else null,
+                )
+                val primaryCourses = enabledCourses.filter { it.startingLevel == startingLevel }
+                val higherCourses = enabledCourses.filter { course ->
+                    if (course.startingLevel == startingLevel) return@filter false
+                    val cLevel = course.startingLevel
+                    !(directStart && cLevel != null && LearningStartingLevel.startsAtOrAbove(startingLevel, cLevel))
+                }
+                val lowerCourses = if (directStart) {
+                    enabledCourses.filter { course ->
+                        val cLevel = course.startingLevel
+                        cLevel != null && cLevel != startingLevel && LearningStartingLevel.startsAtOrAbove(startingLevel, cLevel)
+                    }.reversed()
+                } else emptyList()
+                val lowerN5 = directStart && s.n5StudyEnabled == true
+                val showPrimaryN5 = !directStart && s.n5StudyEnabled == true && (advancedStart || progress.kanaGraduated)
+                val showSecondaryN5 = !directStart && s.n5StudyEnabled == true && !showPrimaryN5
+
                 val phaseSummary = when {
-                    preferN4 -> "学习起点：已有 N4 基础"
-                    startingLevel == LearningStartingLevel.N5 && showN5 -> "学习起点：已有 N5 基础"
-                    progress.kanaGraduated -> "假名入门已完成"
+                    advancedStart && startingLevel != null -> "学习起点 · ${startingLevel.id}"
+                    progress.kanaGraduated -> "平假名入门已完成"
                     progress.exitPassed -> "已通过平假名阶段测试"
                     else -> "平假名 · 已认识 ${progress.recognitionVerified} / ${progress.total}"
                 }
@@ -117,53 +138,20 @@ fun TodayScreen(appState: CurveAppState) {
                     Text(phaseSummary, fontSize = 14.sp, color = palette.muted)
                 }
 
-                if (preferN4) {
+                primaryCourses.forEach { level ->
                     CurvePanel {
-                        Text("N4 课程", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        Text("按模块学习 N4 词汇、语法、辨析与场景听读，并安排到期复习。", fontSize = 14.sp, color = palette.muted)
-                        CurvePrimaryButton("进入 N4 课程", onClick = {
-                            appState.openStudy(StudyDestination.CourseStudy(CourseLevel.N4))
+                        Text(level.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        CurvePrimaryButton("进入 ${level.title}", onClick = {
+                            appState.openStudy(StudyDestination.CourseStudy(level))
                         })
                     }
                 }
 
-                if (showN5) {
+                if (showPrimaryN5) {
                     CurvePanel {
                         Text("N5 日课", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        if (preferN4) {
-                            CurveSecondaryButton("继续新学与复习", onClick = {
-                                appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular))
-                            })
-                        } else {
-                            CurvePrimaryButton("继续新学与复习", onClick = {
-                                appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular))
-                            })
-                        }
-                    }
-                }
-
-                if (showN4 && !preferN4) {
-                    CurvePanel {
-                        Text("N4 课程", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        Text("按模块学习 N4 词汇、语法、辨析与场景听读，并安排到期复习。", fontSize = 14.sp, color = palette.muted)
-                        if (showN5) {
-                            CurveSecondaryButton("进入 N4 课程", onClick = {
-                                appState.openStudy(StudyDestination.CourseStudy(CourseLevel.N4))
-                            })
-                        } else {
-                            CurvePrimaryButton("进入 N4 课程", onClick = {
-                                appState.openStudy(StudyDestination.CourseStudy(CourseLevel.N4))
-                            })
-                        }
-                    }
-                }
-
-                if (showN3) {
-                    CurvePanel {
-                        Text("N3 课程（纯文本预览）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        Text("当前为纯文本预览版，不含配音。", fontSize = 14.sp, color = palette.muted)
-                        CurveSecondaryButton("进入 N3 课程", onClick = {
-                            appState.openStudy(StudyDestination.CourseStudy(CourseLevel.N3))
+                        CurvePrimaryButton("继续新学与复习", onClick = {
+                            appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular))
                         })
                     }
                 }
@@ -171,7 +159,7 @@ fun TodayScreen(appState: CurveAppState) {
                 if (showRegular) {
                     CurvePanel {
                         Text("常规期阅读", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        if (showN5 || showN4) {
+                        if (directStart || s.n5StudyEnabled == true) {
                             CurveSecondaryButton("进入阅读课", onClick = {
                                 appState.openStudy(StudyDestination.RegularReading)
                             })
@@ -187,7 +175,7 @@ fun TodayScreen(appState: CurveAppState) {
                     CurvePanel {
                         Text("片假名", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
                         Text("对照认识的平假名学习字形，再拼读外来词。", fontSize = 14.sp, color = palette.muted)
-                        if (showRegular || showN5 || showN4) {
+                        if (directStart || showRegular || s.n5StudyEnabled == true) {
                             CurveSecondaryButton("进入片假名单元", onClick = {
                                 appState.openStudy(StudyDestination.KatakanaHome)
                             })
@@ -202,8 +190,12 @@ fun TodayScreen(appState: CurveAppState) {
                 if (showStarter) {
                     CurvePanel {
                         Text("起步期课程", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        Text("从短对话开始，练习逐句听写和替换表达。", fontSize = 14.sp, color = palette.muted)
-                        if (s.katakanaEligible || showN5 || showN4) {
+                        Text(
+                            if (exhausted) "今天练到这里。想继续时，可以进入起步期。" else "从短对话开始，练习逐句听写和替换表达。",
+                            fontSize = 14.sp,
+                            color = palette.muted,
+                        )
+                        if (directStart || exhausted || s.katakanaEligible) {
                             CurveSecondaryButton("进入起步期", onClick = {
                                 appState.openStudy(StudyDestination.StarterLesson)
                             })
@@ -220,17 +212,18 @@ fun TodayScreen(appState: CurveAppState) {
                     }
                 }
 
-                if (progress.kanaGraduated && !showStarter && !showN5 && !showN4) {
+                if (!directStart && progress.kanaGraduated && !showStarter) {
                     Text("起步课暂未开放。", fontSize = 14.sp, color = palette.muted)
                 }
 
-                if (!progress.kanaGraduated) {
+                if (!directStart && !progress.kanaGraduated) {
                     KanaPlanCard(
                         study = s,
                         minutes = minutes,
                         katakana = false,
                         busy = starting,
                         onOpenSettings = { appState.selectedTab = MainTab.SETTINGS },
+                        onOpenMedia = { appState.selectedTab = MainTab.MEDIA },
                         onStart = { mode ->
                             scope.launch {
                                 starting = true
@@ -254,6 +247,40 @@ fun TodayScreen(appState: CurveAppState) {
                             }
                         },
                     )
+                }
+
+                if (showSecondaryN5) {
+                    CurvePanel {
+                        Text("N5 日课", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        CurveSecondaryButton("继续新学与复习", onClick = {
+                            appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular))
+                        })
+                    }
+                }
+
+                higherCourses.forEach { level ->
+                    CurvePanel {
+                        Text(level.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        CurveSecondaryButton("进入 ${level.title}", onClick = {
+                            appState.openStudy(StudyDestination.CourseStudy(level))
+                        })
+                    }
+                }
+
+                if (lowerCourses.isNotEmpty() || lowerN5) {
+                    CurvePanel {
+                        Text("补学课程", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        lowerCourses.forEach { level ->
+                            CurveSecondaryButton("进入 ${level.title}", onClick = {
+                                appState.openStudy(StudyDestination.CourseStudy(level))
+                            })
+                        }
+                        if (lowerN5) {
+                            CurveSecondaryButton("进入 N5 日课", onClick = {
+                                appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular))
+                            })
+                        }
+                    }
                 }
 
                 if (showActivity && todayActivity != null) {
@@ -298,6 +325,7 @@ fun KanaPlanCard(
     katakana: Boolean,
     busy: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenMedia: (() -> Unit)? = null,
     onStart: (KanaStartMode) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
@@ -305,6 +333,7 @@ fun KanaPlanCard(
     val budgetExhausted = study.kanaBudget?.exhausted == true && !active
     val extraReviewAvailable = study.kanaBudget?.extraReviewAvailable == true && !active
     val canBegin = !budgetExhausted && (active || study.due > 0 || (!study.dailyCompleted && study.newItems > 0))
+    val canStartExit = study.progress.levelReady && !study.progress.exitPassed && !active
     val heading = if (katakana || !study.progress.exitPassed) "今天这一节" else "平假名复习"
     val isPrimary = katakana || !study.starterEnabled || !study.progress.exitPassed
     val exitLabel = if (katakana) "片假名入门验证" else "平假名阶段测试"
@@ -349,16 +378,23 @@ fun KanaPlanCard(
                     onClick = { onStart(KanaStartMode.EXTRA_REVIEW) },
                 )
             }
-        } else {
+        } else if (study.dailyCompleted || !canStartExit) {
             Text(
                 if (study.dailyCompleted) "今天这一节已完成。" else "今天暂时没有要练的字。",
                 fontSize = 14.sp,
                 color = palette.muted,
             )
         }
-        if (study.progress.levelReady && !study.progress.exitPassed && !active) {
-            CurveSecondaryButton(exitLabel, enabled = !busy, onClick = { onStart(KanaStartMode.EXIT) })
+        if (canStartExit) {
+            if (canBegin) {
+                CurveSecondaryButton(exitLabel, enabled = !busy, onClick = { onStart(KanaStartMode.EXIT) })
+            } else {
+                CurvePrimaryButton(exitLabel, enabled = !busy, onClick = { onStart(KanaStartMode.EXIT) })
+            }
             Text("20 题中答对至少 18 题即可通过。", fontSize = 13.sp, color = palette.muted)
+        }
+        if (!canBegin && study.dailyCompleted && !katakana && onOpenMedia != null) {
+            CurveSecondaryButton("看看日语影视推荐", onClick = onOpenMedia)
         }
     }
 }

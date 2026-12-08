@@ -257,8 +257,11 @@ struct CurveAnswerForm<InlineDetails: View>: View {
     let busy: Bool
     var script: RomajiConverter.Script = .hiragana
     var showInputGuide: Bool = true
+    var inputFormat: String? = nil
+    var allowClear: Bool = false
     var resetKey: String = ""
     var inlineResult: CurveInlineAnswerResult? = nil
+    var onDraft: ((String) -> Void)? = nil
     let onAnswer: (String?) -> Void
     @ViewBuilder let inlineDetails: () -> InlineDetails
 
@@ -267,8 +270,10 @@ struct CurveAnswerForm<InlineDetails: View>: View {
     @FocusState private var focused: Bool
 
     private var answered: Bool { inlineResult != nil }
+    private var isLetterOrder: Bool { inputFormat == "letter-order" }
 
     private var preview: String {
+        guard !isLetterOrder else { return "" }
         let converted = RomajiConverter.preview(input, script: script)
         return converted == input ? "" : converted
     }
@@ -291,7 +296,7 @@ struct CurveAnswerForm<InlineDetails: View>: View {
                 .foregroundStyle(CurveTheme.muted)
                 .multilineTextAlignment(.center)
 
-            if showInputGuide && !answered {
+            if !isLetterOrder && showInputGuide && !answered {
                 DisclosureGroup(isExpanded: $showGuide) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("用日语输入法的罗马字布局，或直接在答题框键入。单独输入小假名时，先按 x 或小写 l。例如 xa 或 la 输入「\(smallKana.a)」，xya 或 lya 输入「\(smallKana.ya)」。")
@@ -312,32 +317,59 @@ struct CurveAnswerForm<InlineDetails: View>: View {
                 .tint(CurveTheme.accent)
             }
 
-            TextField("", text: $input, prompt: Text("输入假名或罗马字").foregroundStyle(CurveTheme.muted))
-                .font(CurveTheme.japaneseFont(size: 20))
+            HStack(spacing: 6) {
+                TextField(
+                    "",
+                    text: $input,
+                    prompt: Text(isLetterOrder ? "输入字母顺序（如 ACBD）" : "输入假名或罗马字")
+                        .foregroundStyle(CurveTheme.muted)
+                )
+                .font(isLetterOrder ? .system(size: 20, weight: .medium, design: .monospaced) : CurveTheme.japaneseFont(size: 20))
                 .multilineTextAlignment(.center)
                 #if os(iOS)
-                .textInputAutocapitalization(.never)
+                .textInputAutocapitalization(isLetterOrder ? .characters : .never)
+                .keyboardType(isLetterOrder ? .asciiCapable : .default)
                 #endif
                 .autocorrectionDisabled(true)
                 .submitLabel(.done)
                 .focused($focused)
                 .disabled(busy || answered)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(
-                    RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
-                        .fill(CurveTheme.paper)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
-                        .stroke(borderColor, lineWidth: (focused || answered) ? 1.5 : 1)
-                )
+                .onChange(of: input) { _, newValue in
+                    onDraft?(newValue)
+                }
                 .onSubmit {
                     submitInput()
                 }
 
+                if allowClear && !input.isEmpty && !answered {
+                    Button {
+                        input = ""
+                        onDraft?("")
+                        focused = true
+                    } label: {
+                        Text("×")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(CurveTheme.muted)
+                            .frame(width: 36, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(busy)
+                    .accessibilityLabel("清空答案")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 50)
+            .background(
+                RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
+                    .fill(CurveTheme.paper)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CurveTheme.controlRadius)
+                    .stroke(borderColor, lineWidth: (focused || answered) ? 1.5 : 1)
+            )
+
             if let result = inlineResult {
-                if let kana = result.submittedKana, !kana.isEmpty {
+                if !isLetterOrder, let kana = result.submittedKana, !kana.isEmpty {
                     Text(kana)
                         .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
                         .foregroundStyle(CurveTheme.accent)
@@ -346,10 +378,12 @@ struct CurveAnswerForm<InlineDetails: View>: View {
                 Button(result.continueLabel, action: result.onContinue)
                     .buttonStyle(CurvePrimaryButtonStyle())
             } else {
-                Text(preview.isEmpty ? " " : preview)
-                    .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
-                    .foregroundStyle(CurveTheme.accent)
-                    .frame(minHeight: 22)
+                if !isLetterOrder {
+                    Text(preview.isEmpty ? " " : preview)
+                        .font(CurveTheme.japaneseFont(size: 16, weight: .medium))
+                        .foregroundStyle(CurveTheme.accent)
+                        .frame(minHeight: 22)
+                }
 
                 HStack(spacing: 10) {
                     Button("不知道") {
@@ -376,6 +410,7 @@ struct CurveAnswerForm<InlineDetails: View>: View {
         }
         .onChange(of: resetKey) { _, _ in
             input = ""
+            onDraft?("")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 if !answered { focused = true }
             }
@@ -395,15 +430,21 @@ extension CurveAnswerForm where InlineDetails == EmptyView {
         busy: Bool,
         script: RomajiConverter.Script = .hiragana,
         showInputGuide: Bool = true,
+        inputFormat: String? = nil,
+        allowClear: Bool = false,
         resetKey: String = "",
+        onDraft: ((String) -> Void)? = nil,
         onAnswer: @escaping (String?) -> Void
     ) {
         self.instruction = instruction
         self.busy = busy
         self.script = script
         self.showInputGuide = showInputGuide
+        self.inputFormat = inputFormat
+        self.allowClear = allowClear
         self.resetKey = resetKey
         self.inlineResult = nil
+        self.onDraft = onDraft
         self.onAnswer = onAnswer
         self.inlineDetails = { EmptyView() }
     }
@@ -436,5 +477,166 @@ struct AnswerDiffText: View {
             }
         }
         .font(CurveTheme.japaneseFont(size: 18))
+    }
+}
+
+// MARK: - Unified Content Issue Report Form (with Input Preview)
+
+struct ReportContentIssueView: View {
+    @Environment(AppState.self) private var appState
+    let location: ContentIssueLocation
+    let busy: Bool
+    let input: ContentIssueInput?
+
+    @State private var expanded: Bool = false
+    @State private var kind: String = ""
+    @State private var note: String = ""
+    @State private var status: String = "idle" // idle | saving | saved
+    @State private var errorMessage: String = ""
+
+    private var hasInput: Bool { input?.hasContent == true }
+
+    var body: some View {
+        DisclosureGroup("报告内容问题", isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 10) {
+                if status == "saved" {
+                    Text("已记录。你可以继续学习。")
+                        .font(.system(size: 14))
+                        .foregroundStyle(CurveTheme.correct)
+                } else {
+                    Text("提交时会附带当前内容和判分信息\(hasInput ? "，以及下方显示的本题输入。" : "。")")
+                        .font(.system(size: 13))
+                        .foregroundStyle(CurveTheme.muted)
+
+                    if let input, input.hasContent {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if let submitted = input.submitted {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text("已提交答案")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(CurveTheme.muted)
+                                    Text(submitted.isEmpty ? "（空白）" : submitted)
+                                        .font(CurveTheme.japaneseFont(size: 14))
+                                        .foregroundStyle(CurveTheme.ink)
+                                }
+                            }
+                            if let draft = input.draft {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text("输入框里的内容")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(CurveTheme.muted)
+                                    Text(draft)
+                                        .font(CurveTheme.japaneseFont(size: 14))
+                                        .foregroundStyle(CurveTheme.ink)
+                                }
+                            }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(CurveTheme.paper))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(CurveTheme.line, lineWidth: 1))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("问题类型")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(CurveTheme.ink)
+                        HStack(spacing: 8) {
+                            ForEach([("audio", "音频或发音"), ("text", "文字或答案"), ("other", "其他问题")], id: \.0) { code, label in
+                                let selected = kind == code
+                                Button(label) {
+                                    kind = code
+                                    errorMessage = ""
+                                }
+                                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? CurveTheme.accent : CurveTheme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(selected ? CurveTheme.accentTint : CurveTheme.paper))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                                .buttonStyle(.plain)
+                                .disabled(busy || status == "saving")
+                            }
+                        }
+                    }
+
+                    TextField("补充说明（可选，可注明是哪一句或哪个词）", text: $note, axis: .vertical)
+                        .lineLimit(2...4)
+                        .textFieldStyle(.plain)
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(CurveTheme.paper))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(CurveTheme.line, lineWidth: 1))
+                        .disabled(busy || status == "saving")
+
+                    if !errorMessage.isEmpty {
+                        Text(errorMessage)
+                            .font(.system(size: 13))
+                            .foregroundStyle(CurveTheme.incorrect)
+                    }
+
+                    Button(status == "saving" ? "正在提交…" : "提交问题") {
+                        Task { await submit() }
+                    }
+                    .buttonStyle(CurveSecondaryButtonStyle())
+                    .disabled(busy || status == "saving")
+                }
+            }
+            .padding(.top, 8)
+        }
+        .font(.system(size: 14, weight: .medium))
+        .tint(CurveTheme.accent)
+        .onChange(of: location.resetIdentity) { _, _ in
+            expanded = false
+            kind = ""
+            note = ""
+            status = "idle"
+            errorMessage = ""
+        }
+    }
+
+    private func submit() async {
+        guard !kind.isEmpty else {
+            errorMessage = "请先选择问题类型。"
+            return
+        }
+        guard !busy, status != "saving", status != "saved" else { return }
+        status = "saving"
+        errorMessage = ""
+        var body = location.baseDictionary()
+        body["kind"] = kind
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedNote.isEmpty {
+            body["note"] = String(trimmedNote.prefix(200))
+        }
+        if let inputDict = input?.toDictionary() {
+            body["input"] = inputDict
+        }
+        do {
+            let _: ContentIssueResponse = try await appState.api.post("/content-issues", body: body)
+            status = "saved"
+        } catch {
+            appState.handlePossibleAuthError(error)
+            status = "idle"
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Outside Input Reminder (Media Recommendations Link)
+
+struct OutsideInputReminderView: View {
+    let onOpenMedia: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Curve 帮你记忆和巩固。要听懂、读懂日语，还需要多接触真实日语内容。")
+                .font(.system(size: 14))
+                .foregroundStyle(CurveTheme.muted)
+            Button("看看日语影视推荐 →", action: onOpenMedia)
+                .buttonStyle(.plain)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(CurveTheme.accent)
+                .underline()
+        }
+        .padding(.top, 4)
     }
 }

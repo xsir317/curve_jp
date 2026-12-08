@@ -44,7 +44,10 @@ import androidx.compose.ui.unit.sp
 import com.curvejp.app.core.ActivityDay
 import com.curvejp.app.core.CurveAppState
 import com.curvejp.app.core.CurveDateFormatter
+import com.curvejp.app.core.FormalStudyProgress
 import com.curvejp.app.core.LearningOverview
+import com.curvejp.app.core.LearningStartingLevel
+import com.curvejp.app.core.MainTab
 import com.curvejp.app.core.ProgressGroup
 import com.curvejp.app.core.StarterReplayState
 import com.curvejp.app.core.StudyDestination
@@ -65,6 +68,8 @@ fun ProgressScreen(appState: CurveAppState) {
     var loading by remember { mutableStateOf(false) }
 
     val showActivity = appState.account?.profile?.showLearningActivity == true
+    val startingLevel = appState.account?.profile?.effectiveStartingLevel
+    val showBeginnerProgress = !LearningStartingLevel.startsAtOrAbove(startingLevel, LearningStartingLevel.N4)
 
     suspend fun load() {
         loading = true
@@ -103,35 +108,47 @@ fun ProgressScreen(appState: CurveAppState) {
                 CurveErrorBanner(errorMessage, "重新加载") { scope.launch { load() } }
             } else if (overview != null) {
                 val ov = overview!!
+                val showStarter = showBeginnerProgress || (ov.phases.starter?.eligible == true && ov.phases.starter.completed > 0)
+
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("进度", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.ink)
-                    if (!ov.phases.kana.kanaGraduated || ov.n5.nextDue != null) {
+                    if (ov.n5.nextDue != null || (showBeginnerProgress && !ov.phases.kana.kanaGraduated)) {
                         val nextLabel = ov.n5.nextDue?.let(CurveDateFormatter::formatReviewTime) ?: "暂无"
                         Text("下次复习 $nextLabel", fontSize = 14.sp, color = palette.muted)
                     }
                 }
 
-                KanaPhaseCard("假名入门", "平假名", "阶段测试", ov.phases.kana)
+                if (showBeginnerProgress) {
+                    KanaPhaseCard("假名入门", "平假名", "阶段测试", ov.phases.kana)
+                }
 
-                CurvePanel {
-                    Text("起步课", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                    val starter = ov.phases.starter
-                    if (starter?.eligible == true) {
-                        CurveMeter("已完成课程", starter.completed, starter.total, " 课")
-                    } else {
-                        Text(if (starter != null) "完成平假名学习后开放。" else "待开放", fontSize = 14.sp, color = palette.muted)
+                if (showStarter) {
+                    CurvePanel {
+                        Text("起步课", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        val starter = ov.phases.starter
+                        if (starter?.eligible == true) {
+                            CurveMeter("已完成课程", starter.completed, starter.total, " 课")
+                        } else {
+                            Text(if (starter != null) "完成平假名学习后开放。" else "待开放", fontSize = 14.sp, color = palette.muted)
+                        }
                     }
                 }
 
-                ov.phases.katakana?.let {
-                    KanaPhaseCard("片假名入门", "片假名", "入门验证", it)
+                if (showBeginnerProgress) {
+                    ov.phases.katakana?.let {
+                        KanaPhaseCard("片假名入门", "片假名", "入门验证", it)
+                    }
+                }
+
+                if (ov.formalStudy != null || !showBeginnerProgress) {
+                    FormalStudyDimensionsCard(ov.formalStudy)
                 }
 
                 if (showActivity) {
                     ActivityCalendarCard(ov.activity)
                 }
 
-                if (ov.phases.starter?.eligible == true) {
+                if (showStarter && ov.phases.starter?.eligible == true) {
                     CurvePanel {
                         Text("回放对比", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
                         when {
@@ -152,20 +169,55 @@ fun ProgressScreen(appState: CurveAppState) {
                     })
                 }
 
-                val groups = ov.n5.groups.filter { g ->
-                    !(g.id == "hiragana" && ov.phases.kana.kanaGraduated) &&
-                        !(g.id == "katakana" && ov.phases.katakana?.kanaGraduated == true)
-                }
+                val groups = if (showBeginnerProgress) {
+                    ov.n5.groups.filter { g ->
+                        !(g.id == "hiragana" && ov.phases.kana.kanaGraduated) &&
+                            !(g.id == "katakana" && ov.phases.katakana?.kanaGraduated == true)
+                    }
+                } else emptyList()
 
-                if (groups.isNotEmpty()) {
-                    Text("按内容查看", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                    groups.forEach { group ->
-                        ProgressCategoryCard(group) { dim ->
-                            appState.openStudy(StudyDestination.StarterReview(focus = dim))
-                        }
+                Text("按内容查看", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                groups.forEach { group ->
+                    ProgressCategoryCard(group) { dim ->
+                        appState.openStudy(StudyDestination.StarterReview(focus = dim))
                     }
                 }
+                CurvePanel(modifier = Modifier.clickable { appState.openStudy(StudyDestination.KanaChartStandalone) }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("五十音图", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        Text("›", fontSize = 18.sp, color = palette.muted)
+                    }
+                }
+
+                OutsideInputReminder(onOpenMedia = { appState.selectedTab = MainTab.MEDIA })
             }
+        }
+    }
+}
+
+@Composable
+private fun FormalStudyDimensionsCard(progress: FormalStudyProgress?) {
+    val palette = LocalCurvePalette.current
+    val dims = progress?.dimensions.orEmpty()
+    CurvePanel {
+        Text("正式课程能力", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+        if (dims.isEmpty()) {
+            Text("完成正式课程练习后，这里会显示已评估的能力。", fontSize = 14.sp, color = palette.muted)
+        } else {
+            dims.forEach { item ->
+                CurveMeter(item.dimension, item.mastered, item.assessed, " 已掌握")
+            }
+        }
+        progress?.comparison?.let { cmp ->
+            Text(
+                "在两项能力都独立考过的 ${cmp.comparable} 项中，${cmp.weakness}比${cmp.strength}少掌握 ${cmp.fewer} 项。",
+                fontSize = 14.sp,
+                color = palette.ink,
+            )
         }
     }
 }

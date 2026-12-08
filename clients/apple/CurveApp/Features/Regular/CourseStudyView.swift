@@ -9,8 +9,14 @@ struct CourseStudyView: View {
     @State private var busy: Bool = false
     @State private var failureMessage: String = ""
     @State private var retryPayload: [String: Any]?
+    @State private var retryCooldown: Int = 0
+    @State private var cooldownTask: Task<Void, Never>?
     @State private var shownAt: Date = Date()
-    @State private var answerCounter: Int = 0
+    @State private var reviewCompleted: Bool = false
+
+    // Preserved answer & content-issue preview state (cleared only when step.id changes or reload)
+    @State private var selectedChoice: String? = nil
+    @State private var reportInput: ContentIssueInput? = nil
 
     private var session: CourseStudyState.Session? { state?.session }
     private var step: CourseStudyStep? { session?.step }
@@ -20,6 +26,7 @@ struct CourseStudyView: View {
         if step.kind == "card" { return true }
         return feedback?.correct == true || feedback?.accepted != nil
     }
+    private var isBlocked: Bool { busy || retryPayload != nil || retryCooldown > 0 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,24 +53,34 @@ struct CourseStudyView: View {
                         Text(failureMessage)
                             .font(.system(size: 15))
                             .foregroundStyle(CurveTheme.incorrect)
+                        if retryCooldown > 0 {
+                            Text("请求频率已达上限，请等待 \(retryCooldown) 秒后再试。")
+                                .font(.system(size: 14))
+                                .foregroundStyle(CurveTheme.muted)
+                        }
                         if let retry = retryPayload {
-                            Button("重试提交") {
+                            Button(retryCooldown > 0 ? "请等待 \(retryCooldown) 秒…" : "重试提交") {
                                 submit(retry)
                             }
                             .buttonStyle(CurveSecondaryButtonStyle())
-                            .disabled(busy)
+                            .disabled(busy || retryCooldown > 0)
                         }
                         Button("重新加载") {
-                            Task { await load() }
+                            Task { await reloadState() }
                         }
                         .buttonStyle(CurveSecondaryButtonStyle())
-                        .disabled(busy)
+                        .disabled(busy || retryCooldown > 0)
                     }
                 }
 
                 if state?.phase == "locked" {
                     CurvePanel {
-                        Text(level.isTextOnly ? "N3 课程暂未开放" : "完成 N5 正式日课后开放 N4")
+                        let lockedTitle: String = {
+                            if level.isMixed { return "正式课程复习暂未开放" }
+                            if level.isTextOnly { return "\(level.rawValue) 课程暂未开放" }
+                            return "完成 N5 正式日课后开放 N4"
+                        }()
+                        Text(lockedTitle)
                             .font(.system(size: 19, weight: .bold))
                             .foregroundStyle(CurveTheme.ink)
                         Button("返回今日", action: onExit)
@@ -78,53 +95,112 @@ struct CourseStudyView: View {
                 if let state, session == nil, state.phase != "locked" {
                     // Due review card
                     CurvePanel {
-                        Text("到期复习")
+                        Text(reviewCompleted ? "本轮复习完成" : "到期复习")
                             .font(.system(size: 19, weight: .bold))
                             .foregroundStyle(CurveTheme.ink)
-                        if state.due > 0 {
-                            Button(busy ? "请稍等…" : "开始复习 · \(state.due) 项") {
-                                submit(["action": "review"])
-                            }
-                            .buttonStyle(CurvePrimaryButtonStyle())
-                            .disabled(busy || retryPayload != nil)
-                        } else {
-                            Text("当前没有到期的复习。")
+
+                        if level.isMixed {
+                            if state.due > 0 {
+                                Button(busy ? "请稍等…" : "开始复习 · \(state.due) 项") {
+                                    submit(["action": "review"])
+                                }
+                                .buttonStyle(CurvePrimaryButtonStyle())
+                                .disabled(isBlocked)
+
+                                if let outstanding = state.outstandingDue, outstanding > state.due {
+                                    Text("另有 \(outstanding - state.due) 项到期，将在后续每日计划中继续安排。")
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(CurveTheme.muted)
+                                }
+                            } else {
+                                Text(
+                                    (state.outstandingDue ?? 0) > 0
+                                        ? "还有 \(state.outstandingDue ?? 0) 项到期，将在后续每日计划中继续安排。"
+                                        : "当前没有待安排的到期复习。"
+                                )
                                 .font(.system(size: 14))
                                 .foregroundStyle(CurveTheme.muted)
+                            }
+
+                            if state.extraReviewAvailable == true {
+                                Button(busy ? "请稍等…" : "再练一组") {
+                                    submit(["action": "extra-review"])
+                                }
+                                .buttonStyle(CurveSecondaryButtonStyle())
+                                .disabled(isBlocked)
+                            }
+
+                            if let low = state.lowImportanceDue, low > 0 {
+                                Text("含 \(low) 项低优先内容。")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(CurveTheme.muted)
+                            }
+
+                            if reviewCompleted {
+                                OutsideInputReminderView {
+                                    appState.exitStudy()
+                                    appState.selectedTab = .media
+                                }
+                            }
+                        } else {
+                            Button("查看今日复习") {
+                                appState.openStudy(.courseStudy(.review))
+                            }
+                            .buttonStyle(CurvePrimaryButtonStyle())
                         }
                     }
 
-                    // Course module directory
-                    CourseModuleCatalog(
-                        state: state,
-                        disabled: busy || retryPayload != nil
-                    ) { lessonId in
-                        submit(["action": "start", "lessonId": lessonId])
+                    // Course module directory (for N4–N1)
+                    if !level.isMixed {
+                        CourseModuleCatalog(
+                            state: state,
+                            advanced: level.isAdvanced,
+                            disabled: isBlocked,
+                            onOpenElectiveSettings: {
+                                appState.exitStudy()
+                                appState.selectedTab = .settings
+                            },
+                            onStart: { lessonId in
+                                submit(["action": "start", "lessonId": lessonId])
+                            }
+                        )
+                    }
+
+                    if level.isTextOnly {
+                        Button("课程来源与许可") {
+                            appState.openStudy(.about)
+                        }
+                        .buttonStyle(CurveMinimalButtonStyle())
                     }
                 }
             }
         }
         .background(CurveTheme.paper.ignoresSafeArea())
-        .task {
+        .task(id: level) {
             await load()
         }
         .onChange(of: step?.id) { _, _ in
             shownAt = Date()
+            selectedChoice = nil
+            reportInput = nil
         }
         .onDisappear {
+            cooldownTask?.cancel()
             appState.audio.stop()
         }
     }
 
     private func activeSessionCard(session: CourseStudyState.Session, step: CourseStudyStep) -> some View {
         CurvePanel {
-            Text(session.title)
-                .font(.system(size: 13))
-                .foregroundStyle(CurveTheme.muted)
+            let subtitle = (level.isMixed && step.kind == "question") ? (step.question?.level ?? session.title) : session.title
+            Text(subtitle)
+                .font(.system(size: 13, weight: level.isMixed ? .semibold : .regular))
+                .foregroundStyle(level.isMixed ? CurveTheme.accent : CurveTheme.muted)
 
             if step.kind == "card", let card = step.card {
+                let useJapaneseTitle = card.kind == "vocabulary" || card.kind == "kanji"
                 Text(card.title)
-                    .font(card.kind == "vocabulary" ? CurveTheme.japaneseFont(size: 24, weight: .semibold) : .system(size: 22, weight: .bold))
+                    .font(useJapaneseTitle ? CurveTheme.japaneseFont(size: card.kind == "kanji" ? 36 : 24, weight: .semibold) : .system(size: 22, weight: .bold))
                     .foregroundStyle(CurveTheme.ink)
                 Text(cardCategoryBadge(card))
                     .font(.system(size: 13))
@@ -140,11 +216,19 @@ struct CourseStudyView: View {
                     question: question,
                     feedback: feedback,
                     canContinue: canContinue,
-                    disabled: busy || retryPayload != nil,
-                    resetKey: "\(step.id)-\(answerCounter)"
-                ) { ans in
-                    submitAnswer(sessionId: session.id, stepId: step.id, value: ans ?? "")
-                }
+                    disabled: isBlocked,
+                    selectedChoice: selectedChoice,
+                    resetKey: step.id,
+                    onDraft: { draft in
+                        updateDraft(draft)
+                    },
+                    onAnswer: { ans in
+                        if question.kind == "choice" {
+                            selectedChoice = ans
+                        }
+                        submitAnswer(sessionId: session.id, stepId: step.id, value: ans ?? "")
+                    }
+                )
             }
 
             if let fb = feedback, !fb.correct, fb.accepted == nil {
@@ -152,20 +236,33 @@ struct CourseStudyView: View {
                     submit(["action": "reveal", "sessionId": session.id, "stepId": step.id])
                 }
                 .buttonStyle(CurveSecondaryButtonStyle())
-                .disabled(busy || retryPayload != nil)
+                .disabled(isBlocked)
             }
 
             if canContinue {
-                let nextLabel: String = {
-                    if step.kind == "card" { return "开始练习" }
-                    return session.cursor + 1 == session.total ? "完成" : "继续"
-                }()
+                let nextLabel = step.advanceLabel(hasNextStep: session.cursor + 1 < session.total)
                 Button(busy ? "请稍等…" : nextLabel) {
                     submit(["action": "next", "sessionId": session.id, "stepId": step.id])
                 }
                 .buttonStyle(CurvePrimaryButtonStyle())
-                .disabled(busy || retryPayload != nil)
+                .disabled(isBlocked)
             }
+
+            if step.kind == "card" && step.canDeclareMastered == true {
+                Button("已完全掌握") {
+                    submit(["action": "declare", "sessionId": session.id, "stepId": step.id])
+                }
+                .buttonStyle(CurveSecondaryButtonStyle())
+                .disabled(isBlocked)
+            }
+
+            Divider().overlay(CurveTheme.line)
+
+            ReportContentIssueView(
+                location: .formal(scope: level.rawValue, sessionId: session.id, stepId: step.id),
+                busy: busy,
+                input: reportInput
+            )
         }
         .id(step.id)
     }
@@ -176,6 +273,7 @@ struct CourseStudyView: View {
             case "vocabulary": return "词汇"
             case "grammar": return "语法"
             case "contrast": return "辨析"
+            case "kanji": return "汉字・读音"
             case "scene": return level.isTextOnly ? "场景阅读" : "场景听读"
             default: return card.kind
             }
@@ -183,6 +281,39 @@ struct CourseStudyView: View {
         if card.importance == "high" { return "\(base) · 重点" }
         if card.importance == "low" { return "\(base) · 低优先" }
         return base
+    }
+
+    private func updateDraft(_ value: String) {
+        let trimmed = String(value.prefix(ContentIssueInput.maxLength))
+        var next = reportInput ?? ContentIssueInput()
+        next.draft = trimmed.isEmpty ? nil : trimmed
+        reportInput = next.hasContent ? next : nil
+    }
+
+    private func recordSubmitted(_ value: String) {
+        let clipped = String(value.prefix(ContentIssueInput.maxLength))
+        var next = reportInput ?? ContentIssueInput()
+        next.submitted = clipped
+        reportInput = next
+    }
+
+    private func startCooldown(seconds: Int) {
+        cooldownTask?.cancel()
+        retryCooldown = max(1, seconds)
+        cooldownTask = Task {
+            while !Task.isCancelled && retryCooldown > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { break }
+                retryCooldown = max(0, retryCooldown - 1)
+            }
+        }
+    }
+
+    private func reloadState() async {
+        reportInput = nil
+        selectedChoice = nil
+        state = nil
+        await load()
     }
 
     private func load() async {
@@ -197,6 +328,9 @@ struct CourseStudyView: View {
         } catch {
             appState.handlePossibleAuthError(error)
             failureMessage = error.localizedDescription
+            if let apiErr = error as? CurveAPIError, let wait = apiErr.retryAfterSeconds {
+                startCooldown(seconds: wait)
+            }
         }
     }
 
@@ -213,24 +347,34 @@ struct CourseStudyView: View {
     }
 
     private func submit(_ body: [String: Any]) {
-        guard !busy else { return }
+        guard !busy, retryCooldown == 0 else { return }
         busy = true
         failureMessage = ""
         retryPayload = nil
         appState.audio.stop()
+        let priorMode = session?.mode
         Task {
             defer { busy = false }
             do {
                 let updated: CourseStudyState = try await appState.api.post(level.endpoint, body: body)
                 state = updated
+                if updated.session != nil {
+                    reviewCompleted = false
+                } else if body["action"] as? String == "next" && priorMode == "review" {
+                    reviewCompleted = true
+                }
                 if body["action"] as? String == "answer" {
-                    answerCounter += 1
+                    recordSubmitted(body["answer"] as? String ?? "")
                     shownAt = Date()
                 }
             } catch {
                 appState.handlePossibleAuthError(error)
                 failureMessage = error.localizedDescription
+                // Preserve exact payload (including attemptId, answer, elapsedMs) for safe retry
                 retryPayload = body
+                if let apiErr = error as? CurveAPIError, let wait = apiErr.retryAfterSeconds {
+                    startCooldown(seconds: wait)
+                }
             }
         }
     }
@@ -299,6 +443,11 @@ private struct CourseCardBody: View {
                 }
             } else if !card.examples.isEmpty {
                 Divider().overlay(CurveTheme.line)
+                if card.kind == "kanji" {
+                    Text("例词")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CurveTheme.muted)
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(card.examples.enumerated()), id: \.offset) { _, ex in
                         VStack(alignment: .leading, spacing: 6) {
@@ -335,13 +484,21 @@ private struct CourseQuestionBody: View {
     let feedback: CourseStudyFeedback?
     let canContinue: Bool
     let disabled: Bool
+    let selectedChoice: String?
     let resetKey: String
+    let onDraft: (String) -> Void
     let onAnswer: (String?) -> Void
 
     @State private var clipsExpanded: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if let hint = question.hint, !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 14))
+                    .foregroundStyle(CurveTheme.muted)
+            }
+
             if let audio = question.audio {
                 CurveAudioControls(url: audio, label: "播放录音")
             }
@@ -372,10 +529,22 @@ private struct CourseQuestionBody: View {
                     .lineSpacing(6)
 
                 ForEach(question.options ?? [], id: \.self) { opt in
-                    Button(opt) {
+                    let isLastSelected = selectedChoice == opt
+                    Button {
                         onAnswer(opt)
+                    } label: {
+                        HStack {
+                            Text(opt)
+                                .multilineTextAlignment(.leading)
+                            if isLastSelected {
+                                Spacer()
+                                Text("上次选择")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(CurveTheme.accent)
+                            }
+                        }
                     }
-                    .buttonStyle(CurveSecondaryButtonStyle())
+                    .buttonStyle(CurveSecondaryButtonStyle(tinted: isLastSelected))
                     .disabled(disabled)
                 }
                 Button("不知道") {
@@ -390,11 +559,19 @@ private struct CourseQuestionBody: View {
                     .lineSpacing(6)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
+                let instruction: String = {
+                    if question.inputFormat == "letter-order" { return "按题面顺序键入片段字母" }
+                    return question.kind == "reading" ? "键入读音（假名或罗马字）" : "键入答案"
+                }()
+
                 CurveAnswerForm(
-                    instruction: question.kind == "reading" ? "键入读音（假名或罗马字）" : "键入答案",
+                    instruction: instruction,
                     busy: disabled,
                     showInputGuide: question.kind == "reading",
+                    inputFormat: question.inputFormat,
+                    allowClear: true,
                     resetKey: resetKey,
+                    onDraft: onDraft,
                     onAnswer: onAnswer
                 )
             }
@@ -417,33 +594,63 @@ private struct CourseQuestionBody: View {
 
 private struct CourseModuleCatalog: View {
     let state: CourseStudyState
+    let advanced: Bool
     let disabled: Bool
+    let onOpenElectiveSettings: () -> Void
     let onStart: (String) -> Void
 
-    private var totalLessons: Int {
-        state.modules.reduce(0) { $0 + $1.lessons.count }
+    private var coreModules: [CourseStudyState.Module] {
+        state.modules.filter { $0.elective != true }
     }
 
-    private var completedLessons: Int {
-        state.modules.reduce(0) { sum, m in sum + m.lessons.filter { $0.status == "done" }.count }
+    private var totalCoreLessons: Int {
+        coreModules.reduce(0) { $0 + $1.lessons.count }
     }
 
-    private var canStartNew: Bool {
+    private var completedCoreLessons: Int {
+        coreModules.reduce(0) { sum, m in sum + m.lessons.filter { $0.status == "done" }.count }
+    }
+
+    private var hasNewItems: Bool {
         guard let quota = state.newStudy else { return true }
         return quota.nextLessonSize <= quota.remaining
     }
 
+    private var hasTime: Bool {
+        state.newStudy?.timeAvailable != false
+    }
+
+    private var continuing: Bool {
+        state.newStudy?.continuing == true
+    }
+
     var body: some View {
         CurvePanel {
-            Text("课程目录")
-                .font(.system(size: 19, weight: .bold))
-                .foregroundStyle(CurveTheme.ink)
-            Text("已完成 \(completedLessons) / \(totalLessons) 课")
+            HStack {
+                Text("课程目录")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(CurveTheme.ink)
+                Spacer()
+                if advanced {
+                    Button("选修词汇设置", action: onOpenElectiveSettings)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(CurveTheme.accent)
+                        .underline()
+                }
+            }
+            Text("\(advanced ? "核心课已完成" : "已完成") \(completedCoreLessons) / \(totalCoreLessons) 课")
                 .font(.system(size: 14))
                 .foregroundStyle(CurveTheme.muted)
 
-            if let quota = state.newStudy, !canStartNew {
+            if let quota = state.newStudy, !hasNewItems {
                 Text("今日还能安排 \(quota.remaining) 项新学，这课需要 \(quota.nextLessonSize) 项，明天可以继续。")
+                    .font(.system(size: 14))
+                    .foregroundStyle(CurveTheme.muted)
+            }
+
+            if !hasTime {
+                Text("今天的学习时间已安排，明天可以开始新课。")
                     .font(.system(size: 14))
                     .foregroundStyle(CurveTheme.muted)
             }
@@ -451,7 +658,8 @@ private struct CourseModuleCatalog: View {
             ForEach(state.modules) { module in
                 CourseModuleDisclosure(
                     module: module,
-                    disabled: disabled || !canStartNew,
+                    continuing: continuing,
+                    disabled: disabled || !hasNewItems || !hasTime,
                     onStart: onStart
                 )
             }
@@ -461,6 +669,7 @@ private struct CourseModuleCatalog: View {
 
 private struct CourseModuleDisclosure: View {
     let module: CourseStudyState.Module
+    let continuing: Bool
     let disabled: Bool
     let onStart: (String) -> Void
 
@@ -475,7 +684,7 @@ private struct CourseModuleDisclosure: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(module.lessons) { lesson in
                     if lesson.status == "ready" {
-                        Button("开始「\(lesson.title)」") {
+                        Button("\(continuing ? "继续" : "开始")「\(lesson.title)」") {
                             onStart(lesson.id)
                         }
                         .buttonStyle(CurvePrimaryButtonStyle())

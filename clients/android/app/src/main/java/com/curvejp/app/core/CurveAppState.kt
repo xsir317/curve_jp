@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter
 enum class MainTab(val title: String) {
     TODAY("今日"),
     PROGRESS("进度"),
-    KANA("五十音图"),
+    MEDIA("影视推荐"),
     SETTINGS("设置"),
 }
 
@@ -30,6 +30,8 @@ sealed interface StudyDestination {
     data class CourseStudy(val level: CourseLevel) : StudyDestination
     data object RegularReading : StudyDestination
     data object FixedListening : StudyDestination
+    data object KanaChartStandalone : StudyDestination
+    data object About : StudyDestination
 }
 
 enum class AuthPhase { LOADING, UNAUTHENTICATED, NEEDS_PROFILE, READY }
@@ -132,17 +134,22 @@ class CurveAppState(context: Context) {
         }
     }
 
-    suspend fun saveProfile(profile: Profile) {
+    suspend fun saveProfile(payload: ProfileSavePayload) {
         busy = true
         try {
             val res: SessionResponse = api.post(
                 "/profile",
                 buildJsonObject {
-                    put("goals", buildJsonArray { profile.goals.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
-                    put("minutes", profile.minutes)
-                    put("domains", buildJsonArray { profile.domains.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
-                    put("showLearningActivity", profile.showLearningActivity)
-                    profile.startingLevel?.let { put("startingLevel", it) }
+                    put("goals", buildJsonArray { payload.goals.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                    put("minutes", payload.minutes)
+                    put("domains", buildJsonArray { payload.domains.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                    put("showLearningActivity", payload.showLearningActivity)
+                    payload.includeAdvancedElectives?.let { put("includeAdvancedElectives", it) }
+                    if (payload.changeStartingLevel != null) {
+                        put("changeStartingLevel", payload.changeStartingLevel.id)
+                    } else if (payload.startingLevel != null) {
+                        put("startingLevel", payload.startingLevel.id)
+                    }
                 },
             )
             applyAccount(res.account)

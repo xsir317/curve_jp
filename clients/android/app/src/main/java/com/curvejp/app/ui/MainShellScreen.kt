@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -105,6 +105,8 @@ private fun MainShellScreen(appState: CurveAppState) {
             is StudyDestination.CourseStudy -> CourseStudyScreen(appState, activeStudy.level) { appState.exitStudy() }
             is StudyDestination.RegularReading -> RegularReadingScreen(appState) { appState.exitStudy() }
             is StudyDestination.FixedListening -> FixedListeningScreen(appState) { appState.exitStudy() }
+            is StudyDestination.KanaChartStandalone -> KanaChartScreen(appState, showBackButton = true) { appState.exitStudy() }
+            is StudyDestination.About -> AboutScreen(appState) { appState.exitStudy() }
         }
         return
     }
@@ -139,7 +141,7 @@ private fun MainShellScreen(appState: CurveAppState) {
                     val navItems = listOf(
                         Triple(MainTab.TODAY, "今日", Icons.Default.Book),
                         Triple(MainTab.PROGRESS, "进度", Icons.Default.BarChart),
-                        Triple(MainTab.KANA, "五十音图", Icons.Default.Translate),
+                        Triple(MainTab.MEDIA, "影视推荐", Icons.Default.Movie),
                         Triple(MainTab.SETTINGS, "设置", Icons.Default.Settings),
                     )
                     navItems.forEach { (tab, label, icon) ->
@@ -166,7 +168,7 @@ private fun MainShellScreen(appState: CurveAppState) {
             when (appState.selectedTab) {
                 MainTab.TODAY -> TodayScreen(appState)
                 MainTab.PROGRESS -> ProgressScreen(appState)
-                MainTab.KANA -> KanaChartScreen(appState)
+                MainTab.MEDIA -> MediaCatalogScreen(appState)
                 MainTab.SETTINGS -> SettingsScreen(appState)
             }
         }

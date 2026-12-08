@@ -9,12 +9,8 @@ struct StarterLessonView: View {
     @State private var busy: Bool = false
     @State private var errorMessage: String = ""
     @State private var stepShownAt: Date = Date()
-
-    // Content issue report state
-    @State private var showReport: Bool = false
-    @State private var issueKind: String = "audio"
-    @State private var issueNote: String = ""
-    @State private var issueStatus: String = ""
+    @State private var reportInput: ContentIssueInput? = nil
+    @State private var reportKey: String = ""
 
     private let stages: [(id: String, label: String)] = [
         ("listen", "先听"),
@@ -69,7 +65,13 @@ struct StarterLessonView: View {
                             summaryCard(state: state, lesson: lesson)
                         } else {
                             stepView(lesson: lesson)
-                            reportIssuePanel(lesson: lesson)
+                            CurvePanel {
+                                ReportContentIssueView(
+                                    location: .starter(lessonId: lesson.id, version: lesson.version),
+                                    busy: busy,
+                                    input: reportKey == "\(lesson.id):\(lesson.version)" ? reportInput : nil
+                                )
+                            }
                         }
                     } else {
                         summaryCard(state: state, lesson: nil)
@@ -83,9 +85,10 @@ struct StarterLessonView: View {
         }
         .onChange(of: state?.lesson?.version) { _, _ in
             stepShownAt = Date()
-            issueStatus = ""
-            issueNote = ""
-            showReport = false
+        }
+        .onChange(of: state?.lesson?.step.kind) { _, _ in
+            reportInput = nil
+            reportKey = ""
         }
     }
 
@@ -152,7 +155,10 @@ struct StarterLessonView: View {
                     CurveAnswerForm(
                         instruction: "用假名或罗马字写出这个词的读音",
                         busy: busy,
-                        resetKey: "\(lesson.id)-\(lesson.version)"
+                        resetKey: "\(lesson.id)-\(lesson.version)",
+                        onDraft: { draft in
+                            updateReportDraft(lesson: lesson, draft: draft)
+                        }
                     ) { ans in
                         submitAnswer(lesson: lesson, value: ans ?? "")
                     }
@@ -211,7 +217,11 @@ struct StarterLessonView: View {
                     CurveAnswerForm(
                         instruction: isDictation ? "键入听到的句子" : "用学过的句型写出这句话",
                         busy: busy,
-                        resetKey: "\(lesson.id)-\(lesson.version)"
+                        allowClear: !isDictation,
+                        resetKey: isDictation ? "\(lesson.id)-\(lesson.version)" : "\(lesson.id)-substitution",
+                        onDraft: { draft in
+                            updateReportDraft(lesson: lesson, draft: draft)
+                        }
                     ) { ans in
                         submitAnswer(lesson: lesson, value: ans ?? "")
                     }
@@ -504,46 +514,13 @@ struct StarterLessonView: View {
         }
     }
 
-    private func reportIssuePanel(lesson: StarterLesson) -> some View {
-        CurvePanel {
-            DisclosureGroup("报告内容问题", isExpanded: $showReport) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if issueStatus == "saved" {
-                        Text("已记录。你可以继续学习。")
-                            .font(.system(size: 14))
-                            .foregroundStyle(CurveTheme.correct)
-                    } else {
-                        Picker("问题类型", selection: $issueKind) {
-                            Text("音频或发音").tag("audio")
-                            Text("文字或答案").tag("text")
-                            Text("其他内容问题").tag("other")
-                        }
-                        .pickerStyle(.segmented)
-
-                        TextField("补充说明（可选，最多 200 字）", text: $issueNote, axis: .vertical)
-                            .lineLimit(2...4)
-                            .textFieldStyle(.plain)
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(CurveTheme.paper))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(CurveTheme.line, lineWidth: 1))
-
-                        Button(issueStatus == "saving" ? "正在提交…" : "提交问题") {
-                            Task { await submitIssue(lesson: lesson) }
-                        }
-                        .buttonStyle(CurveSecondaryButtonStyle())
-                        .disabled(busy || issueStatus == "saving")
-
-                        if !issueStatus.isEmpty && issueStatus != "saving" {
-                            Text(issueStatus)
-                                .font(.system(size: 13))
-                                .foregroundStyle(CurveTheme.incorrect)
-                        }
-                    }
-                }
-                .padding(.top, 8)
-            }
-            .tint(CurveTheme.accent)
-        }
+    private func updateReportDraft(lesson: StarterLesson, draft: String) {
+        let key = "\(lesson.id):\(lesson.version)"
+        let clipped = String(draft.prefix(ContentIssueInput.maxLength))
+        var next = (reportKey == key ? reportInput : nil) ?? ContentIssueInput()
+        next.draft = clipped.isEmpty ? nil : clipped
+        reportKey = key
+        reportInput = next.hasContent ? next : nil
     }
 
     private func resultRow(label: String, value: String, isJapanese: Bool = false, large: Bool = false) -> some View {
@@ -562,6 +539,8 @@ struct StarterLessonView: View {
     private func load() async {
         busy = true
         errorMessage = ""
+        reportInput = nil
+        reportKey = ""
         defer { busy = false }
         do {
             let res: StarterState = try await appState.api.get("/starter")
@@ -596,30 +575,18 @@ struct StarterLessonView: View {
             do {
                 let updated: StarterState = try await appState.api.post("/starter", body: body)
                 state = updated
+                if body["action"] as? String == "answer", let updatedLesson = updated.lesson {
+                    let key = "\(updatedLesson.id):\(updatedLesson.version)"
+                    var next = (reportKey == key ? reportInput : nil) ?? ContentIssueInput()
+                    next.submitted = String((body["answer"] as? String ?? "").prefix(ContentIssueInput.maxLength))
+                    reportKey = key
+                    reportInput = next
+                }
                 concepts = try? await appState.api.get("/starter-concepts")
             } catch {
                 appState.handlePossibleAuthError(error)
                 errorMessage = error.localizedDescription
             }
-        }
-    }
-
-    private func submitIssue(lesson: StarterLesson) async {
-        issueStatus = "saving"
-        var body: [String: Any] = [
-            "lessonId": lesson.id,
-            "version": lesson.version,
-            "kind": issueKind,
-        ]
-        let trimmed = issueNote.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            body["note"] = String(trimmed.prefix(200))
-        }
-        do {
-            let _: ContentIssueResponse = try await appState.api.post("/content-issues", body: body)
-            issueStatus = "saved"
-        } catch {
-            issueStatus = error.localizedDescription
         }
     }
 }

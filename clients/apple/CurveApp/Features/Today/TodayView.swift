@@ -17,7 +17,7 @@ struct TodayView: View {
 
     private var minutes: Int { appState.account?.profile?.minutes ?? 10 }
     private var showActivity: Bool { appState.account?.profile?.showLearningActivity == true }
-    private var startingLevel: LearningStartingLevel? { appState.account?.profile?.startingLevel }
+    private var startingLevel: LearningStartingLevel? { appState.account?.profile?.effectiveStartingLevel }
 
     var body: some View {
         CurvePageContainer {
@@ -35,42 +35,53 @@ struct TodayView: View {
                 let showStarter = study.starterEnabled && progress.exitPassed
                 let showStarterReview = study.starterReviewEnabled ?? progress.kanaGraduated
                 let showRegular = (study.regularMaterialEnabled == true) && study.katakanaEligible
-                let showN5 = study.n5StudyEnabled == true
-                let showN4 = study.n4StudyEnabled == true
-                let showN3 = study.n3StudyEnabled == true
-                let prioritizeN4 = startingLevel == .N4 && showN4
+                let advancedStart = LearningStartingLevel.startsAtOrAbove(startingLevel, .N5)
+                let directStart = LearningStartingLevel.startsAtOrAbove(startingLevel, .N4)
+
+                let enabledCourses: [CourseLevel] = [
+                    study.n4StudyEnabled == true ? .n4 : nil,
+                    study.n3StudyEnabled == true ? .n3 : nil,
+                    study.n2StudyEnabled == true ? .n2 : nil,
+                    study.n1StudyEnabled == true ? .n1 : nil,
+                ].compactMap { $0 }
+
+                let primaryCourses = enabledCourses.filter { $0.startingLevel == startingLevel }
+                let higherCourses = enabledCourses.filter { course in
+                    guard course.startingLevel != startingLevel else { return false }
+                    if directStart, let cLevel = course.startingLevel,
+                       LearningStartingLevel.startsAtOrAbove(startingLevel, cLevel) {
+                        return false
+                    }
+                    return true
+                }
+                let lowerCourses: [CourseLevel] = directStart
+                    ? enabledCourses.filter { course in
+                        guard course.startingLevel != startingLevel, let cLevel = course.startingLevel else { return false }
+                        return LearningStartingLevel.startsAtOrAbove(startingLevel, cLevel)
+                    }.reversed()
+                    : []
+                let lowerN5 = directStart && (study.n5StudyEnabled == true)
+                let showPrimaryN5 = !directStart && (study.n5StudyEnabled == true) && (advancedStart || progress.kanaGraduated)
+                let showSecondaryN5 = !directStart && (study.n5StudyEnabled == true) && !showPrimaryN5
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("今日")
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(CurveTheme.ink)
-                    Text(phaseSummary(for: progress))
+                    Text(phaseSummary(for: progress, advancedStart: advancedStart))
                         .font(.system(size: 14))
                         .foregroundStyle(CurveTheme.muted)
                 }
                 .padding(.bottom, 4)
 
-                if prioritizeN4 {
-                    n4EntryCard(isPrimary: true)
+                // Primary chosen course (N4 / N3 / N2 / N1)
+                ForEach(primaryCourses, id: \.self) { level in
+                    courseEntryCard(level: level, isPrimary: true)
                 }
 
-                if showN5 {
-                    CurvePanel {
-                        Text("N5 日课")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(CurveTheme.ink)
-                        if prioritizeN4 {
-                            Button("继续新学与复习") {
-                                appState.openStudy(.n5Study(readingEnabled: showRegular))
-                            }
-                            .buttonStyle(CurveSecondaryButtonStyle())
-                        } else {
-                            Button("继续新学与复习") {
-                                appState.openStudy(.n5Study(readingEnabled: showRegular))
-                            }
-                            .buttonStyle(CurvePrimaryButtonStyle())
-                        }
-                    }
+                // Primary N5 entry (for N5 starter or kana-graduated learner)
+                if showPrimaryN5 {
+                    n5EntryCard(isPrimary: true, readingEnabled: showRegular)
                 }
 
                 if showRegular {
@@ -78,7 +89,7 @@ struct TodayView: View {
                         Text("常规期阅读")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(CurveTheme.ink)
-                        if showN5 {
+                        if directStart || study.n5StudyEnabled == true {
                             Button("进入阅读课") {
                                 appState.openStudy(.regularReading)
                             }
@@ -100,7 +111,7 @@ struct TodayView: View {
                         Text("对照认识的平假名学习字形，再拼读外来词。")
                             .font(.system(size: 14))
                             .foregroundStyle(CurveTheme.muted)
-                        if showRegular || showN5 {
+                        if directStart || showRegular || study.n5StudyEnabled == true {
                             Button("进入片假名单元") {
                                 appState.openStudy(.katakanaHome)
                             }
@@ -122,7 +133,7 @@ struct TodayView: View {
                         Text(exhausted ? "今天练到这里。想继续时，可以进入起步期。" : "从短对话开始，练习逐句听写和替换表达。")
                             .font(.system(size: 14))
                             .foregroundStyle(CurveTheme.muted)
-                        if exhausted || study.katakanaEligible {
+                        if directStart || exhausted || study.katakanaEligible {
                             Button("进入起步期") {
                                 appState.openStudy(.starterLesson)
                             }
@@ -142,38 +153,53 @@ struct TodayView: View {
                     }
                 }
 
-                if progress.kanaGraduated && !showStarter {
+                if !directStart && progress.kanaGraduated && !showStarter {
                     Text("起步课暂未开放。")
                         .font(.system(size: 14))
                         .foregroundStyle(CurveTheme.muted)
                 }
 
-                if !progress.kanaGraduated {
+                if !directStart && !progress.kanaGraduated {
                     KanaPlanCard(
                         study: study,
                         minutes: minutes,
                         katakana: false,
                         busy: starting,
                         onOpenSettings: { appState.selectedTab = .settings },
+                        onOpenMedia: { appState.selectedTab = .media },
                         onStart: { mode in
                             Task { await startKana(mode: mode) }
                         }
                     )
                 }
 
-                if showN4 && !prioritizeN4 {
-                    n4EntryCard(isPrimary: false)
+                if showSecondaryN5 {
+                    n5EntryCard(isPrimary: false, readingEnabled: showRegular)
                 }
 
-                if showN3 {
+                // Higher unlocked courses
+                ForEach(higherCourses, id: \.self) { level in
+                    courseEntryCard(level: level, isPrimary: false)
+                }
+
+                // Lower courses for active review/catch-up when starting at N4–N1
+                if !lowerCourses.isEmpty || lowerN5 {
                     CurvePanel {
-                        Text("N3 文字课程")
+                        Text("补学课程")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(CurveTheme.ink)
-                        Button("进入 N3 文字课程") {
-                            appState.openStudy(.courseStudy(.n3))
+                        ForEach(lowerCourses, id: \.self) { level in
+                            Button("进入 \(level.title)") {
+                                appState.openStudy(.courseStudy(level))
+                            }
+                            .buttonStyle(CurveSecondaryButtonStyle())
                         }
-                        .buttonStyle(CurveSecondaryButtonStyle())
+                        if lowerN5 {
+                            Button("进入 N5 日课") {
+                                appState.openStudy(.n5Study(readingEnabled: showRegular))
+                            }
+                            .buttonStyle(CurveSecondaryButtonStyle())
+                        }
                     }
                 }
 
@@ -216,27 +242,46 @@ struct TodayView: View {
         }
     }
 
-    private func n4EntryCard(isPrimary: Bool) -> some View {
+    private func courseEntryCard(level: CourseLevel, isPrimary: Bool) -> some View {
         CurvePanel {
-            Text("N4 课程")
+            Text(level.title)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(CurveTheme.ink)
             if isPrimary {
-                Button("进入 N4 课程") {
-                    appState.openStudy(.courseStudy(.n4))
+                Button("进入 \(level.title)") {
+                    appState.openStudy(.courseStudy(level))
                 }
                 .buttonStyle(CurvePrimaryButtonStyle())
             } else {
-                Button("进入 N4 课程") {
-                    appState.openStudy(.courseStudy(.n4))
+                Button("进入 \(level.title)") {
+                    appState.openStudy(.courseStudy(level))
                 }
                 .buttonStyle(CurveSecondaryButtonStyle())
             }
         }
     }
 
-    private func phaseSummary(for progress: KanaProgress) -> String {
-        if let level = startingLevel, level == .N5 || level == .N4 {
+    private func n5EntryCard(isPrimary: Bool, readingEnabled: Bool) -> some View {
+        CurvePanel {
+            Text("N5 日课")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(CurveTheme.ink)
+            if isPrimary {
+                Button("继续新学与复习") {
+                    appState.openStudy(.n5Study(readingEnabled: readingEnabled))
+                }
+                .buttonStyle(CurvePrimaryButtonStyle())
+            } else {
+                Button("继续新学与复习") {
+                    appState.openStudy(.n5Study(readingEnabled: readingEnabled))
+                }
+                .buttonStyle(CurveSecondaryButtonStyle())
+            }
+        }
+    }
+
+    private func phaseSummary(for progress: KanaProgress, advancedStart: Bool) -> String {
+        if advancedStart, let level = startingLevel {
             return "学习起点 · \(level.rawValue)"
         }
         if progress.kanaGraduated { return "平假名入门已完成" }
@@ -292,6 +337,7 @@ struct KanaPlanCard: View {
     let katakana: Bool
     let busy: Bool
     let onOpenSettings: () -> Void
+    var onOpenMedia: (() -> Void)? = nil
     let onStart: (KanaStartMode) -> Void
 
     private var active: Bool { study.lesson?.question != nil }
@@ -369,6 +415,11 @@ struct KanaPlanCard: View {
                 Button(busy ? "请稍等…" : "再练一组") { onStart(.extraReview) }
                     .buttonStyle(CurveSecondaryButtonStyle())
                     .disabled(busy)
+            }
+
+            if !canBegin && study.dailyCompleted && !katakana, let onOpenMedia {
+                Button("看看日语影视推荐", action: onOpenMedia)
+                    .buttonStyle(CurveSecondaryButtonStyle())
             }
         }
     }

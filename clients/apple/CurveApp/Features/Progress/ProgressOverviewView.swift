@@ -9,6 +9,8 @@ struct ProgressOverviewView: View {
     @State private var loading: Bool = false
 
     private var showActivity: Bool { appState.account?.profile?.showLearningActivity == true }
+    private var startingLevel: LearningStartingLevel? { appState.account?.profile?.effectiveStartingLevel }
+    private var showBeginnerProgress: Bool { !LearningStartingLevel.startsAtOrAbove(startingLevel, .N4) }
 
     var body: some View {
         CurvePageContainer {
@@ -28,7 +30,7 @@ struct ProgressOverviewView: View {
                     Text("进度")
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(CurveTheme.ink)
-                    if !overview.phases.kana.kanaGraduated || overview.n5.nextDue != nil {
+                    if overview.n5.nextDue != nil || (showBeginnerProgress && !overview.phases.kana.kanaGraduated) {
                         let nextLabel = overview.n5.nextDue.map(CurveDateFormatter.formatReviewTime) ?? "暂无"
                         Text("下次复习 \(nextLabel)")
                             .font(.system(size: 14))
@@ -37,26 +39,37 @@ struct ProgressOverviewView: View {
                 }
                 .padding(.bottom, 4)
 
-                // Hiragana phase
-                kanaPhaseCard(title: "假名入门", script: "平假名", exitName: "阶段测试", info: overview.phases.kana)
+                let showStarter = showBeginnerProgress || (overview.phases.starter?.eligible == true && (overview.phases.starter?.completed ?? 0) > 0)
+
+                // Hiragana phase (hidden when starting at N4–N1)
+                if showBeginnerProgress {
+                    kanaPhaseCard(title: "假名入门", script: "平假名", exitName: "阶段测试", info: overview.phases.kana)
+                }
 
                 // Starter phase
-                CurvePanel {
-                    Text("起步课")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(CurveTheme.ink)
-                    if let starter = overview.phases.starter, starter.eligible {
-                        CurveMeter(label: "已完成课程", value: starter.completed, total: starter.total, suffix: " 课")
-                    } else {
-                        Text(overview.phases.starter != nil ? "完成平假名学习后开放。" : "待开放")
-                            .font(.system(size: 14))
-                            .foregroundStyle(CurveTheme.muted)
+                if showStarter {
+                    CurvePanel {
+                        Text("起步课")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(CurveTheme.ink)
+                        if let starter = overview.phases.starter, starter.eligible {
+                            CurveMeter(label: "已完成课程", value: starter.completed, total: starter.total, suffix: " 课")
+                        } else {
+                            Text(overview.phases.starter != nil ? "完成平假名学习后开放。" : "待开放")
+                                .font(.system(size: 14))
+                                .foregroundStyle(CurveTheme.muted)
+                        }
                     }
                 }
 
                 // Katakana phase
-                if let katakana = overview.phases.katakana {
+                if showBeginnerProgress, let katakana = overview.phases.katakana {
                     kanaPhaseCard(title: "片假名入门", script: "片假名", exitName: "入门验证", info: katakana)
+                }
+
+                // Formal study dimensions (N5–N1 verified ability dimensions)
+                if overview.formalStudy != nil || !showBeginnerProgress {
+                    formalStudySection(overview.formalStudy)
                 }
 
                 // Activity heatmap calendar (when enabled)
@@ -65,7 +78,7 @@ struct ProgressOverviewView: View {
                 }
 
                 // Starter replay & handbook
-                if overview.phases.starter?.eligible == true {
+                if showStarter && overview.phases.starter?.eligible == true {
                     replaySection()
                     Button("打开起步手册") {
                         appState.openStudy(.starterConcepts(highlightId: nil))
@@ -73,25 +86,44 @@ struct ProgressOverviewView: View {
                     .buttonStyle(CurveSecondaryButtonStyle())
                 }
 
-                // Content categories
-                let visibleGroups = overview.n5.groups.filter { group in
+                // Content categories + 五十音图 shortcut
+                let visibleGroups = showBeginnerProgress ? overview.n5.groups.filter { group in
                     !(group.id == "hiragana" && overview.phases.kana.kanaGraduated)
                         && !(group.id == "katakana" && overview.phases.katakana?.kanaGraduated == true)
-                }
+                } : []
 
-                if !visibleGroups.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("按内容查看")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(CurveTheme.ink)
-                            .padding(.top, 6)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("按内容查看")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(CurveTheme.ink)
+                        .padding(.top, 6)
 
-                        ForEach(visibleGroups) { group in
-                            ProgressCategoryCard(group: group) { dimension in
-                                appState.openStudy(.starterReview(focus: dimension))
+                    ForEach(visibleGroups) { group in
+                        ProgressCategoryCard(group: group) { dimension in
+                            appState.openStudy(.starterReview(focus: dimension))
+                        }
+                    }
+
+                    Button {
+                        appState.openStudy(.kanaChartStandalone)
+                    } label: {
+                        CurvePanel {
+                            HStack {
+                                Text("五十音图")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(CurveTheme.ink)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(CurveTheme.muted)
                             }
                         }
                     }
+                    .buttonStyle(.plain)
+                }
+
+                OutsideInputReminderView {
+                    appState.selectedTab = .media
                 }
             }
         }
@@ -100,6 +132,29 @@ struct ProgressOverviewView: View {
         }
         .task(id: appState.refreshToken) {
             await load()
+        }
+    }
+
+    private func formalStudySection(_ progress: FormalStudyProgress?) -> some View {
+        let dims = progress?.dimensions ?? []
+        return CurvePanel {
+            Text("正式课程能力")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(CurveTheme.ink)
+            if dims.isEmpty {
+                Text("完成正式课程练习后，这里会显示已评估的能力。")
+                    .font(.system(size: 14))
+                    .foregroundStyle(CurveTheme.muted)
+            } else {
+                ForEach(dims) { item in
+                    CurveMeter(label: item.dimension, value: item.mastered, total: item.assessed, suffix: " 已掌握")
+                }
+            }
+            if let cmp = progress?.comparison {
+                Text("在两项能力都独立考过的 \(cmp.comparable) 项中，\(cmp.weakness)比\(cmp.strength)少掌握 \(cmp.fewer) 项。")
+                    .font(.system(size: 14))
+                    .foregroundStyle(CurveTheme.ink)
+            }
         }
     }
 

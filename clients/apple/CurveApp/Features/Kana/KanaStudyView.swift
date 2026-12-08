@@ -127,6 +127,13 @@ struct KanaStudyView: View {
                             .foregroundStyle(CurveTheme.muted)
                         Button(katakana ? "返回片假名" : "返回今日", action: onExit)
                             .buttonStyle(CurvePrimaryButtonStyle())
+                        if !katakana {
+                            Button("看看日语影视推荐") {
+                                onExit()
+                                appState.selectedTab = .media
+                            }
+                            .buttonStyle(CurveSecondaryButtonStyle())
+                        }
                     }
                 }
             }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         CurvePageContainer {
@@ -17,6 +18,25 @@ struct SettingsView: View {
             }
 
             ProfileFormSection(existingProfile: appState.account?.profile)
+
+            CurvePanel {
+                Text("关于 Curve 与产品介绍")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(CurveTheme.ink)
+                Text("查看 Curve 产品介绍（演示文稿 PDF）及 N5 至 N1 课程来源与许可。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(CurveTheme.muted)
+                if let pdfURL = try? appState.api.resolveURL("/curve-intro.pdf") {
+                    Button("查看产品介绍 PDF") {
+                        openURL(pdfURL)
+                    }
+                    .buttonStyle(CurveSecondaryButtonStyle(tinted: true))
+                }
+                Button("关于与课程来源") {
+                    appState.openStudy(.about)
+                }
+                .buttonStyle(CurveSecondaryButtonStyle())
+            }
 
             CurvePanel {
                 Text("服务端环境")

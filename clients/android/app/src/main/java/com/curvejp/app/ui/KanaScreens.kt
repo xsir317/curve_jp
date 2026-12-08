@@ -232,6 +232,12 @@ fun KanaStudyScreen(
                             Text("这一节已完成", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = palette.ink)
                             Text("作答已保存。可以在进度页查看认读和听辨的掌握量。", fontSize = 15.sp, color = palette.muted)
                             CurvePrimaryButton(if (katakana) "返回片假名" else "返回今日", onClick = onExit)
+                            if (!katakana) {
+                                CurveSecondaryButton("看看日语影视推荐", onClick = {
+                                    onExit()
+                                    appState.selectedTab = MainTab.MEDIA
+                                })
+                            }
                         }
                     }
                 }
@@ -618,8 +624,7 @@ fun KatakanaHomeScreen(appState: CurveAppState, onExit: () -> Unit) {
                                 color = palette.ink,
                             )
                             CurveSecondaryButton(if (graduated) "查看五十音图" else "返回今日", onClick = {
-                                onExit()
-                                if (graduated) appState.selectedTab = MainTab.KANA
+                                if (graduated) appState.openStudy(StudyDestination.KanaChartStandalone) else onExit()
                             })
                         }
                     }

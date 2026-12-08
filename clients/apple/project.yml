@@ -23,6 +23,7 @@ targets:
           - "**/*.entitlements"
     resources:
       - path: CurveApp/Assets.xcassets
+      - path: CurveApp/Resources/media-recommendations.json
     settings:
       base:
         INFOPLIST_FILE: CurveApp/Info.plist
