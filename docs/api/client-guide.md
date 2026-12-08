@@ -97,6 +97,8 @@ try {
 
 进入 `step.kind: substitution` 时，若有 `sourceSentence`，先显示原句的 `text`。其中 `reading` 提供对应假名。若有 `patternHint`，先显示句型提示。随后显示 `zh` 中的替换任务。两个提示字段均为可选，同一步至多返回一个。答错后若仍处于同一道替换题，保留当前输入供学员修改或清空，重试使用响应里的最新 `version`。
 
+句型替换可通过 `{action: "reveal", lessonId, version}` 查看答案。返回 `substitution-result` 且 `revealed: true` 时显示参考答案、录音和「完成本课」，再用最新版本提交 `advance`。服务端将查看答案记为未评分，刷新后仍显示参考答案。同一个动作在其他步骤返回 `409`。
+
 ### 内容报错
 
 `POST /content-issues` 接受 `kind`（`audio`、`text`、`other`）及可选的 `note`、`input`。起步课提交当前 `lessonId` 和 `version`。正式课提交 `scope`（`N5` 至 `N1` 或 `review`）、当前 `sessionId` 和 `stepId`。`scope` 与展示该步骤的课程或统一复习入口对应。题面、可见的判分信息及内容版本由服务端从当前步骤取得。

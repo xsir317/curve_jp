@@ -80,6 +80,39 @@ const lessonReadings = new Map([
   ["starter.03", ["あさ", "のむ"]],
 ]);
 
+test("句型替换可以查看参考答案并完成课次，查看保留断点且不计为答对", (context) => {
+  const database = openDatabase(":memory:");
+  context.after(() => database.close());
+  const study = new StarterStudy(database, catalog, () => now);
+  database.prepare("INSERT INTO starter_study_progress (user_id, lesson_id, stage, version) VALUES (?, 'starter.01', 'dictation', 0)").run(user);
+  const dictation = study.view(user, true);
+  assert.throws(() => study.act(user, true, { action: "reveal", ...current(dictation) }), StarterStudyError);
+  const passed = study.act(user, true, { action: "answer", ...current(dictation), answer: "それはみずですか" });
+  const question = study.act(user, true, { action: "advance", ...current(passed) });
+  const wrong = study.act(user, true, { action: "answer", ...current(question), answer: "わかりません" });
+  const reveal = { action: "reveal" as const, ...current(wrong) };
+  const shown = study.act(user, true, reveal);
+  assert.equal(shown.completed, 0);
+  assert.deepEqual(shown.lesson?.step, {
+    kind: "substitution-result", revealed: true, text: "それはお茶ですか。", reading: "それはおちゃですか。",
+    zh: "那是茶吗？", audio: audioUrl("/audio/n5/s.starter.01.practice.mp3"),
+  });
+  assert.throws(() => study.act(user, true, reveal), StarterStudyError);
+  assert.deepEqual(new StarterStudy(database, catalog, () => now).view(user, true), shown);
+  const report = study.currentReportTarget(user, reveal.lessonId, shown.lesson!.version);
+  assert.equal(report?.acceptsInput, false);
+  assert.equal(report?.context.correct, undefined);
+  const attempts = readLearnerEvents(database, user).filter((event): event is LearnerAttemptEvent => event.kind === "attempt");
+  assert.deepEqual(attempts.map(({ correct, stage }) => [correct, stage]), [
+    [true, "dictation"], [false, "substitution"], [null, "substitution"],
+  ]);
+  assert.equal(attempts[2].submission, undefined);
+  assert.equal(attempts[2].evidence, null);
+  const completed = study.act(user, true, { action: "advance", ...current(shown) });
+  assert.equal(completed.completed, 1);
+  assert.equal(completed.nextLesson?.id, "starter.02");
+});
+
 function advanceToDictation(study: StarterStudy, state: StarterStudyState) {
   const readings = lessonReadings.get(current(state).lessonId)!;
   let next = study.act(user, true, { action: "advance", ...current(state) });

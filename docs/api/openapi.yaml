@@ -2385,6 +2385,16 @@ components:
             version: {type: integer, minimum: 0}
           additionalProperties: false
         - type: object
+          required: [action, lessonId, version]
+          properties:
+            action:
+              type: string
+              const: reveal
+              description: 查看当前句型替换的参考答案。
+            lessonId: {type: string, maxLength: 64}
+            version: {type: integer, minimum: 0}
+          additionalProperties: false
+        - type: object
           required: [action, lessonId, version, itemId]
           properties:
             action: {type: string, const: lookup}
@@ -2526,6 +2536,10 @@ components:
           required: [kind, reading, zh, audio, text]
           properties:
             kind: {type: string, const: substitution-result}
+            revealed:
+              type: boolean
+              const: true
+              description: 学员选择查看参考答案时返回。
             reading: {type: string}
             zh: {type: string}
             audio:

@@ -53,6 +53,7 @@ const nextStage: Partial<Record<StepKind, StepKind>> = {
 };
 
 const lookupContext = (lessonId: string) => `starter-lookup:${lessonId}`;
+const substitutionRevealId = (lessonId: string, version: number) => `reveal:${starterAttemptId(lessonId, version)}`;
 
 function knownWordParts(line: DialoguePlan, lookups: LookupWord[]): StarterDialogueLine["parts"] {
   const matches = lookups.flatMap(({ id, text, reading }) => {
@@ -283,8 +284,12 @@ export class StarterStudy {
       }
       case "dictation-result":
         return { kind: stage, ...plan.dictation.result };
-      case "substitution-result":
-        return { kind: stage, ...plan.substitution.result };
+      case "substitution-result": {
+        const revealed = this.#database.prepare(`
+          SELECT 1 FROM learner_event_log_v2 WHERE user_id = ? AND kind = 'attempt' AND source = 'starter' AND target_id = ?
+        `).get(user, substitutionRevealId(plan.id, version - 1));
+        return { kind: stage, ...plan.substitution.result, ...(revealed && { revealed: true as const }) };
+      }
       case "complete":
         return { kind: stage, chineseUsageNotes: plan.chineseUsageNotes,
           ...(plan.content.notes?.length && { lessonNotes: plan.content.notes }) };
@@ -362,8 +367,9 @@ export class StarterStudy {
     const substitution = step.kind === "substitution" || step.kind === "substitution-result";
     const word = step.kind === "word" || step.kind === "word-result" ? practice?.word : undefined;
     const prompt = dictation ? "键入听到的句子" : substitution ? lesson.substitutionPractice?.prompt ?? plan.substitution.result.zh : word?.prompt;
-    const correct = step.kind.endsWith("-result") ? true : "incorrect" in step && step.incorrect ? false : undefined;
-    const details = { acceptsInput: dictation || substitution || Boolean(word), context: {
+    const revealed = step.kind === "substitution-result" && step.revealed === true;
+    const correct = revealed ? undefined : step.kind.endsWith("-result") ? true : "incorrect" in step && step.incorrect ? false : undefined;
+    const details = { acceptsInput: !revealed && (dictation || substitution || Boolean(word)), context: {
       step, prompt, correct,
       contentVersion: createHash("sha256").update(JSON.stringify(plan)).digest("hex"),
       materialVersion: dictation ? plan.dictation.materialVersion : substitution ? plan.substitution.materialVersion : word?.contentVersion,
@@ -407,6 +413,15 @@ export class StarterStudy {
     if (input.action === "advance" && nextStage[stage]) return nextStage[stage];
     const answering = stage === "dictation" || stage === "substitution";
     if (input.action === "reread" && answering) return stage === "dictation" ? "read" : "review-dialogue";
+    if (input.action === "reveal" && stage === "substitution") {
+      const { materialId, materialVersion, itemIds } = plan.substitution;
+      appendLearnerAttempt(this.#database, {
+        userId: user, source: "starter", attemptId: substitutionRevealId(plan.id, version),
+        occurredAt: this.#clock().toISOString(), responseMs: null, correct: null,
+        sentence: { strength: "weak", lessonId: plan.id, stage, materialId, materialVersion, itemIds },
+      });
+      return "substitution-result";
+    }
     if (input.action !== "answer" || !answering) throw new StarterStudyError("请按当前课程步骤继续。");
 
     const { result, materialId, materialVersion, itemIds } = plan[stage];

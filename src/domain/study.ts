@@ -179,7 +179,7 @@ export type StarterStudyStep =
   | { kind: "dictation"; audio: string; incorrect: boolean }
   | ({ kind: "dictation-result" } & SentenceResult)
   | { kind: "substitution"; zh: string; incorrect: boolean; sourceSentence?: Pick<SentenceResult, "text" | "reading">; patternHint?: string }
-  | ({ kind: "substitution-result" } & SentenceResult)
+  | ({ kind: "substitution-result"; revealed?: true } & SentenceResult)
   | { kind: "complete"; chineseUsageNotes?: ChineseUsageNote[]; lessonNotes?: string[] };
 
 export type StarterStudyState = {
@@ -195,7 +195,7 @@ type LessonVersion = { lessonId: string; version: number };
 export type StarterStudyAction =
   | { action: "start" }
   | { action: "start-optional" }
-  | ({ action: "advance" | "reread" } & LessonVersion)
+  | ({ action: "advance" | "reread" | "reveal" } & LessonVersion)
   | ({ action: "lookup"; itemId: string } & LessonVersion)
   | ({ action: "answer"; answer: string; responseMs?: number } & LessonVersion);
 

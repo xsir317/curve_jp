@@ -95,7 +95,7 @@ type AttemptWrite = {
   attemptId: string;
   occurredAt: string;
   responseMs: number | null;
-  correct: boolean;
+  correct: boolean | null;
   reviewDue?: boolean;
   evidence?: LearnerEvent | null;
   sentence?: StarterSentenceEvidence;

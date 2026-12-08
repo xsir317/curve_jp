@@ -204,14 +204,19 @@ function StarterExercise({ lesson, busy, submit, onDraft }: {
           <AnswerForm key={isDictation ? version : undefined} instruction={isDictation ? "键入听到的句子" : "用学过的句型写出这句话"}
             busy={busy} onAnswer={answer} onDraft={onDraft} allowClear={!isDictation} />
           <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
+          {!isDictation && <button type="button" className="button minimal" disabled={busy}
+            onClick={() => submit({ action: "reveal", lessonId, version })}>不知道，查看答案</button>}
         </section>
       );
     }
     case "dictation-result":
-    case "substitution-result":
+    case "substitution-result": {
+      const revealed = step.kind === "substitution-result" && step.revealed;
       return (
-        <section className={`panel stack ${styles.centered}`} aria-label="正确写法">
-          <h2 className="feedback-correct" role="status">{step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}</h2>
+        <section className={`panel stack ${styles.centered}`} aria-label={revealed ? "参考答案" : "正确写法"}>
+          <h2 className={revealed ? undefined : "feedback-correct"} role="status">
+            {revealed ? "参考答案" : step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}
+          </h2>
           <dl className={styles.result}>
             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
             <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>
@@ -221,6 +226,7 @@ function StarterExercise({ lesson, busy, submit, onDraft }: {
           <SubmittingButton busy={busy} onClick={advance}>{step.kind === "dictation-result" ? "开始替换练习" : "完成本课"}</SubmittingButton>
         </section>
       );
+    }
     case "complete":
       return null;
   }
