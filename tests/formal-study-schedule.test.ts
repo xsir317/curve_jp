@@ -42,7 +42,7 @@ test("已学起点课程的同一能力复习优先使用本级题，保留独�
   const accounts = new Accounts(database);
   const user = accounts.register({ inviteCode: accounts.createInvite(), username: "direct-n2-review",
     password: "test-password" }).userId;
-  accounts.saveProfile(user, { goals: [], minutes: 5, domains: [], startingLevel: "N2" });
+  accounts.saveProfile(user, { goals: [], minutes: 5, domains: [], startingLevel: "N2", supplementalLevels: ["N5", "N4"] });
   appendFormalStudyDeclaration(database, { userId: user, item: "check", level: "N2", occurredAt: "2026-01-31T04:00:00Z" });
 
   const now = new Date("2026-12-05T07:00:00Z");
@@ -62,6 +62,9 @@ test("已学起点课程的同一能力复习优先使用本级题，保留独�
   assert.ok(selected[0].spotCheckFor);
   assert.deepEqual(schedule.takeReview(user, now).map(({ id }) => id), ["N5-lower-only", "N5-only-seen-below"]);
   assert.equal(schedule.preview(user, now).due, 0);
+  accounts.saveProfile(user, { goals: [], minutes: 5, domains: [], supplementalLevels: [] });
+  assert.equal(schedule.preview(user, now, "N5").due, 0);
+  assert.equal(schedule.preview(user, now).newSeconds, 190);
 });
 
 test("显式加练使用同一候选和去重记录，每天最多安排一组五分钟", () => {

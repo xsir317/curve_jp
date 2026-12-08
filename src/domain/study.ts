@@ -1,5 +1,6 @@
 import type { KanaConceptLesson, MasteryDimension, StarterTextReading } from "./content.ts";
 import type { LearningStartingLevel } from "./learning-start.ts";
+import type { FormalStudyLevel } from "./formal-study.ts";
 
 export type Profile = {
   goals: string[];
@@ -7,6 +8,7 @@ export type Profile = {
   domains: string[];
   showLearningActivity: boolean;
   includeAdvancedElectives?: boolean;
+  supplementalLevels?: FormalStudyLevel[];
   startingLevel?: LearningStartingLevel;
   formalStartingLevel?: "N3" | "N2" | "N1";
 };

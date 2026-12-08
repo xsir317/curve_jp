@@ -46,6 +46,39 @@ test("正式课本人可以在当前教学卡声明已掌握，重复请求沿�
   assert.equal(readLearnerEvents(database, user).filter(({ kind }) => kind === "declare_mastered").length, 1);
 });
 
+test("教学、前台作答和反馈在同一课次分别入库，重试不重复记录", (context) => {
+  const { database, service } = fixture();
+  context.after(() => database.close());
+  const study = service();
+  const start = study.start(user, "lesson1").session!;
+  const card = { sessionId: start.id, stepId: start.step.id, foregroundMs: 1400 };
+  const task = study.next(user, card).session!;
+  study.next(user, card);
+  const position = { sessionId: task.id, stepId: task.step.id };
+  study.answer(user, { ...position, attemptId: "foreground", elapsedMs: 2700, answer: "あす", timing: "foreground" });
+  study.next(user, { ...position, foregroundMs: 900 });
+  const events = readLearnerEvents(database, user);
+  assert.deepEqual(events.flatMap((event) => event.kind === "study_step_timed"
+    ? [[event.phase, event.foregroundMs, event.newTarget]] : []), [["teaching", 1400, true], ["feedback", 900, undefined]]);
+  assert.deepEqual(events.flatMap((event) => event.kind === "attempt" ? [[event.responseMs, event.timing, event.correct]] : []),
+    [[2700, "foreground", true]]);
+});
+
+test("关闭补学后课次保留在原步骤，重新开启可以继续", (context) => {
+  const { database, service } = fixture();
+  context.after(() => database.close());
+  database.exec(`INSERT INTO account_users (id, username, username_key, password_salt, password_hash) VALUES ('learner','learner','learner','fixture','fixture');
+    INSERT INTO account_profiles (user_id, goals, minutes, domains, formal_starting_level, supplemental_levels)
+    VALUES ('learner','[]',20,'[]','N3','["N4"]');`);
+  const study = service();
+  const first = study.start(user, "lesson1").session!;
+  database.exec(`UPDATE account_profiles SET supplemental_levels = '[]' WHERE user_id = 'learner'`);
+  assert.equal(study.view(user).phase, "locked");
+  assert.throws(() => study.next(user, { sessionId: first.id, stepId: first.step.id }), N4StudyError);
+  database.exec(`UPDATE account_profiles SET supplemental_levels = '["N4"]' WHERE user_id = 'learner'`);
+  assert.deepEqual(study.view(user).session, first);
+});
+
 test("长课按每日剩余时间分段，次日续同一课且保持断点", (context) => {
   const parts = [lesson("a", "w.1"), lesson("b", "w.2")];
   const long = { id: "long", title: "长课", cards: parts.flatMap(({ cards }) => cards),
@@ -53,7 +86,8 @@ test("长课按每日剩余时间分段，次日续同一课且保持断点", (c
   const { database, service, nextDay } = fixture({ version: "r1", modules: [{ id: "first", title: "课程", lessons: [long] }] });
   context.after(() => database.close());
   database.exec(`INSERT INTO account_users (id, username, username_key, password_salt, password_hash) VALUES ('learner','learner','learner','fixture','fixture');
-    INSERT INTO account_profiles (user_id, goals, minutes, domains) VALUES ('learner','[]',1,'[]');`);
+    INSERT INTO account_profiles (user_id, goals, minutes, domains) VALUES ('learner','[]',4,'[]');
+    INSERT INTO formal_study_daily_plans (user_id, day, plan) VALUES ('learner','2026-12-04','{"usedSeconds":180}');`);
   const study = service();
   let session = study.start(user, "long").session!;
   const sessionId = session.id;

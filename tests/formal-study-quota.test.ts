@@ -2,11 +2,44 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { isRateLimitError } from "../src/server/access-limits.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { formalStudyRemaining, reserveFormalStudy } from "../src/server/formal-study-quota.ts";
+import { formalStudyRemaining, initialFormalStudyLimit, reserveFormalStudy } from "../src/server/formal-study-quota.ts";
 import { saveFormalStudySession } from "../src/server/formal-study-store.ts";
+import { adaptiveFormalStudyLimit, weeklyFormalStudyLimit } from "../src/server/formal-study-pacing.ts";
+import { appendFormalStudyTiming, appendStudyAttempt } from "../src/server/learner-events.ts";
 
 const today = new Date("2026-12-04T15:59:59.500Z");
 const tomorrow = new Date("2026-12-04T16:00:00Z");
+
+test("starts at one new target for every two minutes within the existing daily ceiling", () => {
+  assert.deepEqual([1, 2, 10, 25, 60, 120].map(initialFormalStudyLimit), [0, 1, 5, 12, 30, 40]);
+});
+
+test("chooses a lower allowance when reviews take longer or fail more often", () => {
+  const base = { minutes: 25, newSeconds: 30, reviewSeconds: 20, errorRate: 0.10 };
+  assert.equal(adaptiveFormalStudyLimit(base), 8);
+  assert.ok(adaptiveFormalStudyLimit({ ...base, reviewSeconds: 30 }) < 8);
+  assert.ok(adaptiveFormalStudyLimit({ ...base, errorRate: 0.13 }) < 8);
+});
+
+test("uses foreground samples only after the following Beijing weekly boundary", (context) => {
+  const database = fixture(context);
+  const user = "pacing";
+  const stamp = (index: number) => `2026-12-0${1 + index % 3}T09:00:00.000Z`;
+  for (let index = 0; index < 10; index++) {
+    appendFormalStudyTiming(database, { userId: user, level: "N2", sessionId: "s", stepId: `t${index}`,
+      occurredAt: stamp(index), phase: "teaching", mode: "lesson", action: "next", foregroundMs: 30_000, newTarget: true });
+  }
+  for (let index = 0; index < 20; index++) {
+    const ts = stamp(index);
+    appendStudyAttempt(database, "n2-study", { userId: user, day: ts.slice(0, 10), sessionId: "s", attemptId: String(index),
+      reviewDue: true, submission: { kind: "typed", value: "" }, timing: "foreground",
+      evidence: { user, ts, item: `w.${index}`, dim: "读音", modality: "typed", outcome: index < 2 ? "fail" : "pass",
+        evidence: "strong", response_ms: 20_000 } });
+  }
+  assert.equal(weeklyFormalStudyLimit(database, user, "N2", new Date("2026-12-06T15:59:59Z"), 25), 12);
+  assert.equal(weeklyFormalStudyLimit(database, user, "N2", new Date("2026-12-06T16:00:00Z"), 25), 8);
+  assert.equal(weeklyFormalStudyLimit(database, user, "N3", new Date("2026-12-06T16:00:00Z"), 25), 12);
+});
 
 function fixture(context: TestContext) {
   const database = openDatabase(":memory:");

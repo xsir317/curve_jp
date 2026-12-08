@@ -7,15 +7,17 @@ import { courseStudyLearner } from "../course-study-access.ts";
 
 const identifier = z.string().min(1).max(160);
 const step = { sessionId: z.uuid(), stepId: z.uuid() };
+const elapsedMs = z.number().int().nonnegative().max(86_400_000);
+const timedStep = { ...step, foregroundMs: elapsedMs.optional() };
 const Action = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start"), lessonId: identifier }),
   z.strictObject({ action: z.literal("review") }),
   z.strictObject({ action: z.literal("extra-review") }),
-  z.strictObject({ action: z.literal("next"), ...step }),
-  z.strictObject({ action: z.literal("reveal"), ...step }),
-  z.strictObject({ action: z.literal("declare"), ...step }),
+  z.strictObject({ action: z.literal("next"), ...timedStep }),
+  z.strictObject({ action: z.literal("reveal"), ...timedStep }),
+  z.strictObject({ action: z.literal("declare"), ...timedStep }),
   z.strictObject({ action: z.literal("answer"), ...step, attemptId: z.uuid(),
-    answer: z.string().max(600), elapsedMs: z.number().int().nonnegative().max(86_400_000) }),
+    answer: z.string().max(600), elapsedMs, timing: z.literal("foreground").optional() }),
 ]);
 
 export function courseStudyHandlers(

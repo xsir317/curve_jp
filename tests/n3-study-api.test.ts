@@ -92,6 +92,8 @@ test("开发 N3 从 SQLite 读纯文字课程，验证入口、账号隔离、�
   for (const startingLevel of ["N2", "N1"] as const) {
     const higher = createLearner(`n3-from-${startingLevel}`);
     accounts.saveProfile(higher.userId, { ...profile, startingLevel });
+    assert.equal(await todayEnabled(higher.token), false);
+    accounts.saveProfile(higher.userId, { ...profile, supplementalLevels: ["N3"] });
     assert.equal(await todayEnabled(higher.token), true);
     assert.equal((await state(await get(higher.token))).phase, "ready");
     assert.deepEqual(readLearnerEvents(learners, higher.userId), []);

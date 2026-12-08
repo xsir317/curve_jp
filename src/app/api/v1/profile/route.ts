@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getAdvancedCourseLevels } from "../../../../content/advanced-course.ts";
 import { LearningStartingLevelSchema } from "../../../../domain/learning-start.ts";
+import { FormalStudyLevelSchema } from "../../../../domain/formal-study.ts";
 import { accounts, json, requestJson, RequestError, requireSession, route, sessionView } from "../../../../server/http.ts";
 
 export const runtime = "nodejs";
@@ -10,6 +11,7 @@ const ProfileRequest = z.strictObject({
   domains: z.array(z.string().max(80)).max(12),
   showLearningActivity: z.boolean().optional(),
   includeAdvancedElectives: z.boolean().optional(),
+  supplementalLevels: z.array(FormalStudyLevelSchema).max(4).optional(),
   startingLevel: LearningStartingLevelSchema.optional(),
   changeStartingLevel: LearningStartingLevelSchema.optional(),
 });

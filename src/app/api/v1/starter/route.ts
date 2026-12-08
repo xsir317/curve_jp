@@ -1,6 +1,7 @@
 import { after } from "next/server.js";
 import { z } from "zod";
 import { trialContentEnabled } from "../../../../content/release-scope.ts";
+import { startsAtOrAbove } from "../../../../domain/learning-start.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
 import { getRegularMaterialService } from "../../../../server/regular-material.ts";
@@ -26,7 +27,7 @@ function learner(request: Request) {
   const { userId, profile } = requireSession(request);
   if (!profile) throw new RequestError(409, "请先完成学习设置。");
   if (!trialContentEnabled()) throw new RequestError(404, "起步期课程暂未开放。");
-  const eligible = getLearningCycle().hasPassedExit(userId);
+  const eligible = !startsAtOrAbove(profile.startingLevel, "N4") && getLearningCycle().hasPassedExit(userId);
   return { userId, eligible, starter: getStarterStudy() };
 }
 

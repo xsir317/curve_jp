@@ -10,9 +10,10 @@ import { mountedN5Manifest } from "../content/n5-mounted-content.ts";
 import { trialContentEnabled } from "../content/release-scope.ts";
 import type { FormalStudyCard, FormalStudyQuestion } from "../domain/formal-study.ts";
 import { startsAtOrAbove } from "../domain/learning-start.ts";
-import { readStartingLevel } from "./accounts.ts";
+import { disabledSupplementalLevels, readStartingLevel } from "./accounts.ts";
 import { audioAssetId } from "./audio-asset.ts";
 import { getDatabase } from "./database.ts";
+import { weeklyFormalStudyLimit } from "./formal-study-pacing.ts";
 import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
 import { formalStudyMinutes, FormalStudySchedule, type FormalReviewCandidate, type ScheduledReviewQuestion } from "./formal-study-schedule.ts";
 import { readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
@@ -20,7 +21,7 @@ import { readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCom
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { katakanaEligible } from "./katakana-content.ts";
 import { studyDay } from "./learning-activity.ts";
-import { appendFormalStudyDeclaration, appendStudyAttempt, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
+import { appendFormalStudyDeclaration, appendFormalStudyTiming, appendStudyAttempt, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 import { groupedReviewContext } from "./review-groups.ts";
 import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
@@ -243,7 +244,7 @@ export class N5StudyService {
     const resources = this.#availableResources(user, mastery).map(({ id, title, body, examples, checks }) =>
       ({ id, title, body, examples, checks: checks.map(({ prompt, options, accepted }) => ({ prompt, options, accepted })) }));
     return { phase: session?.day === day ? "done" : "ready", day, budgetMinutes, progress, resources,
-      remainingNewItems: formalStudyRemaining(this.#database, user, now),
+      remainingNewItems: this.#remainingNew(user, now),
       katakanaPending: this.#requiresKatakana && !startsAtFormalN5(this.#database, user) && !this.#katakanaPassed(user) };
   }
 
@@ -254,7 +255,14 @@ export class N5StudyService {
   }
 
   isEligible(user: string): boolean {
-    return this.#enteredThroughFormalCourse(user) || this.#eligible(user);
+    return !disabledSupplementalLevels(this.#database, user).has("N5") && (this.#enteredThroughFormalCourse(user) || this.#eligible(user));
+  }
+
+  #remainingNew(user: string, now: Date) {
+    const start = readStartingLevel(this.#database, user);
+    const limit = weeklyFormalStudyLimit(this.#database, user, !start || start === "beginner" ? "N5" : start, now,
+      formalStudyMinutes(this.#database, user));
+    return formalStudyRemaining(this.#database, user, now, limit);
   }
 
   view(user: string): N5StudyState {
@@ -342,7 +350,7 @@ export class N5StudyService {
         date: day, now, budgetMinutes: newSeconds / 60, mastery, includeReviews: false,
         targets, introducedTargets: readFormalStudyEncounters(this.#database, user, "N5"),
         prerequisiteTargets: this.#prerequisiteTargets,
-        maxNewTargets: formalStudyRemaining(this.#database, user, now),
+        maxNewTargets: this.#remainingNew(user, now),
       });
       if (!steps.length && !reviews.length) return { ...this.#state(user, now, previous, savedEvidence), phase: "done" };
       const plan: SavedPlan = {
@@ -404,7 +412,7 @@ export class N5StudyService {
       const correct = grade(answer.answer, row.step.question, row.grading);
       const appended = appendStudyAttempt(this.#database, "n5-study", {
         userId: user, attemptId: `${answer.questionId}:${answer.attemptId}`, sessionId: session.id, day,
-        reviewDue: row.step.kind === "review", contentVersion: session.plan.version, questionId: row.grading.questionId,
+        reviewDue: row.step.kind === "review", contentVersion: session.plan.version, questionId: row.grading.questionId, timing: answer.timing,
         evidence: {
           user, ts: now.toISOString(), item: row.grading.item, dim: row.grading.dimension,
           outcome: correct ? "pass" : "fail", evidence: session.feedback || row.grading.reviewPreview ? "weak" : "strong",
@@ -423,7 +431,7 @@ export class N5StudyService {
     });
   }
 
-  reveal(user: string, { sessionId, stepId }: N5StudyNext): N5StudyState {
+  reveal(user: string, { sessionId, stepId, foregroundMs }: N5StudyNext): N5StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
@@ -432,6 +440,7 @@ export class N5StudyService {
       if (!session || session.id !== sessionId || !current?.grading || current.step.id !== stepId ||
           !session.feedback || session.feedback.correct) throw new N5StudyError("先尝试作答一次，再查看参考答案。");
       if (!session.feedback.answer) {
+        this.#recordTime(user, now, session, current, "reveal", foregroundMs);
         const { accepted } = current.grading;
         const labels = current.step.question?.options;
         const answer = labels ? labels.filter(({ id }) => accepted.includes(id)).map(({ label }) => label).join("／") : accepted.join("／");
@@ -443,7 +452,7 @@ export class N5StudyService {
     });
   }
 
-  next(user: string, { sessionId, stepId }: N5StudyNext): N5StudyState {
+  next(user: string, { sessionId, stepId, foregroundMs }: N5StudyNext): N5StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
@@ -456,8 +465,18 @@ export class N5StudyService {
       if (current.step.kind !== "learn" && !session.feedback?.correct && !session.feedback?.answer) {
         throw new N5StudyError("答对本题或查看参考答案后再继续。");
       }
+      this.#recordTime(user, now, session, current, "next", foregroundMs);
       return this.#advance(user, now, session, current);
     });
+  }
+
+  #recordTime(userId: string, now: Date, session: Session, current: SavedStep,
+    action: "next" | "reveal" | "declare", foregroundMs?: number) {
+    const review = current.step.kind === "review" || current.step.reviewPreview;
+    appendFormalStudyTiming(this.#database, { userId, level: "N5", sessionId: session.id, stepId: current.step.id, action,
+      mode: review ? "review" : "lesson", contentVersion: session.plan.version, occurredAt: now.toISOString(),
+      phase: current.grading ? "feedback" : review ? "review-preview" : "teaching", foregroundMs,
+      ...(!review && current.cardId && { newTarget: true }) });
   }
 
   #advance(user: string, now: Date, session: Session, current: SavedPlan["steps"][number]) {
@@ -474,7 +493,7 @@ export class N5StudyService {
     return this.#state(user, now, session);
   }
 
-  declareMastered(user: string, { sessionId, stepId }: N5StudyNext): N5StudyState {
+  declareMastered(user: string, { sessionId, stepId, foregroundMs }: N5StudyNext): N5StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
@@ -487,6 +506,7 @@ export class N5StudyService {
       }
       appendFormalStudyDeclaration(this.#database, { userId: user, item, level: "N5", occurredAt: now.toISOString(),
         contentVersion: session.plan.version });
+      this.#recordTime(user, now, session, current, "declare", foregroundMs);
       session.plan = { ...session.plan, steps: session.plan.steps.filter((entry, index) => index <= session.cursor || entry.grading?.item !== item) };
       return this.#advance(user, now, session, current);
     });

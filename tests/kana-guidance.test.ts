@@ -332,7 +332,7 @@ test("开发文字课程按开放级别显示入口并优先显示已选起点",
   const page = (n2StudyEnabled = false, n1StudyEnabled = false) => renderToStaticMarkup(createElement(Today, {
     study: { ...studyState(), n5StudyEnabled: true, n3StudyEnabled: true, n2StudyEnabled, n1StudyEnabled },
     advancedLevels: ["N2", "N1"],
-    startingLevel: "N1", minutes: 10, busy: false, onStart() {},
+    startingLevel: "N1", supplementalLevels: ["N2", "N5"], minutes: 10, busy: false, onStart() {},
   }));
   assert.doesNotMatch(page(), /href="\/(?:n1|n2)"/u);
   assert.match(page(true), /href="\/n2"[^>]*>进入 N2 文字课程<\/a>/u);
@@ -391,7 +391,8 @@ test("初次确认学习起点时需要选择，设置可调整已选起点", ()
   const selected = form({ ...legacy, startingLevel: "N4", formalStartingLevel: "N3" });
   assert.match(selected, /name="startingLevel" checked="" value="N3"/u);
   assert.doesNotMatch(selected, /name="startingLevel" checked="" value="N4"/u);
-  assert.match(selected, /已开始的课程可以继续/u);
+  assert.match(selected, /已开始的课程会保留进度/u);
+  assert.match(selected, /name="supplementalLevels" value="N4"/u);
 });
 
 test("调回假名入门后今日优先安排假名，保留正式课续学入口", () => {
@@ -404,12 +405,15 @@ test("调回假名入门后今日优先安排假名，保留正式课续学入�
 
 test("自选 N4 到 N1 时今日页优先显示本级，较低的正式课程按级别供补学", () => {
   const routes = ["/n1", "/n2", "/n3", "/n4", "/regular/study"];
-  for (const [index, level] of (["N1", "N2", "N3", "N4"] as const).entries()) {
-    const page = renderToStaticMarkup(createElement(Today, {
+  const levels = ["N1", "N2", "N3", "N4", "N5"] as const;
+  for (const [index, level] of levels.slice(0, 4).entries()) {
+    const props = {
       study: { ...studyState(), n5StudyEnabled: true, n4StudyEnabled: true, n3StudyEnabled: index <= 2,
         n2StudyEnabled: index <= 1, n1StudyEnabled: index === 0 },
       minutes: 10, busy: false, onStart() {}, startingLevel: level,
-    }));
+    };
+    assert.doesNotMatch(renderToStaticMarkup(createElement(Today, props)), /补学课程|起步期课程/u);
+    const page = renderToStaticMarkup(createElement(Today, { ...props, supplementalLevels: levels.slice(index + 1) }));
     assert.match(page, new RegExp(`学习起点 · ${level}`, "u"));
     assert.ok(page.includes(`class="button primary full" href="${routes[index]}"`));
     const optional = page.match(/<section[^>]*aria-labelledby="lower-courses-heading"[^>]*>(.*?)<\/section>/u)?.[1] ?? "";

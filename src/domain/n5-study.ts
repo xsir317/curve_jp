@@ -44,6 +44,6 @@ export type N5StudyState = {
   resources?: N5StudyResource[];
 };
 
-export type N5StudyAnswer = { sessionId: string; questionId: string; attemptId: string; answer: string; elapsedMs: number };
-export type N5StudyNext = { sessionId: string; stepId: string };
+export type N5StudyAnswer = { sessionId: string; questionId: string; attemptId: string; answer: string; elapsedMs: number; timing?: "foreground" };
+export type N5StudyNext = { sessionId: string; stepId: string; foregroundMs?: number };
 export type N5StudyAction = { action: "start" } | ({ action: "next" | "reveal" | "declare" } & N5StudyNext) | ({ action: "answer" } & N5StudyAnswer);

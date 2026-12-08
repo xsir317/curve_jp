@@ -175,7 +175,8 @@ test("自选 N5 或 N4 可直接开始正式 N5，仍按课程知识点先修排
   const service = new N5StudyService(database, loadContent(), { units: [dependent, rootUnit], resources: [] });
   const register = (startingLevel: "beginner" | "N5" | "N4") => {
     const { userId } = accounts.register({ username: `start-${startingLevel}`, password: "test-password", inviteCode: accounts.createInvite() });
-    accounts.saveProfile(userId, { goals: ["jlpt"], minutes: 20, domains: [], startingLevel });
+    accounts.saveProfile(userId, { goals: ["jlpt"], minutes: 20, domains: [], startingLevel,
+      ...(startingLevel === "N4" && { supplementalLevels: ["N5"] }) });
     return userId;
   };
   assert.equal(service.view(register("beginner")).phase, "locked");
@@ -323,7 +324,7 @@ test("N5 日课每天最多安排 40 个新知识点，复习、跨日续做和�
     return { state, steps };
   }
 
-  accounts.saveProfile(userId, { minutes: 1, goals: ["jlpt"], domains: [] });
+  accounts.saveProfile(userId, { minutes: 4, goals: ["jlpt"], domains: [] });
   const first = course();
   assert.deepEqual(finishDay(first, first.start(userId)).steps, { learn: 2, practice: 2, review: 0, reviewPreview: 0 });
 

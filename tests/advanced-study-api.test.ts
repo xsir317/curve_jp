@@ -339,8 +339,10 @@ test("开发挂载后允许确认高级起点、按级开始和续做、移除�
   assert.equal(n2.n2StudyEnabled, true);
   assert.equal(n2.n1StudyEnabled, undefined);
   const n1 = await (await getToday(request("study", learners.N1.token))).json();
-  assert.equal(n1.n2StudyEnabled, true);
+  assert.equal(n1.n2StudyEnabled, undefined);
   assert.equal(n1.n1StudyEnabled, true);
+  assert.equal(n1.starterEnabled, false);
+  accounts.saveProfile(learners.N1.userId, { ...profile, supplementalLevels: ["N2"] });
   for (const level of ["N3", "N4"] as const) {
     const lower = register(`adv-from-${level}`);
     assert.equal((await saveProfile(request("profile", lower.token, { ...profile, startingLevel: level }))).status, 200);

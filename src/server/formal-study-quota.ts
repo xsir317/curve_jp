@@ -3,10 +3,21 @@ import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import { RateLimitError } from "./access-limits.ts";
 import { studyDay } from "./learning-activity.ts";
 
-const dailyLimit = 40;
+export const dailyFormalStudyCeiling = 40;
 const dayMilliseconds = 86_400_000;
 
-export function formalStudyRemaining(database: DatabaseSync, user: string, now: Date): number {
+export function initialFormalStudyLimit(minutes: number): number {
+  return Math.min(dailyFormalStudyCeiling, Math.floor(minutes / 2));
+}
+
+export function rejectFormalStudyQuota(now: Date): never {
+  const day = studyDay(now);
+  const nextDay = Date.parse(`${day}T00:00:00+08:00`) + dayMilliseconds;
+  const retryAfter = Math.ceil((nextDay - now.getTime()) / 1000);
+  throw new RateLimitError("今天的新学额度已用完，明天可以继续。", retryAfter);
+}
+
+export function formalStudyRemaining(database: DatabaseSync, user: string, now: Date, limit = dailyFormalStudyCeiling): number {
   const day = studyDay(now);
   const { used } = database.prepare(`
     SELECT
@@ -15,7 +26,7 @@ export function formalStudyRemaining(database: DatabaseSync, user: string, now: 
         WHERE session.user_id = ? AND session.scope = 'N5' AND session.day = ? AND json_extract(step.value, '$.step.kind') = 'learn'
           AND NOT EXISTS (SELECT 1 FROM formal_study_allocations WHERE session_id = session.id)) AS used
   `).get(user, day, user, day) as { used: number };
-  return Math.max(0, dailyLimit - used);
+  return Math.max(0, limit - used);
 }
 
 type Reservation = { user: string; now: Date; level: FormalStudyLevel; sessionId: string; count: number };
@@ -34,11 +45,7 @@ export function reserveFormalStudy(database: DatabaseSync, { user, now, level, s
   }
 
   const day = studyDay(now);
-  if (count > formalStudyRemaining(database, user, now)) {
-    const nextDay = Date.parse(`${day}T00:00:00+08:00`) + dayMilliseconds;
-    const retryAfter = Math.ceil((nextDay - now.getTime()) / 1000);
-    throw new RateLimitError("今天剩余的新学额度不足以开始这节课，明天可以继续。", retryAfter);
-  }
+  if (count > formalStudyRemaining(database, user, now)) rejectFormalStudyQuota(now);
 
   database.prepare(`
     INSERT INTO formal_study_allocations (session_id, user_id, day, level, new_targets) VALUES (?, ?, ?, ?, ?)

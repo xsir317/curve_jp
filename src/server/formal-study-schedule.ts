@@ -4,7 +4,7 @@ import { isFormalReviewQuestionEligible } from "../domain/formal-review-evidence
 import type { FormalStudyCard, FormalStudyLevel, FormalStudyQuestion } from "../domain/formal-study.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
 import { startsAtOrAbove } from "../domain/learning-start.ts";
-import { readStartingLevel } from "./accounts.ts";
+import { disabledSupplementalLevels, readStartingLevel } from "./accounts.ts";
 import { studyDay } from "./learning-activity.ts";
 import { readLearnerEvidence } from "./learner-events.ts";
 import { replayMastery, type MasteryCard, type ReviewImportance } from "./mastery.ts";
@@ -17,8 +17,11 @@ type RankedReview = { question: ScheduledReviewQuestion; importance?: FormalStud
 export type FormalReviewCandidate = RankedReview & { introduced: boolean };
 type ReviewSource = (user: string) => readonly FormalReviewCandidate[];
 type Evidence = { events: LearnerEvent[]; mastery: MasteryCard[] };
-type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: string[]; extraUsed?: true };
+type ReviewCharge = { level: FormalStudyLevel; seconds: number; spotCheckFor?: string };
+type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: string[]; extraUsed?: true;
+  pendingReviewCharges?: Record<string, ReviewCharge> };
 type ReviewAssessment = Pick<ScheduledReviewQuestion, "item" | "dimension" | "spotCheckFor" | "reviewCostSeconds"> &
+  Partial<Pick<ScheduledReviewQuestion, "level">> &
   { estimatedSeconds?: number };
 type StoredReviewStep = { step?: { kind: string }; grading?: ReviewAssessment; question?: ReviewAssessment };
 const spotCheckOrder: readonly MasteryDimension[] = ["读音", "产出", "接续", "听辨", "理解", "知义", "认读"];
@@ -97,6 +100,7 @@ export class FormalStudySchedule {
   }
 
   #reservePendingReviews(user: string, reserved: Set<string>, reservedChecks: Set<string>) {
+    const disabled = disabledSupplementalLevels(this.#database, user);
     const active = this.#database.prepare(`
       SELECT scope, plan, cursor FROM formal_study_sessions WHERE user_id = ?
         AND cursor < json_array_length(plan, '$.steps')
@@ -108,11 +112,12 @@ export class FormalStudySchedule {
     const timed = new Set(reserved);
     let seconds = 0;
     for (const { scope, plan, cursor } of active) {
+      if (scope !== "review" && disabled.has(scope as FormalStudyLevel)) continue;
       const { steps, mode } = JSON.parse(plan) as { steps: StoredReviewStep[]; mode?: string };
       const isN5 = scope === "N5";
       for (const step of steps.slice(cursor)) {
         const assessment = isN5 ? step.grading : step.question;
-        if (!assessment) continue;
+        if (!assessment || (assessment.level && disabled.has(assessment.level))) continue;
         if (assessment.spotCheckFor) reservedChecks.add(assessment.spotCheckFor);
         const key = assessmentKey(assessment.item, assessment.dimension);
         reserved.add(key);
@@ -128,13 +133,22 @@ export class FormalStudySchedule {
   #plan(user: string, now: Date, evidence?: Evidence) {
     const day = studyDay(now);
     const state = this.#reservations(user, day);
+    const disabled = disabledSupplementalLevels(this.#database, user);
+    for (const [key, charge] of Object.entries(state.pendingReviewCharges ?? {})) {
+      if (!disabled.has(charge.level)) continue;
+      state.reviewKeys = state.reviewKeys.filter((reserved) => reserved !== key);
+      state.spotCheckIds = state.spotCheckIds.filter((reserved) => reserved !== charge.spotCheckFor);
+      state.usedSeconds -= charge.seconds;
+      delete state.pendingReviewCharges![key];
+    }
     const reserved = new Set(state.reviewKeys);
     const reservedChecks = new Set(state.spotCheckIds);
     // Legacy and carried-over review sessions may contain steps without a reservation for today.
     const pendingSeconds = this.#reservePendingReviews(user, reserved, reservedChecks);
-    const events = evidence?.events ?? readLearnerEvidence(this.#database, user);
-    const candidates = this.#candidates(user);
-    const mastery = masteryForCandidates(events, user, now, candidates, evidence?.mastery);
+    const baseline = disabled.size ? undefined : evidence;
+    const events = baseline?.events ?? readLearnerEvidence(this.#database, user, undefined, disabled);
+    const candidates = this.#candidates(user).filter(({ question }) => !disabled.has(question.level));
+    const mastery = masteryForCandidates(events, user, now, candidates, baseline?.mastery);
     const declarations = replayDeclarations(events, user, now);
     const start = readStartingLevel(this.#database, user);
     const preferredLevel = startsAtOrAbove(start, "N4") ? start : undefined;
@@ -208,10 +222,20 @@ export class FormalStudySchedule {
   #rememberReview(state: Reservations, question: ReviewAssessment, scheduleTime: boolean) {
     const key = assessmentKey(question.item, question.dimension);
     if (state.reviewKeys.includes(key)) return false;
-    if (scheduleTime) state.usedSeconds += question.reviewCostSeconds ?? question.estimatedSeconds ?? 30;
+    const seconds = scheduleTime ? (question.reviewCostSeconds ?? question.estimatedSeconds ?? 30) : 0;
+    state.usedSeconds += seconds;
     state.reviewKeys.push(key);
     if (question.spotCheckFor) state.spotCheckIds.push(question.spotCheckFor);
     return true;
+  }
+
+  #reserveReview(state: Reservations, question: ScheduledReviewQuestion, regular: boolean) {
+    if (!this.#rememberReview(state, question, regular)) return;
+    state.pendingReviewCharges ??= {};
+    state.pendingReviewCharges[assessmentKey(question.item, question.dimension)] = {
+      level: question.level, seconds: regular ? question.reviewCostSeconds ?? question.estimatedSeconds : 0,
+      spotCheckFor: question.spotCheckFor,
+    };
   }
 
   // Call within the same immediate transaction that saves the generated session.
@@ -223,7 +247,7 @@ export class FormalStudySchedule {
     });
     const taken = fitReviews(relevant.map((question) => ({ question })), Infinity).planned.map(({ question }) => question);
     if (!taken.length) return [];
-    for (const question of taken) this.#rememberReview(state, question, true);
+    for (const question of taken) this.#reserveReview(state, question, true);
     this.#write(user, day, state);
     return taken;
   }
@@ -232,7 +256,7 @@ export class FormalStudySchedule {
     const { day, state, due, planned } = this.#plan(user, now);
     if (!this.#extraAvailable(user, state, due, planned)) return [];
     const taken = fitReviews(due, this.#extraSeconds(user)).planned.map(({ question }) => question);
-    for (const question of taken) this.#rememberReview(state, question, false);
+    for (const question of taken) this.#reserveReview(state, question, false);
     state.extraUsed = true;
     this.#write(user, day, state);
     return taken;
@@ -241,7 +265,11 @@ export class FormalStudySchedule {
   recordCarriedReview(user: string, now: Date, question: ReviewAssessment) {
     const day = studyDay(now);
     const state = this.#reservations(user, day);
-    if (this.#rememberReview(state, question, true)) this.#write(user, day, state);
+    const added = this.#rememberReview(state, question, true);
+    const key = assessmentKey(question.item, question.dimension);
+    const pending = state.pendingReviewCharges?.[key];
+    if (pending) delete state.pendingReviewCharges![key];
+    if (added || pending) this.#write(user, day, state);
   }
 
   reserveNew(user: string, now: Date, seconds: number) {

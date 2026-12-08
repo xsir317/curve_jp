@@ -152,7 +152,9 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
   const section = step?.id ?? state?.phase;
   const questionId = step?.kind === "question" ? step.id : undefined;
   const { input: reportInput, onDraft, recordSubmitted, clearInput } = useReportAnswer(questionId);
-  const elapsed = useAnswerDuration(questionId ? `${questionId}:${answerCount}` : undefined);
+  const feedback = step?.kind === "question" ? step.feedback : undefined;
+  const disabled = busy || Boolean(failure?.retry);
+  const elapsed = useAnswerDuration(step ? `${step.id}:${answerCount}:${Boolean(feedback?.accepted)}` : undefined, !disabled);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -192,15 +194,13 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
     }
   }, [endpoint, recordSubmitted, session?.mode]);
 
-  const disabled = busy || Boolean(failure?.retry);
   const sessionId = session?.id;
   const answer = useCallback((value = "") => {
     if (!disabled && sessionId && questionId) void submit({ action: "answer", sessionId, stepId: questionId,
-      attemptId: crypto.randomUUID(), answer: value, elapsedMs: elapsed() });
+      attemptId: crypto.randomUUID(), answer: value, elapsedMs: elapsed(), timing: "foreground" });
   }, [disabled, elapsed, questionId, sessionId, submit]);
 
   const retry = failure?.retry;
-  const feedback = step?.kind === "question" ? step.feedback : undefined;
   const canContinue = step?.kind === "card" || feedback?.correct || Boolean(feedback?.accepted);
   return <div className="app-shell">
     <header className={`study-top ${styles.top}`}>
@@ -238,15 +238,15 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
           <Card card={step.card} activeAudio={activeAudio} textOnly={textOnly} />
         </> : <Question step={step} disabled={disabled} answer={answer} activeAudio={activeAudio} onDraft={onDraft} />}
         {feedback && !feedback.correct && !feedback.accepted && <button className="button full" type="button"
-          disabled={disabled} onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>
+          disabled={disabled} onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>
           查看参考答案
         </button>}
         {canContinue && <button className="button primary full" type="button" disabled={disabled}
-          onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
+          onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>
           {courseStepAdvanceLabel(step, session.cursor + 1 < session.total)}
         </button>}
         {step.kind === "card" && step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
-          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
+          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>已完全掌握</button>}
         <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
       </section>}
       {state && !session && state.phase !== "locked" && <>

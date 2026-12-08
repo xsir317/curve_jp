@@ -2,19 +2,37 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
+import { foregroundStudyClock } from "../web/foreground-study-clock.ts";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
 
-export function useAnswerDuration(attempt: string | number | undefined) {
-  const shownAt = useRef<number | null>(null);
+export function useAnswerDuration(attempt: string | number | undefined, enabled = true) {
+  const timer = useRef<{ key: string | number; clock: ReturnType<typeof foregroundStudyClock> } | null>(null);
   useEffect(() => {
-    shownAt.current = performance.now();
-  }, [attempt]);
-
-  return useCallback(() => {
-    if (shownAt.current === null) return 0;
-    const elapsed = Math.round(performance.now() - shownAt.current);
-    return Math.max(0, Math.min(86_400_000, elapsed));
-  }, []);
+    if (attempt === undefined) {
+      timer.current = null;
+      return;
+    }
+    if (timer.current?.key !== attempt) timer.current = { key: attempt, clock: foregroundStudyClock(() => performance.now()) };
+    const { clock } = timer.current;
+    if (!enabled) return;
+    const sync = () => clock.setActive(document.visibilityState === "visible" && document.hasFocus());
+    const pause = () => clock.setActive(false);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", pause);
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("pagehide", pause);
+    sync();
+    return () => {
+      pause();
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", pause);
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("pagehide", pause);
+    };
+  }, [attempt, enabled]);
+  return useCallback(() => timer.current?.clock.elapsed() ?? 0, []);
 }
 
 export function AudioControls({ src, autoPlay = false, label = "播放", preload = "auto", activeAudio, onComplete }: {

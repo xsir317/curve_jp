@@ -26,6 +26,10 @@ function exportRecord(event: LearnerLogEvent) {
     case "study_lesson_completed":
       return { ...base, source: event.source, level: event.level, targetId: event.targetId,
         lessonId: event.lessonId, contentVersion: event.contentVersion };
+    case "study_step_timed":
+      return { ...base, source: event.source, level: event.level, stepId: event.stepId,
+        lessonId: event.lessonId, contentVersion: event.contentVersion, phase: event.phase, mode: event.mode,
+        action: event.action, foregroundMs: event.foregroundMs, newTarget: event.newTarget };
     case "concept_read":
     case "concept_reshown":
       return { ...base, source: event.source, evidence: exportEvidence(event.evidence) };
@@ -56,7 +60,7 @@ function exportRecord(event: LearnerLogEvent) {
   }
 
   const { source, attemptId, correct, responseMs, reviewDue, strength, sentence, lessonId, stage, questionKind,
-    evidence, contentVersion, audioVersions, submission, level, questionId } = event;
+    evidence, contentVersion, audioVersions, submission, level, questionId, timing } = event;
   return {
     ...base, source, attemptId, correct, responseMs, reviewDue, strength, lessonId, stage, questionKind,
     evidence: exportEvidence(evidence),
@@ -64,7 +68,7 @@ function exportRecord(event: LearnerLogEvent) {
       strength: sentence.strength, lessonId: sentence.lessonId, stage: sentence.stage, materialId: sentence.materialId,
       materialVersion: sentence.materialVersion, itemIds: sentence.itemIds,
     },
-    contentVersion, audioVersions, submission, level, questionId,
+    contentVersion, audioVersions, submission, level, questionId, timing,
   };
 }
 

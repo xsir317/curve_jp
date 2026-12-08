@@ -25,6 +25,17 @@ export type FormalStudyMilestoneWrite = FormalStudyMilestonePayload & {
   occurredAt: string;
   day?: string;
 };
+type FormalStudyTimingPayload = FormalStudyMilestonePayload & {
+  stepId: string;
+  phase: "teaching" | "review-preview" | "feedback";
+  mode: "lesson" | "review";
+  foregroundMs: number;
+  newTarget?: true;
+  action: "next" | "reveal" | "declare";
+};
+type FormalStudyTimingWrite = Omit<FormalStudyTimingPayload, "foregroundMs"> & {
+  userId: string; occurredAt: string; foregroundMs?: number;
+};
 
 export type StarterSentenceEvidence = {
   strength: "weak";
@@ -46,6 +57,7 @@ type EventPosition = {
 type AttemptPayload = {
   correct: boolean | null;
   responseMs: number | null;
+  timing?: "foreground";
   reviewDue: boolean;
   strength: EvidenceStrength | null;
   evidence: LearnerEvent | null;
@@ -87,7 +99,8 @@ type RegularLearnerEvent = EventPosition & { targetId: string } & (
   Extract<RegularActivity, { kind: WeakRegularKind }> & { strength: "weak" } |
   Extract<RegularActivity, { kind: "reading_completed" | "reading_introduced" | "fixed_listening_played" }>
 );
-export type LearnerLogEvent = LearnerAttemptEvent | LearnerMilestoneEvent | FormalStudyMilestoneEvent | LearnerSupplementEvent | RegularLearnerEvent;
+export type LearnerLogEvent = LearnerAttemptEvent | LearnerMilestoneEvent | FormalStudyMilestoneEvent |
+  (EventPosition & FormalStudyTimingPayload & { kind: "study_step_timed"; targetId: string }) | LearnerSupplementEvent | RegularLearnerEvent;
 
 type AttemptWrite = {
   userId: string;
@@ -166,6 +179,7 @@ type StudyAttemptWrite = {
   userId: string; attemptId: string; day: string; sessionId: string;
   evidence: Extract<LearnerEvent, { outcome: string }>; reviewDue: boolean; submission: Submission;
   contentVersion?: string; lessonId?: string; audioVersions?: string[]; questionId?: string;
+  timing?: "foreground";
 };
 
 export function formalStudySource(level: FormalStudyLevel): FormalStudySource {
@@ -177,7 +191,7 @@ function formalLevelFromSource(source: string): FormalStudyLevel | undefined {
 }
 
 export function appendStudyAttempt(database: DatabaseSync, source: FormalStudySource, {
-  userId, attemptId, day, sessionId, evidence, reviewDue, submission, contentVersion, lessonId, audioVersions = [], questionId,
+  userId, attemptId, day, sessionId, evidence, reviewDue, submission, contentVersion, lessonId, audioVersions = [], questionId, timing,
 }: StudyAttemptWrite) {
   const correct = evidence.outcome === "pass";
   const payload: AttemptPayload = {
@@ -185,7 +199,7 @@ export function appendStudyAttempt(database: DatabaseSync, source: FormalStudySo
     evidence: EventSchema.parse(evidence), sentence: null, sessionId, questionKind: null,
     lessonId: lessonId ?? null, stage: null, contentVersion: contentVersion ?? null, audioVersions,
     ...(submission.kind === "choice" || !correct ? { submission } : {}),
-    level: formalLevelFromSource(source), questionId,
+    level: formalLevelFromSource(source), questionId, timing,
   };
   return database.prepare(`
     INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, day, payload_json)
@@ -196,6 +210,16 @@ export function appendStudyAttempt(database: DatabaseSync, source: FormalStudySo
 
 export function appendN5StudyAttempt(database: DatabaseSync, input: StudyAttemptWrite) {
   return appendStudyAttempt(database, "n5-study", input);
+}
+
+export function appendFormalStudyTiming(database: DatabaseSync, { userId, occurredAt, ...payload }: FormalStudyTimingWrite) {
+  if (payload.foregroundMs === undefined) return;
+  database.prepare(`
+    INSERT INTO learner_event_log_v2 (user_id, kind, source, target_id, occurred_at, day, payload_json)
+    VALUES (?, 'study_step_timed', ?, ?, ?, date(?, '+8 hours'), ?)
+    ${keepFirstWrite}
+  `).run(userId, formalStudySource(payload.level), `${payload.sessionId}:${payload.stepId}:${payload.action}`,
+    occurredAt, occurredAt, JSON.stringify(payload));
 }
 
 export function appendFormalStudyMilestone(database: DatabaseSync, kind: FormalStudyMilestone, {
@@ -353,6 +377,7 @@ function decodeEvent(row: EventRow): LearnerLogEvent | null {
       return { ...position, kind, targetId };
     case "study_card_encountered":
     case "study_lesson_completed":
+    case "study_step_timed":
       return { ...position, kind, targetId, ...payload };
     case "starter_dialogue_played":
       return { ...position, kind, targetId, lessonId: payload.lessonId, contentVersion: payload.contentVersion };
@@ -382,7 +407,8 @@ export function iterateLearnerEvents(database: DatabaseSync) {
   return Iterator.from(rows).map(decodeEvent).filter((event) => event !== null);
 }
 
-export function readLearnerEvidence(database: DatabaseSync, userId: string, item?: string): LearnerEvent[] {
+export function readLearnerEvidence(database: DatabaseSync, userId: string, item?: string,
+  excludedLevels?: ReadonlySet<FormalStudyLevel>): LearnerEvent[] {
   const rows = database.prepare(`
     SELECT source, json_extract(payload_json, '$.evidence') AS evidence FROM learner_event_log_v2
     WHERE user_id = ? AND kind IN ('attempt', 'concept_read', 'concept_reshown', 'declare_mastered')
@@ -390,7 +416,10 @@ export function readLearnerEvidence(database: DatabaseSync, userId: string, item
       ${item === undefined ? "" : "AND json_extract(payload_json, '$.evidence.item') = ?"}
     ORDER BY seq
   `).all(userId, ...(item === undefined ? [] : [item])) as { source: string; evidence: string }[];
-  return rows.map(({ source, evidence }) => decodeEvidence(JSON.parse(evidence), source));
+  return rows.flatMap(({ source, evidence }) => {
+    const level = formalLevelFromSource(source);
+    return level && excludedLevels?.has(level) ? [] : [decodeEvidence(JSON.parse(evidence), source)];
+  });
 }
 
 export function catchUpLearnerEvents(database: DatabaseSync) {

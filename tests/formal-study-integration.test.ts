@@ -28,6 +28,8 @@ function n4Lesson(id: string, size: number): N4Lesson {
 
 function fixture(now = new Date(day)) {
   const db = openDatabase(":memory:");
+  db.exec(`INSERT INTO account_users (id, username, username_key, password_salt, password_hash) VALUES ('learner','learner','learner','fixture','fixture');
+    INSERT INTO account_profiles (user_id, goals, minutes, domains) VALUES ('learner','[]',80,'[]');`);
   const clock = () => now;
   const units: N5StudyUnit[] = Array.from({ length: 60 }, (_, index) => ({
     id: `word.${index}`, type: "word", title: "本", explanation: "书", examples: [], prerequisites: [],

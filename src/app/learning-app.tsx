@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { startsAtOrAbove, type LearningStartingLevel } from "../domain/learning-start.ts";
+import { isSupplementalLevel, startsAtOrAbove, type LearningStartingLevel } from "../domain/learning-start.ts";
+import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
 import { BrandMark } from "./brand-mark.tsx";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
@@ -126,6 +127,9 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
 }) {
   const currentLevel = profile?.formalStartingLevel ?? profile?.startingLevel;
   const levels = [...Object.keys(STARTING_LEVELS) as (keyof typeof STARTING_LEVELS)[], ...advancedLevels];
+  const [selectedLevel, setSelectedLevel] = useState(currentLevel);
+  const supplementChoices: FormalStudyLevel[] = levels.filter((level): level is FormalStudyLevel =>
+    level !== "beginner" && isSupplementalLevel(selectedLevel ?? currentLevel, level));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,6 +145,7 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
       domains: [...new Set(domains)],
       showLearningActivity: fields.has("showLearningActivity"),
       ...(profile && advancedLevels.length > 0 && { includeAdvancedElectives: fields.has("includeAdvancedElectives") }),
+      ...(profile && supplementChoices.length > 0 && { supplementalLevels: fields.getAll("supplementalLevels") as FormalStudyLevel[] }),
       ...(startingLevel && startingLevel !== currentLevel && (currentLevel ? { changeStartingLevel: startingLevel } : { startingLevel })),
     });
   }
@@ -149,17 +154,26 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
     <form className="panel stack" onSubmit={submit}>
       <fieldset className="goals" disabled={busy} aria-describedby="learning-start-help">
         <legend>学习起点</legend>
-        <p className="field-note" id="learning-start-help">调整起点会影响后续的新学安排。已开始的课程可以继续。</p>
+        <p className="field-note" id="learning-start-help">调整起点会影响后续的新学安排。已开始的课程会保留进度。</p>
         {currentLevel && !levels.includes(currentLevel) && <p className="field-note">当前起点 · {startingLevelLabel(currentLevel)}</p>}
         <div className="goal-choices">
           {levels.map((level) => (
             <label key={level}>
-              <input type="radio" name="startingLevel" value={level} required={!profile} defaultChecked={level === currentLevel} />
+              <input type="radio" name="startingLevel" value={level} required={!profile} defaultChecked={level === currentLevel}
+                onChange={() => setSelectedLevel(level)} />
               {startingLevelLabel(level)}
             </label>
           ))}
         </div>
       </fieldset>
+      {profile && supplementChoices.length > 0 && <fieldset className="goals" disabled={busy} aria-describedby="supplemental-help">
+        <legend>补学课程</legend>
+        <div className="goal-choices">{supplementChoices.map((level) => <label key={level}>
+          <input type="checkbox" name="supplementalLevels" value={level} defaultChecked={profile.supplementalLevels?.includes(level)} />
+          {level}
+        </label>)}</div>
+        <p className="field-note" id="supplemental-help">关闭某一级后，将暂停该级新学、续做和复习。重新开启可接着学。</p>
+      </fieldset>}
       <fieldset className="goals" disabled={busy}>
         <legend>学习目的 <span className="field-note">可多选</span></legend>
         <div className="goal-choices">
@@ -253,15 +267,16 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
   study: DashboardStudyState | null;
   startingLevel?: LearningStartingLevel;
   advancedLevels?: readonly AdvancedLevel[];
+  supplementalLevels?: readonly FormalStudyLevel[];
   studyPending?: boolean;
 }) {
-  const { study, startingLevel, advancedLevels, studyPending = true } = props;
+  const { study, startingLevel, advancedLevels, supplementalLevels = [], studyPending = true } = props;
   const pending = studyPending ? <p role="status">正在加载学习数据…</p> : null;
   const showStartingCourse = (startingLevel === "N2" || startingLevel === "N1") && advancedLevels?.includes(startingLevel);
   if (!study && !showStartingCourse) return pending;
 
   const progress = study?.progress;
-  const showStarter = study?.starterEnabled && progress?.exitPassed;
+  const showStarter = !startsAtOrAbove(startingLevel, "N4") && study?.starterEnabled && progress?.exitPassed;
   const exhausted = study?.kanaBudget?.exhausted;
   const showRegular = study?.regularMaterialEnabled && study.katakanaEligible;
   const advancedStart = startsAtOrAbove(startingLevel, "N5");
@@ -273,8 +288,8 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
     ["N1", study ? study.n1StudyEnabled : startingLevel === "N1", "N1 文字课程"],
   ] as const).filter(([, enabled]) => enabled);
   const lowerCourses = directStart
-    ? courses.filter(([level]) => level !== startingLevel && startsAtOrAbove(startingLevel, level)).reverse() : [];
-  const lowerN5 = directStart && study?.n5StudyEnabled;
+    ? courses.filter(([level]) => isSupplementalLevel(startingLevel, level) && supplementalLevels.includes(level)).reverse() : [];
+  const lowerN5 = directStart && supplementalLevels.includes("N5") && study?.n5StudyEnabled;
   const primaryN5 = advancedStart || progress?.kanaGraduated;
   const n5Entry = !directStart && study?.n5StudyEnabled && (
     <section className="panel learning-overview learning-entry" aria-labelledby="n5-study-entry-heading">
@@ -598,7 +613,7 @@ export function LearningApp({ screen, wordFocus, advancedLevels }: {
           ? <Progress result={progress} showLearningActivity={showLearningActivity} startingLevel={startingLevel} />
           : screen === "today" ? <>
             <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} advancedLevels={advancedLevels} studyPending={!studyError}
-              startingLevel={startingLevel} />
+              startingLevel={startingLevel} supplementalLevels={account.profile.supplementalLevels} />
             {study && showLearningActivity && (dailyActivity ? <TodayLearningActivity activity={dailyActivity} />
               : !overviewError ? <p className="muted activity-status" role="status">正在加载今日记录…</p> : null)}
           </> : screen === "katakana" && study

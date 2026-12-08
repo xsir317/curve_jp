@@ -129,10 +129,10 @@ test("N3 汉字读音卡保留例词和读音练习，并占用一项共用日�
   const database = openDatabase(":memory:");
   context.after(() => database.close());
   const service = new N3StudyService(database, course, { clock: () => firstDay });
-  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N5", sessionId: "n5-prior", count: 39 });
+  reserveFormalStudy(database, { user: learner, now: firstDay, level: "N5", sessionId: "n5-prior", count: 9 });
   assert.equal(service.view(learner).newStudy?.nextLessonSize, 1);
   const start = service.start(learner, lesson.id).session!;
-  assert.equal(formalStudyRemaining(database, learner, firstDay), 0);
+  assert.equal(formalStudyRemaining(database, learner, firstDay, 10), 0);
   assert.equal(start.step.kind, "card");
   assert.deepEqual(start.step.card, card);
   assert.equal(service.audioReference(learner, `${start.step.id}-card`), null);

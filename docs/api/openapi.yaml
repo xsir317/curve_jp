@@ -104,7 +104,7 @@ paths:
       operationId: saveProfile
       summary: "保存学习设置"
       tags: ["账号"]
-      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity 或 includeAdvancedElectives 会保留相应选择。startingLevel 用于首次确认。changeStartingLevel 用于调整后续的新学起点，已有课次可继续。"
+      description: "首次登录后先保存。goals 不可重复。省略 showLearningActivity、includeAdvancedElectives 或 supplementalLevels 会保留相应选择。startingLevel 用于首次确认。changeStartingLevel 用于调整后续的新学起点，已有课次保留进度。"
       requestBody:
         required: true
         content:
@@ -1736,6 +1736,7 @@ components:
           maxItems: 12
         showLearningActivity: {type: boolean}
         includeAdvancedElectives: {type: boolean, const: true, description: "已开启 N2、N1 低重要性选修词汇。关闭时省略。"}
+        supplementalLevels: {type: array, maxItems: 4, items: {enum: [N5, N4, N3, N2]}, description: "学员启用的补学级别。省略表示全部关闭。"}
         startingLevel:
           type: string
           enum: [beginner, N5, N4]
@@ -1788,6 +1789,7 @@ components:
           maxItems: 12
         showLearningActivity: {type: boolean}
         includeAdvancedElectives: {type: boolean, description: "同时设置 N2、N1 的选修词汇偏好。显式 false 关闭；省略保留原值，新账号默认关闭。"}
+        supplementalLevels: {type: array, maxItems: 4, items: {enum: [N5, N4, N3, N2]}, description: "替换补学选择。空数组全部关闭，省略保留原值。仅对低于学习起点的级别生效。"}
         startingLevel:
           type: string
           enum: [beginner, N5, N4, N3, N2, N1]
@@ -1967,6 +1969,7 @@ components:
             action: {enum: [next, reveal, declare]}
             sessionId: {type: string, format: uuid}
             stepId: {type: string, format: uuid}
+            foregroundMs: {$ref: "#/components/schemas/StudyForegroundMs"}
         - type: object
           required: [action, sessionId, stepId, attemptId, answer, elapsedMs]
           additionalProperties: false
@@ -1977,6 +1980,13 @@ components:
             attemptId: {type: string, format: uuid, description: "新作答使用新 UUID，同一次作答的网络重试沿用原值及原请求体。"}
             answer: {type: string, maxLength: 600, description: "选择题提交当前 options 中所选的完整字符串。读音和键入题提交用户确认的原始输入。"}
             elapsedMs: {type: integer, minimum: 0, maximum: 86400000, description: "作答耗时，单位毫秒。"}
+            timing: {const: foreground, description: "客户端已排除后台与锁屏时长时发送。"}
+
+    StudyForegroundMs:
+      type: integer
+      minimum: 0
+      maximum: 86400000
+      description: "本次教学、回顾或反馈步骤的前台展示毫秒数。旧客户端可省略。"
 
     FormalReviewCommand:
       oneOf:
@@ -2042,7 +2052,7 @@ components:
           required: [remaining, nextLessonSize]
           properties:
             remaining: {type: integer, minimum: 0, description: "正式课程共用的当日新学剩余额度。"}
-            nextLessonSize: {type: integer, minimum: 0, description: "下一课要预留的新学项数。暂停的长课续学为 0。"}
+            nextLessonSize: {type: integer, minimum: 0, description: "下一课本轮可按新学额度预留的项数上限。已开始的课次续学为 0。"}
             continuing: {type: boolean, const: true, description: "原课次已暂停且保存断点，目录中该课为 ready。时间可用时按原 lessonId 提交 start 继续。"}
             timeAvailable: {type: boolean, const: false, description: "当前正式课程剩余时间不足。若同时有 continuing: true，提示原课暂停且进度已保存，等待时间可用后继续。"}
         session:
@@ -2969,6 +2979,7 @@ components:
             action: {type: string, enum: [next, declare]}
             sessionId: {type: string, minLength: 1, maxLength: 160}
             stepId: {type: string, minLength: 1, maxLength: 160}
+            foregroundMs: {$ref: "#/components/schemas/StudyForegroundMs"}
           additionalProperties: false
         - type: object
           required: [action, sessionId, stepId]
@@ -2976,6 +2987,7 @@ components:
             action: {type: string, const: reveal}
             sessionId: {type: string, minLength: 1, maxLength: 160}
             stepId: {type: string, minLength: 1, maxLength: 160}
+            foregroundMs: {$ref: "#/components/schemas/StudyForegroundMs"}
           additionalProperties: false
         - type: object
           required: [action, sessionId, questionId, attemptId, answer, elapsedMs]
@@ -2986,6 +2998,7 @@ components:
             attemptId: {type: string, format: uuid}
             answer: {type: string, maxLength: 240}
             elapsedMs: {type: integer, minimum: 0, maximum: 86400000}
+            timing: {const: foreground, description: "客户端已排除后台与锁屏时长时发送。"}
           additionalProperties: false
 
     N5State:

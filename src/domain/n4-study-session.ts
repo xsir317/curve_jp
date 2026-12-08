@@ -39,8 +39,8 @@ export type N4StudyState = {
   };
 };
 
-export type N4StepRequest = { sessionId: string; stepId: string };
-export type N4AnswerRequest = N4StepRequest & { attemptId: string; answer: string; elapsedMs: number };
+export type N4StepRequest = { sessionId: string; stepId: string; foregroundMs?: number };
+export type N4AnswerRequest = Omit<N4StepRequest, "foregroundMs"> & { attemptId: string; answer: string; elapsedMs: number; timing?: "foreground" };
 export type N4StudyAction = { action: "start"; lessonId: string } | { action: "review" | "extra-review" } | (
   { action: "answer" } & N4AnswerRequest
 ) | ({ action: "next" | "reveal" | "declare" } & N4StepRequest);

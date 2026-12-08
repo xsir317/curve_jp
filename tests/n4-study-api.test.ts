@@ -174,13 +174,15 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   }));
   for (const [level, learner] of selected) {
     const dashboard = await today(learner.token);
-    assert.equal(dashboard.n5StudyEnabled, true, level + " 开放 N5 正式日课");
-    assert.equal(dashboard.n4StudyEnabled, level !== "N5", level + " 的 N4 资格");
-    assert.equal((await (await get(learner.token)).json()).phase, level === "N5" ? "locked" : "ready");
+    assert.equal(dashboard.n5StudyEnabled, level === "N5", level + " 的默认 N5 资格");
+    assert.equal(dashboard.n4StudyEnabled, level === "N4", level + " 的默认 N4 资格");
+    assert.equal((await (await get(learner.token)).json()).phase, level === "N4" ? "ready" : "locked");
     assert.deepEqual(readLearnerEvents(learners, learner.userId), [], "选择起点不伪造学习表现");
   }
   const n5Starter = selected.get("N5")!;
   const n4Starter = selected.get("N4")!;
+  accounts.saveProfile(n4Starter.userId, { ...profile, supplementalLevels: ["N5"] });
+  assert.equal((await today(n4Starter.token)).n5StudyEnabled, true);
   const progress = await GETProgress(new Request("http://curve.test/api/v1/progress", { headers: cookie(n4Starter.token) }));
   assert.equal(progress.status, 200);
   const formalProgress = await progress.json();
@@ -212,6 +214,7 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   assert.equal(n5Report.question_id, null);
   assert.equal(await (await n5Audio(n4Starter.token)).text(), "test recording");
   assert.equal((await n5Audio(n5Starter.token)).status, 404, "另一名学员未打开同一课程录音");
+  accounts.saveProfile(n4Starter.userId, { ...profile, minutes: 20 });
   const n4Opening = await post({ action: "start", lessonId: "one" }, undefined, n4Starter.token);
   assert.equal(n4Opening.status, 200, "自选 N4 后可以边保留 N5 断点边开启 N4");
   const n4Session = (await n4Opening.json() as N4StudyState).session!;

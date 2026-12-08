@@ -94,7 +94,9 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
   const questionId = step?.question?.id;
   const { input: reportInput, onDraft, recordSubmitted, clearInput } = useReportAnswer(questionId);
   const section = step?.id ?? state?.phase;
-  const elapsed = useAnswerDuration(questionId ? `${questionId}:${answered}` : undefined);
+  const disabled = busy || Boolean(failure?.retry);
+  const revealed = step?.feedback?.answer !== undefined;
+  const elapsed = useAnswerDuration(step ? `${step.id}:${answered}:${revealed}` : undefined, !disabled);
 
   useEffect(() => {
     if (!section) return;
@@ -125,16 +127,14 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
     }
   }, [recordSubmitted]);
 
-  const disabled = busy || Boolean(failure?.retry);
   const answer = useCallback((value = "") => {
     if (!disabled && sessionId && questionId) void submit({ action: "answer", sessionId, questionId,
-      attemptId: crypto.randomUUID(), answer: value, elapsedMs: elapsed() });
+      attemptId: crypto.randomUUID(), answer: value, elapsedMs: elapsed(), timing: "foreground" });
   }, [disabled, elapsed, questionId, sessionId, submit]);
 
   const retry = failure?.retry;
   const progress = state?.progress;
   const coverageComplete = progress && progress.total > 0 && progress.covered === progress.total;
-  const revealed = step?.feedback?.answer !== undefined;
   const canContinue = step?.kind === "learn" || step?.feedback?.correct || revealed;
 
   function refresh() {
@@ -176,13 +176,13 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
           {revealed && <p>参考答案 · {step.feedback.answer}</p>}
         </div>}
         {step.feedback?.correct === false && !revealed && <button className="button full" type="button" disabled={disabled}
-          onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id })}>查看答案</button>}
+          onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>查看答案</button>}
         {canContinue && <button className="button primary full" type="button"
-          disabled={disabled} onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id })}>
+          disabled={disabled} onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>
           {step.startsPractice ? "开始练习" : "继续"}
         </button>}
         {step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
-          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id })}>已完全掌握</button>}
+          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>已完全掌握</button>}
         <ReportContentIssue key={step.id} location={{ scope: "N5", sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
       </section>}
       {state && (state.phase === "ready" || state.phase === "done") && <section className="panel stack" aria-busy={busy}>

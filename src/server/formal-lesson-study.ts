@@ -6,14 +6,15 @@ import { isAdvancedElectiveCard, type FormalStudyCard, type FormalStudyCourse, t
   type FormalStudyQuestion } from "../domain/formal-study.ts";
 import type { CourseCard, N3Course, N4Course, N4Question } from "../domain/n4-study.ts";
 import type { N4AnswerRequest, N4StepRequest, N4StudyFeedback, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
-import { includesAdvancedElectives } from "./accounts.ts";
-import { formalStudyRemaining, reserveFormalStudy } from "./formal-study-quota.ts";
-import { FormalStudySchedule, type FormalReviewCandidate, type ScheduledReviewQuestion } from "./formal-study-schedule.ts";
+import { disabledSupplementalLevels, includesAdvancedElectives, readStartingLevel } from "./accounts.ts";
+import { weeklyFormalStudyLimit } from "./formal-study-pacing.ts";
+import { formalStudyRemaining, rejectFormalStudyQuota, reserveFormalStudy } from "./formal-study-quota.ts";
+import { formalStudyMinutes, FormalStudySchedule, type FormalReviewCandidate, type ScheduledReviewQuestion } from "./formal-study-schedule.ts";
 import { readFormalStudyCompletions, readFormalStudyEncounters, readFormalStudySession, recordFormalStudyCompletion,
   recordFormalStudyEncounter, saveFormalStudySession, type FormalStudyScope } from "./formal-study-store.ts";
 import { gradeKanaAnswer } from "./kana-study.ts";
 import { studyDay } from "./learning-activity.ts";
-import { appendFormalStudyDeclaration, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
+import { appendFormalStudyDeclaration, appendFormalStudyTiming, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
 import { groupedReviewContext } from "./review-groups.ts";
 import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
 
@@ -186,6 +187,10 @@ function newItemsInLesson(lesson: FormalStudyLesson): number {
   return lesson.cards.filter(({ kind }) => kind === "vocabulary" || kind === "grammar" || kind === "kanji").length;
 }
 
+function isNewTarget(step: SavedStep) {
+  return step.kind === "card" && (step.card.kind === "vocabulary" || step.card.kind === "grammar" || step.card.kind === "kanji");
+}
+
 export class CourseStudyService {
   readonly #database: DatabaseSync;
   readonly #scope: FormalStudyScope;
@@ -252,7 +257,7 @@ export class CourseStudyService {
   }
 
   isEligible(user: string): boolean {
-    return this.#eligible(user);
+    return (this.#scope === "review" || !disabledSupplementalLevels(this.#database, user).has(this.#scope)) && this.#eligible(user);
   }
 
   #requireEligible(user: string) {
@@ -278,7 +283,18 @@ export class CourseStudyService {
 
   #storedSession(user: string, elective = false): Session | undefined {
     const row = readFormalStudySession(this.#database, user, this.#scope, elective);
-    return row && { ...row, plan: JSON.parse(row.plan), feedback: row.feedback ? JSON.parse(row.feedback) : null };
+    if (!row) return;
+    const session: Session = { ...row, plan: JSON.parse(row.plan), feedback: row.feedback ? JSON.parse(row.feedback) : null };
+    if (session.plan.mode === "review") {
+      const disabled = disabledSupplementalLevels(this.#database, user);
+      const prior = session.plan.steps[session.cursor];
+      session.plan.steps = session.plan.steps.filter((step, index) => {
+        const level = step.kind === "card" ? step.reviewQuestion?.level : step.question.level;
+        return index < session.cursor || level === undefined || !disabled.has(level);
+      });
+      if (session.plan.steps[session.cursor] !== prior) session.feedback = null;
+    }
+    return session;
   }
 
   #session(user: string, sessionId?: string): Session | undefined {
@@ -339,13 +355,15 @@ export class CourseStudyService {
       };
     }
     const daily = this.#schedule.preview(user, now, this.#scope === "review" ? undefined : this.#scope);
-    const nextStep = paused ? activeStep(session) : undefined;
-    const timeAvailable = (!paused || session?.day !== studyDay(now)) && daily.newSeconds >= (nextStep ? stepSeconds(nextStep) : teachingCardSeconds);
+    const nextStep = paused ? activeStep(session) : nextLesson && lessonSteps(nextLesson)[0];
+    const remaining = nextStep ? this.#remainingNew(user, now) : 0;
+    const timeAvailable = (!paused || session?.day !== studyDay(now)) && daily.newSeconds >= (nextStep ? stepSeconds(nextStep) : teachingCardSeconds)
+      && (!nextStep || !isNewTarget(nextStep) || remaining > 0);
     return { phase: nextLesson || paused || daily.available ? "ready" : "done", modules, due: daily.available,
       ...(this.#scope === "review" && { outstandingDue: daily.due, lowImportanceDue: daily.lowImportanceDue,
         ...(daily.extraAvailable && { extraReviewAvailable: true }) }),
-      ...((nextLesson || paused) && { newStudy: { remaining: formalStudyRemaining(this.#database, user, now),
-        nextLessonSize: paused ? 0 : newItemsInLesson(nextLesson!), ...(paused && { continuing: true }),
+      ...((nextLesson || paused) && { newStudy: { remaining,
+        nextLessonSize: paused ? 0 : Math.min(remaining, newItemsInLesson(nextLesson!)), ...(paused && { continuing: true }),
         ...(!timeAvailable && { timeAvailable: false }) } }) };
   }
 
@@ -389,7 +407,7 @@ export class CourseStudyService {
       feedback: session.feedback ? JSON.stringify(session.feedback) : null }, session.plan.elective);
   }
 
-  #save(user: string, plan: Plan, now: Date, newItems?: number) {
+  #save(user: string, plan: Plan, now: Date) {
     if (this.#course && plan.mode === "lesson") {
       const references = plan.steps.flatMap(stepAudio);
       plan.audioVersions = Object.fromEntries(references.flatMap((reference) => {
@@ -398,12 +416,17 @@ export class CourseStudyService {
       }));
     }
     const session: Session = { id: randomUUID(), day: studyDay(now), plan, cursor: 0, feedback: null };
-    if (newItems !== undefined && this.#scope !== "review") {
-      reserveFormalStudy(this.#database, { user, now, level: this.#scope, sessionId: session.id, count: newItems });
-      this.#reserveLessonSlice(user, now, session);
-    }
+    if (plan.mode === "lesson") this.#reserveLessonSlice(user, now, session);
     this.#persist(user, session);
     return this.#view(user, now, session);
+  }
+
+  #remainingNew(user: string, now: Date) {
+    const start = readStartingLevel(this.#database, user);
+    const level = start && start !== "beginner" ? start : this.#scope;
+    if (level === "review") return 0;
+    const limit = weeklyFormalStudyLimit(this.#database, user, level, now, formalStudyMinutes(this.#database, user));
+    return formalStudyRemaining(this.#database, user, now, limit);
   }
 
   #reserveLessonSlice(user: string, now: Date, session: Session) {
@@ -411,14 +434,23 @@ export class CourseStudyService {
     if (pausedLesson(session) && session.day === day) throw new CourseStudyError("今天的学习时间已安排，明天可以续做这节课。");
     const { newSeconds } = this.#schedule.preview(user, now);
     let remaining = newSeconds;
+    const targetLimit = this.#remainingNew(user, now);
+    if (targetLimit === 0 && isNewTarget(session.plan.steps[session.cursor])) rejectFormalStudyQuota(now);
+    let newTargets = 0;
     let end = session.cursor;
     while (end < session.plan.steps.length) {
-      const cost = stepSeconds(session.plan.steps[end]);
-      if (cost > remaining) break;
+      const step = session.plan.steps[end];
+      const cost = stepSeconds(step);
+      const newTarget = isNewTarget(step);
+      if (cost > remaining || (newTarget && newTargets === targetLimit)) break;
       remaining -= cost;
+      newTargets += Number(newTarget);
       end++;
     }
-    if (end === session.cursor) throw new CourseStudyError("今日剩余时间不足以继续新学，请先做已安排的复习。");
+    if (end === session.cursor) throw new CourseStudyError("今日剩余时间或新学额度不足，可以先做已安排的复习。");
+    if (newTargets && this.#scope !== "review") {
+      reserveFormalStudy(this.#database, { user, now, level: this.#scope, sessionId: `${session.id}:${day}`, count: newTargets });
+    }
     this.#schedule.reserveNew(user, now, newSeconds - remaining);
     session.day = day;
     session.plan.dailyStop = end;
@@ -444,7 +476,7 @@ export class CourseStudyService {
       const steps = lessonSteps(lesson);
       return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps,
         ...(this.#elective?.lessons.includes(lesson) && { elective: true }) },
-        now, newItemsInLesson(lesson));
+        now);
     });
   }
 
@@ -535,7 +567,7 @@ export class CourseStudyService {
       const source = formalStudySource(level);
       const written = appendStudyAttempt(this.#database, source, {
         userId: user, attemptId: `${input.stepId}:${input.attemptId}`, day: studyDay(now), sessionId: session.id,
-        lessonId: session.plan.lessonId, contentVersion: question.contentVersion ?? session.plan.version, questionId: question.id,
+        lessonId: session.plan.lessonId, contentVersion: question.contentVersion ?? session.plan.version, questionId: question.id, timing: input.timing,
         reviewDue: session.plan.mode === "review",
         audioVersions: questionAudio(question).map((ref) => session.plan.audioVersions?.[ref]).filter((hash) => hash !== undefined),
         evidence: { user, ts: now.toISOString(), item: question.item, dim: question.dimension,
@@ -557,14 +589,18 @@ export class CourseStudyService {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
-      const { session, step: { question } } = this.#currentQuestion(user, input);
+      const { session, step } = this.#currentQuestion(user, input);
+      const { question } = step;
       if (!session.feedback || session.feedback.correct) throw new CourseStudyError("请先尝试作答。");
-      if (!session.feedback.accepted) this.#feedback(user, session, { correct: false, message: question.feedback, accepted: question.accepted });
+      if (!session.feedback.accepted) {
+        this.#recordTime(user, now, session, step, "reveal", input.foregroundMs);
+        this.#feedback(user, session, { correct: false, message: question.feedback, accepted: question.accepted });
+      }
       return this.#view(user, now, session);
     });
   }
 
-  next(user: string, { sessionId, stepId }: N4StepRequest): N4StudyState {
+  next(user: string, { sessionId, stepId, foregroundMs }: N4StepRequest): N4StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
@@ -576,8 +612,21 @@ export class CourseStudyService {
       if (step.kind === "question" && !session.feedback?.correct && !session.feedback?.accepted) {
         throw new CourseStudyError("答对本题或查看参考答案后再继续。");
       }
+      this.#recordTime(user, now, session, step, "next", foregroundMs);
       return this.#advance(user, now, session, step);
     });
+  }
+
+  #recordTime(userId: string, now: Date, session: Session, step: SavedStep,
+    action: "next" | "reveal" | "declare", foregroundMs?: number) {
+    const source = step.kind === "card" ? step.reviewQuestion : step.question;
+    const level = source?.level ?? this.#scope;
+    if (level === "review") return;
+    const { mode, lessonId, version } = session.plan;
+    appendFormalStudyTiming(this.#database, { userId, level, sessionId: session.id, stepId: step.id, action, mode,
+      lessonId: lessonId ?? source?.lessonId, contentVersion: source?.contentVersion ?? version, occurredAt: now.toISOString(),
+      phase: step.kind === "question" ? "feedback" : mode === "review" ? "review-preview" : "teaching", foregroundMs,
+      ...(mode === "lesson" && isNewTarget(step) && { newTarget: true }) });
   }
 
   #advance(user: string, now: Date, session: Session, step: SavedStep) {
@@ -598,7 +647,7 @@ export class CourseStudyService {
     return this.#view(user, now, session);
   }
 
-  declareMastered(user: string, { sessionId, stepId }: N4StepRequest): N4StudyState {
+  declareMastered(user: string, { sessionId, stepId, foregroundMs }: N4StepRequest): N4StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
       const now = this.#clock();
@@ -619,6 +668,7 @@ export class CourseStudyService {
         session.plan.dailyStop -= session.plan.steps.slice(0, session.plan.dailyStop).filter(removed).length;
       }
       session.plan.steps = session.plan.steps.filter((entry, index) => !removed(entry, index));
+      this.#recordTime(user, now, session, step, "declare", foregroundMs);
       return this.#advance(user, now, session, step);
     });
   }

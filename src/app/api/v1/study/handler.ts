@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getAdvancedStudyService } from "../../../../server/advanced-study.ts";
+import { startsAtOrAbove } from "../../../../domain/learning-start.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
 import { getN4StudyService } from "../../../../server/n4-study.ts";
@@ -57,11 +58,13 @@ export function kanaStudyHandlers(script: KanaScript) {
     GET: route((request: Request) => {
       const { userId, profile, cycle } = learner(request);
       const state = cycle.view(userId, profile.minutes);
+      const skipStarter = startsAtOrAbove(profile.startingLevel, "N4");
       const n5StudyEnabled = getN5StudyService()?.isEligible(userId) ?? false;
       const n4StudyEnabled = script === "hiragana" && n4Available(userId);
       const n3StudyEnabled = script === "hiragana" && n3Available(userId);
       const advanced = script === "hiragana" ? advancedAvailable(userId) : {};
-      return json({ ...state, n5StudyEnabled, n4StudyEnabled, ...(n3StudyEnabled && { n3StudyEnabled }),
+      return json({ ...state, ...(skipStarter && { starterEnabled: false, starterReviewEnabled: false }),
+        n5StudyEnabled, n4StudyEnabled, ...(n3StudyEnabled && { n3StudyEnabled }),
         ...advanced,
         regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
