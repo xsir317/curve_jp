@@ -251,7 +251,7 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
       </section>}
       {state && !session && state.phase !== "locked" && <>
         <section className="panel stack">
-          <h2 ref={heading} tabIndex={-1}>{reviewCompleted ? "本轮复习完成" : "到期复习"}</h2>
+          <h2 className={styles.reviewHeading} ref={heading} tabIndex={-1}>{reviewCompleted ? "本轮复习完成" : "到期复习"}</h2>
           {mixed ? <>
             {state.due > 0 ? <button className="button primary full" type="button" disabled={disabled}
               onClick={() => void submit({ action: "review" })}>开始复习 · {state.due} 项</button>

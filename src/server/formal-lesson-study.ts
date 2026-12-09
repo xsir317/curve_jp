@@ -333,6 +333,30 @@ export class CourseStudyService {
     return level !== "review" ? this.#presentStep?.(level, version, display, question) ?? display : display;
   }
 
+  #newStudy(user: string, now: Date, newSeconds: number, session: Session | undefined,
+    nextLesson: FormalStudyLesson | undefined): N4StudyState["newStudy"] {
+    const paused = pausedLesson(session);
+    if (!nextLesson && !paused) return;
+    const nextStep = paused ? activeStep(session) : nextLesson && lessonSteps(nextLesson)[0];
+    const remaining = nextStep ? this.#remainingNew(user, now) : 0;
+    const timeAvailable = (!paused || session?.day !== studyDay(now)) && newSeconds >= (nextStep ? stepSeconds(nextStep) : teachingCardSeconds)
+      && (!nextStep || !isNewTarget(nextStep) || remaining > 0);
+    return { remaining, nextLessonSize: paused ? 0 : Math.min(remaining, newItemsInLesson(nextLesson!)),
+      ...(paused && { continuing: true }), ...(!timeAvailable && { timeAvailable: false }) };
+  }
+
+  todayAvailability(user: string, now: Date, newSeconds: number) {
+    const session = this.#session(user);
+    if (activeStep(session) && !pausedLesson(session)) {
+      return { lessonInProgress: session?.plan.mode === "lesson", reviewInProgress: session?.plan.mode === "review" };
+    }
+    const electives = this.#electivesEnabled(user);
+    const nextLesson = this.#nextLesson(this.#completed(user, electives), electives);
+    const newStudy = this.#newStudy(user, now, newSeconds, session, nextLesson);
+    const available = Boolean(newStudy && newStudy.timeAvailable !== false);
+    return { newStudyAvailable: available && !newStudy?.continuing, lessonInProgress: available && newStudy?.continuing };
+  }
+
   #view(user: string, now: Date, session = this.#session(user)): N4StudyState {
     const includeElectives = this.#electivesEnabled(user);
     const completed = this.#completed(user, includeElectives);
@@ -355,16 +379,11 @@ export class CourseStudyService {
       };
     }
     const daily = this.#schedule.preview(user, now, this.#scope === "review" ? undefined : this.#scope);
-    const nextStep = paused ? activeStep(session) : nextLesson && lessonSteps(nextLesson)[0];
-    const remaining = nextStep ? this.#remainingNew(user, now) : 0;
-    const timeAvailable = (!paused || session?.day !== studyDay(now)) && daily.newSeconds >= (nextStep ? stepSeconds(nextStep) : teachingCardSeconds)
-      && (!nextStep || !isNewTarget(nextStep) || remaining > 0);
+    const newStudy = this.#newStudy(user, now, daily.newSeconds, session, nextLesson);
     return { phase: nextLesson || paused || daily.available ? "ready" : "done", modules, due: daily.available,
       ...(this.#scope === "review" && { outstandingDue: daily.due, lowImportanceDue: daily.lowImportanceDue,
         ...(daily.extraAvailable && { extraReviewAvailable: true }) }),
-      ...((nextLesson || paused) && { newStudy: { remaining,
-        nextLessonSize: paused ? 0 : Math.min(remaining, newItemsInLesson(nextLesson!)), ...(paused && { continuing: true }),
-        ...(!timeAvailable && { timeAvailable: false }) } }) };
+      ...(newStudy && { newStudy }) };
   }
 
   view(user: string): N4StudyState {

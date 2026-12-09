@@ -269,6 +269,19 @@ export class N5StudyService {
     return this.isEligible(user) ? this.#state(user, this.#clock()) : { phase: "locked" };
   }
 
+  todayAvailability(user: string, now: Date, newSeconds: number) {
+    const session = this.#session(user);
+    const pending = session?.plan.steps.slice(session.cursor) ?? [];
+    if (pending.length) {
+      return { lessonInProgress: pending.some(({ step }) => !step.reviewPreview && step.kind !== "review"),
+        reviewInProgress: pending.some(({ step }) => step.reviewPreview || step.kind === "review") };
+    }
+    if (newSeconds <= 0 || session?.day === studyDay(now) || this.#remainingNew(user, now) === 0) return {};
+    const events = readLearnerEvidence(this.#database, user);
+    const mastery = replayMastery(events, user, now);
+    return { newStudyAvailable: this.#planNew(user, now, newSeconds, { events, mastery }).steps.length > 0 };
+  }
+
   hasCompletedCurriculum(user: string): boolean {
     if (!this.#targets.length || !this.#database.prepare("SELECT 1 FROM account_profiles WHERE user_id = ?").get(user)) return false;
     if (this.#lastGraduate === user) return true;
@@ -323,6 +336,24 @@ export class N5StudyService {
     })];
   }
 
+  #planNew(user: string, now: Date, newSeconds: number, { events, mastery }: StudyEvidence) {
+    const directStart = startsAtFormalN5(this.#database, user);
+    const katakanaPassed = directStart || this.#katakanaPassed(user);
+    // Existing starter declarations continue to use their original long-interval spot checks.
+    const declarations = replayDeclarations(events, user, now);
+    const kanaPrerequisites = directStart ? new Set(this.#prerequisiteTargets.map(({ id }) => id)) : null;
+    const targets = this.#targets.filter(({ id }) => !declarations.has(id) && (katakanaPassed || !this.#units.get(id)?.card.requiresKatakana))
+      .map((target) => kanaPrerequisites && target.prerequisites.length
+        ? { ...target, prerequisites: target.prerequisites.filter((id) => !kanaPrerequisites.has(id)) }
+        : target);
+    return planStudyDay({
+      date: studyDay(now), now, budgetMinutes: newSeconds / 60, mastery, includeReviews: false,
+      targets, introducedTargets: readFormalStudyEncounters(this.#database, user, "N5"),
+      prerequisiteTargets: this.#prerequisiteTargets,
+      maxNewTargets: this.#remainingNew(user, now),
+    });
+  }
+
   start(user: string): N5StudyState {
     return this.#transaction(() => {
       this.#requireEligible(user);
@@ -335,23 +366,9 @@ export class N5StudyService {
       if (previous && (previous.day === day || previous.cursor < previous.plan.steps.length)) {
         return this.#state(user, now, previous, savedEvidence);
       }
-      const directStart = startsAtFormalN5(this.#database, user);
-      const katakanaPassed = directStart || this.#katakanaPassed(user);
-      // Existing starter declarations continue to use their original long-interval spot checks.
-      const declarations = replayDeclarations(events, user, now);
-      const kanaPrerequisites = directStart ? new Set(this.#prerequisiteTargets.map(({ id }) => id)) : null;
-      const targets = this.#targets.filter(({ id }) => !declarations.has(id) && (katakanaPassed || !this.#units.get(id)?.card.requiresKatakana))
-        .map((target) => kanaPrerequisites && target.prerequisites.length
-          ? { ...target, prerequisites: target.prerequisites.filter((id) => !kanaPrerequisites.has(id)) }
-          : target);
       const { newSeconds } = this.#schedule.preview(user, now, "N5", savedEvidence);
+      const { estimatedSeconds, steps } = this.#planNew(user, now, newSeconds, savedEvidence);
       const reviews = this.#schedule.takeReview(user, now, "N5", savedEvidence);
-      const { estimatedSeconds, steps } = planStudyDay({
-        date: day, now, budgetMinutes: newSeconds / 60, mastery, includeReviews: false,
-        targets, introducedTargets: readFormalStudyEncounters(this.#database, user, "N5"),
-        prerequisiteTargets: this.#prerequisiteTargets,
-        maxNewTargets: this.#remainingNew(user, now),
-      });
       if (!steps.length && !reviews.length) return { ...this.#state(user, now, previous, savedEvidence), phase: "done" };
       const plan: SavedPlan = {
         version: this.#version,

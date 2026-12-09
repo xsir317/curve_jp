@@ -3,6 +3,7 @@ import { getAdvancedStudyService } from "../../../../server/advanced-study.ts";
 import { startsAtOrAbove } from "../../../../domain/learning-start.ts";
 import { json, requestJson, RequestError, requireSession, route } from "../../../../server/http.ts";
 import { getLearningCycle } from "../../../../server/learning.ts";
+import { readFormalToday } from "../../../../server/formal-study-services.ts";
 import { getN4StudyService } from "../../../../server/n4-study.ts";
 import { getN3StudyService } from "../../../../server/n3-study.ts";
 import { getN5StudyService } from "../../../../server/n5-study.ts";
@@ -62,10 +63,18 @@ export function kanaStudyHandlers(script: KanaScript) {
       const n5StudyEnabled = getN5StudyService()?.isEligible(userId) ?? false;
       const n4StudyEnabled = script === "hiragana" && n4Available(userId);
       const n3StudyEnabled = script === "hiragana" && n3Available(userId);
-      const advanced = script === "hiragana" ? advancedAvailable(userId) : {};
+      const advanced: { n2StudyEnabled?: boolean; n1StudyEnabled?: boolean } = script === "hiragana" ? advancedAvailable(userId) : {};
+      let formalToday;
+      if (script === "hiragana" && (n5StudyEnabled || n4StudyEnabled || n3StudyEnabled || advanced.n2StudyEnabled || advanced.n1StudyEnabled)) {
+        try {
+          formalToday = readFormalToday(userId);
+        } catch (error) {
+          console.error("无法查询今日正式课程安排。", error);
+        }
+      }
       return json({ ...state, ...(skipStarter && { starterEnabled: false, starterReviewEnabled: false }),
         n5StudyEnabled, n4StudyEnabled, ...(n3StudyEnabled && { n3StudyEnabled }),
-        ...advanced,
+        ...advanced, ...(formalToday && { formalToday }),
         regularMaterialEnabled: state.katakanaEligible && Boolean(configuredRegularMaterial()) });
     }),
     POST: route(async (request: Request) => {

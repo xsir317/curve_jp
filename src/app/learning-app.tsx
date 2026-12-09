@@ -316,6 +316,7 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
         <h1>今日</h1>
         <p className="muted">{phaseSummary}</p>
       </header>
+      {study?.formalToday && <FormalTodayPlan plan={study.formalToday} />}
       {courseEntries.filter(({ primary }) => primary).map(({ entry }) => entry)}
       {primaryN5 && n5Entry}
       {showRegular && (
@@ -356,6 +357,26 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
       {!study && pending}
     </>
   );
+}
+
+function FormalTodayPlan({ plan }: { plan: NonNullable<StudyState["formalToday"]> }) {
+  const { review, newStudyAvailable, lessonInProgress } = plan;
+  const reviewStatus = review.sharedInProgress ? "有复习可以继续"
+    : review.available > 0 ? `今日可复习 ${review.available} 项`
+    : review.extraAvailable ? "有到期内容可加练"
+    : review.inProgress ? "有复习可以继续"
+    : review.outstanding > 0 ? `${review.outstanding} 项到期，留待后续安排`
+    : "暂无待复习内容";
+  const newStatus = newStudyAvailable ? "今日有可新学内容"
+    : lessonInProgress ? "有课程可以继续" : "今日暂无可新学内容";
+  return <section className="panel stack learning-entry" aria-labelledby="formal-today-heading">
+    <h2 id="formal-today-heading">正式课安排</h2>
+    <p>{reviewStatus}
+      {(review.sharedInProgress || review.available > 0 || review.extraAvailable) &&
+        <> · <Link className="daily-plan-link" href="/review">{review.sharedInProgress ? "继续今日复习" : "查看今日复习"}</Link></>}
+    </p>
+    <p>{newStatus}</p>
+  </section>;
 }
 
 function Katakana(props: KanaPlanProps) {

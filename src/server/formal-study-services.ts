@@ -1,4 +1,5 @@
 import { presentAdvancedStudyCopy } from "../content/advanced-course.ts";
+import type { FormalToday } from "../domain/study.ts";
 import { getAdvancedStudyService } from "./advanced-study.ts";
 import { getDatabase } from "./database.ts";
 import { CourseStudyService } from "./formal-lesson-study.ts";
@@ -21,5 +22,24 @@ export function getFormalStudyServices() {
   const review = new CourseStudyService(database, "review", undefined, { presentStep: presentAdvancedStudyCopy,
     eligible: (user) => active.some((service) => service.isEligible(user)) });
   review.useSchedule(schedule);
-  return { n5, n4, n3, n2, n1, review };
+  return { n5, n4, n3, n2, n1, review, schedule };
+}
+
+export function readFormalToday(user: string, now = new Date()): FormalToday | undefined {
+  const { n5, n4, n3, n2, n1, review, schedule } = getFormalStudyServices();
+  if (!review.isEligible(user)) return;
+  const { available, due, extraAvailable, newSeconds } = schedule.preview(user, now);
+  const sharedInProgress = review.hasReviewSession(user);
+  const courses = [["N4", n4], ["N3", n3], ["N2", n2], ["N1", n1]] as const;
+  const states: { reviewInProgress?: boolean; newStudyAvailable?: boolean; lessonInProgress?: boolean }[] =
+    courses.flatMap(([level, service]) => service?.isEligible(user) && !review.hasReviewSession(user, level)
+    ? [service.todayAvailability(user, now, newSeconds)] : []);
+  if (n5?.isEligible(user)) states.push(n5.todayAvailability(user, now, newSeconds));
+  return {
+    review: { available, outstanding: due,
+      ...((sharedInProgress || states.some((state) => state.reviewInProgress)) && { inProgress: true }),
+      ...(sharedInProgress && { sharedInProgress: true }), ...(extraAvailable && { extraAvailable: true }) },
+    newStudyAvailable: states.some((state) => state.newStudyAvailable),
+    ...(states.some((state) => state.lessonInProgress) && { lessonInProgress: true }),
+  };
 }

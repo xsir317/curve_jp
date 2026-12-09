@@ -90,6 +90,8 @@ try {
 | N3 文字课程 | `n3StudyEnabled: true` 时，在「今日」显示入口。通过 `GET /n3-study` 读取模块和续学状态，按下节的文字课程动作提交。 |
 | N2、N1 文字课程 | 在 `n2StudyEnabled` 或 `n1StudyEnabled` 为 `true` 时显示入口。用 `/n2-study` 或 `/n1-study` 读取课次和提交动作。 |
 | 正式课程到期复习 | `GET /formal-review` 查看或续做正式课程的跨级复习。使用 `due` 显示今日可安排项数。按模块进行的正式课程页提供「查看今日复习」。 |
+
+`GET /study` 可在「今日」返回 `formalToday`，汇总学员已开放的 N5 至 N1 正式课。字段缺省时隐藏这份摘要。`review.available` 是常规预算内还可安排的项数，`review.outstanding` 还包括留待后续安排的到期项。`review.inProgress` 表示跨级复习或原课程内已开始的复习可续做，`review.sharedInProgress` 具体表示可在 `/formal-review` 续做。`review.extraAvailable` 表示可在统一复习页加练。`newStudyAvailable` 表示当前可开始新的学习内容，`lessonInProgress` 表示有已开的正式课可以继续。该摘要只读取计划，不预留日课或复习题。
 | 常规期阅读与练习 | `/regular-material` 读取准备、可读、进行中和完成状态。`prepare` 与 `complete` 可能返回 `202`，材料准备时轮询 GET，状态改变后停止。`/regular-practice` 为当前材料提供可用的产出、修改和追问入口。 |
 | 固定听读 | `GET /regular-listening/catalog` 读取已开放录音、听前预习和已播状态。预习通过 `POST /regular-listening/preparation` 提交选项。播放完整后向 `POST /regular-listening` 提交原 `materialId` 和 `version`，取得 `playedAt` 后由用户选择查看文字或自查题，再用相同标识 GET。已听完材料可以回放。 |
 

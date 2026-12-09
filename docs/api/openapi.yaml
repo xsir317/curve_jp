@@ -1945,6 +1945,22 @@ components:
             n2StudyEnabled: {type: boolean, description: "N2 文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
             n1StudyEnabled: {type: boolean, description: "N1 文字课程启用且当前学员有资格进入时返回 true。字段缺省时隐藏入口。"}
             regularMaterialEnabled: {type: boolean}
+            formalToday:
+              type: object
+              description: "仅在平假名学习接口查询到可用的正式课程安排时返回。汇总已启用的 N5 至 N1，不创建学习计划。"
+              required: [review, newStudyAvailable]
+              properties:
+                review:
+                  type: object
+                  required: [available, outstanding]
+                  properties:
+                    available: {type: integer, minimum: 0, description: "今日常规预算内还可安排的复习项数。"}
+                    outstanding: {type: integer, minimum: 0, description: "尚未安排的到期项数，包含留待后续安排的项。"}
+                    inProgress: {const: true, description: "有跨级复习或课程内的复习可以继续。"}
+                    sharedInProgress: {const: true, description: "可在统一复习入口继续。"}
+                    extraAvailable: {const: true, description: "可在统一复习入口加练。"}
+                newStudyAvailable: {type: boolean, description: "至少一门正式课程当前可开新学。"}
+                lessonInProgress: {const: true, description: "有已开始的正式课程可以继续。"}
 
     N3StudyCommand:
       $ref: "#/components/schemas/CourseStudyCommand"

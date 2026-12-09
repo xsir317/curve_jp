@@ -49,12 +49,19 @@ export type Question = {
   sokuon?: SokuonFocus;
 };
 
+export type FormalToday = {
+  review: { available: number; outstanding: number; inProgress?: true; sharedInProgress?: true; extraAvailable?: true };
+  newStudyAvailable: boolean;
+  lessonInProgress?: true;
+};
+
 export type StudyState = {
   day: string;
   starterEnabled: boolean;
   starterReviewEnabled?: boolean;
   katakanaEligible: boolean;
   regularMaterialEnabled?: boolean;
+  formalToday?: FormalToday;
   due: number;
   newItems: number;
   dailyCompleted: boolean;

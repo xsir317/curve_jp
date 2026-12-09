@@ -24,6 +24,10 @@
   gap: 1rem;
 }
 
+.reviewHeading:focus-visible {
+  outline: none;
+}
+
 .stages {
   display: flex;
   flex-wrap: wrap;

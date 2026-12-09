@@ -340,6 +340,24 @@ test("今日只在启用开发课程时显示 N3 文字课程入口", () => {
   assert.match(page(true), /href="\/n4"/u);
 });
 
+test("今日在进入正式课程前显示复习、新学和可续做的状态", () => {
+  const page = (formalToday: NonNullable<Parameters<typeof Today>[0]["study"]>["formalToday"]) =>
+    renderToStaticMarkup(createElement(Today, {
+      study: { ...studyState(), n3StudyEnabled: true, formalToday },
+      startingLevel: "N3", minutes: 10, busy: false, onStart() {},
+    }));
+  const empty = { review: { available: 0, outstanding: 0 }, newStudyAvailable: false };
+  assert.doesNotMatch(page(undefined), /正式课安排/u);
+  assert.match(page(empty), /暂无待复习内容.*今日暂无可新学内容/u);
+  assert.match(page({ ...empty, newStudyAvailable: true }), /暂无待复习内容.*今日有可新学内容/u);
+  assert.match(page({ ...empty, review: { available: 2, outstanding: 3 } }),
+    /今日可复习 2 项.*href="\/review"[^>]*>查看今日复习<\/a>.*今日暂无可新学内容/u);
+  assert.match(page({ ...empty, review: { available: 0, outstanding: 2 }, newStudyAvailable: true }),
+    /2 项到期，留待后续安排.*今日有可新学内容/u);
+  assert.match(page({ ...empty, review: { ...empty.review, inProgress: true, sharedInProgress: true }, lessonInProgress: true }),
+    /有复习可以继续.*href="\/review"[^>]*>继续今日复习<\/a>.*有课程可以继续/u);
+});
+
 test("开发文字课程按开放级别显示入口并优先显示已选起点", () => {
   const page = (n2StudyEnabled = false, n1StudyEnabled = false) => renderToStaticMarkup(createElement(Today, {
     study: { ...studyState(), n5StudyEnabled: true, n3StudyEnabled: true, n2StudyEnabled, n1StudyEnabled },
