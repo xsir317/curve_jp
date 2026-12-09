@@ -158,9 +158,9 @@ try {
 
 ### 正式课程能力进度
 
-`GET /progress` 可返回 `formalStudy.dimensions`，每项包含能力名 `dimension`、已有独立作答的知识点数 `assessed` 及其中当前掌握数 `mastered`。同一知识点的同一能力合并跨级作答，掌握声明和提示后作答不计入。`comparison` 出现时，在同一批同时考过两种能力的 `comparable` 项中，`weakness` 比 `strength` 少掌握 `fewer` 项。进度页及复习完成后给出真实日语输入的提示，并链接到日语影视推荐。 [界面约定](client-appearance.md#手机布局)
+`GET /progress` 可返回 `formalStudy.dimensions`，每项包含能力名 `dimension`、已有独立作答的知识点数 `assessed` 及其中当前掌握数 `mastered`。同一知识点的同一能力只计一次，掌握声明和提示后作答不计入。`comparison` 出现时，在同一批同时考过两种能力的 `comparable` 项中，`weakness` 比 `strength` 少掌握 `fewer` 项。进度页及复习完成后给出真实日语输入的提示，并链接到日语影视推荐。 [界面约定](client-appearance.md#手机布局)
 
-以 `profile.formalStartingLevel ?? profile.startingLevel` 确认起点。从 N4 至 N1 开始的学员直接查看正式课程能力，进度页收起假名入门和 N5 分类评估。已有正式课的实际作答计入能力统计。五十音图供各级学员从「按内容查看」打开。 [网页导航](../ui.md#21-导航)
+选择 N5 至 N1 的学员收到 `formalStudyLevel`，与 `profile.formalStartingLevel ?? profile.startingLevel` 一致。`formalStudy` 统计该级别的作答，尚无独立作答时省略，`phases.starter` 返回 `null`。进度页显示所选级别，收起假名入门、起步课和相应的复习时间。选择 N5 时保留 N5 分类评估。假名入门仍显示阶段进度，正式课能力汇总可合并跨级证据。五十音图供各级学员查阅。 [网页导航](../ui.md#21-导航)
 
 ## 假名课次与测试
 

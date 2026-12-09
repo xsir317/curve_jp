@@ -53,4 +53,19 @@ test("进度接口并列正式课的独立能力证据，只比较同一批已�
     ],
     comparison: { strength: "读音", weakness: "产出", comparable: 2, fewer: 2 },
   });
+
+  accounts.saveProfile(userId, { goals: ["jlpt"], domains: [], minutes: 10, changeStartingLevel: "N3" });
+  const switched = await GET(new Request("http://curve.test/api/v1/progress", { headers: { cookie: `curve_session=${token}` } }));
+  assert.equal(switched.status, 200);
+  const scoped = await switched.json();
+  assert.equal(scoped.formalStudyLevel, "N3");
+  assert.equal(scoped.phases.starter, null);
+  assert.deepEqual(scoped.formalStudy, { dimensions: [{ dimension: "知义", assessed: 1, mastered: 1 }] });
+
+  accounts.saveProfile(userId, { goals: ["jlpt"], domains: [], minutes: 10, changeStartingLevel: "beginner" });
+  const restored = await GET(new Request("http://curve.test/api/v1/progress", { headers: { cookie: `curve_session=${token}` } }));
+  assert.equal(restored.status, 200);
+  const beginner = await restored.json() as LearningOverviewResult;
+  assert.equal(beginner.formalStudyLevel, undefined);
+  assert.deepEqual(beginner.formalStudy, result.formalStudy);
 });

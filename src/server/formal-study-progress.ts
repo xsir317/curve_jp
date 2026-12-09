@@ -1,6 +1,7 @@
 import { MasteryDimensionSchema, type MasteryDimension } from "../domain/content.ts";
+import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import type { FormalStudyProgress } from "../domain/study.ts";
-import type { LearnerLogEvent } from "./learner-events.ts";
+import { formalStudySource, type LearnerLogEvent } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 
 function compareDimensions(items: readonly ReadonlyMap<MasteryDimension, boolean>[],
@@ -25,9 +26,11 @@ function compareDimensions(items: readonly ReadonlyMap<MasteryDimension, boolean
   return comparison;
 }
 
-export function buildFormalStudyProgress(events: readonly LearnerLogEvent[], user: string, now: Date): FormalStudyProgress | undefined {
+export function buildFormalStudyProgress(events: readonly LearnerLogEvent[], user: string, now: Date,
+  level?: FormalStudyLevel): FormalStudyProgress | undefined {
+  const source = level && formalStudySource(level);
   const evidence = events.flatMap((event) => {
-    if (event.kind !== "attempt" || !/^n[1-5]-study$/u.test(event.source)) return [];
+    if (event.kind !== "attempt" || (source ? event.source !== source : !/^n[1-5]-study$/u.test(event.source))) return [];
     const attempt = event.evidence;
     if (!attempt || !("outcome" in attempt) || attempt.evidence !== "strong" || attempt.outcome === "hint") return [];
     return [attempt];

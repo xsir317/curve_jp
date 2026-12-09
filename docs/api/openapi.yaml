@@ -2261,6 +2261,7 @@ components:
       type: object
       required: [activity, phases, n5]
       properties:
+        formalStudyLevel: {type: string, enum: [N5, N4, N3, N2, N1], description: "当前选择的正式课程级别。选择假名入门时省略。存在时 formalStudy 只统计该级别。"}
         formalStudy: {$ref: "#/components/schemas/FormalStudyProgress"}
         activity:
           type: object

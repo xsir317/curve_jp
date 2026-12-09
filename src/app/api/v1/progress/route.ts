@@ -14,9 +14,10 @@ export const GET = route((request: Request) => {
   if (new URL(request.url).searchParams.get("view") === "today") {
     return json({ today: cycle.todayActivity(userId) });
   }
-  const { kana, katakana, ...overview } = cycle.learningOverview(userId);
+  const formalStudyLevel = profile.startingLevel === "beginner" ? undefined : profile.startingLevel;
+  const { kana, katakana, ...overview } = cycle.learningOverview(userId, formalStudyLevel);
   let starter: LearningPhases["starter"] = null;
-  if (trialContentEnabled()) {
+  if (!formalStudyLevel && trialContentEnabled()) {
     const { eligible, completed, total } = getStarterStudy().view(userId, kana.exitPassed);
     starter = { eligible, completed, total };
     if (eligible && completed > 0) {
@@ -24,5 +25,6 @@ export const GET = route((request: Request) => {
       if (nextDue && (!overview.n5.nextDue || nextDue < overview.n5.nextDue)) overview.n5.nextDue = nextDue;
     }
   }
-  return json({ ...overview, phases: { kana, starter, ...(katakana ? { katakana } : {}) } satisfies LearningPhases });
+  return json({ ...overview, ...(formalStudyLevel && { formalStudyLevel }),
+    phases: { kana, starter, ...(katakana ? { katakana } : {}) } satisfies LearningPhases });
 });

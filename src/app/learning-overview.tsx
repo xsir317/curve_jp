@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import type { FormalStudyProgress, LearningActivity, LearningActivityDay, LearningPhases, N5Progress } from "../domain/study.ts";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
 import { StarterReplayView } from "./starter-replay-view.tsx";
@@ -267,11 +268,11 @@ function StarterPhase({ phase }: { phase: LearningPhases["starter"] }) {
   );
 }
 
-function FormalStudyDimensions({ progress }: { progress?: FormalStudyProgress }) {
+function FormalStudyDimensions({ progress, level }: { progress?: FormalStudyProgress; level?: FormalStudyLevel }) {
   const dimensions = progress?.dimensions ?? [];
   const comparison = progress?.comparison;
   return <section className="panel stack" aria-labelledby="formal-dimensions-heading">
-    <h2 id="formal-dimensions-heading">正式课程能力</h2>
+    <h2 id="formal-dimensions-heading">{level ? `${level} 课程能力` : "正式课程能力"}</h2>
     {dimensions.length ? dimensions.map(({ dimension, mastered, assessed }) => <div key={dimension}>
       <div className="meter-label"><span>{dimension}</span><span>{mastered} / {assessed} 已掌握</span></div>
       <progress className="meter" value={mastered} max={assessed} aria-label={`${dimension}已掌握数量`} />
@@ -281,25 +282,26 @@ function FormalStudyDimensions({ progress }: { progress?: FormalStudyProgress })
   </section>;
 }
 
-export function LearningProgressOverview({ activity, progress, phases, showLearningActivity, showBeginnerProgress, formalStudy }: {
+export function LearningProgressOverview({ activity, progress, phases, showLearningActivity, level, formalStudy }: {
   activity: LearningActivity;
   progress: N5Progress;
   phases: LearningPhases;
   showLearningActivity: boolean;
-  showBeginnerProgress: boolean;
+  level?: FormalStudyLevel;
   formalStudy?: FormalStudyProgress;
 }) {
-  const groups = showBeginnerProgress ? progress.groups.filter(({ id }) =>
-    (id !== "hiragana" || !phases.kana.kanaGraduated) && (id !== "katakana" || !phases.katakana?.kanaGraduated)) : [];
-  const showStarter = showBeginnerProgress || (phases.starter?.eligible && phases.starter.completed > 0);
+  const showBeginnerProgress = !level;
+  const groups = level === "N5" ? progress.groups.filter(({ id }) => id !== "hiragana" && id !== "katakana")
+    : showBeginnerProgress ? progress.groups.filter(({ id }) =>
+      (id !== "hiragana" || !phases.kana.kanaGraduated) && (id !== "katakana" || !phases.katakana?.kanaGraduated)) : [];
   return (
     <div className={styles.overview}>
       {showBeginnerProgress && <KanaPhase phase={phases.kana} />}
-      {showStarter && <StarterPhase phase={phases.starter} />}
+      {showBeginnerProgress && <StarterPhase phase={phases.starter} />}
       {showBeginnerProgress && phases.katakana && <KanaPhase phase={phases.katakana} katakana />}
-      {(formalStudy || !showBeginnerProgress) && <FormalStudyDimensions progress={formalStudy} />}
+      {(formalStudy || level) && <FormalStudyDimensions progress={formalStudy} level={level} />}
       {showLearningActivity && <ActivityCalendar activity={activity} />}
-      {showStarter && phases.starter?.eligible && <>
+      {showBeginnerProgress && phases.starter?.eligible && <>
         <StarterReplayView />
         <Link className="button full" href="/starter/concepts">打开起步手册</Link>
       </>}

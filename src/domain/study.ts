@@ -130,7 +130,8 @@ export type FormalStudyProgress = {
   dimensions: { dimension: MasteryDimension; assessed: number; mastered: number }[];
   comparison?: { strength: MasteryDimension; weakness: MasteryDimension; comparable: number; fewer: number };
 };
-export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases; formalStudy?: FormalStudyProgress };
+export type LearningOverviewResult = { activity: LearningActivity; n5: N5Progress; phases: LearningPhases;
+  formalStudy?: FormalStudyProgress; formalStudyLevel?: FormalStudyLevel };
 
 export type DialogueLine = { reading: string; zh: string; audio: string };
 export type StarterConceptCard = {

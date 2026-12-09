@@ -187,7 +187,7 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
   assert.equal(progress.status, 200);
   const formalProgress = await progress.json();
   assert.equal(formalProgress.phases.kana.exitPassed, false);
-  assert.equal(formalProgress.phases.starter.eligible, false);
+  assert.equal(formalProgress.phases.starter, null);
   assert.equal(formalProgress.n5.groups.find(({ id }: { id: string }) => id === "words").unlearned, 151);
   const audioFile = n5.starterAudio.split("/").at(-1)!;
   const n5Audio = (learnerToken: string) => GETCourseAudio(new Request("http://curve.test/" + n5.starterAudio, { headers: cookie(learnerToken) }),

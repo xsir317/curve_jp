@@ -382,10 +382,11 @@ function Katakana(props: KanaPlanProps) {
   );
 }
 
-export function Progress({ result, showLearningActivity, startingLevel }: {
-  result: LearningOverviewResult; showLearningActivity: boolean; startingLevel?: LearningStartingLevel;
+export function Progress({ result, showLearningActivity }: {
+  result: LearningOverviewResult; showLearningActivity: boolean;
 }) {
-  const showBeginnerProgress = !startsAtOrAbove(startingLevel, "N4");
+  const { formalStudyLevel: level } = result;
+  const showBeginnerProgress = !level;
   const { nextDue } = result.n5;
   const nextReview = nextDue ? new Date(nextDue) : null;
   const nextReviewLabel = nextReview && (nextReview.getTime() <= Date.now()
@@ -395,12 +396,12 @@ export function Progress({ result, showLearningActivity, startingLevel }: {
     <>
       <header className="dashboard-title">
         <h1>进度</h1>
-        {(nextDue || (showBeginnerProgress && !result.phases.kana.kanaGraduated)) && (
+        {showBeginnerProgress && (nextDue || !result.phases.kana.kanaGraduated) && (
           <p className="muted">下次复习 {nextDue ? <time dateTime={nextDue}>{nextReviewLabel}</time> : "暂无"}</p>
         )}
       </header>
       <LearningProgressOverview activity={result.activity} progress={result.n5} phases={result.phases}
-        showLearningActivity={showLearningActivity} showBeginnerProgress={showBeginnerProgress} formalStudy={result.formalStudy} />
+        showLearningActivity={showLearningActivity} level={level} formalStudy={result.formalStudy} />
     </>
   );
 }
@@ -613,7 +614,7 @@ export function LearningApp({ screen, wordFocus, advancedLevels, availableSupple
             <Link className="button minimal" href="/about">关于</Link>
           </div>
         </> : screen === "progress" && progress
-          ? <Progress result={progress} showLearningActivity={showLearningActivity} startingLevel={startingLevel} />
+          ? <Progress result={progress} showLearningActivity={showLearningActivity} />
           : screen === "today" ? <>
             <Today study={study} minutes={account.profile.minutes} busy={busy} onStart={start} advancedLevels={advancedLevels} studyPending={!studyError}
               startingLevel={startingLevel} supplementalLevels={account.profile.supplementalLevels} />

@@ -41,7 +41,7 @@ const startingPhase: LearningPhases["kana"] = {
 };
 
 function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["kana"], formalStudy?: FormalStudyProgress,
-  startingLevel?: LearningStartingLevel) {
+  startingLevel?: LearningStartingLevel, starterCompleted = 0) {
   const counts = { total: 0, mastered: 0, learning: 0, unlearned: 0, unavailable: 0 };
   return renderToStaticMarkup(createElement(Progress, {
     result: {
@@ -56,11 +56,11 @@ function progressPage(kana: LearningPhases["kana"], katakana?: LearningPhases["k
         { ...counts, total: 1, unlearned: 1, id: "kanji", label: "N5 汉字读音", dimensions: [],
           items: [{ id: "kanji:n5:先", label: "先", state: "unlearned" }] },
       ] },
-      phases: { kana, katakana, starter: { eligible: kana.exitPassed, completed: 0, total: 3 } },
+      phases: { kana, katakana, starter: { eligible: kana.exitPassed, completed: starterCompleted, total: 3 } },
       formalStudy,
+      formalStudyLevel: startingLevel === "beginner" ? undefined : startingLevel,
     },
     showLearningActivity: false,
-    startingLevel,
   }));
 }
 
@@ -73,6 +73,15 @@ test("进度页展示正式课程强弱差异和接触真实日语的入口", ()
   assert.match(page, /产出比读音少掌握 2 项/u);
   assert.match(page, /接触真实日语内容/u);
   assert.match(page, /<a[^>]+href="\/media"[^>]*>看看日语影视推荐<\/a>/u);
+});
+
+test("改选 N3 后显示 N3 能力，先前的起步课完成记录不再出现在进度页", () => {
+  const priorKana = { ...startingPhase, exitPassed: true, kanaGraduated: true };
+  const saved = { dimensions: [{ dimension: "知义" as const, assessed: 3, mastered: 1 }] };
+  const page = progressPage(priorKana, undefined, saved, "N3", 2);
+  assert.match(page, /N3 课程能力.*1 \/ 3 已掌握/u);
+  assert.doesNotMatch(page, /起步课|起步手册|回放对比/u);
+  assert.match(progressPage(priorKana, undefined, undefined, "beginner", 2), /起步课.*2 \/ 3 课/u);
 });
 
 function studyState(overrides: Partial<StudyState> = {}): StudyState {
@@ -111,13 +120,16 @@ test("从 N4 到 N1 直接开始时进度页展示正式课程能力和五十音
     const saved = { dimensions: [{ dimension: "知义" as const, assessed: 3, mastered: 1 }] };
     const page = progressPage(startingPhase, startingPhase, saved, level);
     assert.doesNotMatch(page, /假名入门|平假名认读|片假名听辨|平假名明细|片假名明细|完成平假名学习后开放|N5 词汇|N5 语法|N5 汉字读音|待开放评估/u);
-    assert.match(page, /正式课程能力.*知义.*1 \/ 3 已掌握/u);
+    assert.match(page, new RegExp(`${level} 课程能力.*知义.*1 / 3 已掌握`, "u"));
     assert.match(page, /按内容查看<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
     const fresh = progressPage(startingPhase, startingPhase, undefined, level);
-    assert.match(fresh, /正式课程能力.*完成正式课程练习后/u);
+    assert.match(fresh, new RegExp(`${level} 课程能力.*完成正式课程练习后`, "u"));
     assert.doesNotMatch(fresh, /N5 词汇|待开放评估/u);
   }
-  for (const level of ["N5", "beginner", undefined] as const) {
+  const n5 = progressPage(startingPhase, startingPhase, undefined, "N5");
+  assert.match(n5, /N5 课程能力.*N5 词汇.*N5 语法.*N5 汉字读音/u);
+  assert.doesNotMatch(n5, /起步课|平假名认读|片假名听辨/u);
+  for (const level of ["beginner", undefined] as const) {
     const lowerLevel = progressPage(startingPhase, startingPhase, undefined, level);
     assert.match(lowerLevel, /平假名认读.*片假名听辨.*平假名明细.*片假名明细/u);
     assert.match(lowerLevel, /N5 词汇.*待开放评估.*N5 语法.*N5 汉字读音/u);

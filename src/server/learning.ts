@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { type ContentCatalog, loadContent } from "../content/load.ts";
 import { resolveContentScope, studyContentForScope, type ContentScope } from "../content/release-scope.ts";
+import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
 import type { StudyFeedback } from "../domain/study.ts";
 import { audioAssetId } from "./audio-asset.ts";
@@ -83,7 +84,7 @@ export class LearningCycle {
     return readTodayLearningActivity(this.#database, user, this.#clock());
   }
 
-  learningOverview(user: string) {
+  learningOverview(user: string, formalStudyLevel?: FormalStudyLevel) {
     const now = this.#clock();
     const events = this.#events(user);
     const kana = this.#kanaPhase(user, now, events);
@@ -99,7 +100,7 @@ export class LearningCycle {
       completedStarterLessons,
       units: course?.units.filter(({ requiresKatakana }) => !requiresKatakana || directStart || katakana?.exitPassed) });
     const learnerLog = readLearnerEvents(this.#database, user);
-    const formalStudy = buildFormalStudyProgress(learnerLog, user, now);
+    const formalStudy = buildFormalStudyProgress(learnerLog, user, now, formalStudyLevel);
     return { activity: readLearningActivity(this.#database, user, now, learnerLog), n5, kana, katakana, ...(formalStudy && { formalStudy }) };
   }
 
