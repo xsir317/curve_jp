@@ -15,6 +15,7 @@
 | 原生前台计时与补学 | Android 和 Apple 接入计时字段及补学设置，验证锁屏、切后台和恢复。 [客户端约定](api/client-guide.md#正式课前台计时) |
 | 正式课配额试用观察 | 等待实际学习样本，比较每周调整后各档位的总耗时、P95 与到期积压。 [校准口径](architecture.md#41-按级别校准时间预算) |
 | 原生进度页按当前设置级别展示 | Android 和 Apple 按 `formalStudyLevel` 展示级别能力，并验收切换级别。 [进度接口](api/client-guide.md#正式课程能力进度) |
+| 原生开发分支验收 | Android 构建、单元测试和本地 HTTP 联调通过。Apple 待 Xcode 构建、测试及原生联调。 [合入记录](api/native-client-review.md#2026-12-09-原生开发分支合入) |
 
 ### 小组教学与混排考查
 
