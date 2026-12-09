@@ -34,6 +34,9 @@ test("载入 N3 的八个模块、简卡和文字判分，保留跨级知识点"
   assert.equal(humble?.title, "謙譲語「申す」");
   assert.doesNotMatch(humble?.explanation ?? "", /kenjougo/u);
   assert.equal(cards.find(({ id }) => id === "card.n3.reru-rareru-passive")?.title, "直接被动（〜れる／〜られる）");
+  const totan = cards.find(({ id }) => id === "card.n3.ta-totan-ta-totan-ni");
+  assert.equal(totan?.title, "Vた＋とたん（に）");
+  assert.equal(totan?.explanation, "Vた＋とたん（に）。前项刚结束就出现超出预料的变化。「とたん」写作「途端」。");
   assert.deepEqual(cards.find(({ id }) => id === "card.n3.ni-yoru-to-ni-yoreba")?.pointIds, ["g.n4.ni-yoru-to"]);
   assert.equal(questions.filter(({ dimension }) => dimension === "听辨").length, 0);
   assert.ok(questions.some(({ dimension, kind }) => dimension === "知义" && kind === "choice"));
