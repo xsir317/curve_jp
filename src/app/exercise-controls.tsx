@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { foregroundStudyClock } from "../web/foreground-study-clock.ts";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
-import { resolveStudyShortcut, triggerPrimaryAudioReplay } from "../web/study-shortcuts.ts";
+import { focusDesktopStudyAnswer, resolveStudyShortcut, triggerPrimaryAudioReplay } from "../web/study-shortcuts.ts";
 import { InlineJapaneseText } from "./question-prompt-view.tsx";
 
 export function ShortcutHint({ keys }: { keys: string }) {
@@ -212,6 +212,7 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
   const input = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLSpanElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
+  const focusedOnEntry = useRef(false);
   const [hasInput, setHasInput] = useState(false);
   const answered = Boolean(result);
   const letterOrder = inputFormat === "letter-order";
@@ -230,6 +231,15 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
   useEffect(() => {
     if (answered) continueButton.current?.focus({ preventScroll: true });
   }, [answered]);
+
+  useEffect(() => {
+    if (answered || busy || focusedOnEntry.current) return;
+    // Run after the study view moves focus to the step heading and scrolls into place.
+    const timer = window.setTimeout(() => {
+      focusedOnEntry.current = focusDesktopStudyAnswer(input.current);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [answered, busy]);
 
   const smallKana = script === "katakana" ? { a: "ァ", ya: "ャ", tsu: "ッ" } : { a: "ぁ", ya: "ゃ", tsu: "っ" };
   const answerInput = <input

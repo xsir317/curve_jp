@@ -28,6 +28,15 @@ export type StudyShortcutAction =
 const TEXT_INPUT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 const ENTER_INTERACTIVE_TAGS = new Set(["BUTTON", "A", "SUMMARY", "INPUT", "TEXTAREA", "SELECT"]);
 
+export function focusDesktopStudyAnswer(
+  field: Pick<HTMLInputElement, "disabled" | "focus" | "isConnected" | "readOnly"> | null,
+  desktop = window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+): boolean {
+  if (!desktop || !field?.isConnected || field.readOnly || field.disabled) return false;
+  field.focus();
+  return true;
+}
+
 function targetInfo(target: StudyShortcutEvent["target"]): StudyShortcutTarget {
   if (!target || typeof target !== "object") return {};
   return {

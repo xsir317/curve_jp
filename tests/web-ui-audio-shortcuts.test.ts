@@ -88,6 +88,20 @@ test("桌面端快捷键解析器支持 Enter 推进、1-4 选择、R 重播并�
   );
 });
 
+test("只在桌面可编辑的答题框上移入键盘焦点", async () => {
+  const { focusDesktopStudyAnswer } = await import("../src/web/study-shortcuts.ts");
+  let focused = 0;
+  const field = { disabled: false, isConnected: true, readOnly: false, focus: () => { focused++; } };
+
+  assert.equal(focusDesktopStudyAnswer(field, false), false);
+  assert.equal(focusDesktopStudyAnswer({ ...field, readOnly: true }, true), false);
+  assert.equal(focusDesktopStudyAnswer({ ...field, disabled: true }, true), false);
+  assert.equal(focusDesktopStudyAnswer({ ...field, isConnected: false }, true), false);
+  assert.equal(focused, 0);
+  assert.equal(focusDesktopStudyAnswer(field, true), true);
+  assert.equal(focused, 1);
+});
+
 test("AudioControls 包含图标、播放状态属性与可选桌面快捷键提示", async () => {
   const { AudioControls } = await import("../src/app/exercise-controls.tsx");
   const html = renderToStaticMarkup(createElement(AudioControls, {
