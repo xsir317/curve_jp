@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { isSupplementalLevel, startsAtOrAbove, type LearningStartingLevel } from "../domain/learning-start.ts";
 import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
+import { THEME_OPTIONS, readThemePreference, saveThemePreference, type ThemePreference } from "../web/theme.ts";
 import { BrandMark } from "./brand-mark.tsx";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { RegularMaterialView } from "./regular-material-view.tsx";
@@ -118,10 +119,44 @@ function AccessForm({ busy, error, onSubmit, onModeChange }: {
   );
 }
 
-export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [], availableSupplements }: {
+const MINUTE_PRESETS = [10, 15, 20, 30] as const;
+
+export function ThemeSettings() {
+  const [preference, setPreference] = useState<ThemePreference>("system");
+
+  useEffect(() => {
+    setPreference(readThemePreference());
+  }, []);
+
+  function selectTheme(next: ThemePreference) {
+    setPreference(saveThemePreference(next));
+  }
+
+  return (
+    <section className="panel stack activity-status" aria-labelledby="theme-settings-heading">
+      <fieldset className="goals">
+        <legend id="theme-settings-heading">外观主题</legend>
+        <p className="field-note">立即生效并保存在当前设备，默认跟随系统设置。</p>
+        <div className="goal-choices">
+          {THEME_OPTIONS.map(({ value, label }) => (
+            <label key={value}>
+              <input type="radio" name="themePreference" value={value} checked={preference === value}
+                onChange={() => selectTheme(value)} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </section>
+  );
+}
+
+export function ProfileForm({ profile, busy, error, savedMessage, onDirty, onSubmit, advancedLevels = [], availableSupplements }: {
   profile: Profile | null;
   busy: boolean;
   error: string;
+  savedMessage?: string;
+  onDirty?: () => void;
   onSubmit: (data: ProfileUpdate) => void;
   advancedLevels?: readonly AdvancedLevel[];
   availableSupplements?: readonly FormalStudyLevel[];
@@ -129,6 +164,7 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
   const currentLevel = profile?.formalStartingLevel ?? profile?.startingLevel;
   const levels = [...Object.keys(STARTING_LEVELS) as (keyof typeof STARTING_LEVELS)[], ...advancedLevels];
   const [selectedLevel, setSelectedLevel] = useState(currentLevel);
+  const [minutesInput, setMinutesInput] = useState(String(profile?.minutes ?? 10));
   const supplementChoices: FormalStudyLevel[] = levels.filter((level): level is FormalStudyLevel =>
     level !== "beginner" && (availableSupplements?.includes(level) ?? true) && isSupplementalLevel(selectedLevel ?? currentLevel, level));
 
@@ -152,12 +188,12 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
   }
 
   return (
-    <form className="panel stack" onSubmit={submit}>
+    <form className="panel stack" onSubmit={submit} onChange={onDirty}>
       <fieldset className="goals" disabled={busy} aria-describedby="learning-start-help">
         <legend>学习起点</legend>
         <p className="field-note" id="learning-start-help">调整起点会影响后续的新学安排。已开始的课程会保留进度。</p>
         {currentLevel && !levels.includes(currentLevel) && <p className="field-note">当前起点 · {startingLevelLabel(currentLevel)}</p>}
-        <div className="goal-choices">
+        <div className="radio-list">
           {levels.map((level) => (
             <label key={level}>
               <input type="radio" name="startingLevel" value={level} required={!profile} defaultChecked={level === currentLevel}
@@ -186,10 +222,23 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
           ))}
         </div>
       </fieldset>
-      <label className="field">
-        每天学习时间（分钟）
-        <input name="minutes" type="number" inputMode="numeric" min={1} max={1440} step={1} defaultValue={profile?.minutes ?? 10} required disabled={busy} />
-      </label>
+      <div className="field">
+        <label htmlFor="daily-minutes">每天学习时间（分钟）</label>
+        <div className="minute-presets" role="group" aria-label="常用学习时间">
+          {MINUTE_PRESETS.map((preset) => (
+            <button key={preset} type="button" className="minute-preset" disabled={busy}
+              aria-pressed={minutesInput === String(preset)}
+              onClick={() => {
+                setMinutesInput(String(preset));
+                onDirty?.();
+              }}>
+              {preset} 分钟
+            </button>
+          ))}
+        </div>
+        <input id="daily-minutes" name="minutes" type="number" inputMode="numeric" min={1} max={1440} step={1}
+          value={minutesInput} onChange={(event) => setMinutesInput(event.currentTarget.value)} required disabled={busy} />
+      </div>
       <label className="field">
         感兴趣的话题
         <input name="domains" placeholder="如料理、旅行" defaultValue={profile?.domains.join("、")} disabled={busy} />
@@ -219,6 +268,7 @@ export function ProfileForm({ profile, busy, error, onSubmit, advancedLevels = [
       <button className="button primary full" type="submit" disabled={busy}>
         {busy ? "正在保存…" : profile ? "保存" : "进入今日"}
       </button>
+      {savedMessage && !error && <p className="saved-message" role="status">{savedMessage}</p>}
       <ErrorText message={error} />
     </form>
   );
@@ -447,6 +497,7 @@ export function LearningApp({ screen, wordFocus, advancedLevels, availableSupple
   const [overview, setOverview] = useState<TodayActivityResult | LearningOverviewResult | null>(null);
   const [inLesson, setInLesson] = useState(false);
   const [error, setError] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
   const [studyError, setStudyError] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -551,11 +602,12 @@ export function LearningApp({ screen, wordFocus, advancedLevels, availableSupple
   }
 
   function saveProfile(data: ProfileUpdate) {
+    setSavedMessage("");
     void run(async () => {
       const result = await requestApi<AccountResult>("/profile", data);
       setAccount(result.account);
       reloadData();
-      if (screen === "settings") router.replace("/");
+      if (screen === "settings") setSavedMessage("设置已保存。");
     });
   }
 
@@ -628,8 +680,10 @@ export function LearningApp({ screen, wordFocus, advancedLevels, availableSupple
       <main className="dashboard">
         {screen === "settings" ? <>
           <header className="dashboard-title"><h1>设置</h1><p className="muted">{account.username}</p></header>
-          <ProfileForm profile={account.profile} busy={busy} error={error} onSubmit={saveProfile} advancedLevels={advancedLevels}
+          <ProfileForm profile={account.profile} busy={busy} error={error} savedMessage={savedMessage}
+            onDirty={() => setSavedMessage("")} onSubmit={saveProfile} advancedLevels={advancedLevels}
             availableSupplements={availableSupplements} />
+          <ThemeSettings />
           <div className="settings-actions">
             <button className="button" type="button" disabled={busy} onClick={() => access({ action: "logout" })}>退出账号</button>
             <Link className="button minimal" href="/about">关于</Link>
