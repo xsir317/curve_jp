@@ -71,25 +71,13 @@ export function MediaCatalog({ works }: { works: readonly MediaRecommendation[] 
     <>
       <div className={styles.filters}>
         <fieldset className={styles.filterGroup}>
-          <legend>类型</legend>
-          <div className={styles.choices}>
+          <legend className="sr-only">类型</legend>
+          <div className={`${styles.choices} ${styles.categoryChoices}`}>
             {categories.map((category) => (
               <label className={styles.choice} key={category}>
                 <input type="radio" name="media-category" value={category} checked={filters.category === category}
                   onChange={() => setFilters((current) => ({ ...current, category }))} />
                 <span>{mediaCategories[category]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className={styles.filterGroup} aria-describedby="media-tag-hint">
-          <legend>题材</legend>
-          <p id="media-tag-hint" className={styles.hint}>可多选，作品需符合全部所选题材。</p>
-          <div className={styles.choices}>
-            {mediaTags.map((tag) => (
-              <label className={styles.choice} key={tag}>
-                <input type="checkbox" checked={filters.tags.includes(tag)} onChange={() => toggleTag(tag)} />
-                <span>{tag}</span>
               </label>
             ))}
           </div>
@@ -109,6 +97,21 @@ export function MediaCatalog({ works }: { works: readonly MediaRecommendation[] 
           </label>
           {hasFilters && <button type="button" className={styles.reset} onClick={() => setFilters(defaultFilters)}>清除筛选</button>}
         </div>
+        <details className={styles.tagDisclosure}>
+          <summary>{filters.tags.length > 0 ? `题材筛选（已选 ${filters.tags.length} 项）` : "题材筛选"}</summary>
+          <fieldset className={styles.filterGroup} aria-describedby="media-tag-hint">
+            <legend className="sr-only">题材</legend>
+            <p id="media-tag-hint" className={styles.hint}>可多选，作品需符合全部所选题材。</p>
+            <div className={styles.choices}>
+              {mediaTags.map((tag) => (
+                <label className={styles.choice} key={tag}>
+                  <input type="checkbox" checked={filters.tags.includes(tag)} onChange={() => toggleTag(tag)} />
+                  <span>{tag}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </details>
       </div>
 
       <section aria-labelledby="media-results-heading">

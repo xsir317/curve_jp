@@ -205,6 +205,10 @@ details > summary:not([class]):hover {
   margin-inline: auto;
 }
 
+.wide-shell {
+  width: min(100%, 56rem);
+}
+
 .access-shell,
 .setup-shell {
   max-width: 31rem;
@@ -414,6 +418,70 @@ details > summary:not([class]):hover {
 
 .dashboard-title .muted {
   margin-top: 0.35rem;
+}
+
+.dashboard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.dashboard-meta .muted {
+  margin-top: 0;
+}
+
+.formal-summary-grid dd {
+  font-size: 0.975rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.course-directory-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-directory-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.course-directory-link {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.25rem;
+  border-radius: 0.5rem;
+  color: var(--ink);
+  font-weight: 550;
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.course-directory-link:hover {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.course-directory-chevron {
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.course-directory-link:hover .course-directory-chevron {
+  color: var(--accent);
+}
+
+.meter-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .learning-overview {

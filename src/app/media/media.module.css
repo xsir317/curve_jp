@@ -1,33 +1,12 @@
 .page {
-  width: min(100%, 56rem);
-  margin-inline: auto;
-  padding: max(2rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(3rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-}
-
-.header {
-  padding: 0 0 clamp(1.5rem, 5vw, 2.75rem);
-}
-
-.home {
-  padding-block: 0.55rem;
-  margin-bottom: 0.85rem;
-}
-
-.header h1 {
-  font-size: clamp(1.95rem, 7vw, 3.35rem);
-}
-
-.header p {
-  margin-top: 0.6rem;
-  color: var(--muted);
+  min-width: 0;
 }
 
 .filters {
   display: grid;
-  gap: 1rem;
-  margin-bottom: 1.85rem;
-  padding: clamp(1rem, 4vw, 1.5rem);
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: clamp(0.85rem, 3.5vw, 1.25rem);
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--surface);
@@ -35,17 +14,21 @@
 
 .filterGroup {
   min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .filterGroup legend,
 .difficulty > span {
-  font-weight: 650;
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .hint {
-  margin-top: 0.15rem;
+  margin-top: 0.25rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 .choices,
@@ -57,11 +40,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .choices {
   margin-top: 0.45rem;
+}
+
+.categoryChoices {
+  margin-top: 0;
+}
+
+.tagDisclosure {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--line);
+}
+
+.tagDisclosure summary {
+  color: var(--ink);
+  font-size: 0.9rem;
 }
 
 .choice {

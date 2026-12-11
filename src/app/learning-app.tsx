@@ -9,6 +9,7 @@ import type { FormalStudyLevel } from "../domain/formal-study.ts";
 import type { Account, LearningOverviewResult, Profile, StudyState, TodayActivityResult, WordPracticeDimension } from "../domain/study.ts";
 import { THEME_OPTIONS, readThemePreference, saveThemePreference, type ThemePreference } from "../web/theme.ts";
 import { BrandMark } from "./brand-mark.tsx";
+import { LearningNav, type LearningNavScreen } from "./learning-nav.tsx";
 import { LearningProgressOverview, TodayLearningActivity } from "./learning-overview.tsx";
 import { RegularMaterialView } from "./regular-material-view.tsx";
 import { StarterReviewView } from "./starter-review-view.tsx";
@@ -37,7 +38,7 @@ function startingLevelLabel(level: LearningStartingLevel) {
   return level in STARTING_LEVELS ? STARTING_LEVELS[level as keyof typeof STARTING_LEVELS] : `从 ${level} 开始`;
 }
 
-type Screen = "today" | "progress" | "settings" | "starter" | "starter-review" | "katakana" | "regular";
+type Screen = LearningNavScreen;
 type DashboardStudyState = StudyState & {
   eligible?: boolean; enabled?: boolean; n5StudyEnabled?: boolean; n4StudyEnabled?: boolean; n3StudyEnabled?: boolean;
   n2StudyEnabled?: boolean; n1StudyEnabled?: boolean;
@@ -52,11 +53,6 @@ type KanaPlanProps = {
 type AccountResult = { account: Account | null };
 type ProfileUpdate = Omit<Profile, "formalStartingLevel"> & { changeStartingLevel?: LearningStartingLevel };
 type AccessDetails = { action: "register" | "login"; username: string; password: string; inviteCode?: string };
-const learningLinks = [
-  ["/", "今日", "today"],
-  ["/progress", "进度", "progress"],
-  ["/media", "影视推荐", "media"],
-] as const;
 
 function ErrorText({ message }: { message: string }) {
   return message ? <p className="error-message" role="alert">{message}</p> : null;
@@ -364,7 +360,10 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
     <>
       <header className="dashboard-title">
         <h1>今日</h1>
-        <p className="muted">{phaseSummary}</p>
+        <div className="dashboard-meta">
+          <p className="muted">{phaseSummary}</p>
+          {(directStart || primaryN5) && <Link className="daily-plan-link" href="/settings">每日安排 {props.minutes} 分钟</Link>}
+        </div>
       </header>
       {study?.formalToday && <FormalTodayPlan plan={study.formalToday} />}
       {courseEntries.filter(({ primary }) => primary).map(({ entry }) => entry)}
@@ -398,10 +397,24 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
       {(lowerCourses.length > 0 || lowerN5) && (
         <section className="panel learning-overview learning-entry" aria-labelledby="lower-courses-heading">
           <h2 id="lower-courses-heading">补学课程</h2>
-          {lowerCourses.map(([level, , title]) => (
-            <Link key={level} className="button full" href={`/${level.toLowerCase()}`}>进入 {title}</Link>
-          ))}
-          {lowerN5 && <Link className="button full" href="/regular/study">进入 N5 日课</Link>}
+          <ul className="course-directory-list">
+            {lowerCourses.map(([level, , title]) => (
+              <li key={level}>
+                <Link className="course-directory-link" href={`/${level.toLowerCase()}`}>
+                  <span>{title}</span>
+                  <span className="course-directory-chevron" aria-hidden="true">›</span>
+                </Link>
+              </li>
+            ))}
+            {lowerN5 && (
+              <li>
+                <Link className="course-directory-link" href="/regular/study">
+                  <span>N5 日课</span>
+                  <span className="course-directory-chevron" aria-hidden="true">›</span>
+                </Link>
+              </li>
+            )}
+          </ul>
         </section>
       )}
       {!study && pending}
@@ -419,13 +432,16 @@ function FormalTodayPlan({ plan }: { plan: NonNullable<StudyState["formalToday"]
     : "暂无待复习内容";
   const newStatus = newStudyAvailable ? "今日有可新学内容"
     : lessonInProgress ? "有课程可以继续" : "今日暂无可新学内容";
+  const canOpenReview = review.sharedInProgress || review.available > 0 || review.extraAvailable;
   return <section className="panel stack learning-entry" aria-labelledby="formal-today-heading">
     <h2 id="formal-today-heading">正式课安排</h2>
-    <p>{reviewStatus}
-      {(review.sharedInProgress || review.available > 0 || review.extraAvailable) &&
-        <> · <Link className="daily-plan-link" href="/review">{review.sharedInProgress ? "继续今日复习" : "查看今日复习"}</Link></>}
-    </p>
-    <p>{newStatus}</p>
+    <dl className="metric-grid formal-summary-grid">
+      <div><dt>复习</dt><dd>{reviewStatus}</dd></div>
+      <div><dt>新学</dt><dd>{newStatus}</dd></div>
+    </dl>
+    {canOpenReview && (
+      <Link className="button primary full" href="/review">{review.sharedInProgress ? "继续今日复习" : "查看今日复习"}</Link>
+    )}
   </section>;
 }
 
@@ -477,15 +493,7 @@ export function Progress({ result, showLearningActivity }: {
   );
 }
 
-export function LearningNav({ screen, placement }: { screen: Screen; placement: "desktop" | "mobile" }) {
-  return (
-    <nav className={`learning-nav learning-nav-${placement}`} aria-label="学习导航">
-      {learningLinks.map(([href, label, id]) => (
-        <Link href={href} key={href} aria-current={screen === id ? "page" : undefined}>{label}</Link>
-      ))}
-    </nav>
-  );
-}
+export { LearningNav };
 
 export function LearningApp({ screen, wordFocus, advancedLevels, availableSupplements }: {
   screen: Screen; wordFocus?: WordPracticeDimension; advancedLevels?: readonly AdvancedLevel[];

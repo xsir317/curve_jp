@@ -272,9 +272,12 @@ function FormalStudyDimensions({ progress, level }: { progress?: FormalStudyProg
   const dimensions = progress?.dimensions ?? [];
   const comparison = progress?.comparison;
   return <section className="panel stack" aria-labelledby="formal-dimensions-heading">
-    <h2 id="formal-dimensions-heading">{level ? `${level} 课程能力` : "正式课程能力"}</h2>
+    <div className="overview-heading">
+      <h2 id="formal-dimensions-heading">{level ? `${level} 课程能力` : "正式课程能力"}</h2>
+      {dimensions.length > 0 && <span className="muted">已掌握 / 已评估</span>}
+    </div>
     {dimensions.length ? dimensions.map(({ dimension, mastered, assessed }) => <div key={dimension}>
-      <div className="meter-label"><span>{dimension}</span><span>{mastered} / {assessed} 已掌握</span></div>
+      <div className="meter-label"><span>{dimension}</span><span className="meter-count">{mastered} / {assessed}</span></div>
       <progress className="meter" value={mastered} max={assessed} aria-label={`${dimension}已掌握数量`} />
     </div>) : <p className="muted">完成正式课程练习后，这里会显示已评估的能力。</p>}
     {comparison && <p>在两项能力都独立考过的 {comparison.comparable} 项中，
@@ -306,7 +309,7 @@ export function LearningProgressOverview({ activity, progress, phases, showLearn
         <Link className="button full" href="/starter/concepts">打开起步手册</Link>
       </>}
       <section className={styles.categories} aria-labelledby="progress-categories-heading">
-        <h2 id="progress-categories-heading">按内容查看</h2>
+        <h2 id="progress-categories-heading">{groups.length > 0 ? "按内容查看" : "工具与速查"}</h2>
         {groups.map((group) => <ProgressCategory key={group.id} group={group} />)}
         <div className={`panel ${styles.category}`}>
           <Link className={`${styles.categorySummary} ${styles.categoryLink}`} href="/kana">

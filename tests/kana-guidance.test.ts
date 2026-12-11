@@ -79,7 +79,7 @@ test("改选 N3 后显示 N3 能力，先前的起步课完成记录不再出现
   const priorKana = { ...startingPhase, exitPassed: true, kanaGraduated: true };
   const saved = { dimensions: [{ dimension: "知义" as const, assessed: 3, mastered: 1 }] };
   const page = progressPage(priorKana, undefined, saved, "N3", 2);
-  assert.match(page, /N3 课程能力.*1 \/ 3 已掌握/u);
+  assert.match(page, /N3 课程能力.*已掌握 \/ 已评估.*知义.*1 \/ 3/u);
   assert.doesNotMatch(page, /起步课|起步手册|回放对比/u);
   assert.match(progressPage(priorKana, undefined, undefined, "beginner", 2), /起步课.*2 \/ 3 课/u);
 });
@@ -120,8 +120,8 @@ test("从 N4 到 N1 直接开始时进度页展示正式课程能力和五十音
     const saved = { dimensions: [{ dimension: "知义" as const, assessed: 3, mastered: 1 }] };
     const page = progressPage(startingPhase, startingPhase, saved, level);
     assert.doesNotMatch(page, /假名入门|平假名认读|片假名听辨|平假名明细|片假名明细|完成平假名学习后开放|N5 词汇|N5 语法|N5 汉字读音|待开放评估/u);
-    assert.match(page, new RegExp(`${level} 课程能力.*知义.*1 / 3 已掌握`, "u"));
-    assert.match(page, /按内容查看<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
+    assert.match(page, new RegExp(`${level} 课程能力.*已掌握 / 已评估.*知义.*1 / 3`, "u"));
+    assert.match(page, /工具与速查<\/h2>.*<a[^>]+href="\/kana"[^>]*>.*五十音图/u);
     const fresh = progressPage(startingPhase, startingPhase, undefined, level);
     assert.match(fresh, new RegExp(`${level} 课程能力.*完成正式课程练习后`, "u"));
     assert.doesNotMatch(fresh, /N5 词汇|待开放评估/u);
@@ -351,11 +351,11 @@ test("今日在进入正式课程前显示复习、新学和可续做的状态",
   assert.match(page(empty), /暂无待复习内容.*今日暂无可新学内容/u);
   assert.match(page({ ...empty, newStudyAvailable: true }), /暂无待复习内容.*今日有可新学内容/u);
   assert.match(page({ ...empty, review: { available: 2, outstanding: 3 } }),
-    /今日可复习 2 项.*href="\/review"[^>]*>查看今日复习<\/a>.*今日暂无可新学内容/u);
+    /今日可复习 2 项.*今日暂无可新学内容.*href="\/review"[^>]*>查看今日复习<\/a>/u);
   assert.match(page({ ...empty, review: { available: 0, outstanding: 2 }, newStudyAvailable: true }),
     /2 项到期，留待后续安排.*今日有可新学内容/u);
   assert.match(page({ ...empty, review: { ...empty.review, inProgress: true, sharedInProgress: true }, lessonInProgress: true }),
-    /有复习可以继续.*href="\/review"[^>]*>继续今日复习<\/a>.*有课程可以继续/u);
+    /有复习可以继续.*有课程可以继续.*href="\/review"[^>]*>继续今日复习<\/a>/u);
 });
 
 test("开发文字课程按开放级别显示入口并优先显示已选起点", () => {
@@ -365,7 +365,7 @@ test("开发文字课程按开放级别显示入口并优先显示已选起点",
     startingLevel: "N1", supplementalLevels: ["N2", "N5"], minutes: 10, busy: false, onStart() {},
   }));
   assert.doesNotMatch(page(), /href="\/(?:n1|n2)"/u);
-  assert.match(page(true), /href="\/n2"[^>]*>进入 N2 文字课程<\/a>/u);
+  assert.match(page(true), /href="\/n2"[^>]*><span>N2 文字课程<\/span>/u);
   assert.doesNotMatch(page(true), /href="\/n1"/u);
   assert.match(page(true, true), /class="button primary full" href="\/n1"[^>]*>进入 N1 文字课程<\/a>/u);
   assert.ok(page(true, true).indexOf('href="/n1"') < page(true, true).indexOf('href="/regular/study"'));
