@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState, WordPracticeDimension } from "../domain/study.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
@@ -52,18 +53,16 @@ function ReviewPrompt({ question, busy, onAnswer }: {
             <button key={id} className="button full" type="button" disabled={busy} onClick={() => onAnswer(id)}>{label}</button>
           ))}
         </div>
-        <button className="button minimal" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
+        <div className="study-actions">
+          <button className="button minimal" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
+        </div>
       </>
     );
   }
 
-  const japanesePrompt = question.kind === "read" || question.kind === "grammar-connection";
   return (
     <>
-      {japanesePrompt
-        ? <p className={styles.sentence} lang="ja">{question.prompt}</p>
-        : <p className={styles.chinesePrompt}>{question.prompt}</p>}
-      {question.hint && <p className="muted">{question.kind === "read" ? `这里指「${question.hint}」` : question.hint}</p>}
+      <ReviewQuestionSummary question={question} />
       <AnswerForm instruction={answerInstructions[question.kind]} busy={busy} onAnswer={onAnswer} />
     </>
   );
@@ -83,9 +82,73 @@ function ReviewAnswer({ feedback }: { feedback: StarterReviewFeedback }) {
   );
 }
 
+function ReviewQuestionSummary({ question }: { question: StarterReviewQuestion }) {
+  if (question.kind === "listen") {
+    return <AudioControls src={question.audio} label="重听原音" />;
+  }
+  const japanesePrompt = question.kind === "read" || question.kind === "grammar-connection";
+  return (
+    <div className="question-header">
+      {japanesePrompt
+        ? <p className="question-hero" lang="ja">{question.prompt}</p>
+        : <p className={styles.chinesePrompt}>{question.prompt}</p>}
+      {question.hint && <p className="question-support">{question.kind === "read" ? `这里指「${question.hint}」` : question.hint}</p>}
+    </div>
+  );
+}
+
+export function StarterReviewFeedbackPanel({
+  headingRef, question, submittedAnswer, feedback, continueLabel, onProceed, onDeclared,
+}: {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  question?: StarterReviewQuestion;
+  submittedAnswer?: string;
+  feedback: StarterReviewFeedback;
+  continueLabel: string;
+  onProceed: () => void;
+  onDeclared: (result: StarterMasteryResult) => void;
+}) {
+  const answerText = question?.kind === "listen"
+    ? (question.options.find(({ id }) => id === submittedAnswer)?.label ?? submittedAnswer)
+    : submittedAnswer;
+  return (
+    <>
+      <section className="panel stack" aria-labelledby="starter-review-heading">
+        {question && <div className="card-meta"><span>{questionLabels[question.kind]}</span></div>}
+        {question && <ReviewQuestionSummary question={question} />}
+        {answerText !== undefined && (
+          <dl className="submitted-answer">
+            <div>
+              <dt>你的作答</dt>
+              <dd lang={question && question.kind !== "listen" ? "ja" : undefined}>{answerText || "（未作答）"}</dd>
+            </div>
+          </dl>
+        )}
+        <h2 ref={headingRef} id="starter-review-heading" tabIndex={-1}
+          className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>
+          {feedback.correct ? "答对了" : "这次没有答对"}
+        </h2>
+        <ReviewAnswer feedback={feedback} />
+        <StarterConceptLinks key={question?.id} revisitOnly={!feedback.correct} />
+        <div className="study-actions">
+          <button className="button primary full" type="button" onClick={onProceed}>
+            {continueLabel}
+          </button>
+        </div>
+      </section>
+      {feedback.wordId && (
+        <div className="study-card-footer">
+          <StarterWordMastery key={feedback.wordId} wordId={feedback.wordId}
+            declaredUntil={feedback.declaredUntil} onDeclared={onDeclared} />
+        </div>
+      )}
+    </>
+  );
+}
+
 export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) {
   const [state, setState] = useState<StarterReviewState | null>(null);
-  const [graded, setGraded] = useState<StarterReviewResult | null>(null);
+  const [graded, setGraded] = useState<(StarterReviewResult & { question?: StarterReviewQuestion; submittedAnswer?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadVersion, setLoadVersion] = useState(0);
@@ -102,15 +165,22 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
     return () => controller.abort();
   }, [focus, loadVersion]);
 
-  const submit = useCallback((action: Action) => {
+  const submit = useCallback((action: Action, answeredQuestion?: StarterReviewQuestion) => {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
     setError("");
     void requestApi<StarterReviewResult>(endpoint, action)
       .then((result) => {
-        if (result.feedback) setGraded(result);
-        else setState(result.state);
+        if (result.feedback) {
+          setGraded({
+            ...result,
+            question: answeredQuestion,
+            submittedAnswer: action.action === "answer" ? action.answer : undefined,
+          });
+        } else {
+          setState(result.state);
+        }
       })
       .catch((cause: Error) => setError(cause.message))
       .finally(() => {
@@ -127,8 +197,8 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
   const sectionKey = feedback ? "feedback" : preview?.id ?? questionId ?? (state ? "schedule" : null);
   const responseDuration = useAnswerDuration(questionId);
   const answer = useCallback((value = "") => {
-    if (questionId) submit({ action: "answer", questionId, answer: value, responseMs: responseDuration() });
-  }, [questionId, responseDuration, submit]);
+    if (questionId && question) submit({ action: "answer", questionId, answer: value, responseMs: responseDuration() }, question);
+  }, [question, questionId, responseDuration, submit]);
 
   useEffect(() => {
     if (sectionKey) {
@@ -152,7 +222,7 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
 
   function updateMastery({ nextDue, state: updated }: StarterMasteryResult) {
     setGraded((previous) => previous?.feedback ? {
-      state: updated, feedback: { ...previous.feedback, nextDue, declaredUntil: nextDue },
+      ...previous, state: updated, feedback: { ...previous.feedback, nextDue, declaredUntil: nextDue },
     } : previous);
     setState(updated);
   }
@@ -173,29 +243,28 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
         )}
         {!state && !error && <p className="muted" role="status">正在加载复习…</p>}
         {feedback && (
-          <section className={`panel stack ${styles.centered}`} aria-labelledby="starter-review-heading">
-            <h2 ref={heading} id="starter-review-heading" tabIndex={-1}
-              className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>
-              {feedback.correct ? "答对了" : "这次没有答对"}
-            </h2>
-            <ReviewAnswer feedback={feedback} />
-            {feedback.wordId && <StarterWordMastery key={feedback.wordId} wordId={feedback.wordId}
-              declaredUntil={feedback.declaredUntil} onDeclared={updateMastery} />}
-            <StarterConceptLinks key={questionId} revisitOnly={!feedback.correct} />
-            <button className="button primary full" type="button" onClick={proceed}>
-              {graded?.state.session?.preview ? "下一组" : graded?.state.session?.question ? "下一题" : "完成本轮"}
-            </button>
-          </section>
+          <StarterReviewFeedbackPanel
+            headingRef={heading}
+            question={graded?.question}
+            submittedAnswer={graded?.submittedAnswer}
+            feedback={feedback}
+            continueLabel={graded?.state.session?.preview ? "下一组" : graded?.state.session?.question ? "下一题" : "完成本轮"}
+            onProceed={proceed}
+            onDeclared={updateMastery}
+          />
         )}
         {!feedback && preview && (
           <section className="panel stack" aria-labelledby="starter-review-heading" aria-busy={busy}>
-            <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>复习回顾</h2>
+            <div className="card-meta"><span>复习回顾</span></div>
+            <h2 ref={heading} id="starter-review-heading" tabIndex={-1} className="sr-only">复习回顾</h2>
             <ul className={styles.examples}>
               {preview.cards.map(({ text, reading, meaning, audio }, index) => (
-                <li key={index}>
-                  <p className={styles.sentence} lang="ja">{text}</p>
-                  {reading !== text && <p lang="ja">{reading}</p>}
-                  <p>{meaning}</p>
+                <li key={index} className="stack">
+                  <div className="example-block">
+                    <p className="example-ja" lang="ja">{text}</p>
+                    {reading !== text && <p className="example-reading" lang="ja">{reading}</p>}
+                    <p className="example-meaning">{meaning}</p>
+                  </div>
                   {audio && <AudioControls src={audio} label="播放读音" />}
                 </li>
               ))}
@@ -206,7 +275,8 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
         )}
         {!feedback && question && (
           <section className="panel stack" aria-labelledby="starter-review-heading" aria-busy={busy}>
-            <h2 ref={heading} id="starter-review-heading" tabIndex={-1}>{questionLabels[question.kind]}</h2>
+            <div className="card-meta"><span>{questionLabels[question.kind]}</span></div>
+            <h2 ref={heading} id="starter-review-heading" tabIndex={-1} className="sr-only">{questionLabels[question.kind]}</h2>
             <ReviewPrompt key={question.id} question={question} busy={busy} onAnswer={answer} />
           </section>
         )}

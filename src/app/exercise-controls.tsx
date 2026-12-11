@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { foregroundStudyClock } from "../web/foreground-study-clock.ts";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
+import { InlineJapaneseText } from "./question-prompt-view.tsx";
 
 export function useAnswerDuration(attempt: string | number | undefined, enabled = true) {
   const timer = useRef<{ key: string | number; clock: ReturnType<typeof foregroundStudyClock> } | null>(null);
@@ -180,20 +181,22 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
     }} onKeyDown={(event) => {
       if (letterOrder && event.key === "Enter" && event.repeat) event.preventDefault();
     }}>
-      <label className="question-prompt" htmlFor="lesson-answer">{instruction}</label>
-      {!letterOrder && showInputGuide && (
-        <details className="answer-input-guide">
-          <summary>小假名怎么输入？</summary>
-          <p>
-            用日语输入法的罗马字布局，或直接在答题框键入。单独输入小假名时，先按 <kbd>x</kbd> 或小写 <kbd>l</kbd>。
-            例如 <kbd>xa</kbd> 或 <kbd>la</kbd> 输入<span lang="ja">「{smallKana.a}」</span>，<kbd>xya</kbd> 或 <kbd>lya</kbd> 输入<span lang="ja">「{smallKana.ya}」</span>。
-          </p>
-          <p>
-            小<span lang="ja">「{smallKana.tsu}」</span>可以用 <kbd>xtu</kbd> 或 <kbd>ltu</kbd> 输入。在常见词里也可以把后面开头的辅音键按两次。
-          </p>
-          {script === "katakana" && <p>长音符号<span lang="ja">「ー」</span>可以用 <kbd>-</kbd> 输入，例如 <kbd>su-pa-</kbd> 输入<span lang="ja">「スーパー」</span>。</p>}
-        </details>
-      )}
+      <div className="answer-prompt-row">
+        <label className="question-prompt" htmlFor="lesson-answer"><InlineJapaneseText text={instruction} /></label>
+        {!letterOrder && showInputGuide && (
+          <details className="answer-input-guide">
+            <summary>小假名怎么输入？</summary>
+            <p>
+              用日语输入法的罗马字布局，或直接在答题框键入。单独输入小假名时，先按 <kbd>x</kbd> 或小写 <kbd>l</kbd>。
+              例如 <kbd>xa</kbd> 或 <kbd>la</kbd> 输入<span lang="ja">「{smallKana.a}」</span>，<kbd>xya</kbd> 或 <kbd>lya</kbd> 输入<span lang="ja">「{smallKana.ya}」</span>。
+            </p>
+            <p>
+              小<span lang="ja">「{smallKana.tsu}」</span>可以用 <kbd>xtu</kbd> 或 <kbd>ltu</kbd> 输入。在常见词里也可以把后面开头的辅音键按两次。
+            </p>
+            {script === "katakana" && <p>长音符号<span lang="ja">「ー」</span>可以用 <kbd>-</kbd> 输入，例如 <kbd>su-pa-</kbd> 输入<span lang="ja">「スーパー」</span>。</p>}
+          </details>
+        )}
+      </div>
       {allowClear ? <div className="answer-input-row">
         {answerInput}
         {hasInput && !answered && <button className="button minimal answer-clear" type="button" aria-label="清空答案"

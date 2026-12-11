@@ -313,8 +313,10 @@ export function StarterView() {
         {state?.eligible && lesson && kind !== "complete" && (
           <>
             <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} onDraft={onDraft} />
-            <ReportContentIssue key={`${lesson.id}:${lesson.version}`} location={{ lessonId: lesson.id, version: lesson.version }} busy={busy}
-              input={reportInput} />
+            <div className="study-card-footer">
+              <ReportContentIssue key={`${lesson.id}:${lesson.version}`} location={{ lessonId: lesson.id, version: lesson.version }} busy={busy}
+                input={reportInput} />
+            </div>
           </>
         )}
         {state?.eligible && (!lesson || kind === "complete") && (

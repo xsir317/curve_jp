@@ -764,8 +764,16 @@ details > summary:not([class]):hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-top: 0.5rem;
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   background: var(--paper);
+}
+
+.panel .study-actions {
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .study-actions > .button {
@@ -778,7 +786,19 @@ details > summary:not([class]):hover {
 
 .answer-form {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.55rem;
+}
+
+.answer-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.answer-prompt-row .question-prompt {
+  font-size: 0.925rem;
 }
 
 .answer-input {
@@ -821,18 +841,224 @@ details > summary:not([class]):hover {
 
 .answer-input-guide {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   text-align: start;
+}
+
+.answer-input-guide[open] {
+  flex-basis: 100%;
 }
 
 .answer-input-guide summary {
   width: fit-content;
-  color: var(--accent);
+  min-height: 2rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 450;
   cursor: pointer;
 }
 
 .answer-input-guide p {
-  margin-block-start: 0.3rem;
+  margin-block-start: 0.35rem;
+  line-height: 1.55;
+}
+
+/* 正式课与练习五级内容层级 */
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.course-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.course-badge[data-priority="high"] {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.card-header {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.card-headword {
+  color: var(--ink);
+  font-size: clamp(1.65rem, 6.5vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.card-headword-kanji {
+  color: var(--ink);
+  font-size: clamp(2.75rem, 11vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.card-reading {
+  color: color-mix(in srgb, var(--accent) 82%, var(--muted));
+  font-size: 0.975rem;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.card-explanation {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.zh-trap-callout {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0.25rem 0.6rem 0.6rem 0.25rem;
+  background: color-mix(in srgb, var(--accent-tint) 65%, var(--paper));
+}
+
+.zh-trap-title {
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.example-block {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.example-ja {
+  color: var(--ink);
+  font-size: clamp(1.2rem, 4.2vw, 1.375rem);
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.example-reading {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.example-meaning {
+  margin-top: 0.2rem;
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+  font-size: 0.95rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.question-header {
+  display: grid;
+  gap: 0.45rem;
+  padding-block: 0.25rem;
+}
+
+.question-hero {
+  color: var(--ink);
+  font-size: clamp(1.75rem, 7vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.question-hero.sentence {
+  font-size: clamp(1.3rem, 4.8vw, 1.6rem);
+  font-weight: 500;
+  line-height: 1.75;
+}
+
+.question-focus-char {
+  padding: 0 0.1em;
+  border-radius: 0.25rem;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.question-prompt-body {
+  color: var(--ink);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.question-support {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.submitted-answer {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+}
+
+.submitted-answer dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.submitted-answer dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.study-card-footer {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.study-card-footer details {
+  border-top: 0;
+}
+
+.study-card-footer summary {
+  min-height: 2.5rem;
+  padding-block: 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 450;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .answer-options {

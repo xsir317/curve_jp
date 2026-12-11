@@ -5,13 +5,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { N4StudyAction, N4StudyState, N4StudyStep } from "../domain/n4-study-session.ts";
 import type { CourseCard, N4Example } from "../domain/n4-study.ts";
+import type { ContentIssueInput } from "../domain/content-issue.ts";
+import { hasJapaneseScript, parseQuestionPrompt } from "../web/question-prompt.ts";
 import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { FormalMasteryDeclaration } from "./formal-mastery-declaration.tsx";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
+import { InlineJapaneseText, QuestionPromptHeader } from "./question-prompt-view.tsx";
 import { ReportContentIssue, useReportAnswer } from "./report-content-issue.tsx";
 import styles from "./starter-view.module.css";
 import { requestApi } from "./study-api.ts";
 
 const cardLabels = { vocabulary: "词汇", grammar: "语法", contrast: "辨析", scene: "场景听读", kanji: "汉字・读音" };
+const questionKindLabels = { reading: "读音", choice: "辨义", text: "练习" };
 const priorityLabels = { high: "重点", normal: "", low: "低优先" };
 
 export function courseStepAdvanceLabel(step: N4StudyStep, hasNextStep: boolean) {
@@ -20,21 +25,27 @@ export function courseStepAdvanceLabel(step: N4StudyStep, hasNextStep: boolean) 
 }
 
 function ExampleText({ example }: { example: N4Example }) {
-  return <>
-    <p className={styles.sentence} lang="ja">{example.text}</p>
-    {example.reading !== example.text && <p lang="ja">{example.reading}</p>}
-    <p>{example.meaning}</p>
-  </>;
+  return (
+    <div className="example-block">
+      <p className="example-ja" lang="ja">{example.text}</p>
+      {example.reading !== example.text && <p className="example-reading" lang="ja">{example.reading}</p>}
+      <p className="example-meaning">{example.meaning}</p>
+    </div>
+  );
 }
 
 function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: RefObject<HTMLAudioElement | null>; textOnly: boolean }) {
   const scene = card.kind === "scene";
   const sceneAudio = scene ? card.examples.flatMap(({ audio }) => audio ? [audio] : []) : [];
   return <>
-    {card.reading && card.reading !== card.title && <p lang="ja">{card.reading}</p>}
     {card.audio && <AudioControls src={card.audio} label="播放读音" preload="none" activeAudio={activeAudio} />}
-    <p className={styles.conceptExplanation}>{card.explanation}</p>
-    {card.zhTrap && <p><strong>中日词义提醒</strong> {card.zhTrap}</p>}
+    <p className="card-explanation"><InlineJapaneseText text={card.explanation} /></p>
+    {card.zhTrap && (
+      <aside className="zh-trap-callout" aria-label="中日词义提醒">
+        <p className="zh-trap-title">中日词义提醒</p>
+        <p><InlineJapaneseText text={card.zhTrap} /></p>
+      </aside>
+    )}
     {sceneAudio.length > 0 && <AudioControls src={sceneAudio} label="播放整段" preload="none" activeAudio={activeAudio} />}
     {scene
       ? <details open={textOnly || undefined}>
@@ -55,17 +66,23 @@ function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: 
   </>;
 }
 
-function Question({ step, disabled, answer, activeAudio, onDraft }: {
+function Question({ step, disabled, answer, activeAudio, onDraft, submittedAnswer }: {
   step: Extract<N4StudyStep, { kind: "question" }>;
   disabled: boolean;
   answer: (answer?: string) => void;
   activeAudio: RefObject<HTMLAudioElement | null>;
   onDraft: (value: string) => void;
+  submittedAnswer?: string;
 }) {
   const { question, feedback } = step;
   const canContinue = feedback?.correct || Boolean(feedback?.accepted);
+  const parsed = parseQuestionPrompt(question.prompt);
+  const inputInstruction = parsed.hero
+    ? parsed.instruction
+    : question.inputFormat === "letter-order" ? "按顺序输入字母" : "键入答案";
+
   return <>
-    {question.hint && <p className="muted">{question.hint}</p>}
+    <QuestionPromptHeader parsed={parsed} hint={question.hint} promptId={parsed.hero ? undefined : "n4-study-prompt"} />
     {question.audio && <AudioControls src={question.audio} label="播放录音" preload="none" activeAudio={activeAudio} />}
     {question.audioClips?.length
       ? <AudioControls src={question.audioClips.map(({ audio }) => audio)} label="重听整段" preload="none" activeAudio={activeAudio} />
@@ -78,23 +95,123 @@ function Question({ step, disabled, answer, activeAudio, onDraft }: {
         </li>)}
       </ol>
     </details> : null}
-    {canContinue
-      ? <p className="question-prompt">{question.prompt}</p>
-      : question.kind === "choice"
-        ? <>
-            <p className="question-prompt" id="n4-study-prompt">{question.prompt}</p>
-            <div className="stack" role="group" aria-labelledby="n4-study-prompt">
-              {question.options?.map((option) => <button className="button full" key={option} type="button"
-                disabled={disabled} onClick={() => answer(option)}>{option}</button>)}
-            </div>
-            <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
-          </>
-        : <AnswerForm instruction={question.prompt} busy={disabled} onAnswer={answer} onDraft={onDraft}
-            inputFormat={question.inputFormat} showInputGuide={question.kind === "reading"} />}
+    {canContinue ? (
+      submittedAnswer !== undefined && (
+        <dl className="submitted-answer">
+          <div>
+            <dt>你的作答</dt>
+            <dd lang={question.kind !== "choice" && question.inputFormat !== "letter-order" ? "ja" : undefined}>
+              {submittedAnswer || "（未作答）"}
+            </dd>
+          </div>
+        </dl>
+      )
+    ) : question.kind === "choice" ? <>
+      {parsed.hero && <p className="question-prompt" id="n4-study-prompt"><InlineJapaneseText text={parsed.instruction} /></p>}
+      <div className="stack" role="group" aria-labelledby="n4-study-prompt">
+        {question.options?.map((option) => <button className="button full" key={option} type="button"
+          lang={hasJapaneseScript(option) ? "ja" : undefined}
+          disabled={disabled} onClick={() => answer(option)}>{option}</button>)}
+      </div>
+      <div className="study-actions">
+        <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
+      </div>
+    </> : (
+      <AnswerForm instruction={inputInstruction} busy={disabled} onAnswer={answer} onDraft={onDraft}
+        inputFormat={question.inputFormat} showInputGuide={question.kind === "reading"} />
+    )}
     {feedback && <div role="status" className="stack">
-      <p className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>{feedback.message}</p>
-      {feedback.accepted && <p>参考答案 · {feedback.accepted.join("／")}</p>}
+      <p className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}><InlineJapaneseText text={feedback.message} /></p>
+      {feedback.accepted && (
+        <p>参考答案 · <span lang={question.kind !== "choice" && question.inputFormat !== "letter-order" ? "ja" : undefined}>
+          {feedback.accepted.join("／")}
+        </span></p>
+      )}
     </div>}
+  </>;
+}
+
+export function CourseStepSection({
+  level, session, textOnly, disabled, busy, submittedAnswer, reportInput, activeAudio, headingRef,
+  onAnswer, onDraft, onReveal, onNext, onDeclare,
+}: {
+  level: "N1" | "N2" | "N3" | "N4" | "review";
+  session: NonNullable<N4StudyState["session"]>;
+  textOnly: boolean;
+  disabled: boolean;
+  busy: boolean;
+  submittedAnswer?: string;
+  reportInput?: ContentIssueInput;
+  activeAudio: RefObject<HTMLAudioElement | null>;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onAnswer: (value?: string) => void;
+  onDraft: (value: string) => void;
+  onReveal: () => void;
+  onNext: () => void;
+  onDeclare: () => void;
+}) {
+  const { step } = session;
+  const mixed = level === "review";
+  const feedback = step.kind === "question" ? step.feedback : undefined;
+  const canContinue = step.kind === "card" || feedback?.correct || Boolean(feedback?.accepted);
+  const advanceLabel = courseStepAdvanceLabel(step, session.cursor + 1 < session.total);
+
+  if (step.kind === "card") {
+    const isKanji = step.card.kind === "kanji";
+    const isJapaneseTitle = step.card.kind === "vocabulary" || isKanji || hasJapaneseScript(step.card.title);
+    const kindLabel = textOnly && step.card.kind === "scene" ? "场景阅读" : cardLabels[step.card.kind];
+    const priority = step.card.importance ? priorityLabels[step.card.importance] : "";
+    return <>
+      <section className="panel stack" key={step.id}>
+        <div className="card-meta">
+          <span>{step.reviewPreview ? "复习回顾" : session.title}</span>
+          <span>·</span>
+          <span>{kindLabel}</span>
+          {priority && <span className="course-badge" data-priority={step.card.importance}>{priority}</span>}
+        </div>
+        <div className="card-header">
+          <h2 ref={headingRef} tabIndex={-1}
+            className={isKanji ? "card-headword-kanji" : "card-headword"}
+            lang={isJapaneseTitle ? "ja" : undefined}>
+            {step.card.title}
+          </h2>
+          {step.card.reading && step.card.reading !== step.card.title && (
+            <p className="card-reading" lang="ja">{step.card.reading}</p>
+          )}
+        </div>
+        <Card card={step.card} activeAudio={activeAudio} textOnly={textOnly} />
+        <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>{advanceLabel}</button>
+      </section>
+      <div className="study-card-footer">
+        {step.canDeclareMastered && <FormalMasteryDeclaration disabled={disabled} onDeclare={onDeclare} />}
+        <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
+      </div>
+    </>;
+  }
+
+  const contextLabel = mixed ? step.question.level : session.title;
+  const modeLabel = session.mode === "review" ? "到期复习" : questionKindLabels[step.question.kind];
+  return <>
+    <section className="panel stack" key={step.id}>
+      <div className="card-meta">
+        {contextLabel && <><span>{contextLabel}</span><span>·</span></>}
+        <span>{modeLabel}</span>
+      </div>
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only">{contextLabel ? `${contextLabel} · ${modeLabel}` : modeLabel}</h2>
+      <Question step={step} disabled={disabled} answer={onAnswer} activeAudio={activeAudio} onDraft={onDraft}
+        submittedAnswer={submittedAnswer} />
+      {feedback && !feedback.correct && !feedback.accepted && (
+        <button className="button full" type="button" disabled={disabled} onClick={onReveal}>查看参考答案</button>
+      )}
+      {canContinue && (
+        <div className="study-actions">
+          <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>{advanceLabel}</button>
+        </div>
+      )}
+    </section>
+    <div className="study-card-footer">
+      <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
+    </div>
   </>;
 }
 
@@ -201,7 +318,6 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
   }, [disabled, elapsed, questionId, sessionId, submit]);
 
   const retry = failure?.retry;
-  const canContinue = step?.kind === "card" || feedback?.correct || Boolean(feedback?.accepted);
   return <div className="app-shell">
     <header className={`study-top ${styles.top}`}>
       <Link className="button minimal" href="/">返回今日</Link>
@@ -224,31 +340,22 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         <h2 ref={heading} tabIndex={-1}>{mixed ? "正式课程复习暂未开放" : textOnly ? `${level} 课程暂未开放` : "完成 N5 正式日课后开放 N4"}</h2>
         <Link className="button full" href="/">返回今日</Link>
       </section>}
-      {session && step && <section className="panel stack" key={step.id}>
-        <p className="muted">{step.kind === "card" && step.reviewPreview ? "复习内容"
-          : mixed && step.kind === "question" ? step.question.level : session.title}</p>
-        <h2 ref={heading} tabIndex={-1}
-          lang={step.kind === "card" && (step.card.kind === "vocabulary" || step.card.kind === "kanji") ? "ja" : undefined}>
-          {step.kind === "card" ? step.card.title : session.mode === "review" ? "到期复习" : "练习"}
-        </h2>
-        {step.kind === "card" ? <>
-          <p className="muted">{textOnly && step.card.kind === "scene" ? "场景阅读" : cardLabels[step.card.kind]}
-            {step.card.importance && priorityLabels[step.card.importance] && ` · ${priorityLabels[step.card.importance]}`}
-          </p>
-          <Card card={step.card} activeAudio={activeAudio} textOnly={textOnly} />
-        </> : <Question step={step} disabled={disabled} answer={answer} activeAudio={activeAudio} onDraft={onDraft} />}
-        {feedback && !feedback.correct && !feedback.accepted && <button className="button full" type="button"
-          disabled={disabled} onClick={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>
-          查看参考答案
-        </button>}
-        {canContinue && <button className="button primary full" type="button" disabled={disabled}
-          onClick={() => void submit({ action: "next", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>
-          {courseStepAdvanceLabel(step, session.cursor + 1 < session.total)}
-        </button>}
-        {step.kind === "card" && step.canDeclareMastered && <button className="button full" type="button" disabled={disabled}
-          onClick={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}>已完全掌握</button>}
-        <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
-      </section>}
+      {session && step && <CourseStepSection
+        level={level}
+        session={session}
+        textOnly={textOnly}
+        disabled={disabled}
+        busy={busy}
+        submittedAnswer={reportInput?.submitted}
+        reportInput={reportInput}
+        activeAudio={activeAudio}
+        headingRef={heading}
+        onAnswer={answer}
+        onDraft={onDraft}
+        onReveal={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}
+        onNext={() => void submit({ action: "next", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}
+        onDeclare={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}
+      />}
       {state && !session && state.phase !== "locked" && <>
         <section className="panel stack">
           <h2 className={styles.reviewHeading} ref={heading} tabIndex={-1}>{reviewCompleted ? "本轮复习完成" : "到期复习"}</h2>
