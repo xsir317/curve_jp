@@ -7,7 +7,7 @@ import type { N4StudyAction, N4StudyState, N4StudyStep } from "../domain/n4-stud
 import type { CourseCard, N4Example } from "../domain/n4-study.ts";
 import type { ContentIssueInput } from "../domain/content-issue.ts";
 import { hasJapaneseScript, parseQuestionPrompt } from "../web/question-prompt.ts";
-import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { AnswerForm, AudioControls, ShortcutHint, useAnswerDuration, useStudyShortcuts } from "./exercise-controls.tsx";
 import { FormalMasteryDeclaration } from "./formal-mastery-declaration.tsx";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
 import { InlineJapaneseText, QuestionPromptHeader } from "./question-prompt-view.tsx";
@@ -38,7 +38,7 @@ function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: 
   const scene = card.kind === "scene";
   const sceneAudio = scene ? card.examples.flatMap(({ audio }) => audio ? [audio] : []) : [];
   return <>
-    {card.audio && <AudioControls src={card.audio} label="播放读音" preload="none" activeAudio={activeAudio} />}
+    {card.audio && <AudioControls src={card.audio} label="播放读音" preload="none" primary shortcutHint="R" activeAudio={activeAudio} />}
     <p className="card-explanation"><InlineJapaneseText text={card.explanation} /></p>
     {card.zhTrap && (
       <aside className="zh-trap-callout" aria-label="中日词义提醒">
@@ -46,7 +46,7 @@ function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: 
         <p><InlineJapaneseText text={card.zhTrap} /></p>
       </aside>
     )}
-    {sceneAudio.length > 0 && <AudioControls src={sceneAudio} label="播放整段" preload="none" activeAudio={activeAudio} />}
+    {sceneAudio.length > 0 && <AudioControls src={sceneAudio} label="播放整段" preload="none" primary shortcutHint="R" activeAudio={activeAudio} />}
     {scene
       ? <details open={textOnly || undefined}>
           <summary>查看原文、假名和译文</summary>
@@ -83,9 +83,9 @@ function Question({ step, disabled, answer, activeAudio, onDraft, submittedAnswe
 
   return <>
     <QuestionPromptHeader parsed={parsed} hint={question.hint} promptId={parsed.hero ? undefined : "n4-study-prompt"} />
-    {question.audio && <AudioControls src={question.audio} label="播放录音" preload="none" activeAudio={activeAudio} />}
+    {question.audio && <AudioControls src={question.audio} label="播放录音" preload="none" primary shortcutHint="R" activeAudio={activeAudio} />}
     {question.audioClips?.length
-      ? <AudioControls src={question.audioClips.map(({ audio }) => audio)} label="重听整段" preload="none" activeAudio={activeAudio} />
+      ? <AudioControls src={question.audioClips.map(({ audio }) => audio)} label="重听整段" preload="none" primary shortcutHint="R" activeAudio={activeAudio} />
       : null}
     {question.audioClips?.length ? <details>
       <summary>分句重听</summary>
@@ -109,9 +109,12 @@ function Question({ step, disabled, answer, activeAudio, onDraft, submittedAnswe
     ) : question.kind === "choice" ? <>
       {parsed.hero && <p className="question-prompt" id="n4-study-prompt"><InlineJapaneseText text={parsed.instruction} /></p>}
       <div className="stack" role="group" aria-labelledby="n4-study-prompt">
-        {question.options?.map((option) => <button className="button full" key={option} type="button"
+        {question.options?.map((option, index) => <button className="button full choice-button" key={option} type="button"
           lang={hasJapaneseScript(option) ? "ja" : undefined}
-          disabled={disabled} onClick={() => answer(option)}>{option}</button>)}
+          disabled={disabled} onClick={() => answer(option)}>
+          {index < 4 && <ShortcutHint keys={String(index + 1)} />}
+          <span>{option}</span>
+        </button>)}
       </div>
       <div className="study-actions">
         <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
@@ -155,6 +158,23 @@ export function CourseStepSection({
   const feedback = step.kind === "question" ? step.feedback : undefined;
   const canContinue = step.kind === "card" || feedback?.correct || Boolean(feedback?.accepted);
   const advanceLabel = courseStepAdvanceLabel(step, session.cursor + 1 < session.total);
+  const choiceOptions = step.kind === "question" && !canContinue && step.question.kind === "choice"
+    ? (step.question.options ?? []) : [];
+  const hasPrimaryAudio = step.kind === "card"
+    ? Boolean(step.card.audio) || (step.card.kind === "scene" && step.card.examples.some(({ audio }) => Boolean(audio)))
+    : Boolean(step.question.audio) || Boolean(step.question.audioClips?.length);
+
+  useStudyShortcuts({
+    enabled: !disabled,
+    canAdvance: canContinue,
+    optionCount: choiceOptions.length,
+    canReplayAudio: hasPrimaryAudio,
+    onAdvance: onNext,
+    onChoice: (index) => {
+      const option = choiceOptions[index];
+      if (option !== undefined) onAnswer(option);
+    },
+  });
 
   if (step.kind === "card") {
     const isKanji = step.card.kind === "kanji";
@@ -180,7 +200,9 @@ export function CourseStepSection({
           )}
         </div>
         <Card card={step.card} activeAudio={activeAudio} textOnly={textOnly} />
-        <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>{advanceLabel}</button>
+        <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>
+          {advanceLabel}<ShortcutHint keys="Enter" />
+        </button>
       </section>
       <div className="study-card-footer">
         {step.canDeclareMastered && <FormalMasteryDeclaration disabled={disabled} onDeclare={onDeclare} />}
@@ -205,7 +227,9 @@ export function CourseStepSection({
       )}
       {canContinue && (
         <div className="study-actions">
-          <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>{advanceLabel}</button>
+          <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>
+            {advanceLabel}<ShortcutHint keys="Enter" />
+          </button>
         </div>
       )}
     </section>

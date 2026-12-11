@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { StarterMasteryResult, StarterReviewFeedback, StarterReviewQuestion, StarterReviewResult, StarterReviewState, WordPracticeDimension } from "../domain/study.ts";
-import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { AnswerForm, AudioControls, ShortcutHint, useAnswerDuration, useStudyShortcuts } from "./exercise-controls.tsx";
 import { OutsideInputReminder } from "./outside-input-reminder.tsx";
 import { StarterConceptLinks, starterConceptsHref } from "./starter-concepts-view.tsx";
 import { StarterWordMastery } from "./starter-word-mastery.tsx";
@@ -46,11 +46,14 @@ function ReviewPrompt({ question, busy, onAnswer }: {
   if (question.kind === "listen") {
     return (
       <>
-        <AudioControls src={question.audio} label="播放单词" autoPlay />
+        <AudioControls src={question.audio} label="播放单词" autoPlay primary shortcutHint="R" />
         <p id="starter-review-listen-instruction" className="question-prompt">听录音，选择对应的中文意思。</p>
         <div className="stack" role="group" aria-labelledby="starter-review-listen-instruction">
-          {question.options.map(({ id, label }) => (
-            <button key={id} className="button full" type="button" disabled={busy} onClick={() => onAnswer(id)}>{label}</button>
+          {question.options.map(({ id, label }, index) => (
+            <button key={id} className="button full choice-button" type="button" disabled={busy} onClick={() => onAnswer(id)}>
+              {index < 4 && <ShortcutHint keys={String(index + 1)} />}
+              <span>{label}</span>
+            </button>
           ))}
         </div>
         <div className="study-actions">
@@ -84,7 +87,7 @@ function ReviewAnswer({ feedback }: { feedback: StarterReviewFeedback }) {
 
 function ReviewQuestionSummary({ question }: { question: StarterReviewQuestion }) {
   if (question.kind === "listen") {
-    return <AudioControls src={question.audio} label="重听原音" />;
+    return <AudioControls src={question.audio} label="重听原音" primary shortcutHint="R" />;
   }
   const japanesePrompt = question.kind === "read" || question.kind === "grammar-connection";
   return (
@@ -132,7 +135,7 @@ export function StarterReviewFeedbackPanel({
         <StarterConceptLinks key={question?.id} revisitOnly={!feedback.correct} />
         <div className="study-actions">
           <button className="button primary full" type="button" onClick={onProceed}>
-            {continueLabel}
+            {continueLabel}<ShortcutHint keys="Enter" />
           </button>
         </div>
       </section>
@@ -220,6 +223,22 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
     setGraded(null);
   }
 
+  const listenOptions = !feedback && question?.kind === "listen" ? question.options : [];
+  useStudyShortcuts({
+    enabled: !busy,
+    canAdvance: Boolean(feedback) || Boolean(!feedback && preview),
+    optionCount: listenOptions.length,
+    canReplayAudio: Boolean((!feedback && question?.kind === "listen") || (feedback && graded?.question?.kind === "listen")),
+    onAdvance: () => {
+      if (feedback) proceed();
+      else if (preview) submit({ action: "continue-preview", previewId: preview.id });
+    },
+    onChoice: (index) => {
+      const option = listenOptions[index];
+      if (option) answer(option.id);
+    },
+  });
+
   function updateMastery({ nextDue, state: updated }: StarterMasteryResult) {
     setGraded((previous) => previous?.feedback ? {
       ...previous, state: updated, feedback: { ...previous.feedback, nextDue, declaredUntil: nextDue },
@@ -270,7 +289,9 @@ export function StarterReviewView({ focus }: { focus?: WordPracticeDimension }) 
               ))}
             </ul>
             <button className="button primary full" type="button" disabled={busy}
-              onClick={() => submit({ action: "continue-preview", previewId: preview.id })}>开始练习</button>
+              onClick={() => submit({ action: "continue-preview", previewId: preview.id })}>
+              开始练习<ShortcutHint keys="Enter" />
+            </button>
           </section>
         )}
         {!feedback && question && (

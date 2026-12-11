@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { FixedListeningCard, FixedListeningPreparation, FixedListeningTranscript, FixedListeningView } from "../../../domain/fixed-listening.ts";
+import { AudioControls } from "../../exercise-controls.tsx";
 import { requestApi } from "../../study-api.ts";
 
 const endpoint = "/regular-listening";
@@ -40,7 +42,11 @@ function ReadingReview({ transcript }: { transcript: FixedListeningTranscript })
   </div>;
 }
 
-function Recording({ card, onPlayed }: { card: FixedListeningCard; onPlayed: (id: string, at: string) => void }) {
+function Recording({ card, onPlayed, activeAudio }: {
+  card: FixedListeningCard;
+  onPlayed: (id: string, at: string) => void;
+  activeAudio: RefObject<HTMLAudioElement | null>;
+}) {
   const [transcript, setTranscript] = useState<FixedListeningTranscript | null>(null);
   const [busy, setBusy] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -77,7 +83,7 @@ function Recording({ card, onPlayed }: { card: FixedListeningCard; onPlayed: (id
   return <article className="panel stack">
     <h3>{card.title}</h3>
     {card.playedAt && <p className="muted">首次听完 {localDate.format(new Date(card.playedAt))}</p>}
-    <audio controls preload="none" aria-label={"播放「" + card.title + "」"} src={card.audio} onEnded={() => void savePlayback()} />
+    <AudioControls src={card.audio} label={`播放「${card.title}」`} preload="none" activeAudio={activeAudio} onComplete={() => void savePlayback()} />
     {error && <p role="alert">{error}</p>}
     {ended && !card.playedAt && error && <button className="button full" type="button" disabled={busy}
       onClick={() => void savePlayback()}>重试保存</button>}
@@ -113,6 +119,7 @@ export function FixedListeningLibrary({ initial }: { initial: FixedListeningView
   const [cards, setCards] = useState(initial.materials);
   const [preparation, setPreparation] = useState(initial.preparation ?? []);
   const [answering, setAnswering] = useState(false);
+  const activeAudio = useRef<HTMLAudioElement>(null);
   const waiting = cards.filter(({ playedAt }) => !playedAt);
   const replay = cards.filter(({ playedAt }) => playedAt).sort((a, b) => a.playedAt!.localeCompare(b.playedAt!));
 
@@ -151,11 +158,11 @@ export function FixedListeningLibrary({ initial }: { initial: FixedListeningView
       </section>}
       {waiting.length > 0 && <section className="stack" aria-label="待听">
         <h2>待听</h2>
-        {waiting.map((card) => <Recording key={card.version} card={card} onPlayed={onPlayed} />)}
+        {waiting.map((card) => <Recording key={card.version} card={card} onPlayed={onPlayed} activeAudio={activeAudio} />)}
       </section>}
       {replay.length > 0 && <section className="stack" aria-label="回放">
         <h2>回放</h2>
-        {replay.map((card) => <Recording key={card.version} card={card} onPlayed={onPlayed} />)}
+        {replay.map((card) => <Recording key={card.version} card={card} onPlayed={onPlayed} activeAudio={activeAudio} />)}
       </section>}
     </main>
   </div>;

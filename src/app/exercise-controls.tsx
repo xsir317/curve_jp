@@ -4,7 +4,51 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { foregroundStudyClock } from "../web/foreground-study-clock.ts";
 import { bindJapaneseInput } from "../web/japanese-input.ts";
+import { resolveStudyShortcut, triggerPrimaryAudioReplay } from "../web/study-shortcuts.ts";
 import { InlineJapaneseText } from "./question-prompt-view.tsx";
+
+export function ShortcutHint({ keys }: { keys: string }) {
+  return <span className="shortcut-hint" aria-hidden="true">{keys}</span>;
+}
+
+export function useStudyShortcuts({
+  enabled = true,
+  canAdvance = false,
+  optionCount = 0,
+  canReplayAudio = false,
+  onAdvance,
+  onChoice,
+  onReplay,
+}: {
+  enabled?: boolean;
+  canAdvance?: boolean;
+  optionCount?: number;
+  canReplayAudio?: boolean;
+  onAdvance?: () => void;
+  onChoice?: (index: number) => void;
+  onReplay?: () => void;
+}) {
+  useEffect(() => {
+    if (!enabled) return;
+    function onKeyDown(event: KeyboardEvent) {
+      const action = resolveStudyShortcut(event, { canAdvance, optionCount, canReplayAudio });
+      if (!action) return;
+      if (action.type === "advance" && onAdvance) {
+        event.preventDefault();
+        onAdvance();
+      } else if (action.type === "choice" && onChoice) {
+        event.preventDefault();
+        onChoice(action.index);
+      } else if (action.type === "replay") {
+        event.preventDefault();
+        if (onReplay) onReplay();
+        else triggerPrimaryAudioReplay();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canAdvance, canReplayAudio, enabled, onAdvance, onChoice, onReplay, optionCount]);
+}
 
 export function useAnswerDuration(attempt: string | number | undefined, enabled = true) {
   const timer = useRef<{ key: string | number; clock: ReturnType<typeof foregroundStudyClock> } | null>(null);
@@ -36,25 +80,38 @@ export function useAnswerDuration(attempt: string | number | undefined, enabled 
   return useCallback(() => timer.current?.clock.elapsed() ?? 0, []);
 }
 
-export function AudioControls({ src, autoPlay = false, label = "播放", preload = "auto", activeAudio, onComplete }: {
+export function AudioControls({ src, autoPlay = false, label = "播放", preload = "auto", activeAudio, onComplete, primary = false, shortcutHint }: {
   src: string | readonly string[];
   autoPlay?: boolean;
   label?: string;
   preload?: "none" | "auto";
   activeAudio?: RefObject<HTMLAudioElement | null>;
   onComplete?: () => void;
+  primary?: boolean;
+  shortcutHint?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const attempt = useRef(0);
   const playingIndex = useRef(0);
+  const switching = useRef(false);
   const [message, setMessage] = useState("");
+  const [playingMode, setPlayingMode] = useState<"normal" | "slow" | null>(null);
 
-  const play = useCallback(async (rate: number, index = 0) => {
+  const play = useCallback(async (rate: number, index = 0, toggle = false) => {
     const audio = audioRef.current;
     const source = typeof src === "string" ? src : src[index];
     if (!audio || !source) return;
+    const mode = rate < 1 ? "slow" : "normal";
+    if (toggle && !audio.paused && !audio.ended && playingMode === mode) {
+      attempt.current++;
+      switching.current = false;
+      audio.pause();
+      setPlayingMode(null);
+      return;
+    }
     const currentAttempt = ++attempt.current;
     setMessage("");
+    switching.current = true;
     try {
       if (activeAudio) {
         if (activeAudio.current !== audio) activeAudio.current?.pause();
@@ -66,37 +123,69 @@ export function AudioControls({ src, autoPlay = false, label = "播放", preload
       audio.currentTime = 0;
       audio.playbackRate = rate;
       await audio.play();
+      if (currentAttempt === attempt.current) setPlayingMode(mode);
     } catch (error) {
       if (currentAttempt !== attempt.current || (activeAudio && activeAudio.current !== audio)) return;
+      setPlayingMode(null);
       setMessage(error instanceof DOMException && error.name === "NotAllowedError"
         ? "请点播放来听录音。"
         : "这段音频暂时无法播放，请再试一次。");
+    } finally {
+      if (currentAttempt === attempt.current) switching.current = false;
     }
-  }, [activeAudio, src]);
+  }, [activeAudio, playingMode, src]);
 
   useEffect(() => {
     const audio = audioRef.current;
     if (autoPlay) void play(1);
     return () => {
       attempt.current++;
+      switching.current = false;
       audio?.pause();
       if (activeAudio && activeAudio.current === audio) activeAudio.current = null;
     };
-  }, [activeAudio, autoPlay, play]);
+    // Only trigger autoPlay on source or autoPlay change, not playingMode toggles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeAudio, autoPlay, src]);
+
+  const normalPlaying = playingMode === "normal";
+  const slowPlaying = playingMode === "slow";
+  const normalLabel = autoPlay ? "再听一次" : label;
 
   return (
     <div className="audio-controls">
       <audio ref={audioRef} src={typeof src === "string" ? src : src[0]} preload={preload}
-        onError={() => setMessage("这段音频暂时无法加载。")}
+        onPlay={({ currentTarget }) => setPlayingMode(currentTarget.playbackRate < 1 ? "slow" : "normal")}
+        onPause={() => { if (!switching.current) setPlayingMode(null); }}
+        onError={() => {
+          switching.current = false;
+          setPlayingMode(null);
+          setMessage("这段音频暂时无法加载。");
+        }}
         onEnded={({ currentTarget }) => {
           if (typeof src !== "string" && playingIndex.current + 1 < src.length) {
             void play(currentTarget.playbackRate, playingIndex.current + 1);
           } else {
+            setPlayingMode(null);
             onComplete?.();
           }
         }} />
-      <button className="button borderless" type="button" onClick={() => void play(1)}>{autoPlay ? "再听一次" : label}</button>
-      <button className="button" type="button" aria-label={`慢速${label}`} onClick={() => void play(0.75)}>慢速</button>
+      <button className="button borderless" type="button"
+        aria-pressed={normalPlaying}
+        aria-label={normalPlaying ? `暂停${normalLabel}` : normalLabel}
+        data-primary-audio={primary || autoPlay || Boolean(shortcutHint) ? "true" : undefined}
+        onClick={() => void play(1, 0, true)}>
+        <span className="audio-icon" aria-hidden="true">{normalPlaying ? "⏸" : "▶"}</span>
+        <span>{normalPlaying ? "暂停" : normalLabel}</span>
+        {shortcutHint && <ShortcutHint keys={shortcutHint} />}
+      </button>
+      <button className="button" type="button"
+        aria-pressed={slowPlaying}
+        aria-label={slowPlaying ? `暂停慢速${label}` : `慢速${label}`}
+        onClick={() => void play(0.75, 0, true)}>
+        <span className="audio-icon" aria-hidden="true">{slowPlaying ? "⏸" : "▶"}</span>
+        <span>{slowPlaying ? "暂停" : "慢速"}</span>
+      </button>
       {message && <p className="audio-caption muted" role="status">{message}</p>}
     </div>
   );
@@ -209,7 +298,7 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
           <div className="study-actions">
             <button className="button primary" ref={continueButton} type="button" onClick={result.onContinue}
               onKeyDown={(event) => { if (event.key === "Enter" && event.repeat) event.preventDefault(); }}>
-              {result.continueLabel}
+              {result.continueLabel}<ShortcutHint keys="Enter" />
             </button>
           </div>
         </>

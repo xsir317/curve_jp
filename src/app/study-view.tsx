@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { kanaTypingKey } from "../domain/kana-typing.ts";
 import type { KanaReadingFocus, Question, SokuonFocus, StudyFeedback, StudyResult, StudyState } from "../domain/study.ts";
-import { AnswerForm, AudioControls, useAnswerDuration } from "./exercise-controls.tsx";
+import { AnswerForm, AudioControls, ShortcutHint, useAnswerDuration, useStudyShortcuts } from "./exercise-controls.tsx";
 import { requestApi } from "./study-api.ts";
 
 const QUESTION_LABELS: Record<Question["kind"], string> = {
@@ -102,7 +102,7 @@ function FeedbackPanel({ feedback, raw, answerAudio, activeAudio, onContinue }: 
       {!feedback.correct && feedback.audio && feedback.audio !== answerAudio &&
         <AudioControls src={feedback.audio} activeAudio={activeAudio} autoPlay />}
       {!feedback.correct && onContinue &&
-        <button className="button primary full" type="button" onClick={onContinue}>继续</button>}
+        <button className="button primary full" type="button" onClick={onContinue}>继续<ShortcutHint keys="Enter" /></button>}
     </section>
   );
 }
@@ -128,7 +128,7 @@ function LearnCard({ question, busy, onNext }: {
           {inputKey ? <>读音 {question.reading} · 键入 <kbd>{inputKey}</kbd></> : question.reading}
         </p>
       )}
-      {question.audio && <AudioControls src={question.audio} activeAudio={activeAudio} />}
+      {question.audio && <AudioControls src={question.audio} primary shortcutHint="R" activeAudio={activeAudio} />}
       {question.readingFocus && <ReadingFocusPanel focus={question.readingFocus} activeAudio={activeAudio} />}
       {(question.origin || hint) && (
         <dl className="panel origin-details">
@@ -143,7 +143,9 @@ function LearnCard({ question, busy, onNext }: {
       )}
       {question.audio && <p className="muted">听一遍，再跟读两遍。</p>}
       <div className="study-actions">
-        <button className="button primary" type="button" disabled={busy} onClick={onNext}>{busy ? "请稍等…" : "下一个"}</button>
+        <button className="button primary" type="button" disabled={busy} onClick={onNext}>
+          {busy ? "请稍等…" : <>下一个<ShortcutHint keys="Enter" /></>}
+        </button>
       </div>
     </>
   );
@@ -180,7 +182,9 @@ function SokuonLearnCard({ focus, busy, onNext }: { focus: SokuonFocus; busy: bo
         </dl>
       </section>
       <div className="study-actions">
-        <button className="button primary" type="button" disabled={busy} onClick={onNext}>{busy ? "请稍等…" : "开始辨音"}</button>
+        <button className="button primary" type="button" disabled={busy} onClick={onNext}>
+          {busy ? "请稍等…" : <>开始辨音<ShortcutHint keys="Enter" /></>}
+        </button>
       </div>
     </>
   );
@@ -196,6 +200,25 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
   feedback?: AnswerFeedback & { continueLabel: string; onContinue: () => void };
 }) {
   const activeAudio = useRef<HTMLAudioElement>(null);
+  const contrastOptions = question.kind === "contrast" && !feedback ? (question.options ?? []) : [];
+  const canAdvance = question.kind === "learn" || Boolean(feedback);
+  const canReplayAudio = Boolean(question.audio && !feedback) || Boolean(feedback && !feedback.result.correct && feedback.result.audio);
+
+  useStudyShortcuts({
+    enabled: !busy,
+    canAdvance,
+    optionCount: contrastOptions.length,
+    canReplayAudio,
+    onAdvance: () => {
+      if (feedback) feedback.onContinue();
+      else if (question.kind === "learn") onAnswer();
+    },
+    onChoice: (index) => {
+      const option = contrastOptions[index];
+      if (option !== undefined) onAnswer(option);
+    },
+  });
+
   if (question.kind === "learn") {
     if (question.sokuon) {
       return <SokuonLearnCard focus={question.sokuon} busy={busy} onNext={() => onAnswer()} />;
@@ -208,11 +231,14 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
     }
     return (
       <>
-        {question.audio && <AudioControls src={question.audio} autoPlay />}
+        {question.audio && <AudioControls src={question.audio} autoPlay primary shortcutHint="R" />}
         <p className="question-prompt">听到的是哪一个？</p>
         <div className="answer-options">
-          {question.options?.map((option) => (
-            <button className="button" key={option} type="button" lang="ja" disabled={busy} onClick={() => onAnswer(option)}>{option}</button>
+          {question.options?.map((option, index) => (
+            <button className="button" key={option} type="button" lang="ja" disabled={busy} onClick={() => onAnswer(option)}>
+              {index < 4 && <ShortcutHint keys={String(index + 1)} />}
+              <span>{option}</span>
+            </button>
           ))}
         </div>
         <button className="button minimal" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
@@ -231,7 +257,7 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
   return (
     <>
       {listening
-        ? questionAudio && <AudioControls src={questionAudio} activeAudio={activeAudio} autoPlay />
+        ? questionAudio && <AudioControls src={questionAudio} activeAudio={activeAudio} autoPlay primary shortcutHint="R" />
         : <p className={`study-glyph${question.kind === "read" ? "" : " word"}`} lang="ja">{question.prompt}</p>}
       {question.kind === "word" && question.meaning && <p className="muted">{question.meaning}</p>}
       {loanword.includes("ー") && <p className="muted"><span lang="ja">「ー」</span>把前一拍的元音延长一拍。</p>}

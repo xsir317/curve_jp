@@ -107,7 +107,7 @@ test("正式课教学卡按五级层次排版，把掌握设置与报错移至�
   assert.match(html, /class="card-headword"[^>]*lang="ja"[^>]*>締め切り/u);
   assert.match(html, /class="card-reading"[^>]*lang="ja"[^>]*>しめきり/u);
   assert.match(html, /class="zh-trap-callout"[\s\S]*中日词义提醒/u);
-  assert.match(html, /<section class="panel stack"[\s\S]*开始练习<\/button><\/section>\s*<div class="study-card-footer">[\s\S]*<details[^>]*><summary>掌握设置<\/summary>[\s\S]*<summary>报告内容问题<\/summary>/u);
+  assert.match(html, /<section class="panel stack"[\s\S]*开始练习(?:<span class="shortcut-hint"[^>]*>Enter<\/span>)?<\/button><\/section>\s*<div class="study-card-footer">[\s\S]*<details[^>]*><summary>掌握设置<\/summary>[\s\S]*<summary>报告内容问题<\/summary>/u);
   const mainCard = html.match(/<section class="panel stack">([\s\S]*?)<\/section>/u)?.[1] ?? "";
   assert.ok(mainCard.length > 0);
   assert.doesNotMatch(mainCard, /已完全掌握/u);
@@ -192,7 +192,7 @@ test("正式课汉字卡放大目标汉字，练习题突出日文主角并在�
   }));
   assert.match(answeredHtml, /class="question-hero"[^>]*lang="ja"[^>]*>締め切り/u);
   assert.match(answeredHtml, /你的作答[\s\S]*しめきり/u);
-  assert.match(answeredHtml, /class="study-actions"[\s\S]*继续<\/button>/u);
+  assert.match(answeredHtml, /class="study-actions"[\s\S]*继续(?:<span class="shortcut-hint"[^>]*>Enter<\/span>)?<\/button>/u);
 });
 
 test("N5 日课和起步课复习在答完后保留原题对照，N5 掌握设置和报错位于卡外", async () => {

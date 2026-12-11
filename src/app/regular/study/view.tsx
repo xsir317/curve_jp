@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 import type { ContentIssueInput } from "../../../domain/content-issue.ts";
 import type { N5StudyAction, N5StudyExample, N5StudyQuestion, N5StudyResource, N5StudyState, N5StudyStep } from "../../../domain/n5-study.ts";
 import { hasJapaneseScript, parseQuestionPrompt } from "../../../web/question-prompt.ts";
-import { AnswerForm, AudioControls, useAnswerDuration } from "../../exercise-controls.tsx";
+import { AnswerForm, AudioControls, ShortcutHint, useAnswerDuration, useStudyShortcuts } from "../../exercise-controls.tsx";
 import { FormalMasteryDeclaration } from "../../formal-mastery-declaration.tsx";
 import { OutsideInputReminder } from "../../outside-input-reminder.tsx";
 import { InlineJapaneseText, QuestionPromptHeader } from "../../question-prompt-view.tsx";
@@ -18,7 +18,7 @@ const endpoint = "/n5-study";
 const stepLabels = { learn: "新学", review: "复习", practice: "新学练习" };
 const audioPath = (source: string) => `/${source.replace(/^\/+/, "")}`;
 
-function Examples({ examples }: { examples: N5StudyExample[] }) {
+function Examples({ examples, activeAudio }: { examples: N5StudyExample[]; activeAudio?: RefObject<HTMLAudioElement | null> }) {
   return <ul className={styles.examples} aria-label="例句">
     {examples.map(({ text, reading, translation, audio }, index) => (
       <li className="stack" key={`${index}:${text}`}>
@@ -27,19 +27,19 @@ function Examples({ examples }: { examples: N5StudyExample[] }) {
           {reading !== text && <p className="example-reading" lang="ja">{reading}</p>}
           {translation && <p className="example-meaning">{translation}</p>}
         </div>
-        {audio && <audio controls preload="none" aria-label="播放例句" src={audioPath(audio)} style={{ maxWidth: "100%" }} />}
+        {audio && <AudioControls src={audioPath(audio)} label="播放例句" preload="none" activeAudio={activeAudio} />}
       </li>
     ))}
   </ul>;
 }
 
-function Reference({ resources }: { resources: N5StudyResource[] }) {
+function Reference({ resources, activeAudio }: { resources: N5StudyResource[]; activeAudio?: RefObject<HTMLAudioElement | null> }) {
   return <details className="panel stack">
     <summary>N5 参考资料</summary>
     {resources.map(({ id, title, body, examples, checks }) => <details key={id}>
       <summary>{title}</summary>
       {body && <p style={{ whiteSpace: "pre-line" }}>{body}</p>}
-      {examples?.length ? <Examples examples={examples} /> : null}
+      {examples?.length ? <Examples examples={examples} activeAudio={activeAudio} /> : null}
       {checks?.length ? <div className="stack">
         <h3>自查练习</h3>
         {checks.map(({ prompt, accepted, options }, index) => <section className="stack" key={`${index}:${prompt}`}>
@@ -55,19 +55,20 @@ function Reference({ resources }: { resources: N5StudyResource[] }) {
   </details>;
 }
 
-function Practice({ question, disabled, answer, onDraft, canContinue, submittedAnswer }: {
+function Practice({ question, disabled, answer, onDraft, canContinue, submittedAnswer, activeAudio }: {
   question: N5StudyQuestion;
   disabled: boolean;
   answer: (value?: string) => void;
   onDraft: (value: string) => void;
   canContinue: boolean;
   submittedAnswer?: string;
+  activeAudio?: RefObject<HTMLAudioElement | null>;
 }) {
   const parsed = parseQuestionPrompt(question.prompt);
   const inputInstruction = parsed.hero ? parsed.instruction : "键入答案";
   return <>
     <QuestionPromptHeader parsed={parsed} hint={question.hint} promptId={parsed.hero ? undefined : "n5-study-prompt"} />
-    {question.audio && <AudioControls src={audioPath(question.audio)} label="播放录音" />}
+    {question.audio && <AudioControls src={audioPath(question.audio)} label="播放录音" primary shortcutHint="R" activeAudio={activeAudio} />}
     {canContinue ? (
       submittedAnswer !== undefined && (
         <dl className="submitted-answer">
@@ -83,9 +84,12 @@ function Practice({ question, disabled, answer, onDraft, canContinue, submittedA
       <>
         {parsed.hero && <p className="question-prompt" id="n5-study-prompt"><InlineJapaneseText text={parsed.instruction} /></p>}
         <div className="stack" role="group" aria-labelledby="n5-study-prompt">
-          {question.options?.map(({ id, label }) => <button className="button full" key={id} type="button"
+          {question.options?.map(({ id, label }, index) => <button className="button full choice-button" key={id} type="button"
             lang={hasJapaneseScript(label) ? "ja" : undefined}
-            disabled={disabled} onClick={() => answer(id)}>{label}</button>)}
+            disabled={disabled} onClick={() => answer(id)}>
+            {index < 4 && <ShortcutHint keys={String(index + 1)} />}
+            <span>{label}</span>
+          </button>)}
         </div>
         <div className="study-actions">
           <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
@@ -96,7 +100,7 @@ function Practice({ question, disabled, answer, onDraft, canContinue, submittedA
 }
 
 export function N5StepSection({
-  sessionId, step, busy, disabled, submittedAnswer, reportInput, headingRef,
+  sessionId, step, busy, disabled, submittedAnswer, reportInput, headingRef, activeAudio,
   onAnswer, onDraft, onReveal, onNext, onDeclare,
 }: {
   sessionId: string;
@@ -106,6 +110,7 @@ export function N5StepSection({
   submittedAnswer?: string;
   reportInput?: ContentIssueInput;
   headingRef: RefObject<HTMLHeadingElement | null>;
+  activeAudio?: RefObject<HTMLAudioElement | null>;
   onAnswer: (value?: string) => void;
   onDraft: (value: string) => void;
   onReveal: () => void;
@@ -117,6 +122,20 @@ export function N5StepSection({
   const isQuestionStep = Boolean(step.question);
   const label = step.reviewPreview ? "复习回顾" : stepLabels[step.kind];
   const isJaTitle = hasJapaneseScript(step.title) || Boolean(step.reading);
+  const choiceOptions = !canContinue && step.question?.kind === "choice" ? (step.question.options ?? []) : [];
+  const hasPrimaryAudio = (!isQuestionStep && Boolean(step.audio)) || Boolean(step.question?.audio);
+
+  useStudyShortcuts({
+    enabled: !disabled,
+    canAdvance: canContinue,
+    optionCount: choiceOptions.length,
+    canReplayAudio: hasPrimaryAudio,
+    onAdvance: onNext,
+    onChoice: (index) => {
+      const option = choiceOptions[index];
+      if (option) onAnswer(option.id);
+    },
+  });
 
   return <>
     <section className="panel stack" aria-busy={busy}>
@@ -133,13 +152,13 @@ export function N5StepSection({
           {step.reading && step.reading !== step.title && <p className="card-reading" lang="ja">{step.reading}</p>}
         </div>
       )}
-      {!isQuestionStep && step.audio && <AudioControls src={audioPath(step.audio)} label="播放读音" />}
+      {!isQuestionStep && step.audio && <AudioControls src={audioPath(step.audio)} label="播放读音" primary shortcutHint="R" activeAudio={activeAudio} />}
       {!isQuestionStep && step.meaning && <p className="card-explanation"><InlineJapaneseText text={step.meaning} /></p>}
       {!isQuestionStep && step.explanation && <p className="card-explanation"><InlineJapaneseText text={step.explanation} /></p>}
-      {!isQuestionStep && step.examples?.length ? <Examples examples={step.examples} /> : null}
+      {!isQuestionStep && step.examples?.length ? <Examples examples={step.examples} activeAudio={activeAudio} /> : null}
       {step.question && <Practice key={step.question.id}
         question={step.question} disabled={disabled} answer={onAnswer} onDraft={onDraft}
-        canContinue={canContinue} submittedAnswer={submittedAnswer} />}
+        canContinue={canContinue} submittedAnswer={submittedAnswer} activeAudio={activeAudio} />}
       {step.feedback && <div role="status" className="stack">
         <p className={step.feedback.correct ? "feedback-correct" : "feedback-incorrect"}><InlineJapaneseText text={step.feedback.message} /></p>
         {revealed && <p>参考答案 · <span lang={step.question?.kind === "input" ? "ja" : undefined}>{step.feedback.answer}</span></p>}
@@ -149,12 +168,12 @@ export function N5StepSection({
       {canContinue && (isQuestionStep ? (
         <div className="study-actions">
           <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>
-            {step.startsPractice ? "开始练习" : "继续"}
+            {step.startsPractice ? "开始练习" : "继续"}<ShortcutHint keys="Enter" />
           </button>
         </div>
       ) : (
         <button className="button primary full" type="button" disabled={disabled} onClick={onNext}>
-          {step.startsPractice ? "开始练习" : "继续"}
+          {step.startsPractice ? "开始练习" : "继续"}<ShortcutHint keys="Enter" />
         </button>
       ))}
     </section>
@@ -173,6 +192,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
   const [answered, setAnswered] = useState(0);
   const request = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const activeAudio = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -264,6 +284,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         submittedAnswer={reportInput?.submitted}
         reportInput={reportInput}
         headingRef={heading}
+        activeAudio={activeAudio}
         onAnswer={answer}
         onDraft={onDraft}
         onReveal={() => void submit({ action: "reveal", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}
@@ -289,7 +310,7 @@ export function N5StudyView({ readingEnabled }: { readingEnabled: boolean }) {
         <Link className="button full" href="/regular/listening">固定听读与回放</Link>
         {readingEnabled && <Link className="button full" href="/regular">常规期阅读</Link>}
       </nav>}
-      {state?.phase !== "active" && state?.resources?.length ? <Reference resources={state.resources} /> : null}
+      {state?.phase !== "active" && state?.resources?.length ? <Reference resources={state.resources} activeAudio={activeAudio} /> : null}
     </main>
   </div>;
 }
