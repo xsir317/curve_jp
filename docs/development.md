@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-学习应用在本地 Docker Compose 运行。`web` 服务承载 Next.js 网页、API 和 SQLite，`tools` 服务使用 Node.js 24 运行内容校验及测试。无挂载时可验收文字阶段和前三节起步课。挂载已审 r3 教学包后，可验收 25 节核心课、9 节选修和常规期候选。[独立内容发布](release.md#独立内容发布)
+学习应用在本地 Docker Compose 运行。`web` 服务承载 Next.js 网页、API 和 SQLite，`tools` 服务使用 Node.js 24 运行内容校验及测试。完整试用环境默认要求正式课程 N5 至 N1。仅验收假名阶段和前三节起步课时，可显式选择轻量模式。 [首次加载与就绪检查](#首次加载与就绪检查)
 
 ## 安装与校验
 
@@ -182,7 +182,17 @@ docker compose run --rm -T tools node tools/export-n3-question-review.ts .local/
 
 ## 启动学习应用
 
-先按前文安装锁定依赖，再启动网页和生成单次邀请码。
+先按前文安装锁定依赖，再准备 [已审课程包](../content-archive/README.md#从归档恢复)。在仓库根目录的 `.env.development.local` 配置容器内路径，仓库挂载为 `/workspace`。下列目录名是示例，按本机实际恢复路径填写。
+
+```dotenv
+CURVE_REGULAR_MATERIAL=1
+CURVE_N5_CONTENT_DIR=/workspace/.local/curve-content/n5-r8
+CURVE_N4_CONTENT_DIR=/workspace/.local/curve-content/n4-r1
+CURVE_N3_CONTENT_DIR=/workspace/.local/curve-content/n3-r6
+CURVE_ADVANCED_CONTENT_DB=/workspace/.local/curve-content/advanced-r19.sqlite
+```
+
+启动网页，等 `/api/health` 返回 `200` 后生成单次邀请码。
 
 ```powershell
 docker compose up -d web
@@ -212,7 +222,9 @@ docker compose stop web
 
 开发服务器关闭 Turbopack 的持久化缓存，规避重启后登录页反复整页刷新的问题。源码热更新仍然开启，重启后的首次编译可能耗时更长。 [Next.js 问题记录](https://github.com/vercel/next.js/issues/100251)
 
-Node 服务在启动时校验试用范围中已挂载的 N5 内容库、审定关系和录音文件，开发环境也预读已配置的 N2、N1 文字库。同一进程的启动钩子和请求共用已经校验的内容。N5 目录按不可变版本挂载，换包时使用新的路径或重启进程。内容校验失败仍由原就绪与加载检查报告。冷启开发容器时，以 `/api/health` 的 `200` 验证实际就绪，首次路由编译也计入开发环境的启动等待。
+试用开发服务器默认在启动时校验 N5 至 N1。检查包括 N5 正式日课及录音、N4 课内录音指纹、N3 教学包和 N2/N1 共用的课程库。缺包或校验失败时，可在 `docker compose logs web` 查到受影响级别。就绪接口只在内容和学员库通过检查后返回 `200`。首次路由编译也计入启动等待。教学内容使用不可变版本目录，换包后重启服务。 [生产发布预检](release.md#正式课程完整性预检)
+
+单项调试可在 `.env.development.local` 显式设置 `CURVE_REQUIRED_COURSES=N1,N2,N3` 等逗号分隔的级别列表。只做假名和内置起步课时设置 `CURVE_REQUIRED_COURSES=none`。恢复全量调试时去掉该设置。生产试用范围始终校验全部五级。
 
 2026-12-06 在 Windows 源码挂载下，优化前本地预览的新 N2 账号保存设置用时 2.9 秒，首个 `/api/v1/study` 用时 10.6 秒。优化后用全新隔离进程、独立学员库并启用 N5 日课，实测服务端分别为 87 毫秒和 3.2 秒，首个 `/api/v1/n2-study` 为 171 毫秒。之后分别注册假名入门、N4 和 N5 账号，首次 `/api/v1/study` 为 260–384 毫秒，原课程开放条件均通过。本次隔离容器刚开始监听后，第一次首页请求的端到端用时 28.1 秒，其中含进程预热及首次开发编译。 [网页今日页](ui.md#31-今日)
 
@@ -237,6 +249,7 @@ docker compose run --rm -T -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed
 ```powershell
 docker compose run --rm -d --name curve-n4-preview --publish 127.0.0.1:3104:3000 `
   -e CURVE_DB_PATH=/tmp/curve-n4-preview.sqlite `
+  -e CURVE_REQUIRED_COURSES=N5,N4 `
   -e CURVE_REGULAR_MATERIAL=1 `
   -e CURVE_N5_CONTENT_DIR=/workspace/.local/n4-final-r7-restore/r7 `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 web
@@ -256,6 +269,7 @@ docker compose run --rm -T tools node tools/build-n3-course.ts --database=.local
 docker compose run --rm -d --name curve-n3-preview --publish 127.0.0.1:3103:3000 -v /workspace/.next `
   -v curve_n3_preview_data:/n3-preview-data `
   -e CURVE_DB_PATH=/n3-preview-data/learners.sqlite `
+  -e CURVE_REQUIRED_COURSES=N3 `
   -e CURVE_N3_CONTENT_DB=/workspace/.local/n3-content.sqlite web
 docker exec curve-n3-preview npm run invite:create
 ```
@@ -292,6 +306,7 @@ docker compose run --rm -T tools node tools/rehearse-advanced-study.ts .local/ad
 docker compose run --rm -d --name curve-advanced-preview --publish 127.0.0.1:3102:3000 `
   -v /workspace/.next -v curve_advanced_preview_data:/advanced-preview-data `
   -e CURVE_DB_PATH=/advanced-preview-data/learners.sqlite `
+  -e CURVE_REQUIRED_COURSES=N5,N4,N3,N2,N1 `
   -e CURVE_ADVANCED_CONTENT_DB=/workspace/.local/advanced-n2-n1/development-r14.sqlite `
   -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r5-delivery `
   -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-reviewed-media-2026-12-04 `

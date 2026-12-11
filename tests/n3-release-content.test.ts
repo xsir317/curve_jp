@@ -94,9 +94,9 @@ test("N3 正式内容包拒绝草稿记录、版本不一致和带 SQLite 附属
   assert.throws(() => getN3Course(release.environment), /附属文件/u);
 });
 
-test("N3 正式文字包被改写后会使生产就绪检查失败", async (context) => {
+test("N3 正式文字包被改写后会使就绪检查失败", async (context) => {
   const { environment, file, notice } = fixture(context);
-  const currentEnvironment = { ...environment, CURVE_DB_PATH: ":memory:" };
+  const currentEnvironment = { ...environment, NODE_ENV: "development", CURVE_REQUIRED_COURSES: "N3", CURVE_DB_PATH: ":memory:" };
   const originals = new Map(Object.keys(currentEnvironment).map((key) => [key, process.env[key]]));
   context.after(() => {
     for (const [key, original] of originals) {

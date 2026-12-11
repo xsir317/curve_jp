@@ -136,6 +136,7 @@ Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.c
 | 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-04-r8` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
 | 只读 N4 课程 | `/opt/curve/content-releases/n4-2026-12-04-r1` 挂载到 `/app-n4-content`，由 `CURVE_N4_CONTENT_SOURCE` 选择课程版本。目录包含课程、审定素材 SQLite 和定稿录音。 |
 | 只读 N3 课程 | `/opt/curve/content-releases/n3-2026-12-09-r6` 挂载到 `/app-n3-content`，由 `CURVE_N3_CONTENT_SOURCE` 选择。 [学习入口](api/client-guide.md#学习入口与状态) |
+| 只读 N2、N1 课程 | `/opt/curve/content-releases/advanced-2026-12-07-r19` 挂载到 `/app-advanced-content`，由 `CURVE_ADVANCED_CONTENT_SOURCE` 选择，`CURVE_ADVANCED_CONTENT_SHA256` 校验两级共用的数据库。 [r19 上线记录](#2026-12-08-正式复习调度与-n1n2-r19-上线) |
 | 只读基础录音 | `/opt/curve/content-releases/legacy-audio-2026-12-05-r1` 挂载到 `/app/content/audio`，由 `CURVE_LEGACY_AUDIO_SOURCE` 选择。旧音频地址继续有效。 |
 | 只读影视清单 | `/opt/curve/media-content` 挂载到 `/app-media-content`，由 `CURVE_MEDIA_CONTENT_SOURCE` 配置。正式清单及按摘要保存的版本按[影视清单独立发布](release.md#影视清单独立发布)更新。 |
 | Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
@@ -420,6 +421,7 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 ```powershell
 $env:CURVE_IMAGE = 'curve-web:m1-rehearsal'
 $env:CURVE_HOST_PORT = '18092'
+$env:CURVE_CONTENT_SCOPE = 'published'
 $env:CURVE_LEGACY_AUDIO_SOURCE = (Resolve-Path -LiteralPath 'content/audio').Path
 docker build --platform linux/amd64 --tag $env:CURVE_IMAGE .
 docker compose -f compose.production.yaml -p curve-pilot-rehearsal up -d --wait
@@ -429,6 +431,8 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 ```
 
 生产包使用独立的 `curve-production` Compose 项目、网络和 `curve_data` 卷。应用以 `node` 用户运行，容器上限为 0.75 vCPU 和 512 MiB，日志保留三份各 10 MB。SQLite 位于 `/app-data/curve.sqlite`。`/api/health` 在内容和 SQLite 就绪时返回 `200`，生产登录接口限制每来源及容器的认证请求速率。生产 Cookie 使用 HTTPS `Secure` 标记。
+
+后续发布采用课程完整性预检。试用候选的课程包缺失或无法加载时，先检查 `web` 日志定位级别，再核对候选配置中的内容路径、文件权限和版本摘要。正式切换前保持当前服务运行。 [候选预检与切换](release.md#正式课程完整性预检)
 
 2026-11-30 本地演练通过。实际生产镜像完成邀请注册、学习、MP3 分段读取和认证限流检查。在线备份后，停用应用并恢复到新文件，再启动时能登录同一测试用户并从听辨断点继续。原库保留。Curve 站点配置通过 Caddy 2.11.9 本地校验。
 
@@ -477,7 +481,10 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 
 ```bash
 export DOCKER_HOST=unix:///var/run/docker.sock
-unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH CURVE_CONTENT_SCOPE CURVE_LEGACY_AUDIO_SOURCE CURVE_N3_CONTENT_SOURCE
+unset DOCKER_CONTEXT COMPOSE_PROJECT_NAME CURVE_IMAGE CURVE_HOST_PORT CURVE_DB_PATH \
+  CURVE_CONTENT_SCOPE CURVE_REGULAR_MATERIAL CURVE_LEGACY_AUDIO_SOURCE \
+  CURVE_N5_CONTENT_SOURCE CURVE_N5_HISTORY_SOURCE CURVE_N4_CONTENT_SOURCE CURVE_N3_CONTENT_SOURCE \
+  CURVE_ADVANCED_CONTENT_SOURCE CURVE_ADVANCED_CONTENT_SHA256 CURVE_MEDIA_CONTENT_SOURCE
 compose=(docker compose -p curve-production --project-directory /opt/curve
   --env-file /opt/curve/release.env -f /opt/curve/compose.production.yaml)
 "${compose[@]}" ps web

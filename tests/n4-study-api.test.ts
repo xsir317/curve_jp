@@ -18,6 +18,7 @@ import { writeN5AudioPackage } from "../src/content/n5-audio-package.ts";
 import { buildN5FixedListeningSupplement } from "../src/content/n5-fixed-listening-supplement.ts";
 import { loadN5StudyCurriculum } from "../src/content/n5-study-curriculum.ts";
 import { writeN5TeachingSnapshot } from "../src/content/n5-teaching-db.ts";
+import { verifyN4CourseAudio } from "../src/content/n4-course.ts";
 import { importReviewedContentBatch } from "../src/content/reviewed-content-db.ts";
 import type { MasteryDimension, StarterLesson } from "../src/domain/content.ts";
 import type { N4Course } from "../src/domain/n4-study.ts";
@@ -110,6 +111,13 @@ test("N4 接口隔离试用范围、账号与后续课程，并支持播放当�
     feedback: "音读是「ご」。", item: "w.語.1", dimension: "读音" as const, audio };
   const lessons = ["one", "two"].map((id) => ({ id, title: id, cards: [card], questions: [question] }));
   const oldCourse: N4Course = { version: "fixture", modules: [{ id: "module", title: "模块", lessons }] };
+  const audioPackage = { format: 1 as const, root: directory, course: oldCourse, audio: { [audio]: sha } };
+  assert.throws(() => verifyN4CourseAudio({ ...audioPackage, audio: {} }), /缺少指纹/u);
+  assert.throws(() => verifyN4CourseAudio({ ...audioPackage, audio: { [audio]: "b".repeat(64) } }), /缺少录音/u);
+  assert.throws(() => verifyN4CourseAudio(audioPackage), /SHA-256/u);
+  const verifiedSha = digest("beforeafter");
+  writeFileSync(join(directory, "audio", `${verifiedSha}.mp3`), "beforeafter");
+  verifyN4CourseAudio({ ...audioPackage, audio: { [audio]: verifiedSha } });
   const writeCourse = (version: string, hash: string) => {
     writeFileSync(join(directory, "course-next.json"), JSON.stringify({ format: 1, audio: { [audio]: hash },
       course: { ...oldCourse, version } }));
