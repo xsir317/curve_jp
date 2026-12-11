@@ -2,6 +2,8 @@
 
 面向 Curve `/api/v1` 接口开发的原生多平台客户端，遵循 [客户端接入指南](../docs/api/client-guide.md)、[OpenAPI 规范](../docs/api/openapi.yaml) 与 [外观约定](../docs/api/client-appearance.md)。
 
+**Android 与 Apple 下一轮联调需同步 2026-12-11 的 Web UI 交互。** 请按交接清单逐项实现并记录实机结果。 [本轮同步与验收](../docs/api/native-client-review.md#2026-12-11-原生-ui-同步)
+
 ## 目录结构
 
 - [`apple/`](apple/README.md) — SwiftUI 多平台 App（macOS 14+ / iOS 17+ / iPadOS 17+），使用 XcodeGen（`project.yml`）管理工程。
