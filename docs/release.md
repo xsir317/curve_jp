@@ -161,7 +161,7 @@ publish_media publish /app-media-stage/media-recommendations.json
 
 ## 切换、验收与回滚
 
-1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve、PB Pacer 和 Suica 的探测基线。
+1. 提前拉取或导入候选镜像，核对目标平台和摘要。确认磁盘能同时保存候选镜像、上一版及备份，避开每日备份任务的运行时段。执行一次[线上 SQLite 快照](operations.md#导出-sqlite)，保存当前镜像引用及 `release.env` 到 Curve 的私有发布记录。记录 Curve 的容器、回源端口和公网健康基线。 [生产检查范围](operations.md#curve)
 2. 安排适合 Curve 短暂中断的窗口，准备 `release.env` 中的 `CURVE_IMAGE`、本次确认的内容范围和对应的只读内容版本。如果 Compose 文件随候选版变化，先核对配置差异并保存上一版。使用[生产 Compose 命令](operations.md#操作-curve-的-compose)校验候选配置并执行[正式课程完整性预检](#正式课程完整性预检)。通过后只重建 `curve-production` 的 `web`，沿用现有 `127.0.0.1:18082`、数据卷及共享 Caddy 路由。
 
    ```bash
@@ -171,7 +171,7 @@ publish_media publish /app-media-stage/media-recommendations.json
    curl -fsS http://127.0.0.1:18082/api/health
    ```
 
-3. 核对运行镜像、数据库路径和容器状态。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。用同一组探测复查 PB Pacer 与 Suica。记录镜像、数据库路径、备份和验收结果。[Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
+3. 核对 Curve 的运行镜像、数据库路径、容器状态和回源端口。公网核对 HTTPS、页面和已有验收账号的学习进度，验证本次变更的入口与音频。发布五十音图时，从 `/kana` 点击试听并检查 `/audio/` 的文件响应。记录镜像、数据库路径、备份和验收结果。 [Docker Compose 更新行为](https://docs.docker.com/reference/cli/docker/compose/up/)
 4. 发生回归且数据库与旧版兼容时，恢复上一组程序镜像、内容版本和对应 Compose 参数，重跑切换与验收。回退镜像早于预检命令时，按该版发布记录确认程序和挂载版本，再执行 Compose 配置校验、重建和健康检查。普通代码或内容回滚保留学习 SQLite 现有写入。若旧版无法读取新写入的结构、题目或音频引用，先保全当前学习库，按已经演练的兼容方案或[SQLite 恢复流程](operations.md#导入与恢复-sqlite)处理。旧快照切回会舍弃快照之后的状态，需要先确认影响。
 
 启用常规期练习后，回退演练需包含已有 `production_hinted`、`production_revised`、`reading_followup`、`fixed_listening_played` 的数据库。选择仍使用旧事件表的现网基线，或能跳过未知事件类型的新版镜像作为候选回退目标，并实际验证学习及导出。早期只接受固定事件类型的 v2 开发镜像仍需单独做兼容检查。

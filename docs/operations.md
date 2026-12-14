@@ -112,11 +112,7 @@ Docker 使用默认 iptables 后端，Debian 的 iptables 使用 nft 兼容层�
 import conf.d/*.caddy
 ```
 
-两个域名均由 Caddy 管理 Let's Encrypt 证书，HTTP 返回 308 跳转到原域名的 HTTPS。浏览器使用 app 域名的同源 `/api/*`。
-
-Suica 已上线，独立站点文件为 `/etc/caddy/conf.d/suica.caddy`，上游为 `127.0.0.1:18081`。共享 Caddy 重载可能影响 Suica 的 WebSocket。重载前核对上游连接，切换后复查 Suica 健康接口。PB Pacer 日常应用发布沿用固定的回环上游。
-
-站点文件由 `root:caddy` 持有，权限为 `0640`。保留上一个可用配置，按 Caddy 服务账号校验，重载后复查各域名。
+Curve 的主域名和过渡期旧域名由 Caddy 管理证书和跳转，具体路由见 [Curve 站点文件](../deploy/curve.caddy)。站点文件由 `root:caddy` 持有，权限为 `0640`。保留上一个可用配置，按 Caddy 服务账号校验，重载后复查 Curve 的公网入口和相关跳转。
 
 ```bash
 runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -127,6 +123,8 @@ journalctl -u caddy -n 50 --no-pager
 ## Curve
 
 Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.com/)，旧域名在过渡期以 301 跳转到新域名。2026-11-30 21:59（北京时间）首发使用 `curve-web:db5f973`，服务器记录的 OCI manifest 为 `sha256:b197ab9c4b5c3f8321b55398fd4041a446f82e8d4a268ed9952d1b7087b18e8d`。
+
+2026-12-14，维护者确认 Suica 和 PB Pacer 已自行下线。Curve 的例行发布和运行检查以本项目的容器、回源端口、公网入口、课程和备份为范围。
 
 | 项目 | 线上配置 |
 | --- | --- |
@@ -461,11 +459,11 @@ docker compose -f compose.production.yaml -p curve-pilot-rehearsal stop
 ### 首次接入与回滚
 
 1. 在共享主机的 `/opt/curve` 放置镜像、已校验的基础录音目录与 [生产 Compose](../compose.production.yaml)。用 Curve 专用发布环境文件指定 `CURVE_IMAGE` 和 `CURVE_LEGACY_AUDIO_SOURCE`，保留 `127.0.0.1:18082` 回源。启动后确认健康接口和匿名学习接口能正确响应。
-2. 记录现有 PB Pacer 与 Suica 的访问和重连表现。确认 `/etc/caddy/conf.d/curve.caddy` 可新增，保存当前配置快照。使用 [Curve 站点文件](../deploy/curve.caddy)。按共享 Caddy 小节验证合并后的完整配置，在合适窗口重载，并重新核对现有站点。
+2. 确认 `/etc/caddy/conf.d/curve.caddy` 可新增，保存当前配置快照。按共享 Caddy 小节验证合并后的完整配置，在合适窗口重载，并核对 Curve 公网入口。 [Curve 站点文件](../deploy/curve.caddy)
 3. 验证 Curve 的公网 HTTPS、匿名访问限制、邀请码注册、作答和音频。通过容器内 `npm run invite:create` 生成单次邀请码，交给受邀用户。记录镜像标识和实测结果。
 4. 首次接入回滚时，将 Curve 站点文件移出 `conf.d`，验证并重载 Caddy，然后停止 Curve 的 Compose 服务。保留 SQLite 卷与镜像。固定回源后的更新和回滚见[常规发布](release.md#切换验收与回滚)。
 
-共享 Caddy 重载可能让其他站点的 WebSocket 断开并重连。Curve 的接入使用独立站点文件，资产和数据库由 Curve 自己的容器管理。[Caddy 重载与 WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
+Curve 使用独立站点文件，常规应用发布沿用现有 Caddy 路由。资产和数据库由 Curve 自己的容器管理。
 
 ### 2026-12-05 历史部署上传包清理
 
