@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFullN3Content, buildN3Content, readFullN3Sources, readN3Sources } from "../tools/build-n3-course.ts";
+import { readAdvancedCourseSources } from "../tools/advanced-course-sources.ts";
+
+test("复核指出的拼接、失效反馈和多解选项已消除", () => {
+  const byId = new Map((["N2", "N1"] as const).flatMap((level) => readAdvancedCourseSources(level)
+    .flatMap(({ questions }) => questions.map((question) => [question.id, question] as const))));
+  for (const [id, fragment] of [
+    ["N2-M03-Q07", "这里的「合意」"], ["N2-M05-Q01", "哪类人"], ["N2-M08-Q11", "作者希望读者"],
+    ["N1-M01-Q14", "残す"], ["N1-M02-Q02", "」「採否」"], ["N1-M03-Q09", "」「断片的」"],
+    ["N1-M05-Q13", "这里「黒ずくめ」"], ["N1-M07-Q20", "提起「責任者」"],
+  ]) assert.ok(!byId.get(id)!.prompt.includes(fragment), id);
+  for (const [id, fragment] of [["N1-M01-Q04", "ようやく"], ["N1-M06-Q07", "ようやく"], ["N1-M05-Q10", "ただ"]]) {
+    assert.ok(!byId.get(id)!.feedback.includes(fragment), id);
+  }
+  assert.match(byId.get("N1-M02-Q57")!.prompt, /同意已取得时可以公开/u);
+});
 
 test("N3 复习反馈中的语法题用同一场景区分目标关系", () => {
   const { course } = buildN3Content(readN3Sources());

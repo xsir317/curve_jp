@@ -1,0 +1,22 @@
+{
+  "baselineSha256": "27c1e41579f171a78b325550f5ab3e31afcfad823c8074f7d7e6a59f969ddffc",
+  "sha256": "230090701fd878bca01651d42381ac9321c27ccc088ed5261cb9e2066067c089",
+  "batch": "91579cf96a50404a421a26aaa748f8383c29a5f1f2f007f90c5ae2a218bfc161",
+  "records": 23738,
+  "courses": [
+    {
+      "level": "N2",
+      "checked": 212,
+      "changed": 98,
+      "version": "01dd37e48aa04151b4939cc6c8e52a4f35cd03fe11de3524896f8438fac3348a",
+      "lessons": 213
+    },
+    {
+      "level": "N1",
+      "checked": 198,
+      "changed": 102,
+      "version": "f77888b9f98d56a0ceef298a29cd8e6b2191686b12ea440d108138252a106015",
+      "lessons": 366
+    }
+  ]
+}

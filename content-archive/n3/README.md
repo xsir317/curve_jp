@@ -1,5 +1,9 @@
 # N3 正式文字包归档
 
+## r7 语法与辨析题修订
+
+使用首次提交 [r7 清单](manifest-r7.json) 的源码版本，在 Linux amd64 的 Node.js 24.22.1 环境执行 `node tools/build-n3-course.ts --package=<新目录>`。对照清单核验生成的 SQLite、署名文件与课程版本。保留原课次、题号和知识点，已有学习断点按捕获的题面及判分续做。 [复核对照](../../docs/reviews/2026-12-18-n3-n1-grammar-review/README.md)
+
 r1 的 [正式清单](manifest-r1.json)记录课程、审核批次、SQLite 和[署名文件](NOTICE.md)的 SHA-256。包内有 41 个模块、204 课、2,213 张教学卡和 2,313 道文字练习。逐条复核留在 [N3 文稿](../../docs/content-staging/n3/README.md#复核状态)，内容库也记录条目对应的文稿和行号。
 
 恢复 r1 时使用首次提交 `content-archive/n3/manifest-r1.json` 的源码版本。构建使用 `linux/amd64` 的 Node.js 24.22.1 和 SQLite 3.53.4，以下命令指定已验收的 Node 镜像摘要。先按[本地开发文档](../../docs/development.md#安装与校验)安装该版本的依赖，再将包生成到新目录。
