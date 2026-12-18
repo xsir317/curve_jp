@@ -353,6 +353,20 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
     }];
   }
   const grammarReview = supplemental && unit.reviewPointId?.startsWith("g.");
+  if (grammarReview && owner === "140d8ab306") {
+    const answer = "规定不允许触摸展品";
+    return [{ ...common, id: questionId(questionOwner, 1), kind: "choice", dimension: "理解", evidence: "weak",
+      prompt: "展示している物に触ってはいけません。\n\n对触摸展品的限制是什么？",
+      options: [answer, "没有必要触摸展品，但可以触摸", "触摸展品是可以自由做的事"], accepted: [answer],
+      feedback: "「てはいけない」表示禁止做某事。这里禁止触摸展品。" }];
+  }
+  if (grammarReview && owner === "a3e1ac6ec4") {
+    const answer = "天气预报是转述这条消息的来源";
+    return [{ ...common, id: questionId(questionOwner, 1), kind: "choice", dimension: "理解", evidence: "weak",
+      prompt: "天気予報によると、明日は雨が降るそうです。\n\n天气预报和“明天会下雨”是什么关系？",
+      options: ["天气预报是说话人自行作出的预测", answer, "天气预报被举为已经下雨后的解释"], accepted: [answer],
+      feedback: "「によると」引出消息来源。说话人用「そうです」转述预报所说的内容。" }];
+  }
   const meaning = learnerVocabularyGloss(sourceMeaning);
   const feedbackMeaning = learnerVocabularyFeedback(sourceMeaning);
   if (!meaning) throw new Error(`N3 词卡「${title}」缺少可见义项。`);
