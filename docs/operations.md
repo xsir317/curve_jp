@@ -133,10 +133,10 @@ Curve 邀请试用环境的默认入口是 [curve.ku10.com](https://curve.ku10.c
 | 应用目录与发布参数 | `/opt/curve`，`release.env` |
 | 容器及端口 | `curve-production-web-1`，仅绑定 `127.0.0.1:18082` |
 | 数据卷与数据库 | `curve-production_curve_data`，`/app-data/curve.sqlite` |
-| 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-04-r8` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE` 保留历史课次录音。 |
-| 只读 N4 课程 | `/opt/curve/content-releases/n4-2026-12-04-r1` 挂载到 `/app-n4-content`，由 `CURVE_N4_CONTENT_SOURCE` 选择课程版本。目录包含课程、审定素材 SQLite 和定稿录音。 |
-| 只读 N3 课程 | `/opt/curve/content-releases/n3-2026-12-18-r7` 挂载到 `/app-n3-content`，由 `CURVE_N3_CONTENT_SOURCE` 选择。 [学习入口](api/client-guide.md#学习入口与状态) |
-| 只读 N2、N1 课程 | `/opt/curve/content-releases/advanced-2026-12-18-r20` 挂载到 `/app-advanced-content`，由 `CURVE_ADVANCED_CONTENT_SOURCE` 选择，`CURVE_ADVANCED_CONTENT_SHA256` 校验两级共用的数据库。 [上线记录](#2026-12-18-n3-至-n1-语法与辨析题上线) |
+| 只读教学内容 | `/opt/curve/content-releases/n5-2026-12-19-r9` 挂载到 `/app-n5-content`。用 `CURVE_N5_CONTENT_SOURCE` 选择当前版本，用 `CURVE_N5_HISTORY_SOURCE=/opt/curve/content-releases/history-2026-12-19` 保留历史课次录音。 |
+| 只读 N4 课程 | `/opt/curve/content-releases/n4-2026-12-19-r2` 挂载到 `/app-n4-content`，由 `CURVE_N4_CONTENT_SOURCE` 选择课程版本。目录包含课程、审定素材 SQLite 和定稿录音。 |
+| 只读 N3 课程 | `/opt/curve/content-releases/n3-2026-12-19-r8` 挂载到 `/app-n3-content`，由 `CURVE_N3_CONTENT_SOURCE` 选择。 [学习入口](api/client-guide.md#学习入口与状态) |
+| 只读 N2、N1 课程 | `/opt/curve/content-releases/advanced-2026-12-19-r21` 挂载到 `/app-advanced-content`，由 `CURVE_ADVANCED_CONTENT_SOURCE` 选择，`CURVE_ADVANCED_CONTENT_SHA256` 校验两级共用的数据库。 [上线记录](#2026-12-19-起步至-n1-习题与学习交互上线) |
 | 只读基础录音 | `/opt/curve/content-releases/legacy-audio-2026-12-05-r1` 挂载到 `/app/content/audio`，由 `CURVE_LEGACY_AUDIO_SOURCE` 选择。旧音频地址继续有效。 |
 | 只读影视清单 | `/opt/curve/media-content` 挂载到 `/app-media-content`，由 `CURVE_MEDIA_CONTENT_SOURCE` 配置。正式清单及按摘要保存的版本按[影视清单独立发布](release.md#影视清单独立发布)更新。 |
 | Caddy 站点 | `/etc/caddy/conf.d/curve.caddy` |
@@ -281,6 +281,14 @@ Curve 的 Caddy 配置向应用传递 `X-Curve-Client`，供生产登录和注�
 - 按旧归档重建镜像，上传差量 39,563,097 字节，SHA-256 为 `f8e5002234930cb299810c6c3387815cf63afeb4a5e9fe347e60f3e8378ad3ff`。重建归档 SHA-256 为 `710cd0406423e87cb84d1ad23b53d798cda5097884b1ad5931b1cae9f3e879de`。发布副本 17 项网页回归及隔离容器的首页、影视页、图标和健康检查通过。
 - 切换前私有 SQLite 快照为 `/opt/curve/backups/curve-20261204T225715+0800-x9U855PA.sqlite`，SHA-256 为 `04c32a0990a86a260214df6084eb89b3d199bcf862032f7c1586fc653e3120d3`。切换前后 SQLite 版本为 13，完整性检查通过且外键异常为 0。原镜像及配置记录在 `/opt/curve/rollbacks/20261204T225712-e002ffd588d2.kDmx3ewB`，验收通过后保留该回退点。
 - 两个生产域名的 HTTPS 图标字节、首页和影视页标识、健康检查及匿名学习接口权限均通过验证。使用干净的 Chrome 配置复核 `curve.ku10.com` 的首页和影视页，确认浏览器标签引用的图标和页面上显示的 Logo 均为新版。Caddy、PB Pacer 和 Suica 的探测和容器基线一致。 [网页品牌标识](ui.md#11-基调)
+
+### 2026-12-19 起步至 N1 习题与学习交互上线
+
+- 北京时间 14:24 完成公网验收。程序 `curve-web:e2e796cc24c3`，OCI 摘要 `sha256:d40e85e7a0d4a9c6b68a0fe54413b271757c85cf5cdd34e01822622c7c18efa2`。维持邀请试用 `trial`、学员库 v20、原数据卷和端口。只读教学包为 N5 r9、N4 r2、N3 r8、N2／N1 r21。[教学文件摘要](../content-archive/manifest-20261219.json) · [857 条定稿](reviews/2026-12-19-final-drafts/README.md)
+- 镜像差量 39,773,591 字节，复用 759,460,900 字节，还原完整归档 SHA-256 为 `17f746589c77fd6a0ea90497b0eb6572cf73152b39c80a46fac9536eb6a33c1d`。课程与推荐清单压缩包 8,032,357 字节，SHA-256 为 `4a509984ed5482eed390698993dfd504b2949ca9f57d5923a99e64659ceabacd`。N5 复用 874 条录音，新增 4 条，另有 2 条转为历史保留。N4 复用原素材库和录音。影视清单增加三明治人的短剧与漫才，共 61 项，摘要 `a4d881487ae9861f83d7dc0271614e8029052273c65dcf3305d2703bdc460aea`。
+- 本地 600 项测试全部通过。服务器隔离库演练五级开课和续学，抽查 N3、N2、N1 新旧题判分及回退后再次升级。第一次生产切换因历史包父目录仅 root 可读，录音检查失败，自动恢复旧镜像、挂载和清单。原目录权限未变，另建仅含 N5 r3、r7、r8 的只读历史目录。应用账号在隔离容器和生产环境均读回 4 条新录音和 2 条历史录音并核对摘要。
+- 公网验收覆盖两个域名健康、首页静态资源、推荐页、匿名门禁、五级注册、作答、刷新与重新登录续学，N5、N4 录音 HEAD、GET 和 Range 均通过。最终切换前后快照为 `curve-20261219T142404+0800-SYoImZdo.sqlite` 和 `curve-20261219T142433+0800-kPd7zmer.sqlite`，快速检查和外键检查通过，配置与快照摘要保存在 `/opt/curve/rollbacks/20261219T142356-full-courses.54o7WFS7`。
+- 归档脚本通过 9 项隔离测试。预览后删除两份过期归档与两个上传包，共释放 1,727,598,592 字节。重新核验当前版与上一版 `4e9a870d2390` 两份完整归档摘要，两个域名的首页、影视页、假名页、匿名学习接口及自动备份定时器复查通过。
 
 ### 2026-12-18 N3 至 N1 语法与辨析题上线
 

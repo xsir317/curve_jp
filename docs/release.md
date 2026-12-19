@@ -98,7 +98,7 @@ node tools/n5-content-delta.ts create <已校验基线包> <完整目标包> <�
 node tools/n5-content-delta.ts stage <已校验基线包> <解包后的差量目录> <新内容版本目录>
 ```
 
-传输目录中的 `delta.json`、目标 `manifest.json`、教学 SQLite 和新增指纹的 MP3。按[文件传输](operations.md#curve-文件传输)核对归档。重建后仍需跑完整目录校验和应用验收。在首次差量切换前，叠加 [历史内容挂载配置](../deploy/compose.content-history.yaml)，令 `CURVE_N5_HISTORY_SOURCE` 指向保留已验收版本的目录。旧复习题按保存的指纹查阅留存录音，历史查询只服务本人的有效复习题。先验收旧题，再从另一账号或公开音频地址核对访问条件。
+传输目录中的 `delta.json`、目标 `manifest.json`、教学 SQLite 和新增指纹的 MP3。按[文件传输](operations.md#curve-文件传输)核对归档。重建后仍需跑完整目录校验和应用验收。在首次差量切换前，叠加 [历史内容挂载配置](../deploy/compose.content-history.yaml)，令 `CURVE_N5_HISTORY_SOURCE` 指向保留已验收版本的目录。历史目录只放需保留的 N5 包。每次换包都要把原现用包纳入下一版历史目录。切换前用候选镜像的应用账号和实际只读挂载，通过 `retainedContentAudioFile` 读取新增及移出当前包的指纹，逐一比对 SHA-256。检查历史根目录可列举、子目录可访问，切换后复查。旧复习题按保存的指纹查阅留存录音，历史查询只服务本人的有效复习题。先验收旧题，再从另一账号或公开音频地址核对访问条件。
 
 ### N4 课程包
 
