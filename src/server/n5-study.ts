@@ -1,3 +1,4 @@
+import { readingFeedback } from "../content/whole-reading.ts";
 import { wordHint } from "./consonant-hint.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -35,6 +36,7 @@ type Grading = {
   item: string;
   dimension: MasteryDimension;
   accepted: string[];
+  wholeReading?: string;
   answerMode: FormalStudyQuestion["answerMode"];
   questionId?: string;
   spotCheckFor?: string;
@@ -74,7 +76,7 @@ function questionStep(kind: "review" | "practice", question: ScheduledReviewQues
       ...(audio && { audio }), ...(options.length && { options: options.slice(start).concat(options.slice(0, start)) }),
     } },
     grading: { item: question.item, dimension: question.dimension, accepted, answerMode: question.answerMode, questionId: question.id,
-      spotCheckFor: question.spotCheckFor, ...(question.reviewPreview && { reviewPreview: true }),
+      wholeReading: question.wholeReading, spotCheckFor: question.spotCheckFor, ...(question.reviewPreview && { reviewPreview: true }),
       ...(kind === "review" && { estimatedSeconds: question.reviewCostSeconds ?? question.estimatedSeconds }) },
   };
 }
@@ -93,12 +95,13 @@ function questionPriority({ dimension }: FormalStudyQuestion) {
   return dimension === "产出" ? 1 : 2;
 }
 
-function grade(input: string, question: NonNullable<N5StudyStep["question"]>, { accepted, answerMode }: Grading) {
+function grade(input: string, question: NonNullable<N5StudyStep["question"]>, { accepted, answerMode, wholeReading }: Grading) {
   if (!input.trim()) return false;
   if (question.kind === "choice" && !question.options?.some(({ id }) => id === input)) {
     throw new N5StudyError("请选择本题的一个选项。");
   }
   const normalize = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
+  if (answerMode === "kana" && wholeReading && gradeKanaAnswer(wholeReading, normalize(input), false)) return true;
   return accepted.some((expected) => {
     if (answerMode === "kana") return gradeKanaAnswer(normalize(expected), normalize(input), false);
     if (answerMode === "japanese") return normalize(input) === normalize(expected) ||
@@ -448,7 +451,7 @@ export class N5StudyService {
       if (appended) {
         if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: row.grading.estimatedSeconds ?? 12 });
         session.day = day;
-        session.feedback = { correct, message: correct ? "答对了。" : "再试一次。" };
+        session.feedback = { correct, message: correct ? readingFeedback(row.grading) : "再试一次。" };
         this.#save(user, session);
       }
       return this.#state(user, now, session);

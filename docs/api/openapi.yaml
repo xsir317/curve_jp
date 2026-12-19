@@ -2160,6 +2160,7 @@ components:
                 correct: {type: boolean}
                 message: {type: string, description: "展示原文及其中的换行。"}
                 accepted:
+                  description: 揭晓用的参考答案。单字读音题展示目标字读音，服务端可另接受与题面一致的完整词读音。
                   type: array
                   items: {type: string}
 
@@ -3126,7 +3127,7 @@ components:
           properties:
             correct: {type: boolean}
             message: {type: string}
-            answer: {type: string}
+            answer: {type: string, description: "单字读音题揭晓目标字主答案，兼容的完整词读音不列入此字段。"}
 
     N5Example:
       type: object

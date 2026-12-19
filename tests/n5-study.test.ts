@@ -392,3 +392,24 @@ test("N5 产出题在恢复时标记目标表达，不提前返回答案", (cont
   const result = study.answer("learner", { sessionId: id, questionId: question.id, attemptId: "hint", elapsedMs: 20, answer: "ttk" });
   assert.equal(result.session?.step.feedback?.correct, false);
 });
+
+test("入接受完整假名和罗马字，拒绝活用、错读和多打的字，不提前泄露答案", () => {
+  for (const input of ["はいる", "hairu", "はい"]) {
+    const item: N5StudyUnit = { ...unit("kr.入.はい"), type: "kanji_reading", title: "入", reading: "はい",
+      questions: [{ kind: "input", dimension: "读音", prompt: "「部屋に入る」中的「入」怎么读？",
+        accepted: ["はい"], wholeReading: "はいる", answerMode: "kana" }] };
+    const { db, course } = fixture([item]);
+    try {
+      const s = course();
+      const { id, step } = s.start("learner").session!;
+      const question = s.next("learner", { sessionId: id, stepId: step.id }).session!.step.question!;
+      assert.doesNotMatch(JSON.stringify(question), /はいる/u);
+      const answer = (value: string) => s.answer("learner", { sessionId: id, questionId: question.id, attemptId: value,
+        answer: value, elapsedMs: 300 }).session!.step.feedback!;
+      for (const wrong of ["いる", "はいります", "はいった", "はいるる", "へやにはいる"]) assert.equal(answer(wrong).correct, false);
+      const feedback = answer(input);
+      assert.equal(feedback.correct, true);
+      assert.match(feedback.message, /「はい」.*「はいる」/u);
+    } finally { db.close(); }
+  }
+});

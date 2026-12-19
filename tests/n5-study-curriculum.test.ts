@@ -138,6 +138,10 @@ test("有已审教学包时，逐项检查知识点、听读前置和补充内�
   assert.deepEqual(question("w.七.1", "产出")?.accepted, ["七", "しち"]);
   assert.deepEqual(question("w.九.1", "产出")?.accepted, ["九", "きゅう"]);
   assert.match(question("w.半.1", "产出")?.prompt ?? "", /一个汉字/u);
+  assert.match(question("w.店.1", "产出")?.prompt ?? "", /一个汉字/u);
+  assert.ok(units.every(u => !question(u.id, "产出")?.hint?.includes("读音以")));
+  assert.equal(question("kr.開.あ", "读音")?.wholeReading, "あける");
+  assert.equal(question("kr.夜.や", "读音")?.wholeReading, undefined);
   assert.match(question("kr.日.にち", "读音")?.prompt ?? "", /毎日/u);
   assert.match(question("kr.開.あ", "读音")?.prompt ?? "", /ドアを開ける/u);
   assert.match(question("kr.時.じ", "读音")?.prompt ?? "", /三時/u);
@@ -174,4 +178,28 @@ test("有已审教学包时，逐项检查知识点、听读前置和补充内�
     { concept: 18, quantity: 18 });
   assert.ok(resources.every(({ prerequisites, minimumPrerequisites }) =>
     prerequisites.filter((id) => learningIds.has(id)).length >= minimumPrerequisites));
+});
+
+test("同辅音的三组词用语境区分，移除重复的首音提示", () => {
+  const pairs = [["そこ","そこ","那里"], ["あそこ","あそこ","那里"], ["閉める","しめる","关闭，关上"],
+    ["閉まる","しまる","关闭，关上"], ["ふろ","ふろ","洗澡；浴室"], ["お風呂","おふろ","洗澡；浴室"]];
+  const tasks = buildN5StudyCurriculum(catalog(pairs.map(([form, reading, sense]) => word(`w.${form}.1`, form, reading, sense))))
+    .map(unit => unit.questions.find(q => q.dimension === "产出")!);
+  assert.ok(tasks.every(q => !q.hint));
+  for (const [index, cue] of ["听话人身边", "离双方都远", "ドアを", "ドアが", "不带", "带上"].entries()) {
+    assert.ok(tasks[index].prompt.includes(cue), tasks[index].prompt);
+  }
+});
+
+test("只兼容当前语境中已核对的完整读音，保留单字主答案", () => {
+  const examples = [
+    ["入", "はい", "入る", "はいる"], ["開", "あ", "開く", "あく"], ["夜", "や", "今夜", "こんや"],
+    ["降", "ふ", "降る", "おりる"], ["弾", "ひ", "弾く", "ひく"],
+  ];
+  const points = examples.map(([form, reading]) => ({ ...fields, levels: [...fields.levels],
+    type: "kanji_reading" as const, id: `kr.${form}.${reading}`, form, reading }));
+  const kanji = new Map(points.map(({ id }, i) => [id, { examples: [{ form: examples[i][2], reading: examples[i][3] }] }]));
+  const tasks = buildN5StudyCurriculum(catalog(points), { kanji }).map(unit => unit.questions[0]);
+  assert.deepEqual(tasks[0].accepted, ["はい"]);
+  assert.deepEqual(tasks.map(q => q.wholeReading), ["はいる", undefined, undefined, undefined, "ひく"]);
 });

@@ -81,3 +81,14 @@ test("N2 和 N1 样课可通过同一课程模型输入", () => {
     assert.equal(course.modules[0].lessons[0].questions[0].item, wordId);
   }
 });
+
+test("正式课单字只兼容词卡中匹配当前题面的完整读音", () => {
+  const source = lessonCourse.modules[0].lessons[0];
+  const card = { ...source.cards[0], kind: "kanji" as const, title: "開", reading: "あ",
+    examples: [{ text: "開く", reading: "あく", meaning: "打开" }, { text: "開ける", reading: "あける", meaning: "打开" }] };
+  const questions = ["開ける", "開く", "開いた", "開店"].map(form => ({ ...source.questions[0],
+    prompt: `「${form}」中的「開」读什么？只填写这个字在本词中的假名。`, accepted: ["あ"] }));
+  const course = adaptLessonStudyCourse("N3", { version: "r", modules: [{ id: "m", title: "m",
+    lessons: [{ ...source, cards: [card], questions }] }] });
+  assert.deepEqual(course.modules[0].lessons[0].questions.map(q => q.wholeReading), ["あける", "あく", undefined, undefined]);
+});

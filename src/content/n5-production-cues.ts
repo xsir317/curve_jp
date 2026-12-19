@@ -111,3 +111,13 @@ export function productionCue(id: string, sense: string) {
   const entry = cues.get(id);
   return entry && entry[0] === sense ? entry[1] : sense;
 }
+
+// These pairs have both the same gloss and the same romaji consonants.
+export const contrastPrompts = new Map<string, string>([
+  ["w.そこ.1", "填写表示「那里（在听话人身边）」的词。（　　）に何がありますか。"],
+  ["w.あそこ.1", "填写表示「那里（离双方都远）」的词。（　　）に猫がいます。"],
+  ["w.閉める.1", "用动词原形表示「把门关上」。ドアを（　　）。"],
+  ["w.閉まる.1", "用动词原形表示「门关上」。ドアが（　　）。"],
+  ["w.ふろ.1", "填写表示「洗澡」的词，不带美化前缀。毎晩（　　）に入ります。"],
+  ["w.お風呂.1", "填写表示「洗澡」的词，带上美化前缀。夜は（　　）に入ります。"],
+]);

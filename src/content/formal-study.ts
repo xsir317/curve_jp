@@ -3,6 +3,7 @@ import type {
   FormalStudyCard, FormalStudyCourse, FormalStudyLevel, FormalStudyQuestion,
 } from "../domain/formal-study.ts";
 import type { N5StudyUnit } from "./n5-study-curriculum.ts";
+import { wholeReadingFor } from "./whole-reading.ts";
 import { reviewedContentDigest } from "./reviewed-content-db.ts";
 
 type SourceCard = Omit<FormalStudyCard, "prerequisites"> & { prerequisites?: string[] };
@@ -68,12 +69,23 @@ export function adaptLessonStudyCourse(level: FormalStudyLevel, { modules, versi
     const prerequisites = card.prerequisites ?? [...new Set(points.flatMap(({ relations }) => relations.prereq))];
     return { ...cardRelations(points), ...card, prerequisites };
   }
+  function readingVariant(question: SourceQuestion, cards: SourceCard[]) {
+    if (question.kind !== "reading" || question.dimension !== "读音" || question.accepted.length !== 1) return;
+    const card = cards.find(({ id }) => id === question.cardId);
+    if (card?.kind !== "kanji" || card.reading !== question.accepted[0]) return;
+    const context = question.prompt.match(/^「([^」]+)」中的「([^」]+)」读什么？/u);
+    if (!context || context[2] !== card.title) return;
+    const wholeReading = wholeReadingFor(card.title, card.reading, context[1],
+      card.examples.map(({ text, reading }) => ({ form: text, reading })));
+    return wholeReading ? { wholeReading } : undefined;
+  }
   return {
     level, version, planning: "lessons", audioVersions,
     modules: modules.map((module) => ({ ...module, lessons: module.lessons.map((lesson) => ({
       ...lesson, cards: lesson.cards.map(adaptCard),
       questions: lesson.questions.map((question) => ({
-        ...question, level, contentVersion: version, lessonId: lesson.id, answerMode: answerModes[question.kind], estimatedSeconds: 30,
+        ...question, ...readingVariant(question, lesson.cards), level, contentVersion: version,
+        lessonId: lesson.id, answerMode: answerModes[question.kind], estimatedSeconds: 30,
       })),
     })) })),
   };

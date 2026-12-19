@@ -4,7 +4,8 @@ import { NonBlankText } from "../domain/fields.ts";
 import type { ContentCatalog } from "./load.ts";
 import { readMountedFixedListening } from "./fixed-listening.ts";
 import { readMountedN5Text } from "./n5-mounted-content.ts";
-import { productionCue } from "./n5-production-cues.ts";
+import { wholeReadingFor } from "./whole-reading.ts";
+import { contrastPrompts, productionCue } from "./n5-production-cues.ts";
 import { kanjiContexts, practiceExample, standaloneReadingPrompt } from "./n5-reading-contexts.ts";
 import { readMountedN5GrammarRecords, readMountedN5KanjiRecords } from "./n5-reviewed-grammar.ts";
 import { reviewedContentDigest } from "./reviewed-content-db.ts";
@@ -30,7 +31,7 @@ export type N5StudyCheck = {
   accepted: string[];
   answerMode: "exact" | "kana" | "japanese";
 };
-export type N5StudyQuestion = N5StudyCheck & { dimension: MasteryDimension; audio?: string };
+export type N5StudyQuestion = N5StudyCheck & { wholeReading?: string; dimension: MasteryDimension; audio?: string };
 export type N5StudyUnit = {
   id: string;
   title: string;
@@ -84,7 +85,7 @@ function disjointSenses(a: string, b: string) {
 }
 
 function buildWordQuestions(word: Word, position: number, vocabulary: readonly Word[], byReading: ReadonlyMap<string, Word[]>,
-  byForm: ReadonlyMap<string, Word[]>, bySense: ReadonlyMap<string, Word[]>, writing: readonly string[],
+  byForm: ReadonlyMap<string, Word[]>, writing: readonly string[],
   audio: string | undefined, context: Material | undefined) {
   const { form, reading, sense } = word;
   const example = context && practiceExample(word.id, form, context.text);
@@ -95,13 +96,6 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
   const neighbours = [...vocabulary.slice(position + 1), ...vocabulary.slice(0, position)];
   const options = rivals.size ? [] : takeOptions(sense, neighbours.filter((other) =>
     !exactSiblings.includes(other) && disjointSenses(sense, other.sense)).map(({ sense }) => sense));
-  const otherPronunciations = (bySense.get(sense) ?? []).filter((other) => other.id !== word.id).flatMap(wordReadings);
-  const firstDifferent = [...reading].findIndex((_, index) => {
-    const prefix = kana(reading.slice(0, index + 1));
-    return !otherPronunciations.some((value) => value.startsWith(prefix));
-  });
-  const cue = otherPronunciations.length && firstDifferent >= 0 && reading.length > firstDifferent + 1 ?
-    `读音以「${reading.slice(0, firstDifferent + 1)}」开头。` : undefined;
   const questions: N5StudyQuestion[] = [];
   if (options.length) {
     questions.push({ dimension: "知义", kind: "choice", prompt: `「${reading}」是什么意思？`,
@@ -117,18 +111,18 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
       options, accepted: [sense], answerMode: "exact" });
   }
   const label = productionCue(word.id, sense);
-  const instruction = word.id === "w.半.1" || word.id === "w.所.1" || word.id === "w.家.1"
+  const instruction = ["w.半.1", "w.所.1", "w.家.1", "w.店.1"].includes(word.id)
     ? `用本课表示「${label}」的词填空，只写一个汉字或其假名。`
     : `只填写表示「${label}」的词。`;
-  const production = example ? instruction + example.replace(form, "（　　）") :
-    `回忆本词卡中表示「${label}」的日语词汇。`;
+  const production = contrastPrompts.get(word.id) ?? (example ? instruction + example.replace(form, "（　　）") :
+    `回忆本词卡中表示「${label}」的日语词汇。`);
   // In these compounds use the reading taught by the card, not the standalone numeral's alternatives.
   const contextualNumber = (form === "四" && example?.includes("四月"))
     || (form === "七" && example?.includes("七時"))
     || (form === "九" && example?.includes("九人"));
   const accepted = contextualNumber ? [form, ...readings] : unique([form, ...readings, ...writing]);
   questions.push({ dimension: "产出", kind: "input", prompt: production,
-    ...(cue && { hint: cue }), accepted, answerMode: "japanese" });
+    accepted: word.id === "w.ふろ.1" ? unique([...accepted, "風呂"]) : accepted, answerMode: "japanese" });
   return questions;
 }
 
@@ -150,7 +144,9 @@ function buildKanjiQuestion(item: Kanji, links: readonly { form: string; reading
     if (id === "kr.私.わたし") prompt = "日常自称时，「私」通常怎么读？";
     if (id === "kr.私.わたくし") prompt = "以郑重的语气自称时，「私」的较正式读法是什么？";
   }
-  return { dimension: "读音", kind: "input", prompt, accepted: [reading], answerMode: "kana" };
+  const wholeReading = example && wholeReadingFor(form, reading, example, links);
+  return { dimension: "读音", kind: "input", prompt, accepted: [reading], answerMode: "kana",
+    ...(wholeReading && { wholeReading }) };
 }
 
 function buildGrammarQuestions(item: Extract<KnowledgePoint, { type: "grammar" }>, exercise: ReviewedGrammar | undefined,
@@ -175,7 +171,6 @@ export function buildN5StudyCurriculum(catalog: ContentCatalog, source: Reviewed
   const meanings = [...grammar.filter(({ id }) => !source.grammar?.has(id)), ...grammar].map(({ meaning }) => meaning);
   const byForm = indexMany(words, ({ form }) => [form]);
   const byReading = indexMany(words, wordReadings);
-  const bySense = indexMany(words, ({ sense }) => [sense]);
   const approved = catalog.materials.filter(({ review }) => review.status === "approved");
   const materials = new Map(approved.map((entry) => [entry.id, entry]));
   const quantityByItem = indexMany(approved.filter(({ id }) => id.startsWith("s.n5.qd.")), ({ items }) => items);
@@ -209,7 +204,7 @@ export function buildN5StudyCurriculum(catalog: ContentCatalog, source: Reviewed
     return { ...detail, type: "word", title: word.form, reading: word.reading, meaning: word.sense,
       explanation: detail.explanation || word.sense, ...(audio && { audio }),
       ...(/\p{Script=Katakana}/u.test(word.form) && { requiresKatakana: true }),
-      questions: buildWordQuestions(word, position, words, byReading, byForm, bySense,
+      questions: buildWordQuestions(word, position, words, byReading, byForm,
         source.vocabulary?.get(word.id) ?? [], audio, contextual) };
   });
   const grammarUnits = grammar.map((item): N5StudyUnit => {

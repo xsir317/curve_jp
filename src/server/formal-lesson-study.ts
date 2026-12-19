@@ -1,3 +1,4 @@
+import { readingFeedback } from "../content/whole-reading.ts";
 import { wordHint } from "./consonant-hint.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -20,7 +21,7 @@ import { groupedReviewContext } from "./review-groups.ts";
 import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
 
 type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
-  "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">> &
+  "wholeReading" | "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">> &
   Pick<ScheduledReviewQuestion, "consonantHint" | "reviewPreview" | "reviewCostSeconds">;
 type SavedStep = { id: string; kind: "card"; card: CourseCard; reviewQuestion?: ScheduledReviewQuestion } |
   { id: string; kind: "question"; question: SavedQuestion };
@@ -115,6 +116,7 @@ function grade(answer: string, question: SavedQuestion) {
   }
   if (question.answerMode === "exact") return question.accepted.includes(answer);
   const normalized = normalizeAnswer(answer);
+  if (question.kind === "reading" && question.wholeReading && gradeKanaAnswer(question.wholeReading, normalized, false)) return true;
   return question.accepted.some((expected) => {
     const reference = normalizeAnswer(expected);
     return (question.kind === "text" && reference === normalized) || gradeKanaAnswer(reference, normalized, false);
@@ -159,7 +161,7 @@ function publicStep(step: SavedStep, session: Session, scope: FormalStudyScope):
   // N5 的跨级复习快照用重试提示占位，答对或揭晓后不能继续显示它。
   let { feedback } = session;
   if (level === "N5" && feedback?.message === "再试一次。" && (feedback.correct || feedback.accepted)) {
-    feedback = { ...feedback, message: feedback.correct ? "答对了。" : "请对照参考答案。" };
+    feedback = { ...feedback, message: feedback.correct ? readingFeedback(step.question) : "请对照参考答案。" };
   }
   return { id, kind: "question", question: { id: questionId, kind, prompt, options,
     ...(usesLetterOrder(step.question) ? { inputFormat: "letter-order" }

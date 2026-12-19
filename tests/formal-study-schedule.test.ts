@@ -140,3 +140,27 @@ test("跨级复习中的 N5 产出题只在可重试时提示再试", () => {
     assert.doesNotMatch(final.feedback.message, /再试一次/u);
   }
 });
+
+test("独立复习中完整读音按单字目标判分，揭晓仍只给单字", () => {
+  for (const input of ["hiku", "ひいた"]) {
+    using database = openDatabase(":memory:");
+    const accounts = new Accounts(database);
+    const user = accounts.register({ inviteCode: accounts.createInvite(), username: "reading-test", password: "test-password" }).userId;
+    const item: FormalStudyQuestion = { ...question("N5", "kr.弾.ひ", 12), prompt: "「ピアノを弾く」中的「弾」怎么读？",
+      accepted: ["ひ"], wholeReading: "ひく", feedback: "再试一次。" };
+    const service = new CourseStudyService(database, "review");
+    service.useSchedule(new FormalStudySchedule(database, () => [{ question: item, introduced: true }]));
+    const { id, step } = service.review(user).session!;
+    assert.doesNotMatch(JSON.stringify(step), /ひく/u);
+    const request = { sessionId: id, stepId: step.id };
+    const result = service.answer(user, { ...request, attemptId: "a", answer: input, elapsedMs: 500 }).session!.step;
+    assert.ok(result.kind === "question");
+    assert.equal(result.feedback?.correct, input === "hiku");
+    if (input === "hiku") assert.match(result.feedback?.message ?? "", /「ひ」.*「ひく」/u);
+    if (input === "ひいた") {
+      const shown = service.reveal(user, request).session!.step;
+      assert.ok(shown.kind === "question");
+      assert.deepEqual(shown.feedback?.accepted, ["ひ"]);
+    }
+  }
+});

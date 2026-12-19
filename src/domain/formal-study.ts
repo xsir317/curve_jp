@@ -48,6 +48,7 @@ export type FormalStudyQuestion = {
   options?: string[];
   distractors?: string[];
   accepted: string[];
+  wholeReading?: string;
   answerMode: FormalStudyAnswerMode;
   item: string;
   dimension: MasteryDimension;
