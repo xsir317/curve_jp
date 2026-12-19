@@ -475,3 +475,14 @@ test("自选 N5 的今日页保留原来的日课和假名入口", () => {
   assert.match(page, /class="button primary full" href="\/regular\/study".*今天这一节/u);
   assert.doesNotMatch(page, /补学课程/u);
 });
+
+test("按拨音分界判对时替换旧预览，明确指出预览与正确读音不同", () => {
+  const page = renderToStaticMarkup(createElement(QuestionBody, {
+    question: { id: "q", kind: "word", prompt: "まんいち" },
+    katakana: false, busy: false, onAnswer() {},
+    feedback: { result: { correct: true, answer: "まんいち" }, raw: "manichi", kana: "まにち",
+      continueLabel: "下一题", onContinue() {} },
+  }));
+  assert.doesNotMatch(page, /まにち|答对了/u);
+  assert.match(page, /input-preview[^>]*>まんいち.*原预览.*man&#x27;ichi/u);
+});

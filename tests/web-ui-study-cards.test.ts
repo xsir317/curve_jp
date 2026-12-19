@@ -282,3 +282,15 @@ test("产出练习区分本课和混合复习，未命中时不评判其他表�
   assert.match(starter, /其他说法也可能成立/u);
   assert.doesNotMatch(starter, /这次没有答对/u);
 });
+
+test("起步复习保留罗马字原文，判对说明突出实际读音并纠正预览", async () => {
+  const { StarterReviewFeedbackPanel } = await import("../src/app/starter-review-view.tsx");
+  const page = renderToStaticMarkup(createElement(StarterReviewFeedbackPanel, {
+    headingRef: { current: null }, question: { id: "sr-n", kind: "read", prompt: "万一", hint: "" },
+    submittedAnswer: "mannichi",
+    feedback: { correct: true, text: "万一", reading: "まんいち", meaning: "万一", nextDue: null },
+    continueLabel: "下一题", onProceed() {}, onDeclared() {},
+  }));
+  assert.match(page, /mannichi.*本题按「まんいち」判对.*原预览.*man&#x27;ichi/u);
+  assert.doesNotMatch(page, /まんにち|答对了/u);
+});

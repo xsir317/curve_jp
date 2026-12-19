@@ -73,7 +73,8 @@ function ReadingFocusPanel({ focus, activeAudio }: { focus: KanaReadingFocus; ac
   );
 }
 
-function FeedbackPanel({ feedback, raw, answerAudio, activeAudio, onContinue }: {
+function FeedbackPanel({ feedback, raw, answerAudio, activeAudio, onContinue, note }: {
+  note?: string;
   feedback: StudyFeedback;
   raw?: string;
   answerAudio?: string;
@@ -83,8 +84,9 @@ function FeedbackPanel({ feedback, raw, answerAudio, activeAudio, onContinue }: 
   return (
     <section className={onContinue ? "panel feedback-panel" : "feedback-panel"} aria-label="作答反馈">
       <h2 className={feedback.correct ? "feedback-correct" : "feedback-incorrect"} role="status">
-        {feedback.correct ? "答对了" : raw ? "读音有出入" : "来看一下答案"}
+        {note ? "注意「ん」的读法" : feedback.correct ? "答对了" : raw ? "读音有出入" : "来看一下答案"}
       </h2>
+      {note && <p role="status">{note}</p>}
       {(!feedback.correct || onContinue) && (
         <dl className="feedback-details">
           {onContinue && !feedback.correct && raw && (
@@ -270,9 +272,9 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
         result={feedback && {
           correct: feedback.result.correct,
           kana: note ? feedback.result.answer : feedback.kana,
-          details: <><FeedbackPanel feedback={feedback.result}
+          details: <FeedbackPanel feedback={feedback.result} note={note}
             raw={question.kind === "read" ? feedback.raw : feedback.kana ?? feedback.raw}
-            answerAudio={questionAudio} activeAudio={activeAudio} />{note}</>,
+            answerAudio={questionAudio} activeAudio={activeAudio} />,
           continueLabel: feedback.continueLabel,
           onContinue: feedback.onContinue,
         }} />

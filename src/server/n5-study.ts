@@ -453,9 +453,11 @@ export class N5StudyService {
         if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: row.grading.estimatedSeconds ?? 12 });
         session.day = day;
         const { accepted, wholeReading, answerMode } = row.grading;
-        const note = correct && answerMode !== "exact"
-          ? nasalFeedback(answer.answer, [...accepted, ...(wholeReading ? [wholeReading] : [])]) : "";
-        session.feedback = { correct, message: correct ? readingFeedback(row.grading) + note : "再试一次。" };
+        let message = correct ? readingFeedback(row.grading) : "再试一次。";
+        if (correct && answerMode !== "exact") {
+          message = nasalFeedback(answer.answer, [...accepted, ...(wholeReading ? [wholeReading] : [])], message);
+        }
+        session.feedback = { correct, message };
         this.#save(user, session);
       }
       return this.#state(user, now, session);

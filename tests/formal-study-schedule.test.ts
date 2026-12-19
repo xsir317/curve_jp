@@ -181,6 +181,11 @@ test("跨级复习只在提交且需要消歧时提示明确拼法，原始答�
     assert.ok(result.kind === "question");
     assert.equal(result.feedback?.correct, answer !== "まにち");
     const message = result.feedback?.message ?? "";
+    if (["maniti", "manichi", "mannichi"].includes(answer)) {
+      assert.match(message, /^本题按「まんいち」判对。原预览的假名与本题读音不符。/u);
+      assert.doesNotMatch(message, /まにち|まんにち|也算对|答对了/u);
+      assert.deepEqual(service.view(user).session!.step, result);
+    } else assert.doesNotMatch(message, /原预览/u);
     if (answer === "maniti") {
       assert.equal(message.match(/まんいち/gu)?.length, 1);
       assert.match(message, /man'iti/u);

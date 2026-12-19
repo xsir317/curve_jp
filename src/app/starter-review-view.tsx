@@ -115,6 +115,8 @@ export function StarterReviewFeedbackPanel({
   onProceed: () => void;
   onDeclared: (result: StarterMasteryResult) => void;
 }) {
+  const note = feedback.correct && question?.kind !== "listen"
+    ? nasalFeedback(submittedAnswer, [feedback.reading, ...(feedback.alternateReadings ?? [])]) : "";
   const missedTarget = !feedback.correct && (question?.kind === "produce" || question?.kind === "grammar-production");
   const answerText = question?.kind === "listen"
     ? (question.options.find(({ id }) => id === submittedAnswer)?.label ?? submittedAnswer)
@@ -134,9 +136,9 @@ export function StarterReviewFeedbackPanel({
         )}
         <h2 ref={headingRef} id="starter-review-heading" tabIndex={-1}
           className={feedback.correct ? "feedback-correct" : missedTarget ? undefined : "feedback-incorrect"}>
-          {feedback.correct ? "答对了" : missedTarget ? "本题目标表达" : "这次没有答对"}
+          {note ? "注意「ん」的读法" : feedback.correct ? "答对了" : missedTarget ? "本题目标表达" : "这次没有答对"}
         </h2>
-        {feedback.correct && question?.kind !== "listen" && nasalFeedback(submittedAnswer, [feedback.reading, ...(feedback.alternateReadings ?? [])])}
+        {note && <p role="status">{note}</p>}
         {missedTarget && <p>{targetMiss}</p>}
         <ReviewAnswer feedback={feedback} />
         <StarterConceptLinks key={question?.id} revisitOnly={!feedback.correct} />

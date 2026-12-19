@@ -49,18 +49,20 @@ export function nasalSpelling(raw: string, expected: string): string | undefined
   return hiragana(transliterateJapaneseInput(spelling)) === target ? spelling : undefined;
 }
 
-export function nasalFeedback(raw: string | undefined, readings: readonly string[], message = "") {
-  if (!raw || !/[nｎ]/iu.test(raw)) return "";
+export function nasalFeedback(raw: string | undefined, readings: readonly string[], feedback = "") {
+  if (!raw || !/[nｎ]/iu.test(raw)) return feedback;
   const compact = (value: string) => value.normalize("NFKC").replace(/[\s、。,.!?]+/gu, "");
   const input = compact(raw);
   const usual = hiragana(transliterateJapaneseInput(input));
-  if (readings.some((reading) => hiragana(compact(reading)) === usual)) return "";
+  if (readings.some((reading) => hiragana(compact(reading)) === usual)) return feedback;
   for (const reading of readings) {
     const spelling = nasalSpelling(input, compact(reading));
     if (spelling) {
-      const accepted = message.includes(reading) ? "这样输入也算对。" : "你的输入可以读作「" + reading + "」。";
-      return accepted + "用单引号分开「ん」更明确，可写 " + spelling + "。";
+      const note = `本题按「${reading}」判对。原预览的假名与本题读音不符。用单引号分开「ん」，写作 ${spelling}。`;
+      // Keep teaching explanations, but avoid a second success verdict or repeated reading.
+      if (feedback === `可读作「${reading}」。`) return note;
+      return note + feedback.replace(/^答对了。/u, "");
     }
   }
-  return "";
+  return feedback;
 }

@@ -170,11 +170,12 @@ function StarterExercise({ lesson, busy, submit, onDraft, submitted }: {
           <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
         </section>
       );
-    case "word-result":
+    case "word-result": {
+      const note = nasalFeedback(submitted, [step.reading, ...(step.alternateReadings ?? [])]);
       return (
         <section className={`panel stack ${styles.centered}`} aria-label="单词写法">
-          <h2 className="feedback-correct" role="status">读音正确</h2>
-          {nasalFeedback(submitted, [step.reading, ...(step.alternateReadings ?? [])])}
+          <h2 className="feedback-correct" role="status">{note ? "注意「ん」的读法" : "读音正确"}</h2>
+          {note && <p role="status">{note}</p>}
           <dl className={styles.result}>
             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
             <div><dt>读音</dt><dd lang="ja">{[step.reading, ...(step.alternateReadings ?? [])].join("／")}</dd></div>
@@ -185,6 +186,7 @@ function StarterExercise({ lesson, busy, submit, onDraft, submitted }: {
           <SubmittingButton busy={busy} onClick={advance}>{step.next === "word" ? "下一个单词" : "开始听写"}</SubmittingButton>
         </section>
       );
+    }
     case "dictation":
     case "substitution": {
       const isDictation = step.kind === "dictation";
@@ -216,12 +218,13 @@ function StarterExercise({ lesson, busy, submit, onDraft, submitted }: {
     case "dictation-result":
     case "substitution-result": {
       const revealed = step.kind === "substitution-result" && step.revealed;
+      const note = !revealed && nasalFeedback(submitted, [step.reading]);
       return (
         <section className={`panel stack ${styles.centered}`} aria-label={revealed ? "参考答案" : "正确写法"}>
           <h2 className={revealed ? undefined : "feedback-correct"} role="status">
-            {revealed ? "参考答案" : step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}
+            {note ? "注意「ん」的读法" : revealed ? "参考答案" : step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}
           </h2>
-          {!revealed && nasalFeedback(submitted, [step.reading])}
+          {note && <p role="status">{note}</p>}
           <dl className={styles.result}>
             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
             <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>

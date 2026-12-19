@@ -611,10 +611,13 @@ export class CourseStudyService {
       });
       if (written) {
         if (session.plan.mode === "review") this.#schedule.recordCarriedReview(user, now, question);
-        const note = correct && question.kind !== "choice" && question.answerMode !== "exact"
-          ? nasalFeedback(answer, [...question.accepted, ...(question.wholeReading ? [question.wholeReading] : [])], question.feedback) : "";
-        const message = note && question.feedback === "再试一次。" ? readingFeedback(question) : question.feedback;
-        this.#feedback(user, session, { correct, message: correct ? message + note : "再试一次。" });
+        let message = correct ? question.feedback : "再试一次。";
+        if (correct && question.kind !== "choice" && question.answerMode !== "exact") {
+          const readings = [...question.accepted, ...(question.wholeReading ? [question.wholeReading] : [])];
+          const explanation = message === "再试一次。" ? readingFeedback(question) : message;
+          message = nasalFeedback(answer, readings, explanation);
+        }
+        this.#feedback(user, session, { correct, message });
       }
       return this.#view(user, now, session);
     });
