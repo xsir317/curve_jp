@@ -17,6 +17,38 @@ function catalog(knowledgePoints: KnowledgePoint[]): ContentCatalog {
   };
 }
 
+test("同一个字作名词、量词或日期时，题面交代所考用法", () => {
+  const points = [word("w.人.2", "人", "にん", "人、位（人数的量词）"),
+    ...[["人", "ひと"], ["一日", "ついたち"], ["四", "し"]].map(([form, reading]) => ({
+      ...fields, levels: [...fields.levels], type: "kanji_reading" as const, id: `kr.${form}.${reading}`, form, reading,
+    }))];
+  const tasks = new Map(buildN5StudyCurriculum(catalog(points)).map(unit =>
+    [unit.id, unit.questions.find(q => q.dimension === "读音")!]));
+  assert.match(tasks.get("w.人.2")!.prompt, /三人/u);
+  assert.match(tasks.get("kr.人.ひと")!.prompt, /あの人/u);
+  assert.match(tasks.get("kr.一日.ついたち")!.prompt, /每月/u);
+  assert.match(tasks.get("kr.四.し")!.prompt, /四月/u);
+  assert.deepEqual(tasks.get("kr.一日.ついたち")!.accepted, ["ついたち"]);
+});
+
+test("月份和钟点填空限定语境读法，独立数词仍可使用其他写法", () => {
+  const four = word("w.四.1", "四", "し", "四");
+  const seven = word("w.七.1", "七", "しち", "七");
+  const content = catalog([four, seven]);
+  const source = { vocabulary: new Map([[four.id, ["四", "し", "よん"]], [seven.id, ["七", "しち", "なな"]]]) };
+  const production = () => buildN5StudyCurriculum(content, source).map(unit =>
+    unit.questions.find(q => q.dimension === "产出")!);
+  assert.deepEqual(production().map(q => q.accepted), [["四", "し", "よん"], ["七", "しち", "なな"]]);
+  for (const [id, text, reading] of [[four.id, "四月です。", "しがつです。"], [seven.id, "七時です。", "しちじです。"]]) {
+    content.materials.push({ id: "s." + id, kind: "sentence", text, reading, zh: text, items: [id],
+      domain: "时间", source: "curated", review: { status: "approved", reviewers: [] } });
+  }
+  const questions = production();
+  assert.deepEqual(questions.map(q => q.accepted), [["四", "し"], ["七", "しち"]]);
+  assert.match(questions[0].prompt, /「4」/u);
+  assert.match(questions[1].prompt, /「7」/u);
+});
+
 test("每个词义都可作答，词义题隐藏汉字，错配或同音异义的录音不出题", () => {
   const apple = word("apple", "林檎", "りんご", "苹果");
   const privateWord = { ...word("i", "私", "わたし", "我"), alternate_readings: ["わたくし"] };
@@ -85,6 +117,20 @@ test("有已审教学包时，逐项检查知识点、听读前置和补充内�
   assert.match(question("w.家.1", "读音")?.prompt ?? "", /家に子供がいます/u);
   assert.deepEqual(question("w.何.1", "读音")?.accepted, ["なに", "なん"]);
   assert.equal(question("w.何.1", "读音")?.prompt, "写出「何」的假名读音。");
+  assert.deepEqual(question("w.四.1", "产出")?.accepted, ["四", "し"]);
+  assert.deepEqual(question("w.七.1", "产出")?.accepted, ["七", "しち"]);
+  assert.deepEqual(question("w.九.1", "产出")?.accepted, ["九", "きゅう", "く"]);
+  assert.match(question("kr.日.にち", "读音")?.prompt ?? "", /毎日/u);
+  assert.match(question("kr.開.あ", "读音")?.prompt ?? "", /ドアを開ける/u);
+  assert.match(question("kr.時.じ", "读音")?.prompt ?? "", /三時/u);
+  assert.match(question("w.半.1", "产出")?.prompt ?? "", /六時（　　）/u);
+  assert.doesNotMatch(question("w.半.1", "读音")?.prompt ?? "", /七時|四時/u);
+  for (const unit of units.filter(({ type }) => type === "word")) {
+    const task = question(unit.id, "产出")!;
+    const label = task.prompt.match(/表示「(.+?)」/u)?.[1];
+    assert.ok(label, unit.id);
+    assert.ok(!task.accepted.some(answer => label.includes(answer)), unit.id);
+  }
   assert.equal(question("g.は.主題", "接续")?.accepted[0], "は");
   const byForm = new Map<string, Set<string>>();
   const normalizeReading = (reading: string) => reading.normalize("NFKC")

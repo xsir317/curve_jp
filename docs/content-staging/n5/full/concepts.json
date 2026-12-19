@@ -106,7 +106,7 @@
     "covers": ["g.に.時間", "w.今日.1", "w.明日.1", "w.昨日.1", "w.毎日.1", "w.日曜日.1"],
     "trigger": {"type": "after_examples", "min": 3, "stage": "starter"},
     "examples": [{"ref": "s.n5.g.007"}, {"ref": "s.n5.g.009"}, {"ref": "s.n5.qd.017"}, {"id": "s.n5.c.time-01", "text": "明日、家に帰ります。", "reading": "あした、いえにかえります。", "zh": "明天回家。"}],
-    "checks": [{"prompt": "「七時（　）起きます」中，要明确标出起床的具体钟点，应填哪个助词？", "accepted": ["に"]}, {"prompt": "「明日、学校に行きます」里的「明日」后面通常要再加时间助词「に」吗？", "accepted": ["不用", "不需要", "不加", "不要"]}],
+    "checks": [{"prompt": "「六時（　）起きます」中，要明确标出起床的具体钟点，应填哪个助词？", "accepted": ["に"]}, {"prompt": "「明日、学校に行きます」里的「明日」后面通常要再加时间助词「に」吗？", "accepted": ["不用", "不需要", "不加", "不要"]}],
     "sources": ["https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/029.html"]
   },
   {

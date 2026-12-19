@@ -4,6 +4,8 @@ import { NonBlankText } from "../domain/fields.ts";
 import type { ContentCatalog } from "./load.ts";
 import { readMountedFixedListening } from "./fixed-listening.ts";
 import { readMountedN5Text } from "./n5-mounted-content.ts";
+import { productionCue } from "./n5-production-cues.ts";
+import { kanjiContexts, practiceExample, standaloneReadingPrompt } from "./n5-reading-contexts.ts";
 import { readMountedN5GrammarRecords, readMountedN5KanjiRecords } from "./n5-reviewed-grammar.ts";
 import { reviewedContentDigest } from "./reviewed-content-db.ts";
 
@@ -85,6 +87,7 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
   byForm: ReadonlyMap<string, Word[]>, bySense: ReadonlyMap<string, Word[]>, writing: readonly string[],
   audio: string | undefined, context: Material | undefined) {
   const { form, reading, sense } = word;
+  const example = context && practiceExample(word.id, form, context.text);
   const readings = wordReadings(word);
   const exactSiblings = byForm.get(form) ?? [];
   const needsReadingCue = exactSiblings.some((other) => wordReadings(other).some((value) => !readings.includes(value)));
@@ -105,7 +108,7 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
       options, accepted: [sense], answerMode: "exact" });
   }
   if (/\p{Script=Han}/u.test(form)) {
-    const prompt = context ? `「${context.text}」中这一词怎么读？请写出「${form}」的假名。` : `写出「${form}」的假名读音。`;
+    const prompt = example ? `「${example}」中这一词怎么读？请写出「${form}」的假名。` : standaloneReadingPrompt(word.id, form);
     questions.push({ dimension: "读音", kind: "input", prompt,
       ...(needsReadingCue && { hint: sense }), accepted: readings, answerMode: "kana" });
   }
@@ -113,10 +116,15 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
     questions.push({ dimension: "听辨", kind: "choice", prompt: "选择刚刚听到的词的意思。", audio,
       options, accepted: [sense], answerMode: "exact" });
   }
-  const production = context ? `只填写表示「${sense}」的词。${context.text.replace(form, "（　　）")}` :
-    `回忆本词卡中表示「${sense}」的日语词汇。`;
+  const label = productionCue(word.id, sense);
+  const production = example ? `只填写表示「${label}」的词。${example.replace(form, "（　　）")}` :
+    `回忆本词卡中表示「${label}」的日语词汇。`;
+  // The standalone numeral's additional readings do not apply to these time expressions.
+  const timeReading = form === "四" && example?.includes("四月") ? "し" :
+    form === "七" && example?.includes("七時") ? "しち" : undefined;
+  const accepted = timeReading ? [form, timeReading] : unique([form, ...readings, ...writing]);
   questions.push({ dimension: "产出", kind: "input", prompt: production,
-    ...(cue && { hint: cue }), accepted: unique([form, ...readings, ...writing]), answerMode: "japanese" });
+    ...(cue && { hint: cue }), accepted, answerMode: "japanese" });
   return questions;
 }
 
@@ -124,7 +132,8 @@ function buildKanjiQuestion(item: Kanji, links: readonly { form: string; reading
   readingsAt: ReadonlyMap<string, string[]>, materials: readonly N5StudyExample[]): N5StudyQuestion {
   const { id, form, reading } = item;
   const link = links.find((example) => (readingsAt.get(JSON.stringify([form, example.form]))?.length ?? 0) === 1);
-  let prompt = link && link.form !== form ? `「${link.form}」中的「${form}」怎么读？` : `写出「${form}」的假名读音。`;
+  const example = kanjiContexts.get(id) ?? link?.form;
+  let prompt = example && example !== form ? `「${example}」中的「${form}」怎么读？` : standaloneReadingPrompt(id, form);
   // An identical written example can use two legitimate readings. Identify the occurrence or register.
   if (!link) {
     if (id === "kr.何.なに") {
