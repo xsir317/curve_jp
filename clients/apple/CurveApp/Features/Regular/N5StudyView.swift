@@ -2,6 +2,7 @@ import SwiftUI
 
 struct N5StudyView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.scenePhase) private var scenePhase
     let readingEnabled: Bool
     let onExit: () -> Void
 
@@ -11,7 +12,8 @@ struct N5StudyView: View {
     @State private var retryPayload: [String: Any]?
     @State private var retryCooldown: Int = 0
     @State private var cooldownTask: Task<Void, Never>?
-    @State private var shownAt: Date = Date()
+    @State private var clock = ForegroundStudyClock()
+    @State private var answerCount: Int = 0
     @State private var selectedChoiceId: String? = nil
     @State private var reportInput: ContentIssueInput? = nil
 
@@ -20,6 +22,15 @@ struct N5StudyView: View {
     private var revealed: Bool { step?.feedback?.answer != nil }
     private var canContinue: Bool { step?.kind == "learn" || step?.feedback?.correct == true || revealed }
     private var isBlocked: Bool { busy || retryPayload != nil || retryCooldown > 0 }
+    private var timingKey: String { "\(step?.id ?? ""):\(answerCount):\(revealed)" }
+    private var primaryAudioURL: String? {
+        guard let step else { return nil }
+        return step.question?.audio ?? (step.question == nil ? step.audio : nil)
+    }
+    private var activeChoiceOptions: [StarterReviewOption] {
+        guard let q = step?.question, !canContinue, q.kind == "choice" else { return [] }
+        return q.options ?? []
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -167,176 +178,293 @@ struct N5StudyView: View {
             }
         }
         .background(CurveTheme.paper.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            if let session, let step, step.question != nil {
+                let showReveal = step.feedback?.correct == false && !revealed
+                if showReveal || canContinue {
+                    VStack(spacing: 8) {
+                        if showReveal {
+                            Button("查看答案") {
+                                submit([
+                                    "action": "reveal",
+                                    "sessionId": session.id,
+                                    "stepId": step.id,
+                                    "foregroundMs": clock.elapsedMs(),
+                                ])
+                            }
+                            .buttonStyle(CurveSecondaryButtonStyle())
+                            .disabled(isBlocked)
+                        }
+                        if canContinue {
+                            Button {
+                                submit([
+                                    "action": "next",
+                                    "sessionId": session.id,
+                                    "stepId": step.id,
+                                    "foregroundMs": clock.elapsedMs(),
+                                ])
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(step.startsPractice == true ? "开始练习" : "继续")
+                                    ShortcutHintBadge(keys: "Enter")
+                                }
+                            }
+                            .buttonStyle(CurvePrimaryButtonStyle())
+                            .disabled(isBlocked)
+                        }
+                    }
+                    .padding(.horizontal, CurveTheme.pagePadding)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: CurveTheme.pageMaxWidth)
+                    .frame(maxWidth: .infinity)
+                    .background(CurveTheme.paper.opacity(0.96))
+                    .overlay(alignment: .top) { Divider().overlay(CurveTheme.line) }
+                }
+            }
+        }
+        .studyKeyboardShortcuts(
+            enabled: !isBlocked && session != nil && step != nil,
+            canAdvance: canContinue,
+            optionCount: activeChoiceOptions.count,
+            canReplayAudio: primaryAudioURL != nil,
+            onAdvance: {
+                if let session, let step, canContinue {
+                    submit([
+                        "action": "next",
+                        "sessionId": session.id,
+                        "stepId": step.id,
+                        "foregroundMs": clock.elapsedMs(),
+                    ])
+                }
+            },
+            onChoice: { idx in
+                if let session, let q = step?.question, idx < activeChoiceOptions.count {
+                    let opt = activeChoiceOptions[idx]
+                    selectedChoiceId = opt.id
+                    submitAnswer(sessionId: session.id, questionId: q.id, value: opt.id, displayLabel: opt.label)
+                }
+            },
+            onReplay: {
+                if let audio = primaryAudioURL {
+                    appState.audio.playSequence(urls: [audio], rate: 1.0, toggle: true)
+                }
+            }
+        )
         .task {
             await load()
         }
         .onChange(of: step?.id) { _, _ in
-            shownAt = Date()
+            answerCount = 0
             selectedChoiceId = nil
             reportInput = nil
         }
+        .onChange(of: timingKey) { _, _ in
+            clock.reset(active: scenePhase == .active && !isBlocked && step != nil)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            clock.setActive(phase == .active && !isBlocked && step != nil)
+        }
+        .onChange(of: isBlocked) { _, blocked in
+            clock.setActive(scenePhase == .active && !blocked && step != nil)
+        }
         .onDisappear {
+            clock.setActive(false)
             cooldownTask?.cancel()
             appState.audio.stop()
         }
     }
 
     private func activeStepView(session: N5State.Session, step: N5Step) -> some View {
+        let isQuestionStep = step.question != nil
         let kindLabel: String = {
+            if step.reviewPreview == true { return "复习回顾" }
             switch step.kind {
             case "learn": return "新学"
             case "review": return "复习"
             default: return "新学练习"
             }
         }()
+        let isJaTitle = QuestionPromptParser.hasJapaneseScript(step.title) || step.reading != nil
+        let isSingleKanji = step.title.count == 1 && step.title.unicodeScalars.allSatisfy { (0x4E00...0x9FFF).contains($0.value) }
 
-        return CurvePanel {
-            Text(kindLabel)
-                .font(.system(size: 13))
-                .foregroundStyle(CurveTheme.muted)
-            Text(step.title)
-                .font(CurveTheme.japaneseFont(size: 24, weight: .semibold))
-                .foregroundStyle(CurveTheme.ink)
-            if let reading = step.reading, reading != step.title {
-                Text(reading)
-                    .font(CurveTheme.japaneseFont(size: 17))
-                    .foregroundStyle(CurveTheme.accent)
-            }
-            if let meaning = step.meaning {
-                Text(meaning)
-                    .font(.system(size: 16))
-                    .foregroundStyle(CurveTheme.ink)
-            }
-            if let audio = step.audio {
-                CurveAudioControls(url: audio, label: "播放读音")
-            }
-            if let explanation = step.explanation {
-                Text(explanation)
-                    .font(.system(size: 15))
-                    .foregroundStyle(CurveTheme.ink)
-                    .lineSpacing(4)
-            }
-            if let examples = step.examples, !examples.isEmpty {
-                Divider().overlay(CurveTheme.line)
-                ForEach(Array(examples.enumerated()), id: \.offset) { _, ex in
+        return VStack(alignment: .leading, spacing: 12) {
+            CurvePanel {
+                Text(kindLabel)
+                    .font(.system(size: 13))
+                    .foregroundStyle(CurveTheme.muted)
+
+                if !isQuestionStep {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(ex.text).font(CurveTheme.japaneseFont(size: 19)).foregroundStyle(CurveTheme.ink)
-                        if ex.reading != ex.text {
-                            Text(ex.reading).font(CurveTheme.japaneseFont(size: 14)).foregroundStyle(CurveTheme.muted)
-                        }
-                        if !ex.translation.isEmpty {
-                            Text(ex.translation).font(.system(size: 14)).foregroundStyle(CurveTheme.muted)
-                        }
-                        if let exAudio = ex.audio {
-                            CurveAudioControls(url: exAudio, label: "播放例句")
+                        Text(step.title)
+                            .font(isJaTitle ? CurveTheme.japaneseFont(size: isSingleKanji ? 42 : 28, weight: .semibold) : .system(size: 24, weight: .bold))
+                            .foregroundStyle(CurveTheme.ink)
+                        if let reading = step.reading, reading != step.title {
+                            Text(reading)
+                                .font(CurveTheme.japaneseFont(size: 15))
+                                .foregroundStyle(CurveTheme.muted)
                         }
                     }
-                    .padding(.vertical, 3)
-                }
-            }
 
-            if let q = step.question, !canContinue {
-                Divider().overlay(CurveTheme.line)
-                if let qAudio = q.audio {
-                    CurveAudioControls(url: qAudio, label: "播放录音")
-                }
-                if let hint = q.hint {
-                    Text(hint)
-                        .font(.system(size: 14))
-                        .foregroundStyle(CurveTheme.muted)
-                }
-                if q.kind == "input" {
-                    CurveAnswerForm(
-                        instruction: q.prompt,
-                        busy: isBlocked,
-                        allowClear: true,
-                        resetKey: q.id,
-                        onDraft: { draft in
-                            let clipped = String(draft.prefix(ContentIssueInput.maxLength))
-                            var next = reportInput ?? ContentIssueInput()
-                            next.draft = clipped.isEmpty ? nil : clipped
-                            reportInput = next.hasContent ? next : nil
-                        },
-                        onAnswer: { ans in
-                            submitAnswer(sessionId: session.id, questionId: q.id, value: ans ?? "", displayLabel: ans ?? "")
-                        }
-                    )
-                } else {
-                    Text(q.prompt)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(CurveTheme.ink)
-                    ForEach(q.options ?? []) { opt in
-                        let isLast = selectedChoiceId == opt.id
-                        Button {
-                            selectedChoiceId = opt.id
-                            submitAnswer(sessionId: session.id, questionId: q.id, value: opt.id, displayLabel: opt.label)
-                        } label: {
-                            HStack {
-                                Text(opt.label)
-                                if isLast {
-                                    Spacer()
-                                    Text("上次选择")
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(CurveTheme.accent)
-                                }
-                            }
-                        }
-                        .buttonStyle(CurveSecondaryButtonStyle(tinted: isLast))
-                        .disabled(isBlocked)
+                    if let audio = step.audio {
+                        CurveAudioControls(url: audio, label: "播放读音", shortcutHint: "R")
                     }
-                    Button("不知道") {
-                        selectedChoiceId = nil
-                        submitAnswer(sessionId: session.id, questionId: q.id, value: "", displayLabel: "")
-                    }
-                    .buttonStyle(CurveMinimalButtonStyle())
-                    .disabled(isBlocked)
-                }
-            }
-
-            if let fb = step.feedback {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(fb.message)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(fb.correct ? CurveTheme.correct : CurveTheme.incorrect)
-                    if let ans = fb.answer {
-                        Text("参考答案 · \(ans)")
-                            .font(CurveTheme.japaneseFont(size: 17))
+                    if let meaning = step.meaning {
+                        Text(meaning)
+                            .font(.system(size: 16))
                             .foregroundStyle(CurveTheme.ink)
                     }
+                    if let explanation = step.explanation {
+                        Text(explanation)
+                            .font(.system(size: 15))
+                            .foregroundStyle(CurveTheme.ink)
+                            .lineSpacing(4)
+                    }
+                    if let examples = step.examples, !examples.isEmpty {
+                        Divider().overlay(CurveTheme.line)
+                        ForEach(Array(examples.enumerated()), id: \.offset) { _, ex in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(ex.text).font(CurveTheme.japaneseFont(size: 19)).foregroundStyle(CurveTheme.ink)
+                                if ex.reading != ex.text {
+                                    Text(ex.reading).font(CurveTheme.japaneseFont(size: 14)).foregroundStyle(CurveTheme.muted)
+                                }
+                                if !ex.translation.isEmpty {
+                                    Text(ex.translation).font(.system(size: 14)).foregroundStyle(CurveTheme.muted)
+                                }
+                                if let exAudio = ex.audio {
+                                    CurveAudioControls(url: exAudio, label: "播放例句")
+                                }
+                            }
+                            .padding(.vertical, 3)
+                        }
+                    }
+
+                    if canContinue {
+                        Button {
+                            submit([
+                                "action": "next",
+                                "sessionId": session.id,
+                                "stepId": step.id,
+                                "foregroundMs": clock.elapsedMs(),
+                            ])
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(step.startsPractice == true ? "开始练习" : "继续")
+                                ShortcutHintBadge(keys: "Enter")
+                            }
+                        }
+                        .buttonStyle(CurvePrimaryButtonStyle())
+                        .disabled(isBlocked)
+                    }
+                } else if let q = step.question {
+                    let parsed = QuestionPromptParser.parse(q.prompt)
+                    let inputInstruction = parsed.hero != nil ? parsed.instruction : "键入答案"
+
+                    QuestionPromptHeaderView(parsed: parsed, hint: q.hint)
+
+                    if q.targetExpression == true && !canContinue {
+                        TargetHintView(isReview: step.kind == "review")
+                    }
+
+                    if let qAudio = q.audio {
+                        CurveAudioControls(url: qAudio, label: "播放录音", shortcutHint: "R")
+                    }
+
+                    if canContinue {
+                        if let submitted = reportInput?.submitted {
+                            SubmittedAnswerBlock(answer: submitted, isJapanese: q.kind == "input")
+                        }
+                    } else if q.kind == "input" {
+                        CurveAnswerForm(
+                            instruction: inputInstruction,
+                            busy: isBlocked,
+                            consonantHint: q.consonantHint,
+                            allowClear: true,
+                            resetKey: q.id,
+                            onDraft: { draft in
+                                let clipped = String(draft.prefix(ContentIssueInput.maxLength))
+                                var next = reportInput ?? ContentIssueInput()
+                                next.draft = clipped.isEmpty ? nil : clipped
+                                reportInput = next.hasContent ? next : nil
+                            },
+                            onAnswer: { ans in
+                                submitAnswer(sessionId: session.id, questionId: q.id, value: ans ?? "", displayLabel: ans ?? "")
+                            }
+                        )
+                    } else {
+                        if parsed.hero != nil {
+                            Text(parsed.instruction)
+                                .font(.system(size: 15))
+                                .foregroundStyle(CurveTheme.muted)
+                        }
+                        ForEach(Array((q.options ?? []).enumerated()), id: \.element.id) { idx, opt in
+                            let isLast = selectedChoiceId == opt.id
+                            Button {
+                                selectedChoiceId = opt.id
+                                submitAnswer(sessionId: session.id, questionId: q.id, value: opt.id, displayLabel: opt.label)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if idx < 4 {
+                                        ShortcutHintBadge(keys: "\(idx + 1)")
+                                    }
+                                    Text(opt.label)
+                                        .font(QuestionPromptParser.hasJapaneseScript(opt.label) ? CurveTheme.japaneseFont(size: 16) : .system(size: 16))
+                                    Spacer(minLength: 4)
+                                    if isLast {
+                                        Text("上次选择")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(CurveTheme.accent)
+                                    }
+                                }
+                            }
+                            .buttonStyle(CurveSecondaryButtonStyle(tinted: isLast))
+                            .disabled(isBlocked)
+                        }
+                        Button("不知道") {
+                            selectedChoiceId = nil
+                            submitAnswer(sessionId: session.id, questionId: q.id, value: "", displayLabel: "")
+                        }
+                        .buttonStyle(CurveMinimalButtonStyle())
+                        .disabled(isBlocked)
+                    }
+
+                    if let fb = step.feedback {
+                        VStack(alignment: .leading, spacing: 6) {
+                            AnswerMessageView(
+                                target: q.targetExpression == true,
+                                correct: fb.correct,
+                                message: fb.message,
+                                revealed: revealed
+                            )
+                            if let ans = fb.answer {
+                                Text("\(q.targetExpression == true ? "本题目标" : "参考答案") · \(ans)")
+                                    .font(q.kind == "input" ? CurveTheme.japaneseFont(size: 17) : .system(size: 16))
+                                    .foregroundStyle(CurveTheme.ink)
+                            }
+                        }
+                    }
                 }
             }
+            .id(step.id)
 
-            if step.feedback?.correct == false && !revealed {
-                Button("查看答案") {
-                    submit(["action": "reveal", "sessionId": session.id, "stepId": step.id])
+            // Outside the main card: Mastery confirmation & Content Issue Report (study-card-footer)
+            CurvePanel {
+                if step.canDeclareMastered == true {
+                    FormalMasteryDeclarationView(disabled: isBlocked) {
+                        submit([
+                            "action": "declare",
+                            "sessionId": session.id,
+                            "stepId": step.id,
+                            "foregroundMs": clock.elapsedMs(),
+                        ])
+                    }
+                    Divider().overlay(CurveTheme.line)
                 }
-                .buttonStyle(CurveSecondaryButtonStyle())
-                .disabled(isBlocked)
+                ReportContentIssueView(
+                    location: .formal(scope: "N5", sessionId: session.id, stepId: step.id),
+                    busy: busy,
+                    input: reportInput
+                )
             }
-
-            if canContinue {
-                Button(step.kind == "learn" ? "开始练习" : "继续") {
-                    submit(["action": "next", "sessionId": session.id, "stepId": step.id])
-                }
-                .buttonStyle(CurvePrimaryButtonStyle())
-                .disabled(isBlocked)
-            }
-
-            if step.canDeclareMastered == true {
-                Button("已完全掌握") {
-                    submit(["action": "declare", "sessionId": session.id, "stepId": step.id])
-                }
-                .buttonStyle(CurveSecondaryButtonStyle())
-                .disabled(isBlocked)
-            }
-
-            Divider().overlay(CurveTheme.line)
-
-            ReportContentIssueView(
-                location: .formal(scope: "N5", sessionId: session.id, stepId: step.id),
-                busy: busy,
-                input: reportInput
-            )
         }
     }
 
@@ -371,7 +499,7 @@ struct N5StudyView: View {
     }
 
     private func submitAnswer(sessionId: String, questionId: String, value: String, displayLabel: String) {
-        let elapsed = max(0, min(86_400_000, Int(Date().timeIntervalSince(shownAt) * 1000)))
+        let elapsed = clock.elapsedMs()
         submit([
             "action": "answer",
             "sessionId": sessionId,
@@ -379,6 +507,7 @@ struct N5StudyView: View {
             "attemptId": UUID().uuidString.lowercased(),
             "answer": value,
             "elapsedMs": elapsed,
+            "timing": "foreground",
         ], submittedDisplay: displayLabel)
     }
 
@@ -401,7 +530,7 @@ struct N5StudyView: View {
                     var next = reportInput ?? ContentIssueInput()
                     next.submitted = String(label.prefix(ContentIssueInput.maxLength))
                     reportInput = next
-                    shownAt = Date()
+                    answerCount += 1
                 }
             } catch {
                 appState.handlePossibleAuthError(error)

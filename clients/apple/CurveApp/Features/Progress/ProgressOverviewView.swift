@@ -9,8 +9,6 @@ struct ProgressOverviewView: View {
     @State private var loading: Bool = false
 
     private var showActivity: Bool { appState.account?.profile?.showLearningActivity == true }
-    private var startingLevel: LearningStartingLevel? { appState.account?.profile?.effectiveStartingLevel }
-    private var showBeginnerProgress: Bool { !LearningStartingLevel.startsAtOrAbove(startingLevel, .N4) }
 
     var body: some View {
         CurvePageContainer {
@@ -26,11 +24,14 @@ struct ProgressOverviewView: View {
                     Task { await load() }
                 }
             } else if let overview {
+                let formalLevel = overview.formalStudyLevel
+                let showBeginnerProgress = formalLevel == nil
+
                 VStack(alignment: .leading, spacing: 4) {
                     Text("进度")
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(CurveTheme.ink)
-                    if overview.n5.nextDue != nil || (showBeginnerProgress && !overview.phases.kana.kanaGraduated) {
+                    if showBeginnerProgress && (overview.n5.nextDue != nil || !overview.phases.kana.kanaGraduated) {
                         let nextLabel = overview.n5.nextDue.map(CurveDateFormatter.formatReviewTime) ?? "暂无"
                         Text("下次复习 \(nextLabel)")
                             .font(.system(size: 14))
@@ -39,15 +40,13 @@ struct ProgressOverviewView: View {
                 }
                 .padding(.bottom, 4)
 
-                let showStarter = showBeginnerProgress || (overview.phases.starter?.eligible == true && (overview.phases.starter?.completed ?? 0) > 0)
-
-                // Hiragana phase (hidden when starting at N4–N1)
+                // Hiragana phase (hidden when formalStudyLevel is set)
                 if showBeginnerProgress {
                     kanaPhaseCard(title: "假名入门", script: "平假名", exitName: "阶段测试", info: overview.phases.kana)
                 }
 
                 // Starter phase
-                if showStarter {
+                if showBeginnerProgress {
                     CurvePanel {
                         Text("起步课")
                             .font(.system(size: 18, weight: .semibold))
@@ -68,8 +67,8 @@ struct ProgressOverviewView: View {
                 }
 
                 // Formal study dimensions (N5–N1 verified ability dimensions)
-                if overview.formalStudy != nil || !showBeginnerProgress {
-                    formalStudySection(overview.formalStudy)
+                if overview.formalStudy != nil || formalLevel != nil {
+                    formalStudySection(overview.formalStudy, level: formalLevel)
                 }
 
                 // Activity heatmap calendar (when enabled)
@@ -78,7 +77,7 @@ struct ProgressOverviewView: View {
                 }
 
                 // Starter replay & handbook
-                if showStarter && overview.phases.starter?.eligible == true {
+                if showBeginnerProgress && overview.phases.starter?.eligible == true {
                     replaySection()
                     Button("打开起步手册") {
                         appState.openStudy(.starterConcepts(highlightId: nil))
@@ -87,13 +86,21 @@ struct ProgressOverviewView: View {
                 }
 
                 // Content categories + 五十音图 shortcut
-                let visibleGroups = showBeginnerProgress ? overview.n5.groups.filter { group in
-                    !(group.id == "hiragana" && overview.phases.kana.kanaGraduated)
-                        && !(group.id == "katakana" && overview.phases.katakana?.kanaGraduated == true)
-                } : []
+                let visibleGroups: [ProgressGroup] = {
+                    if formalLevel == .N5 {
+                        return overview.n5.groups.filter { $0.id != "hiragana" && $0.id != "katakana" }
+                    }
+                    if showBeginnerProgress {
+                        return overview.n5.groups.filter { group in
+                            !(group.id == "hiragana" && overview.phases.kana.kanaGraduated)
+                                && !(group.id == "katakana" && overview.phases.katakana?.kanaGraduated == true)
+                        }
+                    }
+                    return []
+                }()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("按内容查看")
+                    Text(visibleGroups.isEmpty ? "工具与速查" : "按内容查看")
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(CurveTheme.ink)
                         .padding(.top, 6)
@@ -135,19 +142,27 @@ struct ProgressOverviewView: View {
         }
     }
 
-    private func formalStudySection(_ progress: FormalStudyProgress?) -> some View {
+    private func formalStudySection(_ progress: FormalStudyProgress?, level: LearningStartingLevel?) -> some View {
         let dims = progress?.dimensions ?? []
         return CurvePanel {
-            Text("正式课程能力")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(CurveTheme.ink)
+            HStack(alignment: .firstTextBaseline) {
+                Text(level.map { "\($0.rawValue) 课程能力" } ?? "正式课程能力")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(CurveTheme.ink)
+                Spacer()
+                if !dims.isEmpty {
+                    Text("已掌握 / 已评估")
+                        .font(.system(size: 13))
+                        .foregroundStyle(CurveTheme.muted)
+                }
+            }
             if dims.isEmpty {
                 Text("完成正式课程练习后，这里会显示已评估的能力。")
                     .font(.system(size: 14))
                     .foregroundStyle(CurveTheme.muted)
             } else {
                 ForEach(dims) { item in
-                    CurveMeter(label: item.dimension, value: item.mastered, total: item.assessed, suffix: " 已掌握")
+                    CurveMeter(label: item.dimension, value: item.mastered, total: item.assessed)
                 }
             }
             if let cmp = progress?.comparison {

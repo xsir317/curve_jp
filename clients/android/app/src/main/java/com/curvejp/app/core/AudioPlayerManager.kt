@@ -20,6 +20,8 @@ class AudioPlayerManager(
 ) {
     var activeKey by mutableStateOf<String?>(null)
         private set
+    var playingMode by mutableStateOf<String?>(null) // "normal" | "slow" | null
+        private set
     var isPlaying by mutableStateOf(false)
         private set
     var isLoading by mutableStateOf(false)
@@ -36,19 +38,32 @@ class AudioPlayerManager(
     private var onCompleteCallback: (() -> Unit)? = null
     private var generation: Int = 0
 
-    fun play(url: String, rate: Float = 1.0f, key: String? = null, onComplete: (() -> Unit)? = null) {
-        playSequence(listOf(url), rate, key ?: url, onComplete)
+    fun play(url: String, rate: Float = 1.0f, key: String? = null, toggle: Boolean = false, onComplete: (() -> Unit)? = null) {
+        playSequence(listOf(url), rate, key ?: url, toggle, onComplete)
     }
 
-    fun playSequence(urls: List<String>, rate: Float = 1.0f, key: String? = null, onComplete: (() -> Unit)? = null) {
+    fun playSequence(
+        urls: List<String>,
+        rate: Float = 1.0f,
+        key: String? = null,
+        toggle: Boolean = false,
+        onComplete: (() -> Unit)? = null,
+    ) {
         if (urls.isEmpty()) return
+        val resolvedKey = key ?: urls.joinToString("|")
+        val mode = if (rate < 1.0f) "slow" else "normal"
+        if (toggle && activeKey == resolvedKey && (isPlaying || isLoading) && playingMode == mode) {
+            stop()
+            return
+        }
         stop()
         generation++
         val gen = generation
         queue = urls
         currentIndex = 0
         currentRate = rate
-        activeKey = key ?: urls.joinToString("|")
+        activeKey = resolvedKey
+        playingMode = mode
         onCompleteCallback = onComplete
         errorMessage = null
         isLoading = true
@@ -68,6 +83,7 @@ class AudioPlayerManager(
         currentIndex = 0
         onCompleteCallback = null
         activeKey = null
+        playingMode = null
         isPlaying = false
         isLoading = false
         errorMessage = null
@@ -113,6 +129,7 @@ class AudioPlayerManager(
                             this@AudioPlayerManager.isPlaying = false
                             this@AudioPlayerManager.isLoading = false
                             activeKey = null
+                            playingMode = null
                             onCompleteCallback = null
                             runCatching { release() }
                             mediaPlayer = null
@@ -125,6 +142,7 @@ class AudioPlayerManager(
                             this@AudioPlayerManager.isPlaying = false
                             this@AudioPlayerManager.isLoading = false
                             activeKey = null
+                            playingMode = null
                             errorMessage = "音频播放失败，请重试。"
                         }
                         true
@@ -139,6 +157,7 @@ class AudioPlayerManager(
                     isLoading = false
                     isPlaying = false
                     activeKey = null
+                    playingMode = null
                     errorMessage = "这段音频暂时无法播放，请重试。"
                 }
             }

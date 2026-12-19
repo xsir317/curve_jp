@@ -24,15 +24,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
 import com.curvejp.app.core.ActivityDay
 import com.curvejp.app.core.CourseLevel
 import com.curvejp.app.core.CurveAppState
+import com.curvejp.app.core.FormalTodayPlan
 import com.curvejp.app.core.KanaStudyResult
 import com.curvejp.app.core.KanaStudyState
 import com.curvejp.app.core.LearningStartingLevel
 import com.curvejp.app.core.MainTab
 import com.curvejp.app.core.StudyDestination
 import com.curvejp.app.core.TodayActivityResponse
+import com.curvejp.app.theme.CurveDimens
 import com.curvejp.app.theme.LocalCurvePalette
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
@@ -97,12 +103,14 @@ fun TodayScreen(appState: CurveAppState) {
                 val s = study!!
                 val progress = s.progress
                 val startingLevel = appState.account?.profile?.effectiveStartingLevel
+                val supplementalSet = appState.account?.profile?.supplementalLevels.orEmpty()
+                    .mapNotNull { LearningStartingLevel.fromId(it) }.toSet()
                 val exhausted = s.kanaBudget?.exhausted == true
-                val showStarter = s.starterEnabled && progress.exitPassed
-                val showStarterReview = showStarter && (s.starterReviewEnabled ?: progress.kanaGraduated)
-                val showRegular = (s.regularMaterialEnabled == true) && s.katakanaEligible
                 val advancedStart = LearningStartingLevel.startsAtOrAbove(startingLevel, LearningStartingLevel.N5)
                 val directStart = LearningStartingLevel.startsAtOrAbove(startingLevel, LearningStartingLevel.N4)
+                val showStarter = !directStart && s.starterEnabled && progress.exitPassed
+                val showStarterReview = showStarter && (s.starterReviewEnabled ?: progress.kanaGraduated)
+                val showRegular = (s.regularMaterialEnabled == true) && s.katakanaEligible
 
                 val enabledCourses = listOfNotNull(
                     if (s.n4StudyEnabled == true) CourseLevel.N4 else null,
@@ -119,11 +127,14 @@ fun TodayScreen(appState: CurveAppState) {
                 val lowerCourses = if (directStart) {
                     enabledCourses.filter { course ->
                         val cLevel = course.startingLevel
-                        cLevel != null && cLevel != startingLevel && LearningStartingLevel.startsAtOrAbove(startingLevel, cLevel)
+                        cLevel != null &&
+                            LearningStartingLevel.isSupplementalLevel(startingLevel, cLevel) &&
+                            cLevel in supplementalSet
                     }.reversed()
                 } else emptyList()
-                val lowerN5 = directStart && s.n5StudyEnabled == true
-                val showPrimaryN5 = !directStart && s.n5StudyEnabled == true && (advancedStart || progress.kanaGraduated)
+                val lowerN5 = directStart && (LearningStartingLevel.N5 in supplementalSet) && s.n5StudyEnabled == true
+                val primaryN5 = advancedStart || progress.kanaGraduated
+                val showPrimaryN5 = !directStart && s.n5StudyEnabled == true && primaryN5
                 val showSecondaryN5 = !directStart && s.n5StudyEnabled == true && !showPrimaryN5
 
                 val phaseSummary = when {
@@ -135,7 +146,29 @@ fun TodayScreen(appState: CurveAppState) {
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("今日", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.ink)
-                    Text(phaseSummary, fontSize = 14.sp, color = palette.muted)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(phaseSummary, fontSize = 14.sp, color = palette.muted)
+                        if (directStart || primaryN5) {
+                            Text(
+                                "每日安排 $minutes 分钟",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.accent,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable { appState.selectedTab = MainTab.SETTINGS },
+                            )
+                        }
+                    }
+                }
+
+                s.formalToday?.let { plan ->
+                    FormalTodayPlanCard(plan = plan) {
+                        appState.openStudy(StudyDestination.CourseStudy(CourseLevel.REVIEW))
+                    }
                 }
 
                 primaryCourses.forEach { level ->
@@ -270,15 +303,36 @@ fun TodayScreen(appState: CurveAppState) {
                 if (lowerCourses.isNotEmpty() || lowerN5) {
                     CurvePanel {
                         Text("补学课程", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-                        lowerCourses.forEach { level ->
-                            CurveSecondaryButton("进入 ${level.title}", onClick = {
-                                appState.openStudy(StudyDestination.CourseStudy(level))
-                            })
-                        }
-                        if (lowerN5) {
-                            CurveSecondaryButton("进入 N5 日课", onClick = {
-                                appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular))
-                            })
+                        Column {
+                            lowerCourses.forEachIndexed { idx, level ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { appState.openStudy(StudyDestination.CourseStudy(level)) }
+                                        .padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.ink)
+                                    Text("›", fontSize = 20.sp, color = palette.muted)
+                                }
+                                if (idx + 1 < lowerCourses.size || lowerN5) {
+                                    HorizontalDivider(color = palette.line)
+                                }
+                            }
+                            if (lowerN5) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { appState.openStudy(StudyDestination.N5Study(readingEnabled = showRegular)) }
+                                        .padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("N5 日课", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.ink)
+                                    Text("›", fontSize = 20.sp, color = palette.muted)
+                                }
+                            }
                         }
                     }
                 }
@@ -314,6 +368,60 @@ fun TodayScreen(appState: CurveAppState) {
                     scope.launch { load() }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FormalTodayPlanCard(plan: FormalTodayPlan, onOpenReview: () -> Unit) {
+    val palette = LocalCurvePalette.current
+    val rev = plan.review
+    val reviewStatus = when {
+        rev.sharedInProgress == true -> "有复习可以继续"
+        rev.available > 0 -> "今日可复习 ${rev.available} 项"
+        rev.extraAvailable == true -> "有到期内容可加练"
+        rev.inProgress == true -> "有复习可以继续"
+        rev.outstanding > 0 -> "${rev.outstanding} 项到期，留待后续安排"
+        else -> "暂无待复习内容"
+    }
+    val newStatus = when {
+        plan.newStudyAvailable -> "今日有可新学内容"
+        plan.lessonInProgress == true -> "有课程可以继续"
+        else -> "今日暂无可新学内容"
+    }
+    val canOpenReview = rev.sharedInProgress == true || rev.available > 0 || rev.extraAvailable == true
+
+    CurvePanel {
+        Text("正式课安排", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(CurveDimens.ControlRadius))
+                    .background(palette.paper)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("复习", fontSize = 13.sp, color = palette.muted)
+                Text(reviewStatus, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(CurveDimens.ControlRadius))
+                    .background(palette.paper)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("新学", fontSize = 13.sp, color = palette.muted)
+                Text(newStatus, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+            }
+        }
+        if (canOpenReview) {
+            CurvePrimaryButton(
+                text = if (rev.sharedInProgress == true) "继续今日复习" else "查看今日复习",
+                onClick = onOpenReview,
+            )
         }
     }
 }

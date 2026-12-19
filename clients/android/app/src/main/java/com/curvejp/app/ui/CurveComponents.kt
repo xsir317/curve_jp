@@ -1,5 +1,6 @@
 package com.curvejp.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,8 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +68,9 @@ import com.curvejp.app.core.ContentIssueInput
 import com.curvejp.app.core.ContentIssueLocation
 import com.curvejp.app.core.ContentIssueResponse
 import com.curvejp.app.core.CurveAppState
+import com.curvejp.app.core.NasalBoundaryHelper
+import com.curvejp.app.core.ParsedQuestionPrompt
+import com.curvejp.app.core.QuestionPromptParser
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.theme.CurveDimens
 import com.curvejp.app.theme.CurveType
@@ -308,6 +315,9 @@ fun CurveAudioControls(
     val palette = LocalCurvePalette.current
     val key = remember(urls) { urls.joinToString("|") }
     val isThisActive = audio.activeKey == key
+    val normalPlaying = isThisActive && audio.playingMode == "normal" && (audio.isPlaying || audio.isLoading)
+    val slowPlaying = isThisActive && audio.playingMode == "slow" && (audio.isPlaying || audio.isLoading)
+    val normalLabel = if (autoPlay) "再听一次" else label
 
     LaunchedEffect(key, autoPlay) {
         if (autoPlay && urls.isNotEmpty()) {
@@ -315,42 +325,56 @@ fun CurveAudioControls(
         }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
-                onClick = { audio.playSequence(urls = urls, rate = 1.0f, key = key, onComplete = onComplete) },
+                onClick = { audio.playSequence(urls = urls, rate = 1.0f, key = key, toggle = true, onComplete = onComplete) },
                 shape = RoundedCornerShape(CurveDimens.ControlRadius),
                 border = null,
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = palette.accentTint,
                     contentColor = palette.accent,
                 ),
-                modifier = Modifier.heightIn(min = 46.dp),
+                modifier = Modifier
+                    .heightIn(min = 46.dp)
+                    .semantics { contentDescription = if (normalPlaying) "暂停$normalLabel" else normalLabel },
             ) {
-                if (isThisActive && audio.isLoading) {
+                if (normalPlaying && audio.isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.accent)
                 } else {
                     Icon(
-                        imageVector = if (isThisActive && audio.isPlaying) Icons.Default.VolumeUp else Icons.Default.PlayArrow,
+                        imageVector = if (normalPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(if (autoPlay) "再听一次" else label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (normalPlaying) "暂停" else normalLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
 
             OutlinedButton(
-                onClick = { audio.playSequence(urls = urls, rate = 0.75f, key = key, onComplete = onComplete) },
+                onClick = { audio.playSequence(urls = urls, rate = 0.75f, key = key, toggle = true, onComplete = onComplete) },
                 shape = RoundedCornerShape(CurveDimens.ControlRadius),
                 border = BorderStroke(1.dp, palette.line),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = palette.surface,
                     contentColor = palette.ink,
                 ),
-                modifier = Modifier.heightIn(min = 46.dp),
+                modifier = Modifier
+                    .heightIn(min = 46.dp)
+                    .semantics { contentDescription = if (slowPlaying) "暂停慢速$label" else "慢速$label" },
             ) {
-                Text("慢速 0.75×", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (slowPlaying && audio.isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.ink)
+                } else {
+                    Icon(
+                        imageVector = if (slowPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(if (slowPlaying) "暂停" else "慢速 0.75×", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -361,9 +385,157 @@ fun CurveAudioControls(
     }
 }
 
+object TargetExpressionCopy {
+    const val TARGET_MISS = "你的作答与本题目标表达不一致。其他说法也可能成立。"
+}
+
+@Composable
+fun TargetHintText(isReview: Boolean) {
+    val palette = LocalCurvePalette.current
+    Text(
+        text = if (isReview) "请回忆本题要复习的词汇或语法。" else "请用本课所学的词汇或语法作答。",
+        fontSize = 13.sp,
+        color = palette.muted,
+    )
+}
+
+@Composable
+fun AnswerMessageBlock(target: Boolean, correct: Boolean, message: String, revealed: Boolean) {
+    val palette = LocalCurvePalette.current
+    if (target && !correct) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "${TargetExpressionCopy.TARGET_MISS}${if (!revealed) "请再试一次。" else ""}",
+                fontSize = 15.sp,
+                color = palette.ink,
+            )
+            if (revealed && message.isNotEmpty()) {
+                Text(message, fontSize = 15.sp, color = palette.ink)
+            }
+        }
+    } else {
+        Text(
+            text = message,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (correct) palette.correct else palette.incorrect,
+        )
+    }
+}
+
+@Composable
+fun QuestionPromptHeader(parsed: ParsedQuestionPrompt, hint: String?) {
+    val palette = LocalCurvePalette.current
+    val combinedSupport = listOfNotNull(parsed.support, hint).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { null }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (parsed.hero != null) {
+            val heroStyle = CurveType.japanese(if (parsed.heroKind == "sentence") 21f else 27f, FontWeight.SemiBold, 1.55f)
+            val focus = parsed.focusChar
+            if (!focus.isNullOrEmpty() && parsed.hero.contains(focus)) {
+                val idx = parsed.hero.indexOf(focus)
+                val annotated = buildAnnotatedString {
+                    append(parsed.hero.substring(0, idx))
+                    withStyle(
+                        SpanStyle(
+                            color = palette.accent,
+                            background = palette.accentTint,
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                    ) {
+                        append(focus)
+                    }
+                    append(parsed.hero.substring(idx + focus.length))
+                }
+                Text(annotated, style = heroStyle, color = palette.ink)
+            } else {
+                Text(parsed.hero, style = heroStyle, color = palette.ink)
+            }
+            if (combinedSupport != null) {
+                Text(combinedSupport, fontSize = 14.sp, color = palette.muted, lineHeight = 20.sp)
+            }
+        } else {
+            parsed.instruction.split("\n").forEach { line ->
+                val isJa = QuestionPromptParser.hasJapaneseScript(line)
+                Text(
+                    line,
+                    style = if (isJa) CurveType.japanese(20f, FontWeight.Medium, 1.6f)
+                    else androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp),
+                    color = palette.ink,
+                )
+            }
+            if (!hint.isNullOrEmpty()) {
+                Text(hint, fontSize = 14.sp, color = palette.muted, lineHeight = 20.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun SubmittedAnswerBlock(answer: String, isJapanese: Boolean) {
+    val palette = LocalCurvePalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(palette.paper)
+            .border(1.dp, palette.line, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("你的作答", fontSize = 13.sp, color = palette.muted)
+        Text(
+            text = answer.ifEmpty { "（未作答）" },
+            style = if (isJapanese) CurveType.japanese(17f) else androidx.compose.ui.text.TextStyle(fontSize = 16.sp),
+            color = palette.ink,
+        )
+    }
+}
+
+@Composable
+fun FormalMasteryDeclarationSection(
+    disabled: Boolean,
+    resetKey: String,
+    onDeclare: () -> Unit,
+) {
+    val palette = LocalCurvePalette.current
+    var expanded by remember(resetKey) { mutableStateOf(false) }
+    var confirming by remember(resetKey) { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = (if (expanded) "▾ " else "▸ ") + "掌握设置",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.accent,
+            modifier = Modifier.clickable { expanded = !expanded },
+        )
+        if (expanded) {
+            if (confirming) {
+                Text("这个知识点将退出日常复习，两个月后抽查一次。", fontSize = 13.sp, color = palette.muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CurveSecondaryButton(
+                        text = "确认声明",
+                        enabled = !disabled,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            confirming = false
+                            onDeclare()
+                        },
+                    )
+                    CurveMinimalButton("取消", enabled = !disabled, onClick = { confirming = false })
+                }
+            } else {
+                CurveSecondaryButton("已完全掌握", enabled = !disabled, onClick = { confirming = true })
+            }
+        }
+    }
+}
+
 data class CurveInlineAnswerResult(
     val correct: Boolean,
     val submitted: String? = null,
+    val previewOverride: String? = null,
     val continueLabel: String = "下一题",
     val onContinue: () -> Unit,
 )
@@ -375,6 +547,7 @@ fun CurveAnswerForm(
     script: RomajiConverter.Script = RomajiConverter.Script.HIRAGANA,
     showInputGuide: Boolean = true,
     inputFormat: String? = null,
+    consonantHint: String? = null,
     allowClear: Boolean = false,
     resetKey: String = "",
     inlineResult: CurveInlineAnswerResult? = null,
@@ -383,18 +556,33 @@ fun CurveAnswerForm(
     onAnswer: (String?) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
+    val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     var input by remember(resetKey) { mutableStateOf("") }
     var guideExpanded by remember(resetKey) { mutableStateOf(false) }
+    var showConsonantBanner by remember(resetKey) { mutableStateOf(false) }
+
+    LaunchedEffect(consonantHint) {
+        if (!consonantHint.isNullOrEmpty()) {
+            val prefs = context.getSharedPreferences("curve_prefs", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("curve.consonant-guide.v2.seen", false)) {
+                showConsonantBanner = true
+                prefs.edit().putBoolean("curve.consonant-guide.v2.seen", true).apply()
+            }
+        }
+    }
 
     val isLocked = busy || inlineResult != null
     val isLetterOrder = inputFormat == "letter-order"
     val displayedInput = inlineResult?.submitted ?: input
-    val preview = remember(displayedInput, script, isLetterOrder) {
-        if (isLetterOrder) "" else {
+    val preview = remember(displayedInput, script, isLetterOrder, inlineResult?.previewOverride) {
+        if (isLetterOrder) "" else if (inlineResult?.previewOverride != null) inlineResult.previewOverride else {
             val converted = RomajiConverter.preview(displayedInput, script)
             if (converted == displayedInput) "" else converted
         }
+    }
+    val nasalGuideText = remember(input, script, isLetterOrder, inlineResult) {
+        if (isLetterOrder || inlineResult != null) null else NasalBoundaryHelper.nasalGuideMessage(input, script)
     }
     val smallA = if (script == RomajiConverter.Script.KATAKANA) "ァ" else "ぁ"
     val smallYa = if (script == RomajiConverter.Script.KATAKANA) "ャ" else "ゃ"
@@ -458,6 +646,21 @@ fun CurveAnswerForm(
             }
         }
 
+        if (!consonantHint.isNullOrEmpty() && showConsonantBanner && inlineResult == null) {
+            Text(
+                "灰色字母提示罗马字的首字母和后续辅音。请填写完整答案。",
+                fontSize = 13.sp,
+                color = palette.muted,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        val placeholderStr = when {
+            !consonantHint.isNullOrEmpty() -> consonantHint
+            isLetterOrder -> "输入字母顺序（如 ACBD）"
+            else -> "输入假名或罗马字"
+        }
+
         OutlinedTextField(
             value = displayedInput,
             onValueChange = {
@@ -470,7 +673,7 @@ fun CurveAnswerForm(
             singleLine = true,
             placeholder = {
                 Text(
-                    if (isLetterOrder) "输入字母顺序（如 ACBD）" else "输入假名或罗马字",
+                    placeholderStr,
                     color = palette.muted,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
@@ -515,7 +718,12 @@ fun CurveAnswerForm(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester),
+                .focusRequester(focusRequester)
+                .then(
+                    if (!consonantHint.isNullOrEmpty()) {
+                        Modifier.semantics { contentDescription = "灰色字母提示罗马字的首字母和后续辅音。请填写完整答案。" }
+                    } else Modifier,
+                ),
         )
 
         if (!isLetterOrder) {
@@ -524,6 +732,14 @@ fun CurveAnswerForm(
                 style = CurveType.japanese(16f, FontWeight.Medium),
                 color = palette.accent,
             )
+            if (nasalGuideText != null) {
+                Text(
+                    text = nasalGuideText,
+                    fontSize = 13.sp,
+                    color = palette.muted,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
 
         if (inlineDetail != null) {

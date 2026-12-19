@@ -58,6 +58,7 @@ import com.curvejp.app.core.KanaStudyResult
 import com.curvejp.app.core.KanaStudyState
 import com.curvejp.app.core.KanaTypingHelper
 import com.curvejp.app.core.MainTab
+import com.curvejp.app.core.NasalBoundaryHelper
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.core.StudyDestination
 import com.curvejp.app.theme.CurveType
@@ -108,13 +109,14 @@ fun KanaStudyScreen(
         state.starterEnabled
 
     val title = when {
-        question != null -> when (question.kind) {
-            "learn" -> "新学"
-            "read" -> "认读"
-            "listen" -> "听辨"
-            "contrast" -> "辨音"
-            "word" -> if (katakana) "外来词拼读" else "假名拼读"
-            "exit" -> if (katakana) "片假名入门验证" else "平假名阶段测试"
+        question != null -> when {
+            question.reviewPreview == true -> "复习回顾"
+            question.kind == "learn" -> "新学"
+            question.kind == "read" -> "认读"
+            question.kind == "listen" -> "听辨"
+            question.kind == "contrast" -> "辨音"
+            question.kind == "word" -> if (katakana) "外来词拼读" else "假名拼读"
+            question.kind == "exit" -> if (katakana) "片假名入门验证" else "平假名阶段测试"
             else -> "学习"
         }
         exitResult != null -> if (katakana) "入门验证结果" else "阶段测试结果"
@@ -400,6 +402,9 @@ private fun KanaQuestionBody(
                 if (Regex("[ァィゥェォャュョヮ]").containsMatchIn(loanword)) {
                     Text("小假名和前面的字合起来读，合起来占一拍。", fontSize = 13.sp, color = palette.muted)
                 }
+                val nasalNote = if (inlineFeedback?.result?.correct == true) {
+                    NasalBoundaryHelper.nasalFeedback(inlineFeedback.raw, listOf(inlineFeedback.result.answer))
+                } else ""
                 CurveAnswerForm(
                     instruction = instruction,
                     busy = busy,
@@ -410,12 +415,13 @@ private fun KanaQuestionBody(
                         CurveInlineAnswerResult(
                             correct = fb.result.correct,
                             submitted = fb.raw.orEmpty(),
+                            previewOverride = if (nasalNote.isNotEmpty()) fb.result.answer else null,
                             continueLabel = continueLabel,
                             onContinue = onContinue,
                         )
                     },
                     inlineDetail = inlineFeedback?.let { fb ->
-                        { KanaInlineFeedbackDetails(appState, fb) }
+                        { KanaInlineFeedbackDetails(appState, fb, nasalNote) }
                     },
                     onAnswer = onAnswer,
                 )
@@ -425,19 +431,27 @@ private fun KanaQuestionBody(
 }
 
 @Composable
-private fun KanaInlineFeedbackDetails(appState: CurveAppState, fb: ActiveKanaFeedback) {
+private fun KanaInlineFeedbackDetails(appState: CurveAppState, fb: ActiveKanaFeedback, nasalNote: String = "") {
     val palette = LocalCurvePalette.current
     CurvePanel {
         Text(
             text = when {
+                nasalNote.isNotEmpty() -> "注意「ん」的读法"
                 fb.result.correct -> "✓ 答对了"
                 !fb.raw.isNullOrEmpty() -> "✕ 读音有出入"
                 else -> "来看一下答案"
             },
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            color = if (fb.result.correct) palette.correct else palette.incorrect,
+            color = when {
+                nasalNote.isNotEmpty() -> palette.ink
+                fb.result.correct -> palette.correct
+                else -> palette.incorrect
+            },
         )
+        if (nasalNote.isNotEmpty()) {
+            Text(nasalNote, fontSize = 15.sp, color = palette.ink, lineHeight = 22.sp)
+        }
 
         if (!fb.result.correct && !fb.raw.isNullOrEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

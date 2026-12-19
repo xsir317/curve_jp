@@ -3,6 +3,7 @@ package com.curvejp.app
 import com.curvejp.app.core.AnswerDiffSegment
 import com.curvejp.app.core.CourseStudyState
 import com.curvejp.app.core.CurveAPIClient
+import com.curvejp.app.core.ForegroundStudyClock
 import com.curvejp.app.core.KanaChart
 import com.curvejp.app.core.KanaStudyResult
 import com.curvejp.app.core.KanaStudyState
@@ -10,10 +11,14 @@ import com.curvejp.app.core.KanaTypingHelper
 import com.curvejp.app.core.LearningOverview
 import com.curvejp.app.core.LearningStartingLevel
 import com.curvejp.app.core.MediaRecommendation
+import com.curvejp.app.core.NasalBoundaryHelper
 import com.curvejp.app.core.Profile
+import com.curvejp.app.core.QuestionPromptParser
 import com.curvejp.app.core.RomajiConverter
 import com.curvejp.app.core.ServerEnvironment
 import com.curvejp.app.core.SessionResponse
+import com.curvejp.app.core.StarterReviewState
+import com.curvejp.app.core.StarterStep
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -193,6 +198,134 @@ class CurveCoreTest {
         assertEquals("动漫", work.categoryLabel)
         assertTrue(work.matches("anime", setOf("日常"), "easy"))
         assertFalse(work.matches("drama", emptySet(), "all"))
+    }
+
+    @Test
+    fun nasalBoundaryGuidanceAndFeedback() {
+        assertEquals("まんいち", RomajiConverter.preview("man’ichi"))
+        assertEquals("まんいち", RomajiConverter.preview("man‘ichi"))
+        assertEquals("まんいち", RomajiConverter.preview("man＇ichi"))
+        assertEquals("n'i", NasalBoundaryHelper.nasalGuide("manichi"))
+        assertEquals("n'yo", NasalBoundaryHelper.nasalGuide("kinyou"))
+        assertNull(NasalBoundaryHelper.nasalGuide("man'ichi"))
+        assertEquals("要输入「んい」，可写 n'i。", NasalBoundaryHelper.nasalGuideMessage("manichi"))
+
+        assertEquals("man'ichi", NasalBoundaryHelper.nasalSpelling("manichi", "まんいち"))
+        assertEquals("man'ichi", NasalBoundaryHelper.nasalSpelling("mannichi", "まんいち"))
+        assertNull(NasalBoundaryHelper.nasalSpelling("annai", "あんない"))
+
+        val note = NasalBoundaryHelper.nasalFeedback("manichi", listOf("まんいち"), "答对了。")
+        assertTrue(note.contains("本题按「まんいち」判对"))
+        assertTrue(note.contains("man'ichi"))
+        assertFalse(note.contains("答对了"))
+    }
+
+    @Test
+    fun foregroundClockAndPromptParserAndSupplements() {
+        var now = 1000L
+        val clock = ForegroundStudyClock { now }
+        assertEquals(0L, clock.elapsedMs())
+        clock.setActive(true)
+        now = 2500L
+        assertEquals(1500L, clock.elapsedMs())
+        clock.setActive(false)
+        now = 10000L
+        assertEquals(1500L, clock.elapsedMs())
+        clock.setActive(true)
+        now = 11200L
+        assertEquals(2700L, clock.elapsedMs())
+        clock.reset(active = false)
+        assertEquals(0L, clock.elapsedMs())
+
+        val kanjiPrompt = QuestionPromptParser.parse("「案内」中的「案」读什么？")
+        assertEquals("案内", kanjiPrompt.hero)
+        assertEquals("案", kanjiPrompt.focusChar)
+        assertEquals("只填写「案」在本词中的假名读音", kanjiPrompt.instruction)
+
+        val ctxPrompt = QuestionPromptParser.parse("「万一に備える」中这一词怎么读？请写出「万一」的假名。")
+        assertEquals("万一に備える", ctxPrompt.hero)
+        assertEquals("sentence", ctxPrompt.heroKind)
+        assertEquals("万一", ctxPrompt.focusChar)
+
+        assertTrue(LearningStartingLevel.isSupplementalLevel(LearningStartingLevel.N2, LearningStartingLevel.N5))
+        assertTrue(LearningStartingLevel.isSupplementalLevel(LearningStartingLevel.N2, LearningStartingLevel.N3))
+        assertFalse(LearningStartingLevel.isSupplementalLevel(LearningStartingLevel.N2, LearningStartingLevel.N2))
+        assertFalse(LearningStartingLevel.isSupplementalLevel(LearningStartingLevel.N4, LearningStartingLevel.N3))
+    }
+
+    @Test
+    fun decode20261219Schemas() {
+        val json = Json { ignoreUnknownKeys = true }
+        val study = json.decodeFromString<KanaStudyState>(
+            """
+            {
+              "day": "2026-12-19",
+              "starterEnabled": true,
+              "katakanaEligible": true,
+              "n5StudyEnabled": true,
+              "n4StudyEnabled": true,
+              "formalToday": {
+                "review": { "available": 6, "outstanding": 10, "sharedInProgress": true, "extraAvailable": true },
+                "newStudyAvailable": true,
+                "lessonInProgress": true
+              },
+              "due": 0,
+              "newItems": 0,
+              "dailyCompleted": true,
+              "lesson": {
+                "id": "l1",
+                "mode": "daily",
+                "position": 1,
+                "total": 4,
+                "question": { "id": "q1", "kind": "learn", "reviewPreview": true, "prompt": "あ", "reading": "a" }
+              },
+              "progress": {
+                "recognition": 71, "listening": 71, "recognitionVerified": 71, "listeningVerified": 71,
+                "total": 71, "nextDue": null, "reviewed": 71, "learned": 71,
+                "levelReady": true, "exitPassed": true, "kanaGraduated": true
+              }
+            }
+            """.trimIndent(),
+        )
+        assertEquals(6, study.formalToday?.review?.available)
+        assertEquals(true, study.formalToday?.review?.sharedInProgress)
+        assertEquals(true, study.lesson?.question?.reviewPreview)
+
+        val sr = json.decodeFromString<StarterReviewState>(
+            """
+            {
+              "due": 4,
+              "nextDue": null,
+              "session": {
+                "id": "sr-1",
+                "position": 1,
+                "total": 4,
+                "preview": {
+                  "id": "11111111-1111-1111-1111-111111111111",
+                  "cards": [{ "text": "あそこ", "reading": "あそこ", "meaning": "那里", "audio": "/audio/s1.mp3" }]
+                },
+                "question": {
+                  "id": "q-prod",
+                  "kind": "produce",
+                  "prompt": "那里",
+                  "consonantHint": "ask"
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        assertEquals("あそこ", sr.session?.preview?.cards?.first()?.text)
+        assertEquals("ask", sr.session?.question?.consonantHint)
+
+        val subStep = json.decodeFromString<StarterStep>(
+            """{"kind":"substitution","zh":"这是书。","incorrect":true,"sourceSentence":{"text":"これは本です。","reading":"これはほんです。"}}""",
+        )
+        assertEquals("これは本です。", subStep.sourceSentence?.text)
+
+        val subRes = json.decodeFromString<StarterStep>(
+            """{"kind":"substitution-result","revealed":true,"text":"これは本です。","reading":"これはほんです。","zh":"这是书。","audio":"/audio/sub.mp3"}""",
+        )
+        assertEquals(true, subRes.revealed)
     }
 
     @Test

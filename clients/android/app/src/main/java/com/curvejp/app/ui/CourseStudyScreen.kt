@@ -1,5 +1,6 @@
 package com.curvejp.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,19 +8,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,10 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.curvejp.app.core.ContentIssueInput
 import com.curvejp.app.core.ContentIssueLocation
 import com.curvejp.app.core.CourseCard
@@ -41,8 +48,11 @@ import com.curvejp.app.core.CourseStudyFeedback
 import com.curvejp.app.core.CourseStudyState
 import com.curvejp.app.core.CurveAPIException
 import com.curvejp.app.core.CurveAppState
+import com.curvejp.app.core.ForegroundStudyClock
 import com.curvejp.app.core.MainTab
+import com.curvejp.app.core.QuestionPromptParser
 import com.curvejp.app.core.StudyDestination
+import com.curvejp.app.theme.CurveDimens
 import com.curvejp.app.theme.CurveType
 import com.curvejp.app.theme.LocalCurvePalette
 import kotlinx.coroutines.delay
@@ -61,13 +71,16 @@ fun CourseStudyScreen(
 ) {
     val palette = LocalCurvePalette.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var state by remember(level) { mutableStateOf<CourseStudyState?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failureMsg by remember { mutableStateOf("") }
     var retryPayload by remember { mutableStateOf<JsonObject?>(null) }
     var retryCooldown by remember(level) { mutableIntStateOf(0) }
-    var shownAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val clock = remember(level) { ForegroundStudyClock() }
+    var answerCount by remember(level) { mutableIntStateOf(0) }
+    var isResumed by remember { mutableStateOf(true) }
     var reviewCompleted by remember(level) { mutableStateOf(false) }
 
     // Preserved answer & content-issue preview state (cleared only when step.id changes or reload)
@@ -77,12 +90,14 @@ fun CourseStudyScreen(
     val session = state?.session
     val step = session?.step
     val feedback = if (step?.kind == "question") step.feedback else null
+    val isRevealed = feedback?.accepted != null
     val canContinue = when {
         step == null -> false
         step.kind == "card" -> true
-        else -> feedback?.correct == true || feedback?.accepted != null
+        else -> feedback?.correct == true || isRevealed
     }
     val isBlocked = busy || retryPayload != null || retryCooldown > 0
+    val timingKey = "${step?.id.orEmpty()}:$answerCount:$isRevealed"
 
     // Countdown timer for HTTP 429 Retry-After enforcement
     LaunchedEffect(retryCooldown) {
@@ -129,12 +144,12 @@ fun CourseStudyScreen(
                 if (actionName == "answer") {
                     val submittedStr = payload["answer"]?.jsonPrimitive?.content.orEmpty().take(ContentIssueInput.MAX_LENGTH)
                     reportInput = (reportInput ?: ContentIssueInput()).copy(submitted = submittedStr)
-                    shownAtMs = System.currentTimeMillis()
+                    answerCount++
                 }
             } catch (e: Exception) {
                 appState.handlePossibleAuthError(e)
                 failureMsg = e.message ?: "课程操作暂时无法提交。"
-                // Preserve exact payload (including attemptId, answer, elapsedMs) for safe retry
+                // Preserve exact payload (including attemptId, answer, elapsedMs, timing) for safe retry
                 retryPayload = payload
                 if (e is CurveAPIException && e.statusCode == 429) {
                     retryCooldown = maxOf(1, e.retryAfterSeconds ?: 5)
@@ -146,7 +161,7 @@ fun CourseStudyScreen(
     }
 
     fun submitAnswer(sessionId: String, stepId: String, value: String) {
-        val elapsed = (System.currentTimeMillis() - shownAtMs).coerceIn(0L, 86_400_000L)
+        val elapsed = clock.elapsedMs()
         submit(
             buildJsonObject {
                 put("action", "answer")
@@ -155,17 +170,38 @@ fun CourseStudyScreen(
                 put("attemptId", UUID.randomUUID().toString().lowercase())
                 put("answer", value)
                 put("elapsedMs", elapsed)
+                put("timing", "foreground")
             },
         )
     }
 
     LaunchedEffect(level) { load() }
     LaunchedEffect(step?.id) {
-        shownAtMs = System.currentTimeMillis()
+        answerCount = 0
         selectedChoice = null
         reportInput = null
     }
-    DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
+    LaunchedEffect(timingKey) {
+        clock.reset(active = isResumed && !isBlocked && step != null)
+    }
+    LaunchedEffect(isResumed, isBlocked, step?.id) {
+        clock.setActive(isResumed && !isBlocked && step != null)
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            clock.setActive(false)
+            appState.audio.stop()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
         StudyTopBar(
@@ -227,39 +263,82 @@ fun CourseStudyScreen(
 
                 if (session != null && step != null) {
                     CurvePanel {
-                        val subtitle = if (level.isMixed && step.kind == "question") step.question?.level ?: session.title else session.title
-                        Text(
-                            subtitle,
-                            fontSize = 13.sp,
-                            fontWeight = if (level.isMixed) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (level.isMixed) palette.accent else palette.muted,
-                        )
-
                         if (step.kind == "card" && step.card != null) {
                             val card = step.card
-                            val useJaTitle = card.kind == "vocabulary" || card.kind == "kanji"
-                            Text(
-                                card.title,
-                                style = if (useJaTitle) CurveType.japanese(if (card.kind == "kanji") 36f else 24f, FontWeight.SemiBold)
-                                else androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
-                                color = palette.ink,
-                            )
-                            Text(cardCategoryBadge(card, level.isTextOnly), fontSize = 13.sp, color = palette.muted)
+                            val isKanji = card.kind == "kanji"
+                            val useJaTitle = card.kind == "vocabulary" || isKanji || QuestionPromptParser.hasJapaneseScript(card.title)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (step.reviewPreview == true) "复习回顾" else session.title, fontSize = 13.sp, color = palette.muted)
+                                Text("·", fontSize = 13.sp, color = palette.muted)
+                                Text(cardKindLabel(card, level.isTextOnly), fontSize = 13.sp, color = palette.muted)
+                                cardPriorityLabel(card)?.let { prio ->
+                                    Surface(shape = CircleShape, color = palette.accentTint) {
+                                        Text(
+                                            prio,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.accent,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    card.title,
+                                    style = if (useJaTitle) CurveType.japanese(if (isKanji) 40f else 28f, FontWeight.SemiBold)
+                                    else androidx.compose.ui.text.TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                                    color = palette.ink,
+                                )
+                                if (card.reading != null && card.reading != card.title) {
+                                    Text(card.reading, style = CurveType.japanese(15f), color = palette.muted)
+                                }
+                            }
                             CourseCardBody(appState = appState, card = card, textOnly = level.isTextOnly)
-                        } else if (step.kind == "question" && step.question != null) {
-                            Text(
-                                if (session.mode == "review") "到期复习" else "练习",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.ink,
+
+                            val nextLabel = step.advanceLabel(hasNextStep = session.cursor + 1 < session.total)
+                            CurvePrimaryButton(
+                                text = if (busy) "请稍等…" else nextLabel,
+                                enabled = !isBlocked,
+                                onClick = {
+                                    submit(
+                                        buildJsonObject {
+                                            put("action", "next")
+                                            put("sessionId", session.id)
+                                            put("stepId", step.id)
+                                            put("foregroundMs", clock.elapsedMs())
+                                        },
+                                    )
+                                },
                             )
+                        } else if (step.kind == "question" && step.question != null) {
+                            val contextLabel = if (level.isMixed) step.question.level else session.title
+                            val modeLabel = if (session.mode == "review") "到期复习" else when (step.question.kind) {
+                                "reading" -> "读音"
+                                "choice" -> "辨义"
+                                else -> "练习"
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (!contextLabel.isNullOrEmpty()) {
+                                    Text(
+                                        contextLabel,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (level.isMixed) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (level.isMixed) palette.accent else palette.muted,
+                                    )
+                                    Text("·", fontSize = 13.sp, color = palette.muted)
+                                }
+                                Text(modeLabel, fontSize = 13.sp, color = palette.muted)
+                            }
                             CourseQuestionBody(
                                 appState = appState,
                                 question = step.question,
+                                isReview = session.mode == "review",
                                 feedback = feedback,
                                 canContinue = canContinue,
                                 disabled = isBlocked,
                                 selectedChoice = selectedChoice,
+                                submittedAnswer = reportInput?.submitted,
                                 resetKey = step.id,
                                 onDraft = { draft ->
                                     val clipped = draft.take(ContentIssueInput.MAX_LENGTH).ifEmpty { null }
@@ -274,58 +353,23 @@ fun CourseStudyScreen(
                                 },
                             )
                         }
+                    }
 
-                        if (feedback != null && !feedback.correct && feedback.accepted == null) {
-                            CurveSecondaryButton(
-                                text = "查看参考答案",
-                                enabled = !isBlocked,
-                                onClick = {
-                                    submit(
-                                        buildJsonObject {
-                                            put("action", "reveal")
-                                            put("sessionId", session.id)
-                                            put("stepId", step.id)
-                                        },
-                                    )
-                                },
-                            )
-                        }
-
-                        if (canContinue) {
-                            val nextLabel = step.advanceLabel(hasNextStep = session.cursor + 1 < session.total)
-                            CurvePrimaryButton(
-                                text = if (busy) "请稍等…" else nextLabel,
-                                enabled = !isBlocked,
-                                onClick = {
-                                    submit(
-                                        buildJsonObject {
-                                            put("action", "next")
-                                            put("sessionId", session.id)
-                                            put("stepId", step.id)
-                                        },
-                                    )
-                                },
-                            )
-                        }
-
+                    // Outside the main card: Mastery confirmation & Content Issue Report
+                    CurvePanel {
                         if (step.kind == "card" && step.canDeclareMastered == true) {
-                            CurveSecondaryButton(
-                                text = "已完全掌握",
-                                enabled = !isBlocked,
-                                onClick = {
-                                    submit(
-                                        buildJsonObject {
-                                            put("action", "declare")
-                                            put("sessionId", session.id)
-                                            put("stepId", step.id)
-                                        },
-                                    )
-                                },
-                            )
+                            FormalMasteryDeclarationSection(disabled = isBlocked, resetKey = step.id) {
+                                submit(
+                                    buildJsonObject {
+                                        put("action", "declare")
+                                        put("sessionId", session.id)
+                                        put("stepId", step.id)
+                                        put("foregroundMs", clock.elapsedMs())
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = palette.line)
                         }
-
-                        HorizontalDivider(color = palette.line)
-
                         ReportContentIssueSection(
                             appState = appState,
                             location = ContentIssueLocation.Formal(level.id, session.id, step.id),
@@ -409,23 +453,78 @@ fun CourseStudyScreen(
                 }
             }
         }
+
+        // Pinned bottom exercise action bar above safe area & IME
+        if (session != null && step != null && step.kind == "question") {
+            val showReveal = feedback != null && !feedback.correct && !isRevealed
+            if (showReveal || canContinue) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.paper)
+                        .navigationBarsPadding()
+                        .imePadding(),
+                ) {
+                    HorizontalDivider(color = palette.line)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CurveDimens.PagePadding, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (showReveal) {
+                            CurveSecondaryButton(
+                                text = "查看参考答案",
+                                enabled = !isBlocked,
+                                onClick = {
+                                    submit(
+                                        buildJsonObject {
+                                            put("action", "reveal")
+                                            put("sessionId", session.id)
+                                            put("stepId", step.id)
+                                            put("foregroundMs", clock.elapsedMs())
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                        if (canContinue) {
+                            val nextLabel = step.advanceLabel(hasNextStep = session.cursor + 1 < session.total)
+                            CurvePrimaryButton(
+                                text = if (busy) "请稍等…" else nextLabel,
+                                enabled = !isBlocked,
+                                onClick = {
+                                    submit(
+                                        buildJsonObject {
+                                            put("action", "next")
+                                            put("sessionId", session.id)
+                                            put("stepId", step.id)
+                                            put("foregroundMs", clock.elapsedMs())
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-private fun cardCategoryBadge(card: CourseCard, textOnly: Boolean): String {
-    val base = when (card.kind) {
-        "vocabulary" -> "词汇"
-        "grammar" -> "语法"
-        "contrast" -> "辨析"
-        "kanji" -> "汉字・读音"
-        "scene" -> if (textOnly) "场景阅读" else "场景听读"
-        else -> card.kind
-    }
-    return when (card.importance) {
-        "high" -> "$base · 重点"
-        "low" -> "$base · 低优先"
-        else -> base
-    }
+private fun cardKindLabel(card: CourseCard, textOnly: Boolean): String = when (card.kind) {
+    "vocabulary" -> "词汇"
+    "grammar" -> "语法"
+    "contrast" -> "辨析"
+    "kanji" -> "汉字・读音"
+    "scene" -> if (textOnly) "场景阅读" else "场景听读"
+    else -> card.kind
+}
+
+private fun cardPriorityLabel(card: CourseCard): String? = when (card.importance) {
+    "high" -> "重点"
+    "low" -> "低优先"
+    else -> null
 }
 
 @Composable
@@ -439,25 +538,25 @@ private fun CourseCardBody(
     var sceneExpanded by remember(card.id, textOnly) { mutableStateOf(textOnly) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (card.reading != null && card.reading != card.title) {
-            Text(card.reading, style = CurveType.japanese(17f), color = palette.accent)
-        }
         if (!textOnly && card.audio != null) {
             CurveAudioControls(appState.audio, listOf(card.audio), label = "播放读音")
         }
         Text(card.explanation, fontSize = 15.sp, color = palette.ink, lineHeight = 23.sp)
 
         if (!card.zhTrap.isNullOrEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.paper)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = palette.paper,
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("中日词义提醒", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.accent)
-                Text(card.zhTrap, fontSize = 14.sp, color = palette.ink, lineHeight = 20.sp)
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("中日词义提醒", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.accent)
+                    Text(card.zhTrap, fontSize = 14.sp, color = palette.ink, lineHeight = 20.sp)
+                }
             }
         }
 
@@ -519,20 +618,30 @@ private fun CourseExampleContent(ex: CourseExample) {
 private fun CourseQuestionBody(
     appState: CurveAppState,
     question: CourseQuestion,
+    isReview: Boolean,
     feedback: CourseStudyFeedback?,
     canContinue: Boolean,
     disabled: Boolean,
     selectedChoice: String?,
+    submittedAnswer: String?,
     resetKey: String,
     onDraft: (String) -> Unit,
     onAnswer: (String?) -> Unit,
 ) {
     val palette = LocalCurvePalette.current
     var clipsExpanded by remember(resetKey) { mutableStateOf(false) }
+    val parsed = remember(question.prompt) { QuestionPromptParser.parse(question.prompt) }
+    val inputInstruction = when {
+        parsed.hero != null -> parsed.instruction
+        question.inputFormat == "letter-order" -> "按顺序输入字母"
+        else -> "键入答案"
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!question.hint.isNullOrEmpty()) {
-            Text(question.hint, fontSize = 14.sp, color = palette.muted)
+        QuestionPromptHeader(parsed = parsed, hint = question.hint)
+
+        if (question.targetExpression == true && !canContinue) {
+            TargetHintText(isReview = isReview)
         }
 
         if (question.audio != null) {
@@ -560,9 +669,16 @@ private fun CourseQuestionBody(
         }
 
         if (canContinue) {
-            Text(question.prompt, style = CurveType.japanese(17f, lineHeightMultiplier = 1.6f), color = palette.ink)
+            if (submittedAnswer != null) {
+                SubmittedAnswerBlock(
+                    answer = submittedAnswer,
+                    isJapanese = question.kind != "choice" && question.inputFormat != "letter-order",
+                )
+            }
         } else if (question.kind == "choice") {
-            Text(question.prompt, style = CurveType.japanese(17f, lineHeightMultiplier = 1.6f), color = palette.ink)
+            if (parsed.hero != null) {
+                Text(parsed.instruction, fontSize = 15.sp, color = palette.muted)
+            }
             question.options.orEmpty().forEach { opt ->
                 val isLast = selectedChoice == opt
                 CurveSecondaryButton(
@@ -574,17 +690,12 @@ private fun CourseQuestionBody(
             }
             CurveMinimalButton("不知道", enabled = !disabled, onClick = { onAnswer(null) })
         } else {
-            Text(question.prompt, style = CurveType.japanese(17f, lineHeightMultiplier = 1.6f), color = palette.ink)
-            val inst = when {
-                question.inputFormat == "letter-order" -> "按题面顺序键入片段字母"
-                question.kind == "reading" -> "键入读音（假名或罗马字）"
-                else -> "键入答案"
-            }
             CurveAnswerForm(
-                instruction = inst,
+                instruction = inputInstruction,
                 busy = disabled,
                 showInputGuide = question.kind == "reading",
                 inputFormat = question.inputFormat,
+                consonantHint = question.consonantHint,
                 allowClear = true,
                 resetKey = resetKey,
                 onDraft = onDraft,
@@ -594,16 +705,17 @@ private fun CourseQuestionBody(
 
         if (feedback != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    feedback.message,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (feedback.correct) palette.correct else palette.incorrect,
+                AnswerMessageBlock(
+                    target = question.targetExpression == true,
+                    correct = feedback.correct,
+                    message = feedback.message,
+                    revealed = feedback.accepted != null,
                 )
                 if (!feedback.accepted.isNullOrEmpty()) {
                     Text(
-                        "参考答案 · ${feedback.accepted.joinToString("／")}",
-                        style = CurveType.japanese(17f),
+                        "${if (question.targetExpression == true) "本题目标" else "参考答案"} · ${feedback.accepted.joinToString("／")}",
+                        style = if (question.kind != "choice" && question.inputFormat != "letter-order") CurveType.japanese(17f)
+                        else androidx.compose.ui.text.TextStyle(fontSize = 16.sp),
                         color = palette.ink,
                     )
                 }
@@ -657,7 +769,12 @@ private fun CourseModuleCatalog(
         }
 
         if (!hasTime) {
-            Text("今天的学习时间已安排，明天可以开始新课。", fontSize = 14.sp, color = palette.muted)
+            Text(
+                if (continuing) "这节课已暂停，进度已保存。下次有可用学习时间时可以继续。"
+                else "今天的学习时间已安排，明天可以开始新课。",
+                fontSize = 14.sp,
+                color = palette.muted,
+            )
         }
 
         state.modules.forEach { module ->

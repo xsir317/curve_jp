@@ -20,6 +20,35 @@ struct SettingsView: View {
             ProfileFormSection(existingProfile: appState.account?.profile)
 
             CurvePanel {
+                Text("外观主题")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(CurveTheme.ink)
+                Text("立即生效并保存在当前设备，默认跟随系统设置。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(CurveTheme.muted)
+                HStack(spacing: 8) {
+                    ForEach(ThemePreference.allCases) { option in
+                        let selected = appState.themePreference == option
+                        Button {
+                            appState.updateThemePreference(option)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                                    .font(.system(size: 14))
+                                Text(option.label)
+                                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                            }
+                            .foregroundStyle(selected ? CurveTheme.accent : CurveTheme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(selected ? CurveTheme.accentTint : CurveTheme.paper))
+                            .overlay(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).stroke(selected ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            CurvePanel {
                 Text("关于 Curve 与产品介绍")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(CurveTheme.ink)

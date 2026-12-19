@@ -27,6 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.curvejp.app.core.ContentIssueInput
 import com.curvejp.app.core.ContentIssueLocation
 import com.curvejp.app.core.CourseLevel
@@ -37,11 +43,14 @@ import com.curvejp.app.core.FixedListeningCatalog
 import com.curvejp.app.core.FixedListeningPreparationResult
 import com.curvejp.app.core.FixedListeningReceiptResponse
 import com.curvejp.app.core.FixedListeningTranscript
+import com.curvejp.app.core.ForegroundStudyClock
 import com.curvejp.app.core.MainTab
 import com.curvejp.app.core.N5State
+import com.curvejp.app.core.QuestionPromptParser
 import com.curvejp.app.core.RegularPracticeState
 import com.curvejp.app.core.RegularReadingState
 import com.curvejp.app.core.StudyDestination
+import com.curvejp.app.theme.CurveDimens
 import com.curvejp.app.theme.CurveType
 import com.curvejp.app.theme.LocalCurvePalette
 import kotlinx.coroutines.delay
@@ -58,13 +67,16 @@ import kotlin.math.ceil
 fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -> Unit) {
     val palette = LocalCurvePalette.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var state by remember { mutableStateOf<N5State?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failureMsg by remember { mutableStateOf("") }
     var retryPayload by remember { mutableStateOf<JsonObject?>(null) }
     var retryCooldown by remember { mutableIntStateOf(0) }
-    var shownAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val clock = remember { ForegroundStudyClock() }
+    var answerCount by remember { mutableIntStateOf(0) }
+    var isResumed by remember { mutableStateOf(true) }
     var selectedChoiceId by remember { mutableStateOf<String?>(null) }
     var reportInput by remember { mutableStateOf<ContentIssueInput?>(null) }
 
@@ -73,6 +85,7 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
     val revealed = step?.feedback?.answer != null
     val canContinue = step?.kind == "learn" || step?.feedback?.correct == true || revealed
     val isBlocked = busy || retryPayload != null || retryCooldown > 0
+    val timingKey = "${step?.id.orEmpty()}:$answerCount:$revealed"
 
     LaunchedEffect(retryCooldown) {
         if (retryCooldown > 0) {
@@ -115,7 +128,7 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                         ?: updated.session?.step?.question?.options?.find { it.id == rawAns }?.label
                         ?: rawAns
                     reportInput = (reportInput ?: ContentIssueInput()).copy(submitted = display.take(ContentIssueInput.MAX_LENGTH))
-                    shownAtMs = System.currentTimeMillis()
+                    answerCount++
                 }
             } catch (e: Exception) {
                 appState.handlePossibleAuthError(e)
@@ -132,11 +145,31 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
 
     LaunchedEffect(Unit) { load() }
     LaunchedEffect(step?.id) {
-        shownAtMs = System.currentTimeMillis()
+        answerCount = 0
         selectedChoiceId = null
         reportInput = null
     }
-    DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
+    LaunchedEffect(timingKey) {
+        clock.reset(active = isResumed && !isBlocked && step != null)
+    }
+    LaunchedEffect(isResumed, isBlocked, step?.id) {
+        clock.setActive(isResumed && !isBlocked && step != null)
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            clock.setActive(false)
+            appState.audio.stop()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
         StudyTopBar(
@@ -183,36 +216,73 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                     }
                 }
                 if (session != null && step != null) {
-                    val kindLabel = when (step.kind) {
-                        "learn" -> "新学"
-                        "review" -> "复习"
+                    val isQuestionStep = step.question != null
+                    val kindLabel = when {
+                        step.reviewPreview == true -> "复习回顾"
+                        step.kind == "learn" -> "新学"
+                        step.kind == "review" -> "复习"
                         else -> "新学练习"
                     }
+                    val isJaTitle = QuestionPromptParser.hasJapaneseScript(step.title) || step.reading != null
+                    val isSingleKanji = step.title.length == 1 && step.title[0].code in 0x4E00..0x9FFF
+
                     CurvePanel {
                         Text(kindLabel, fontSize = 13.sp, color = palette.muted)
-                        Text(step.title, style = CurveType.japanese(24f, FontWeight.SemiBold), color = palette.ink)
-                        if (step.reading != null && step.reading != step.title) {
-                            Text(step.reading, style = CurveType.japanese(17f), color = palette.accent)
-                        }
-                        step.meaning?.let { Text(it, fontSize = 16.sp, color = palette.ink) }
-                        step.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放读音") }
-                        step.explanation?.let { Text(it, fontSize = 15.sp, color = palette.ink, lineHeight = 23.sp) }
-                        step.examples?.takeIf { it.isNotEmpty() }?.let { exs ->
-                            HorizontalDivider(color = palette.line)
-                            exs.forEach { ex ->
-                                Text(ex.text, style = CurveType.japanese(18f), color = palette.ink)
-                                if (ex.reading != ex.text) Text(ex.reading, style = CurveType.japanese(14f), color = palette.muted)
-                                if (ex.translation.isNotEmpty()) Text(ex.translation, fontSize = 14.sp, color = palette.muted)
-                                ex.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放例句") }
+                        if (!isQuestionStep) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    step.title,
+                                    style = if (isJaTitle) CurveType.japanese(if (isSingleKanji) 40f else 28f, FontWeight.SemiBold)
+                                    else androidx.compose.ui.text.TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                                    color = palette.ink,
+                                )
+                                if (step.reading != null && step.reading != step.title) {
+                                    Text(step.reading, style = CurveType.japanese(15f), color = palette.muted)
+                                }
                             }
-                        }
-                        if (step.question != null && !canContinue) {
-                            val q = step.question
-                            HorizontalDivider(color = palette.line)
+                            step.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放读音") }
+                            step.meaning?.let { Text(it, fontSize = 16.sp, color = palette.ink) }
+                            step.explanation?.let { Text(it, fontSize = 15.sp, color = palette.ink, lineHeight = 23.sp) }
+                            step.examples?.takeIf { it.isNotEmpty() }?.let { exs ->
+                                HorizontalDivider(color = palette.line)
+                                exs.forEach { ex ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(ex.text, style = CurveType.japanese(19f), color = palette.ink)
+                                        if (ex.reading != ex.text) Text(ex.reading, style = CurveType.japanese(14f), color = palette.muted)
+                                        if (ex.translation.isNotEmpty()) Text(ex.translation, fontSize = 14.sp, color = palette.muted)
+                                        ex.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放例句") }
+                                    }
+                                }
+                            }
+                            if (canContinue) {
+                                CurvePrimaryButton(
+                                    if (step.startsPractice == true) "开始练习" else "继续",
+                                    enabled = !isBlocked,
+                                    onClick = {
+                                        submit(
+                                            buildJsonObject {
+                                                put("action", "next")
+                                                put("sessionId", session.id)
+                                                put("stepId", step.id)
+                                                put("foregroundMs", clock.elapsedMs())
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        } else {
+                            val q = step.question!!
+                            val parsed = remember(q.prompt) { QuestionPromptParser.parse(q.prompt) }
+                            val inputInstruction = if (parsed.hero != null) parsed.instruction else "键入答案"
+
+                            QuestionPromptHeader(parsed = parsed, hint = q.hint)
+                            if (q.targetExpression == true && !canContinue) {
+                                TargetHintText(isReview = step.kind == "review")
+                            }
                             q.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放录音") }
-                            q.hint?.let { Text(it, fontSize = 14.sp, color = palette.muted) }
+
                             fun answerQ(v: String, displayLabel: String) {
-                                val elapsed = (System.currentTimeMillis() - shownAtMs).coerceIn(0L, 86_400_000L)
+                                val elapsed = clock.elapsedMs()
                                 submit(
                                     buildJsonObject {
                                         put("action", "answer")
@@ -221,14 +291,21 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                                         put("attemptId", UUID.randomUUID().toString())
                                         put("answer", v)
                                         put("elapsedMs", elapsed)
+                                        put("timing", "foreground")
                                     },
                                     submittedDisplay = displayLabel,
                                 )
                             }
-                            if (q.kind == "input") {
+
+                            if (canContinue) {
+                                reportInput?.submitted?.let { sub ->
+                                    SubmittedAnswerBlock(answer = sub, isJapanese = q.kind == "input")
+                                }
+                            } else if (q.kind == "input") {
                                 CurveAnswerForm(
-                                    instruction = q.prompt,
+                                    instruction = inputInstruction,
                                     busy = isBlocked,
+                                    consonantHint = q.consonantHint,
                                     allowClear = true,
                                     resetKey = q.id,
                                     onDraft = { draft ->
@@ -241,7 +318,9 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                                     answerQ(value, value)
                                 }
                             } else {
-                                Text(q.prompt, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.ink)
+                                if (parsed.hero != null) {
+                                    Text(parsed.instruction, fontSize = 15.sp, color = palette.muted)
+                                }
                                 q.options.orEmpty().forEach { opt ->
                                     val isLast = selectedChoiceId == opt.id
                                     CurveSecondaryButton(
@@ -259,27 +338,40 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                                     answerQ("", "")
                                 })
                             }
+
+                            step.feedback?.let { fb ->
+                                AnswerMessageBlock(
+                                    target = q.targetExpression == true,
+                                    correct = fb.correct,
+                                    message = fb.message,
+                                    revealed = revealed,
+                                )
+                                fb.answer?.let {
+                                    Text(
+                                        "${if (q.targetExpression == true) "本题目标" else "参考答案"} · $it",
+                                        style = if (q.kind == "input") CurveType.japanese(17f) else androidx.compose.ui.text.TextStyle(fontSize = 16.sp),
+                                        color = palette.ink,
+                                    )
+                                }
+                            }
                         }
-                        step.feedback?.let { fb ->
-                            Text(fb.message, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (fb.correct) palette.correct else palette.incorrect)
-                            fb.answer?.let { Text("参考答案 · $it", style = CurveType.japanese(17f), color = palette.ink) }
-                        }
-                        if (step.feedback?.correct == false && !revealed) {
-                            CurveSecondaryButton("查看答案", enabled = !isBlocked, onClick = {
-                                submit(buildJsonObject { put("action", "reveal"); put("sessionId", session.id); put("stepId", step.id) })
-                            })
-                        }
-                        if (canContinue) {
-                            CurvePrimaryButton(if (step.kind == "learn") "开始练习" else "继续", enabled = !isBlocked, onClick = {
-                                submit(buildJsonObject { put("action", "next"); put("sessionId", session.id); put("stepId", step.id) })
-                            })
-                        }
+                    }
+
+                    // Outside the main card: Mastery confirmation & Content Issue Report
+                    CurvePanel {
                         if (step.canDeclareMastered == true) {
-                            CurveSecondaryButton("已完全掌握", enabled = !isBlocked, onClick = {
-                                submit(buildJsonObject { put("action", "declare"); put("sessionId", session.id); put("stepId", step.id) })
-                            })
+                            FormalMasteryDeclarationSection(disabled = isBlocked, resetKey = step.id) {
+                                submit(
+                                    buildJsonObject {
+                                        put("action", "declare")
+                                        put("sessionId", session.id)
+                                        put("stepId", step.id)
+                                        put("foregroundMs", clock.elapsedMs())
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = palette.line)
                         }
-                        HorizontalDivider(color = palette.line)
                         ReportContentIssueSection(
                             appState = appState,
                             location = ContentIssueLocation.Formal("N5", session.id, step.id),
@@ -325,6 +417,53 @@ fun N5StudyScreen(appState: CurveAppState, readingEnabled: Boolean, onExit: () -
                         CurveSecondaryButton("固定听读与回放", onClick = { appState.openStudy(StudyDestination.FixedListening) })
                         if (readingEnabled) {
                             CurveSecondaryButton("常规期阅读", onClick = { appState.openStudy(StudyDestination.RegularReading) })
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinned bottom exercise action bar above safe area & IME
+        if (session != null && step != null && step.question != null) {
+            val showReveal = step.feedback?.correct == false && !revealed
+            if (showReveal || canContinue) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.paper)
+                        .navigationBarsPadding()
+                        .imePadding(),
+                ) {
+                    HorizontalDivider(color = palette.line)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CurveDimens.PagePadding, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (showReveal) {
+                            CurveSecondaryButton("查看答案", enabled = !isBlocked, onClick = {
+                                submit(
+                                    buildJsonObject {
+                                        put("action", "reveal")
+                                        put("sessionId", session.id)
+                                        put("stepId", step.id)
+                                        put("foregroundMs", clock.elapsedMs())
+                                    },
+                                )
+                            })
+                        }
+                        if (canContinue) {
+                            CurvePrimaryButton(if (step.startsPractice == true) "开始练习" else "继续", enabled = !isBlocked, onClick = {
+                                submit(
+                                    buildJsonObject {
+                                        put("action", "next")
+                                        put("sessionId", session.id)
+                                        put("stepId", step.id)
+                                        put("foregroundMs", clock.elapsedMs())
+                                    },
+                                )
+                            })
                         }
                     }
                 }

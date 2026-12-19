@@ -37,11 +37,13 @@ sealed interface StudyDestination {
 enum class AuthPhase { LOADING, UNAUTHENTICATED, NEEDS_PROFILE, READY }
 
 class CurveAppState(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("curve_prefs", Context.MODE_PRIVATE)
     val api = CurveAPIClient(context.applicationContext)
     val audio = AudioPlayerManager(context.applicationContext, api)
 
     var serverURL by mutableStateOf(api.baseURL)
     var serverEnvironment by mutableStateOf(api.currentEnvironment)
+    var themePreference by mutableStateOf(ThemePreference.fromId(prefs.getString("curve-theme", null)))
     var account by mutableStateOf<Account?>(null)
     var authPhase by mutableStateOf(AuthPhase.LOADING)
     var bootstrapError by mutableStateOf<String?>(null)
@@ -51,6 +53,13 @@ class CurveAppState(context: Context) {
     var activeStudy by mutableStateOf<StudyDestination?>(null)
     var showPublicKanaChart by mutableStateOf(false)
     var refreshToken by mutableIntStateOf(0)
+
+    fun updateThemePreference(next: ThemePreference) {
+        themePreference = next
+        prefs.edit().apply {
+            if (next == ThemePreference.SYSTEM) remove("curve-theme") else putString("curve-theme", next.id)
+        }.apply()
+    }
 
     suspend fun bootstrap() {
         authPhase = AuthPhase.LOADING
@@ -145,6 +154,9 @@ class CurveAppState(context: Context) {
                     put("domains", buildJsonArray { payload.domains.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
                     put("showLearningActivity", payload.showLearningActivity)
                     payload.includeAdvancedElectives?.let { put("includeAdvancedElectives", it) }
+                    payload.supplementalLevels?.let { supps ->
+                        put("supplementalLevels", buildJsonArray { supps.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.id)) } })
+                    }
                     if (payload.changeStartingLevel != null) {
                         put("changeStartingLevel", payload.changeStartingLevel.id)
                     } else if (payload.startingLevel != null) {

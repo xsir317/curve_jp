@@ -18,6 +18,9 @@ struct TodayView: View {
     private var minutes: Int { appState.account?.profile?.minutes ?? 10 }
     private var showActivity: Bool { appState.account?.profile?.showLearningActivity == true }
     private var startingLevel: LearningStartingLevel? { appState.account?.profile?.effectiveStartingLevel }
+    private var supplementalLevels: Set<LearningStartingLevel> {
+        Set(appState.account?.profile?.supplementalLevels ?? [])
+    }
 
     var body: some View {
         CurvePageContainer {
@@ -32,11 +35,11 @@ struct TodayView: View {
             } else if let study {
                 let progress = study.progress
                 let exhausted = study.kanaBudget?.exhausted == true
-                let showStarter = study.starterEnabled && progress.exitPassed
-                let showStarterReview = study.starterReviewEnabled ?? progress.kanaGraduated
-                let showRegular = (study.regularMaterialEnabled == true) && study.katakanaEligible
                 let advancedStart = LearningStartingLevel.startsAtOrAbove(startingLevel, .N5)
                 let directStart = LearningStartingLevel.startsAtOrAbove(startingLevel, .N4)
+                let showStarter = !directStart && study.starterEnabled && progress.exitPassed
+                let showStarterReview = study.starterReviewEnabled ?? progress.kanaGraduated
+                let showRegular = (study.regularMaterialEnabled == true) && study.katakanaEligible
 
                 let enabledCourses: [CourseLevel] = [
                     study.n4StudyEnabled == true ? .n4 : nil,
@@ -56,23 +59,42 @@ struct TodayView: View {
                 }
                 let lowerCourses: [CourseLevel] = directStart
                     ? enabledCourses.filter { course in
-                        guard course.startingLevel != startingLevel, let cLevel = course.startingLevel else { return false }
-                        return LearningStartingLevel.startsAtOrAbove(startingLevel, cLevel)
+                        guard let cLevel = course.startingLevel else { return false }
+                        return LearningStartingLevel.isSupplementalLevel(startingLevel, cLevel)
+                            && supplementalLevels.contains(cLevel)
                     }.reversed()
                     : []
-                let lowerN5 = directStart && (study.n5StudyEnabled == true)
-                let showPrimaryN5 = !directStart && (study.n5StudyEnabled == true) && (advancedStart || progress.kanaGraduated)
+                let lowerN5 = directStart && supplementalLevels.contains(.N5) && (study.n5StudyEnabled == true)
+                let primaryN5 = advancedStart || progress.kanaGraduated
+                let showPrimaryN5 = !directStart && (study.n5StudyEnabled == true) && primaryN5
                 let showSecondaryN5 = !directStart && (study.n5StudyEnabled == true) && !showPrimaryN5
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("今日")
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(CurveTheme.ink)
-                    Text(phaseSummary(for: progress, advancedStart: advancedStart))
-                        .font(.system(size: 14))
-                        .foregroundStyle(CurveTheme.muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(phaseSummary(for: progress, advancedStart: advancedStart))
+                            .font(.system(size: 14))
+                            .foregroundStyle(CurveTheme.muted)
+                        if directStart || primaryN5 {
+                            Spacer(minLength: 8)
+                            Button("每日安排 \(minutes) 分钟") {
+                                appState.selectedTab = .settings
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(CurveTheme.accent)
+                            .underline()
+                        }
+                    }
                 }
                 .padding(.bottom, 4)
+
+                // Formal today summary plan (N5–N1)
+                if let formalToday = study.formalToday {
+                    formalTodayPlanCard(plan: formalToday)
+                }
 
                 // Primary chosen course (N4 / N3 / N2 / N1)
                 ForEach(primaryCourses, id: \.self) { level in
@@ -182,23 +204,52 @@ struct TodayView: View {
                     courseEntryCard(level: level, isPrimary: false)
                 }
 
-                // Lower courses for active review/catch-up when starting at N4–N1
+                // Lower courses for active supplemental catch-up (compact left-aligned list)
                 if !lowerCourses.isEmpty || lowerN5 {
                     CurvePanel {
                         Text("补学课程")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(CurveTheme.ink)
-                        ForEach(lowerCourses, id: \.self) { level in
-                            Button("进入 \(level.title)") {
-                                appState.openStudy(.courseStudy(level))
+                        VStack(spacing: 0) {
+                            ForEach(Array(lowerCourses.enumerated()), id: \.element) { idx, level in
+                                Button {
+                                    appState.openStudy(.courseStudy(level))
+                                } label: {
+                                    HStack {
+                                        Text(level.title)
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(CurveTheme.ink)
+                                        Spacer()
+                                        Text("›")
+                                            .font(.system(size: 20))
+                                            .foregroundStyle(CurveTheme.muted)
+                                    }
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if idx + 1 < lowerCourses.count || lowerN5 {
+                                    Divider().overlay(CurveTheme.line)
+                                }
                             }
-                            .buttonStyle(CurveSecondaryButtonStyle())
-                        }
-                        if lowerN5 {
-                            Button("进入 N5 日课") {
-                                appState.openStudy(.n5Study(readingEnabled: showRegular))
+                            if lowerN5 {
+                                Button {
+                                    appState.openStudy(.n5Study(readingEnabled: showRegular))
+                                } label: {
+                                    HStack {
+                                        Text("N5 日课")
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(CurveTheme.ink)
+                                        Spacer()
+                                        Text("›")
+                                            .font(.system(size: 20))
+                                            .foregroundStyle(CurveTheme.muted)
+                                    }
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(CurveSecondaryButtonStyle())
                         }
                     }
                 }
@@ -239,6 +290,55 @@ struct TodayView: View {
         }
         .task(id: appState.refreshToken) {
             await load()
+        }
+    }
+
+    private func formalTodayPlanCard(plan: FormalTodayPlan) -> some View {
+        let rev = plan.review
+        let reviewStatus: String = {
+            if rev.sharedInProgress == true { return "有复习可以继续" }
+            if rev.available > 0 { return "今日可复习 \(rev.available) 项" }
+            if rev.extraAvailable == true { return "有到期内容可加练" }
+            if rev.inProgress == true { return "有复习可以继续" }
+            if rev.outstanding > 0 { return "\(rev.outstanding) 项到期，留待后续安排" }
+            return "暂无待复习内容"
+        }()
+        let newStatus: String = {
+            if plan.newStudyAvailable { return "今日有可新学内容" }
+            if plan.lessonInProgress == true { return "有课程可以继续" }
+            return "今日暂无可新学内容"
+        }()
+        let canOpenReview = rev.sharedInProgress == true || rev.available > 0 || rev.extraAvailable == true
+
+        return CurvePanel {
+            Text("正式课安排")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(CurveTheme.ink)
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("复习").font(.system(size: 13)).foregroundStyle(CurveTheme.muted)
+                    Text(reviewStatus).font(.system(size: 15, weight: .semibold)).foregroundStyle(CurveTheme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(CurveTheme.paper))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("新学").font(.system(size: 13)).foregroundStyle(CurveTheme.muted)
+                    Text(newStatus).font(.system(size: 15, weight: .semibold)).foregroundStyle(CurveTheme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(CurveTheme.paper))
+            }
+            if canOpenReview {
+                Button(rev.sharedInProgress == true ? "继续今日复习" : "查看今日复习") {
+                    appState.openStudy(.courseStudy(.review))
+                }
+                .buttonStyle(CurvePrimaryButtonStyle())
+            }
         }
     }
 

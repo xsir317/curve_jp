@@ -1,5 +1,16 @@
 import Foundation
 import Observation
+import SwiftUI
+
+extension ThemePreference {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
 
 enum MainTab: String, CaseIterable, Identifiable, Hashable {
     case today
@@ -86,6 +97,7 @@ final class AppState {
 
     var serverURL: String
     var serverEnvironment: ServerEnvironment
+    var themePreference: ThemePreference
     var account: Account?
     var authPhase: AuthPhase = .loading
     var bootstrapError: String?
@@ -96,12 +108,25 @@ final class AppState {
     var showPublicKanaChart: Bool = false
     var refreshToken: Int = 0
 
+    private static let themeKey = "curve-theme"
+
     init() {
         let client = CurveAPIClient()
         self.api = client
         self.audio = AudioPlayerService(apiClient: client)
         self.serverURL = client.baseURLString
         self.serverEnvironment = client.currentEnvironment
+        let savedTheme = UserDefaults.standard.string(forKey: Self.themeKey)
+        self.themePreference = savedTheme.flatMap(ThemePreference.init(rawValue:)) ?? .system
+    }
+
+    func updateThemePreference(_ next: ThemePreference) {
+        themePreference = next
+        if next == .system {
+            UserDefaults.standard.removeObject(forKey: Self.themeKey)
+        } else {
+            UserDefaults.standard.set(next.rawValue, forKey: Self.themeKey)
+        }
     }
 
     func bootstrap() async {
@@ -178,6 +203,9 @@ final class AppState {
         ]
         if let electives = payload.includeAdvancedElectives {
             body["includeAdvancedElectives"] = electives
+        }
+        if let supplemental = payload.supplementalLevels {
+            body["supplementalLevels"] = supplemental.map(\.rawValue)
         }
         // Only send one of startingLevel or changeStartingLevel
         if let changed = payload.changeStartingLevel {

@@ -51,6 +51,7 @@ import com.curvejp.app.core.Profile
 import com.curvejp.app.core.ProfileSavePayload
 import com.curvejp.app.core.ServerEnvironment
 import com.curvejp.app.core.StudyDestination
+import com.curvejp.app.core.ThemePreference
 import com.curvejp.app.theme.CurveDimens
 import com.curvejp.app.theme.CurveType
 import com.curvejp.app.theme.LocalCurvePalette
@@ -277,13 +278,29 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
     var startingLevel by remember(existing) {
         mutableStateOf(existingStartingLevel)
     }
+    var selectedSupplements by remember(existing) {
+        mutableStateOf(
+            existing?.supplementalLevels.orEmpty().mapNotNull { LearningStartingLevel.fromId(it) }.toSet(),
+        )
+    }
     var errorMessage by remember { mutableStateOf("") }
     var savedNotice by remember { mutableStateOf(false) }
+
+    val minutePresets = listOf(10, 15, 20, 30)
+    val supplementCandidates = listOf(
+        LearningStartingLevel.N5,
+        LearningStartingLevel.N4,
+        LearningStartingLevel.N3,
+        LearningStartingLevel.N2,
+    )
+    val supplementChoices = supplementCandidates.filter {
+        LearningStartingLevel.isSupplementalLevel(startingLevel ?: existingStartingLevel, it)
+    }
 
     CurvePanel {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("学习起点", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
-            Text("调整起点会影响后续的新学安排。已开始的课程可以继续。", fontSize = 13.sp, color = palette.muted)
+            Text("调整起点会影响后续的新学安排。已开始的课程会保留进度。", fontSize = 13.sp, color = palette.muted)
             LearningStartingLevel.entries.forEach { level ->
                 val selected = startingLevel == level
                 Surface(
@@ -295,6 +312,7 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
                         .clickable(enabled = !appState.busy) {
                             startingLevel = level
                             errorMessage = ""
+                            savedNotice = false
                         },
                 ) {
                     Text(
@@ -305,6 +323,38 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     )
                 }
+            }
+        }
+
+        if (existing != null && supplementChoices.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("补学课程", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    supplementChoices.forEach { level ->
+                        val checked = level in selectedSupplements
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(CurveDimens.ControlRadius),
+                            color = if (checked) palette.accentTint else palette.paper,
+                            border = BorderStroke(1.dp, if (checked) palette.accent else palette.line),
+                            modifier = Modifier.clickable(enabled = !appState.busy) {
+                                selectedSupplements = if (checked) selectedSupplements - level else selectedSupplements + level
+                                savedNotice = false
+                            },
+                        ) {
+                            Text(
+                                (if (checked) "✓ " else "") + level.id,
+                                fontSize = 14.sp,
+                                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (checked) palette.accent else palette.ink,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+                Text("关闭某一级后，将暂停该级新学、续做和复习。重新开启可接着学。", fontSize = 13.sp, color = palette.muted)
             }
         }
 
@@ -325,6 +375,7 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
                     border = BorderStroke(1.dp, if (checked) palette.accent else palette.line),
                     modifier = Modifier.clickable(enabled = !appState.busy) {
                         selectedGoals = if (checked) selectedGoals - goal.id else selectedGoals + goal.id
+                        savedNotice = false
                     },
                 ) {
                     Text(
@@ -337,11 +388,39 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("每天学习时间（分钟）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                minutePresets.forEach { preset ->
+                    val selected = minutesText.trim() == preset.toString()
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        color = if (selected) palette.accentTint else palette.paper,
+                        border = BorderStroke(1.dp, if (selected) palette.accent else palette.line),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !appState.busy) {
+                                minutesText = preset.toString()
+                                savedNotice = false
+                            },
+                    ) {
+                        Text(
+                            "$preset 分钟",
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) palette.accent else palette.ink,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 9.dp),
+                        )
+                    }
+                }
+            }
             CurveTextField(
                 value = minutesText,
-                onValueChange = { minutesText = it.filter(Char::isDigit) },
+                onValueChange = {
+                    minutesText = it.filter(Char::isDigit)
+                    savedNotice = false
+                },
                 placeholder = "10",
                 enabled = !appState.busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -424,6 +503,9 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
                 val picked = startingLevel
                 val startingToSend = if (picked != null && picked != existingStartingLevel && existingStartingLevel == null) picked else null
                 val changeToSend = if (picked != null && picked != existingStartingLevel && existingStartingLevel != null) picked else null
+                val activeSupplements = if (existing != null && supplementChoices.isNotEmpty()) {
+                    supplementChoices.filter { it in selectedSupplements }
+                } else null
                 scope.launch {
                     try {
                         appState.saveProfile(
@@ -433,6 +515,7 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
                                 domains = domains,
                                 showLearningActivity = if (existing != null) showActivity else false,
                                 includeAdvancedElectives = if (existing != null) includeElectives else null,
+                                supplementalLevels = activeSupplements,
                                 startingLevel = startingToSend,
                                 changeStartingLevel = changeToSend,
                             ),
@@ -447,7 +530,7 @@ fun ProfileFormCard(appState: CurveAppState, existing: Profile?) {
         )
 
         if (savedNotice) {
-            Text("学习设置已保存。", fontSize = 14.sp, color = palette.correct)
+            Text("设置已保存。", fontSize = 14.sp, color = palette.correct)
         }
         if (errorMessage.isNotEmpty()) {
             Text(errorMessage, fontSize = 14.sp, color = palette.incorrect)
@@ -581,6 +664,33 @@ fun SettingsScreen(appState: CurveAppState) {
             }
 
             ProfileFormCard(appState = appState, existing = appState.account?.profile)
+
+            CurvePanel {
+                Text("外观主题", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                Text("立即生效并保存在当前设备，默认跟随系统设置。", fontSize = 13.sp, color = palette.muted)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemePreference.entries.forEach { option ->
+                        val selected = appState.themePreference == option
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(CurveDimens.ControlRadius),
+                            color = if (selected) palette.accentTint else palette.paper,
+                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) palette.accent else palette.line),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { appState.updateThemePreference(option) },
+                        ) {
+                            Text(
+                                (if (selected) "✓ " else "") + option.label,
+                                fontSize = 14.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) palette.accent else palette.ink,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+            }
 
             CurvePanel {
                 Text("关于 Curve 与产品介绍", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)

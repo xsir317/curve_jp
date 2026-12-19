@@ -34,6 +34,7 @@ struct ProfileFormSection: View {
     var onSaved: (() -> Void)? = nil
 
     @State private var selectedStartingLevel: LearningStartingLevel? = nil
+    @State private var selectedSupplementalLevels: Set<LearningStartingLevel> = []
     @State private var selectedGoals: Set<String> = []
     @State private var minutesText: String = "10"
     @State private var domainsText: String = ""
@@ -43,8 +44,16 @@ struct ProfileFormSection: View {
     @State private var savedBanner: Bool = false
     @State private var initialized: Bool = false
 
+    private let minutePresets = [10, 15, 20, 30]
+    private let allSupplementalCandidates: [LearningStartingLevel] = [.N5, .N4, .N3, .N2]
+
     private var currentLevel: LearningStartingLevel? {
         existingProfile?.effectiveStartingLevel
+    }
+
+    private var supplementChoices: [LearningStartingLevel] {
+        let activeStart = selectedStartingLevel ?? currentLevel
+        return allSupplementalCandidates.filter { LearningStartingLevel.isSupplementalLevel(activeStart, $0) }
     }
 
     var body: some View {
@@ -53,7 +62,7 @@ struct ProfileFormSection: View {
                 Text("学习起点")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(CurveTheme.ink)
-                Text("调整起点会影响后续的新学安排。已开始的课程可以继续。")
+                Text("调整起点会影响后续的新学安排。已开始的课程会保留进度。")
                     .font(.system(size: 13))
                     .foregroundStyle(CurveTheme.muted)
                 VStack(spacing: 8) {
@@ -62,6 +71,7 @@ struct ProfileFormSection: View {
                         Button {
                             selectedStartingLevel = level
                             errorMessage = ""
+                            savedBanner = false
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
@@ -79,6 +89,44 @@ struct ProfileFormSection: View {
                         .buttonStyle(.plain)
                         .disabled(appState.busy)
                     }
+                }
+            }
+
+            if existingProfile != nil && !supplementChoices.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("补学课程")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(CurveTheme.ink)
+                    HStack(spacing: 8) {
+                        ForEach(supplementChoices) { level in
+                            let checked = selectedSupplementalLevels.contains(level)
+                            Button {
+                                if checked {
+                                    selectedSupplementalLevels.remove(level)
+                                } else {
+                                    selectedSupplementalLevels.insert(level)
+                                }
+                                savedBanner = false
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: checked ? "checkmark.square.fill" : "square")
+                                        .font(.system(size: 14))
+                                    Text(level.rawValue)
+                                        .font(.system(size: 15, weight: checked ? .semibold : .regular))
+                                }
+                                .foregroundStyle(checked ? CurveTheme.accent : CurveTheme.ink)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 42)
+                                .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(checked ? CurveTheme.accentTint : CurveTheme.paper))
+                                .overlay(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).stroke(checked ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(appState.busy)
+                        }
+                    }
+                    Text("关闭某一级后，将暂停该级新学、续做和复习。重新开启可接着学。")
+                        .font(.system(size: 13))
+                        .foregroundStyle(CurveTheme.muted)
                 }
             }
 
@@ -101,6 +149,7 @@ struct ProfileFormSection: View {
                             } else {
                                 selectedGoals.insert(goal.rawValue)
                             }
+                            savedBanner = false
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: checked ? "checkmark.circle.fill" : "circle")
@@ -120,10 +169,26 @@ struct ProfileFormSection: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("每天学习时间（分钟）")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(CurveTheme.ink)
+                HStack(spacing: 8) {
+                    ForEach(minutePresets, id: \.self) { preset in
+                        let selected = minutesText.trimmingCharacters(in: .whitespaces) == String(preset)
+                        Button("\(preset) 分钟") {
+                            minutesText = String(preset)
+                            savedBanner = false
+                        }
+                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? CurveTheme.accent : CurveTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? CurveTheme.accentTint : CurveTheme.paper))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                        .buttonStyle(.plain)
+                        .disabled(appState.busy)
+                    }
+                }
                 TextField("10", text: $minutesText)
                     #if os(iOS)
                     .keyboardType(.numberPad)
@@ -134,6 +199,7 @@ struct ProfileFormSection: View {
                     .background(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).fill(CurveTheme.paper))
                     .overlay(RoundedRectangle(cornerRadius: CurveTheme.controlRadius).stroke(CurveTheme.line, lineWidth: 1))
                     .disabled(appState.busy)
+                    .onChange(of: minutesText) { _, _ in savedBanner = false }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -187,7 +253,7 @@ struct ProfileFormSection: View {
             .disabled(appState.busy)
 
             if savedBanner {
-                Text("学习设置已保存。")
+                Text("设置已保存。")
                     .font(.system(size: 14))
                     .foregroundStyle(CurveTheme.correct)
             }
@@ -209,6 +275,7 @@ struct ProfileFormSection: View {
     private func syncFromProfile(force: Bool = false) {
         if let profile = existingProfile {
             selectedStartingLevel = profile.effectiveStartingLevel
+            selectedSupplementalLevels = Set(profile.supplementalLevels ?? [])
             selectedGoals = Set(profile.goals)
             minutesText = String(profile.minutes)
             domainsText = profile.domains.joined(separator: "、")
@@ -218,6 +285,7 @@ struct ProfileFormSection: View {
         } else if !initialized || force {
             // New account: startingLevel MUST remain unselected until the learner actively chooses one.
             selectedStartingLevel = nil
+            selectedSupplementalLevels = []
             selectedGoals = ["hobby"]
             minutesText = "10"
             domainsText = ""
@@ -261,12 +329,17 @@ struct ProfileFormSection: View {
             }
         }
 
+        let activeSupplements: [LearningStartingLevel]? = (existingProfile != nil && !supplementChoices.isEmpty)
+            ? supplementChoices.filter { selectedSupplementalLevels.contains($0) }
+            : nil
+
         let payload = ProfileSavePayload(
             goals: orderedGoals,
             minutes: minutes,
             domains: Array(domains.prefix(12)),
             showLearningActivity: existingProfile != nil ? showLearningActivity : false,
             includeAdvancedElectives: existingProfile != nil ? includeAdvancedElectives : nil,
+            supplementalLevels: activeSupplements,
             startingLevel: startingToSend,
             changeStartingLevel: changeToSend
         )

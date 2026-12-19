@@ -84,7 +84,6 @@ fun MediaCatalogScreen(appState: CurveAppState) {
             }
 
             CurvePanel {
-                Text("类型", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -108,8 +107,53 @@ fun MediaCatalogScreen(appState: CurveAppState) {
                     }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("听力难度", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.muted)
+                    Row(
+                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        difficulties.forEach { (id, label) ->
+                            val active = selectedDifficulty == id
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) palette.accentTint else palette.paper,
+                                border = BorderStroke(1.dp, if (active) palette.accent else palette.line),
+                                modifier = Modifier.clickable { selectedDifficulty = id },
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (active) palette.accent else palette.ink,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (hasFilters) {
+                        Text(
+                            "清除筛选",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.accent,
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier.clickable {
+                                selectedCategory = "all"
+                                selectedTags = emptySet()
+                                selectedDifficulty = "all"
+                            },
+                        )
+                    }
+                }
+
                 Text(
-                    (if (showFilters) "▾ " else "▸ ") + "题材与听力难度筛选" + if (selectedTags.isNotEmpty() || selectedDifficulty != "all") "（已选）" else "",
+                    (if (showFilters) "▾ " else "▸ ") +
+                        if (selectedTags.isNotEmpty()) "题材筛选（已选 ${selectedTags.size} 项）" else "题材筛选",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = palette.accent,
@@ -117,7 +161,7 @@ fun MediaCatalogScreen(appState: CurveAppState) {
                 )
 
                 if (showFilters) {
-                    Text("题材（可多选，需同时符合）", fontSize = 13.sp, color = palette.muted)
+                    Text("可多选，作品需符合全部所选题材。", fontSize = 12.sp, color = palette.muted)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -141,38 +185,6 @@ fun MediaCatalogScreen(appState: CurveAppState) {
                             }
                         }
                     }
-
-                    Text("听力难度", fontSize = 13.sp, color = palette.muted)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        difficulties.forEach { (id, label) ->
-                            val active = selectedDifficulty == id
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (active) palette.accentTint else palette.paper,
-                                border = BorderStroke(1.dp, if (active) palette.accent else palette.line),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { selectedDifficulty = id },
-                            ) {
-                                Text(
-                                    label,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (active) palette.accent else palette.ink,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (hasFilters) {
-                    CurveMinimalButton("清除筛选", onClick = {
-                        selectedCategory = "all"
-                        selectedTags = emptySet()
-                        selectedDifficulty = "all"
-                    })
                 }
             }
 

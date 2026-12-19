@@ -8,6 +8,7 @@ struct CurveApp: App {
         WindowGroup {
             RootView()
                 .environment(appState)
+                .preferredColorScheme(appState.themePreference.colorScheme)
                 #if os(macOS)
                 .frame(minWidth: 760, minHeight: 580)
                 #endif

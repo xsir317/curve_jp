@@ -211,6 +211,148 @@ final class CurveCoreTests: XCTestCase {
         let works = MediaRecommendationsLoader.loadBundled()
         XCTAssertGreaterThanOrEqual(works.count, 50)
         XCTAssertTrue(works.allSatisfy { !$0.titleZh.isEmpty })
+        XCTAssertTrue(works.contains(where: { $0.id == "sandwichman" }))
+    }
+
+    func testNasalBoundaryGuidanceAndFeedback() {
+        XCTAssertEqual(RomajiConverter.preview("man’ichi"), "まんいち")
+        XCTAssertEqual(RomajiConverter.preview("man‘ichi"), "まんいち")
+        XCTAssertEqual(RomajiConverter.preview("man＇ichi"), "まんいち")
+        XCTAssertEqual(NasalBoundaryHelper.nasalGuide("manichi"), "n'i")
+        XCTAssertEqual(NasalBoundaryHelper.nasalGuide("kinyou"), "n'yo")
+        XCTAssertEqual(NasalBoundaryHelper.nasalGuide("man'ichi"), nil)
+        XCTAssertEqual(NasalBoundaryHelper.nasalGuideMessage("manichi"), "要输入「んい」，可写 n'i。")
+
+        XCTAssertEqual(NasalBoundaryHelper.nasalSpelling(raw: "manichi", expected: "まんいち"), "man'ichi")
+        XCTAssertEqual(NasalBoundaryHelper.nasalSpelling(raw: "mannichi", expected: "まんいち"), "man'ichi")
+        XCTAssertNil(NasalBoundaryHelper.nasalSpelling(raw: "annai", expected: "あんない"))
+
+        let note = NasalBoundaryHelper.nasalFeedback(raw: "manichi", readings: ["まんいち"], feedback: "答对了。")
+        XCTAssertTrue(note.contains("本题按「まんいち」判对"))
+        XCTAssertTrue(note.contains("man'ichi"))
+        XCTAssertFalse(note.contains("答对了"))
+    }
+
+    func testForegroundStudyClockAndQuestionPromptParser() {
+        var now: Double = 1000
+        let clock = ForegroundStudyClock(nowMs: { now })
+        XCTAssertEqual(clock.elapsedMs(), 0)
+        clock.setActive(true)
+        now = 2500
+        XCTAssertEqual(clock.elapsedMs(), 1500)
+        clock.setActive(false)
+        now = 10000
+        XCTAssertEqual(clock.elapsedMs(), 1500)
+        clock.setActive(true)
+        now = 11200
+        XCTAssertEqual(clock.elapsedMs(), 2700)
+        clock.reset(active: false)
+        XCTAssertEqual(clock.elapsedMs(), 0)
+
+        let kanjiPrompt = QuestionPromptParser.parse("「案内」中的「案」读什么？")
+        XCTAssertEqual(kanjiPrompt.hero, "案内")
+        XCTAssertEqual(kanjiPrompt.focusChar, "案")
+        XCTAssertEqual(kanjiPrompt.instruction, "只填写「案」在本词中的假名读音")
+
+        let ctxPrompt = QuestionPromptParser.parse("「万一に備える」中这一词怎么读？请写出「万一」的假名。")
+        XCTAssertEqual(ctxPrompt.hero, "万一に備える")
+        XCTAssertEqual(ctxPrompt.heroKind, .sentence)
+        XCTAssertEqual(ctxPrompt.focusChar, "万一")
+
+        XCTAssertTrue(LearningStartingLevel.isSupplementalLevel(.N2, .N5))
+        XCTAssertTrue(LearningStartingLevel.isSupplementalLevel(.N2, .N3))
+        XCTAssertFalse(LearningStartingLevel.isSupplementalLevel(.N2, .N2))
+        XCTAssertFalse(LearningStartingLevel.isSupplementalLevel(.N4, .N3))
+    }
+
+    func testDecode20261219Schemas() throws {
+        // 1. formalToday + reviewPreview
+        let studyJSON = """
+        {
+          "day": "2026-12-19",
+          "starterEnabled": true,
+          "katakanaEligible": true,
+          "n5StudyEnabled": true,
+          "n4StudyEnabled": true,
+          "formalToday": {
+            "review": { "available": 6, "outstanding": 10, "sharedInProgress": true, "extraAvailable": true },
+            "newStudyAvailable": true,
+            "lessonInProgress": true
+          },
+          "due": 0,
+          "newItems": 0,
+          "dailyCompleted": true,
+          "lesson": {
+            "id": "l1",
+            "mode": "daily",
+            "position": 1,
+            "total": 4,
+            "question": { "id": "q1", "kind": "learn", "reviewPreview": true, "prompt": "あ", "reading": "a" }
+          },
+          "progress": {
+            "recognition": 71, "listening": 71, "recognitionVerified": 71, "listeningVerified": 71,
+            "total": 71, "nextDue": null, "reviewed": 71, "learned": 71,
+            "levelReady": true, "exitPassed": true, "kanaGraduated": true
+          }
+        }
+        """.data(using: .utf8)!
+        let study = try JSONDecoder().decode(KanaStudyState.self, from: studyJSON)
+        XCTAssertEqual(study.formalToday?.review.available, 6)
+        XCTAssertEqual(study.formalToday?.review.sharedInProgress, true)
+        XCTAssertEqual(study.lesson?.question?.reviewPreview, true)
+
+        // 2. StarterReview preview & consonantHint
+        let srJSON = """
+        {
+          "due": 4,
+          "nextDue": null,
+          "session": {
+            "id": "sr-1",
+            "position": 1,
+            "total": 4,
+            "preview": {
+              "id": "11111111-1111-1111-1111-111111111111",
+              "cards": [
+                { "text": "あそこ", "reading": "あそこ", "meaning": "那里", "audio": "/audio/s1.mp3" }
+              ]
+            },
+            "question": {
+              "id": "q-prod",
+              "kind": "produce",
+              "prompt": "那里",
+              "consonantHint": "ask"
+            }
+          }
+        }
+        """.data(using: .utf8)!
+        let sr = try JSONDecoder().decode(StarterReviewState.self, from: srJSON)
+        XCTAssertEqual(sr.session?.preview?.cards.first?.text, "あそこ")
+        XCTAssertEqual(sr.session?.question?.consonantHint, "ask")
+
+        // 3. Starter substitution sourceSentence + reveal
+        let stepJSON = """
+        {
+          "kind": "substitution",
+          "zh": "这是书。",
+          "incorrect": true,
+          "sourceSentence": { "text": "これは本です。", "reading": "これはほんです。" }
+        }
+        """.data(using: .utf8)!
+        let subStep = try JSONDecoder().decode(StarterStep.self, from: stepJSON)
+        XCTAssertEqual(subStep.sourceSentence?.text, "これは本です。")
+
+        let resJSON = """
+        {
+          "kind": "substitution-result",
+          "revealed": true,
+          "text": "これは本です。",
+          "reading": "これはほんです。",
+          "zh": "这是书。",
+          "audio": "/audio/sub.mp3"
+        }
+        """.data(using: .utf8)!
+        let subRes = try JSONDecoder().decode(StarterStep.self, from: resJSON)
+        XCTAssertEqual(subRes.revealed, true)
     }
 
     func testLocalServerEndToEndFlow() async throws {

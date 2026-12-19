@@ -8,6 +8,7 @@ import Observation
 @MainActor
 final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
     private(set) var activeKey: String?
+    private(set) var playingMode: String? // "normal" | "slow" | nil
     private(set) var isPlaying: Bool = false
     private(set) var isLoading: Bool = false
     private(set) var errorMessage: String?
@@ -43,8 +44,20 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         playSequence(urls: [url], rate: rate, key: key ?? url, onComplete: onComplete)
     }
 
-    func playSequence(urls: [String], rate: Float = 1.0, key: String? = nil, onComplete: (() -> Void)? = nil) {
+    func playSequence(
+        urls: [String],
+        rate: Float = 1.0,
+        key: String? = nil,
+        toggle: Bool = false,
+        onComplete: (() -> Void)? = nil
+    ) {
         guard !urls.isEmpty else { return }
+        let resolvedKey = key ?? urls.joined(separator: "|")
+        let mode = rate < 1.0 ? "slow" : "normal"
+        if toggle && activeKey == resolvedKey && (isPlaying || isLoading) && playingMode == mode {
+            stop()
+            return
+        }
         stop()
 
         playbackGeneration += 1
@@ -52,7 +65,8 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         queue = urls
         currentIndex = 0
         currentRate = rate
-        activeKey = key ?? urls.joined(separator: "|")
+        activeKey = resolvedKey
+        playingMode = mode
         onSequenceComplete = onComplete
         errorMessage = nil
         isLoading = true
@@ -70,6 +84,7 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
         currentIndex = 0
         onSequenceComplete = nil
         activeKey = nil
+        playingMode = nil
         isPlaying = false
         isLoading = false
         errorMessage = nil
@@ -97,6 +112,7 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
                     self.isPlaying = true
                 } else {
                     self.isPlaying = false
+                    self.playingMode = nil
                     self.errorMessage = "请点播放来听录音。"
                 }
             } catch is CancellationError {
@@ -106,6 +122,7 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
                 self.isLoading = false
                 self.isPlaying = false
                 self.activeKey = nil
+                self.playingMode = nil
                 self.errorMessage = "这段音频暂时无法播放，请重试。"
             }
         }
@@ -122,6 +139,7 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
                 self.isPlaying = false
                 self.isLoading = false
                 self.activeKey = nil
+                self.playingMode = nil
                 self.player = nil
                 self.onSequenceComplete = nil
                 if flag {
@@ -137,6 +155,7 @@ final class AudioPlayerService: NSObject, AVAudioPlayerDelegate {
             self.isPlaying = false
             self.isLoading = false
             self.activeKey = nil
+            self.playingMode = nil
             self.errorMessage = "音频解码失败，请重试。"
         }
     }

@@ -172,13 +172,21 @@ struct StarterLessonView: View {
             }
 
         case "word-result":
+            let readingsList = [step.reading].compactMap { $0 } + (step.alternateReadings ?? [])
+            let nasalNote = NasalBoundaryHelper.nasalFeedback(raw: reportInput?.submitted, readings: readingsList)
             CurvePanel {
                 VStack(spacing: 14) {
-                    Text("读音正确")
+                    Text(nasalNote.isEmpty ? "读音正确" : "注意「ん」的读法")
                         .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(CurveTheme.correct)
+                        .foregroundStyle(nasalNote.isEmpty ? CurveTheme.correct : CurveTheme.ink)
+                    if !nasalNote.isEmpty {
+                        Text(nasalNote)
+                            .font(.system(size: 15))
+                            .foregroundStyle(CurveTheme.ink)
+                            .multilineTextAlignment(.center)
+                    }
                     resultRow(label: "写法", value: step.text ?? "", isJapanese: true, large: true)
-                    let readings = ([step.reading].compactMap { $0 } + (step.alternateReadings ?? [])).joined(separator: "／")
+                    let readings = readingsList.joined(separator: "／")
                     resultRow(label: "读音", value: readings, isJapanese: true)
                     resultRow(label: "词义", value: step.meaning ?? "")
                     if let audio = step.audioSingle {
@@ -197,6 +205,34 @@ struct StarterLessonView: View {
             let isDictation = step.kind == "dictation"
             CurvePanel {
                 VStack(spacing: 14) {
+                    if !isDictation, let src = step.sourceSentence {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("对照原句")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(CurveTheme.muted)
+                            Text(src.text)
+                                .font(CurveTheme.japaneseFont(size: 19))
+                                .foregroundStyle(CurveTheme.ink)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(CurveTheme.paper))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(CurveTheme.line, lineWidth: 1))
+                    }
+                    if !isDictation, let hint = step.patternHint, !hint.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("句型提示")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(CurveTheme.muted)
+                            Text(hint)
+                                .font(.system(size: 15))
+                                .foregroundStyle(CurveTheme.ink)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(CurveTheme.paper))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(CurveTheme.line, lineWidth: 1))
+                    }
                     if isDictation, let audio = step.audioSingle {
                         CurveAudioControls(url: audio, label: "播放听写句", autoPlay: true)
                     } else if let zh = step.zh {
@@ -206,16 +242,19 @@ struct StarterLessonView: View {
                             .multilineTextAlignment(.center)
                     }
                     if step.incorrect == true {
-                        Text(isDictation ? "听写有出入。可以再听一次或回看对话。" : "这句还有出入。可以用对话里的句型再试一次。")
+                        Text(isDictation
+                            ? "听写有出入。可以再听一次或回看对话。"
+                            : "\(TargetExpressionCopy.targetMiss)请用对话里的句型再试一次。")
                             .font(.system(size: 14))
-                            .foregroundStyle(CurveTheme.incorrect)
+                            .foregroundStyle(isDictation ? CurveTheme.incorrect : CurveTheme.ink)
+                            .multilineTextAlignment(.center)
                     }
                     Text("可用汉字、假名或罗马字。用罗马字输入助词时，「は」键入 ha，「を」键入 wo。")
                         .font(.system(size: 13))
                         .foregroundStyle(CurveTheme.muted)
                         .multilineTextAlignment(.center)
                     CurveAnswerForm(
-                        instruction: isDictation ? "键入听到的句子" : "用学过的句型写出这句话",
+                        instruction: isDictation ? "键入听到的句子" : "请用本课对话里的句型写出这句话",
                         busy: busy,
                         allowClear: !isDictation,
                         resetKey: isDictation ? "\(lesson.id)-\(lesson.version)" : "\(lesson.id)-substitution",
@@ -225,22 +264,42 @@ struct StarterLessonView: View {
                     ) { ans in
                         submitAnswer(lesson: lesson, value: ans ?? "")
                     }
-                    Button("回看对话") {
-                        submit(["action": "reread", "lessonId": lesson.id, "version": lesson.version])
+                    HStack(spacing: 12) {
+                        Button("回看对话") {
+                            submit(["action": "reread", "lessonId": lesson.id, "version": lesson.version])
+                        }
+                        .buttonStyle(CurveMinimalButtonStyle())
+                        .disabled(busy)
+
+                        if !isDictation {
+                            Button("不知道，查看答案") {
+                                submit(["action": "reveal", "lessonId": lesson.id, "version": lesson.version])
+                            }
+                            .buttonStyle(CurveMinimalButtonStyle())
+                            .disabled(busy)
+                        }
                     }
-                    .buttonStyle(CurveMinimalButtonStyle())
-                    .disabled(busy)
                 }
                 .frame(maxWidth: .infinity)
             }
 
         case "dictation-result", "substitution-result":
             let isDictation = step.kind == "dictation-result"
+            let revealed = !isDictation && step.revealed == true
+            let nasalNote = (!revealed && step.reading != nil)
+                ? NasalBoundaryHelper.nasalFeedback(raw: reportInput?.submitted, readings: [step.reading!])
+                : ""
             CurvePanel {
                 VStack(spacing: 14) {
-                    Text(isDictation ? "听写正确" : "替换练习正确")
+                    Text(!nasalNote.isEmpty ? "注意「ん」的读法" : (revealed ? "参考答案" : (isDictation ? "听写正确" : "替换练习正确")))
                         .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(CurveTheme.correct)
+                        .foregroundStyle((!nasalNote.isEmpty || revealed) ? CurveTheme.ink : CurveTheme.correct)
+                    if !nasalNote.isEmpty {
+                        Text(nasalNote)
+                            .font(.system(size: 15))
+                            .foregroundStyle(CurveTheme.ink)
+                            .multilineTextAlignment(.center)
+                    }
                     resultRow(label: "写法", value: step.text ?? "", isJapanese: true, large: true)
                     resultRow(label: "读音", value: step.reading ?? "", isJapanese: true)
                     resultRow(label: "句意", value: step.zh ?? "")

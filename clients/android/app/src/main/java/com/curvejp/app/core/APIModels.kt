@@ -24,6 +24,16 @@ data class Account(
     val profile: Profile? = null,
 )
 
+enum class ThemePreference(val id: String, val label: String) {
+    SYSTEM("system", "跟随系统"),
+    LIGHT("light", "浅色"),
+    DARK("dark", "深色");
+
+    companion object {
+        fun fromId(id: String?): ThemePreference = entries.find { it.id == id } ?: SYSTEM
+    }
+}
+
 @Serializable
 data class Profile(
     val goals: List<String>,
@@ -31,6 +41,7 @@ data class Profile(
     val domains: List<String>,
     val showLearningActivity: Boolean = false,
     val includeAdvancedElectives: Boolean? = null,
+    val supplementalLevels: List<String>? = null,
     val startingLevel: String? = null,
     val formalStartingLevel: String? = null,
 ) {
@@ -44,6 +55,7 @@ data class ProfileSavePayload(
     val domains: List<String>,
     val showLearningActivity: Boolean,
     val includeAdvancedElectives: Boolean? = null,
+    val supplementalLevels: List<LearningStartingLevel>? = null,
     val startingLevel: LearningStartingLevel? = null,
     val changeStartingLevel: LearningStartingLevel? = null,
 )
@@ -60,6 +72,8 @@ enum class LearningStartingLevel(val id: String, val label: String, val rank: In
         fun fromId(id: String?): LearningStartingLevel? = entries.find { it.id == id }
         fun startsAtOrAbove(start: LearningStartingLevel?, threshold: LearningStartingLevel): Boolean =
             start != null && start != BEGINNER && start.rank >= threshold.rank
+        fun isSupplementalLevel(start: LearningStartingLevel?, level: LearningStartingLevel): Boolean =
+            start != null && level != BEGINNER && level != N1 && start != level && startsAtOrAbove(start, level)
     }
 }
 
@@ -115,6 +129,22 @@ data class KanaBudget(
 )
 
 @Serializable
+data class FormalTodayPlan(
+    val review: Review,
+    val newStudyAvailable: Boolean,
+    val lessonInProgress: Boolean? = null,
+) {
+    @Serializable
+    data class Review(
+        val available: Int,
+        val outstanding: Int,
+        val inProgress: Boolean? = null,
+        val sharedInProgress: Boolean? = null,
+        val extraAvailable: Boolean? = null,
+    )
+}
+
+@Serializable
 data class KanaStudyState(
     val day: String,
     val starterEnabled: Boolean,
@@ -126,6 +156,7 @@ data class KanaStudyState(
     val n2StudyEnabled: Boolean? = null,
     val n1StudyEnabled: Boolean? = null,
     val regularMaterialEnabled: Boolean? = null,
+    val formalToday: FormalTodayPlan? = null,
     val enabled: Boolean? = null,
     val eligible: Boolean? = null,
     val due: Int,
@@ -173,6 +204,7 @@ data class KanaProgress(
 data class KanaQuestion(
     val id: String,
     val kind: String,
+    val reviewPreview: Boolean? = null,
     val prompt: String? = null,
     val reading: String? = null,
     val audio: String? = null,
@@ -278,6 +310,7 @@ data class LearningOverview(
     val activity: Activity,
     val phases: Phases,
     val n5: N5Progress,
+    val formalStudyLevel: String? = null,
     val formalStudy: FormalStudyProgress? = null,
 ) {
     @Serializable
@@ -428,6 +461,9 @@ data class ChineseUsageNote(
 )
 
 @Serializable
+data class StarterSourceSentence(val text: String, val reading: String)
+
+@Serializable
 data class StarterStep(
     val kind: String,
     val audio: JsonElement? = null,
@@ -438,6 +474,9 @@ data class StarterStep(
     val showLookupNotice: Boolean? = null,
     val prompt: String? = null,
     val incorrect: Boolean? = null,
+    val revealed: Boolean? = null,
+    val sourceSentence: StarterSourceSentence? = null,
+    val patternHint: String? = null,
     val text: String? = null,
     val next: String? = null,
     val reading: String? = null,
@@ -503,6 +542,20 @@ data class StarterReplayState(val replays: List<Item> = emptyList()) {
 data class StarterReviewOption(val id: String, val label: String)
 
 @Serializable
+data class StarterReviewPreview(
+    val id: String,
+    val cards: List<Card> = emptyList(),
+) {
+    @Serializable
+    data class Card(
+        val text: String,
+        val reading: String,
+        val meaning: String,
+        val audio: String? = null,
+    )
+}
+
+@Serializable
 data class StarterReviewQuestion(
     val id: String,
     val kind: String,
@@ -510,6 +563,7 @@ data class StarterReviewQuestion(
     val options: List<StarterReviewOption>? = null,
     val prompt: String? = null,
     val hint: String? = null,
+    val consonantHint: String? = null,
 )
 
 @Serializable
@@ -523,6 +577,7 @@ data class StarterReviewState(
         val id: String,
         val position: Int,
         val total: Int,
+        val preview: StarterReviewPreview? = null,
         val question: StarterReviewQuestion? = null,
     )
 }
@@ -568,6 +623,8 @@ data class N5Step(
     val explanation: String? = null,
     val examples: List<N5Example>? = null,
     val canDeclareMastered: Boolean? = null,
+    val reviewPreview: Boolean? = null,
+    val startsPractice: Boolean? = null,
     val question: Question? = null,
     val feedback: Feedback? = null,
 ) {
@@ -577,6 +634,8 @@ data class N5Step(
         val prompt: String,
         val kind: String,
         val hint: String? = null,
+        val consonantHint: String? = null,
+        val targetExpression: Boolean? = null,
         val options: List<StarterReviewOption>? = null,
         val audio: String? = null,
     )
@@ -846,6 +905,8 @@ data class CourseQuestion(
     val audioClips: List<CourseAudioClip>? = null,
     val level: String? = null,
     val hint: String? = null,
+    val consonantHint: String? = null,
+    val targetExpression: Boolean? = null,
     val inputFormat: String? = null,
 )
 
@@ -863,6 +924,7 @@ data class CourseStudyStep(
     val card: CourseCard? = null,
     val canDeclareMastered: Boolean? = null,
     val startsPractice: Boolean? = null,
+    val reviewPreview: Boolean? = null,
     val question: CourseQuestion? = null,
     val feedback: CourseStudyFeedback? = null,
 ) {

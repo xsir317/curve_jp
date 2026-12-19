@@ -53,10 +53,7 @@ struct MediaCatalogView: View {
             .padding(.bottom, 4)
 
             CurvePanel {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("类型")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(CurveTheme.ink)
+                VStack(alignment: .leading, spacing: 10) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(categories, id: \.id) { cat in
@@ -75,71 +72,67 @@ struct MediaCatalogView: View {
                         }
                     }
 
-                    DisclosureGroup(isExpanded: $showFilters) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("题材（可多选，需同时符合）")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(CurveTheme.muted)
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
-                                    ForEach(allTags, id: \.self) { tag in
-                                        let active = selectedTags.contains(tag)
-                                        Button(tag) {
-                                            if active { selectedTags.remove(tag) } else { selectedTags.insert(tag) }
-                                        }
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(active ? CurveTheme.accent : CurveTheme.ink)
-                                        .frame(maxWidth: .infinity, minHeight: 34)
-                                        .background(Capsule().fill(active ? CurveTheme.accentTint : CurveTheme.paper))
-                                        .overlay(Capsule().stroke(active ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
-                                        .buttonStyle(.plain)
+                    HStack(spacing: 8) {
+                        Text("听力难度")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(CurveTheme.muted)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(difficulties, id: \.id) { diff in
+                                    let active = selectedDifficulty == diff.id
+                                    Button(diff.label) {
+                                        selectedDifficulty = diff.id
                                     }
+                                    .font(.system(size: 13, weight: active ? .semibold : .regular))
+                                    .foregroundStyle(active ? CurveTheme.accent : CurveTheme.ink)
+                                    .padding(.horizontal, 10)
+                                    .frame(minHeight: 32)
+                                    .background(RoundedRectangle(cornerRadius: 8).fill(active ? CurveTheme.accentTint : CurveTheme.paper))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                                    .buttonStyle(.plain)
                                 }
                             }
+                        }
+                        if hasFilters {
+                            Button("清除筛选") {
+                                selectedCategory = "all"
+                                selectedTags = []
+                                selectedDifficulty = "all"
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(CurveTheme.accent)
+                            .underline()
+                        }
+                    }
 
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("听力难度")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(CurveTheme.muted)
-                                HStack(spacing: 8) {
-                                    ForEach(difficulties, id: \.id) { diff in
-                                        let active = selectedDifficulty == diff.id
-                                        Button(diff.label) {
-                                            selectedDifficulty = diff.id
-                                        }
-                                        .font(.system(size: 13, weight: active ? .semibold : .regular))
-                                        .foregroundStyle(active ? CurveTheme.accent : CurveTheme.ink)
-                                        .frame(maxWidth: .infinity, minHeight: 36)
-                                        .background(RoundedRectangle(cornerRadius: 8).fill(active ? CurveTheme.accentTint : CurveTheme.paper))
-                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
-                                        .buttonStyle(.plain)
+                    DisclosureGroup(isExpanded: $showFilters) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("可多选，作品需符合全部所选题材。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(CurveTheme.muted)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
+                                ForEach(allTags, id: \.self) { tag in
+                                    let active = selectedTags.contains(tag)
+                                    Button(tag) {
+                                        if active { selectedTags.remove(tag) } else { selectedTags.insert(tag) }
                                     }
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(active ? CurveTheme.accent : CurveTheme.ink)
+                                    .frame(maxWidth: .infinity, minHeight: 34)
+                                    .background(Capsule().fill(active ? CurveTheme.accentTint : CurveTheme.paper))
+                                    .overlay(Capsule().stroke(active ? CurveTheme.accent : CurveTheme.line, lineWidth: 1))
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
                         .padding(.top, 8)
                     } label: {
-                        HStack {
-                            Text("题材与听力难度筛选")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(CurveTheme.accent)
-                            if !selectedTags.isEmpty || selectedDifficulty != "all" {
-                                Text("已选")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(CurveTheme.accent)
-                            }
-                        }
+                        Text(selectedTags.isEmpty ? "题材筛选" : "题材筛选（已选 \(selectedTags.count) 项）")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(CurveTheme.accent)
                     }
                     .tint(CurveTheme.accent)
-
-                    if hasFilters {
-                        Button("清除筛选") {
-                            selectedCategory = "all"
-                            selectedTags = []
-                            selectedDifficulty = "all"
-                        }
-                        .buttonStyle(CurveMinimalButtonStyle())
-                    }
                 }
             }
 

@@ -50,6 +50,26 @@ enum LearningStartingLevel: String, Codable, CaseIterable, Identifiable, Equatab
         guard let start, start != .beginner else { return false }
         return start.rank >= threshold.rank
     }
+
+    static func isSupplementalLevel(_ start: LearningStartingLevel?, _ level: LearningStartingLevel) -> Bool {
+        guard let start, level != .beginner, level != .N1 else { return false }
+        return start != level && startsAtOrAbove(start, level)
+    }
+}
+
+enum ThemePreference: String, Codable, CaseIterable, Identifiable, Equatable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
 }
 
 struct Profile: Codable, Equatable {
@@ -58,6 +78,7 @@ struct Profile: Codable, Equatable {
     let domains: [String]
     let showLearningActivity: Bool
     let includeAdvancedElectives: Bool?
+    let supplementalLevels: [LearningStartingLevel]?
     let startingLevel: LearningStartingLevel?
     let formalStartingLevel: LearningStartingLevel?
 
@@ -71,6 +92,7 @@ struct Profile: Codable, Equatable {
         domains: [String],
         showLearningActivity: Bool,
         includeAdvancedElectives: Bool? = nil,
+        supplementalLevels: [LearningStartingLevel]? = nil,
         startingLevel: LearningStartingLevel? = nil,
         formalStartingLevel: LearningStartingLevel? = nil
     ) {
@@ -79,6 +101,7 @@ struct Profile: Codable, Equatable {
         self.domains = domains
         self.showLearningActivity = showLearningActivity
         self.includeAdvancedElectives = includeAdvancedElectives
+        self.supplementalLevels = supplementalLevels
         self.startingLevel = startingLevel
         self.formalStartingLevel = formalStartingLevel
     }
@@ -90,6 +113,7 @@ struct ProfileSavePayload: Equatable {
     let domains: [String]
     let showLearningActivity: Bool
     let includeAdvancedElectives: Bool?
+    let supplementalLevels: [LearningStartingLevel]?
     let startingLevel: LearningStartingLevel?
     let changeStartingLevel: LearningStartingLevel?
 }
@@ -148,6 +172,19 @@ struct KanaBudget: Decodable, Equatable {
     let extraReviewAvailable: Bool
 }
 
+struct FormalTodayPlan: Decodable, Equatable {
+    struct Review: Decodable, Equatable {
+        let available: Int
+        let outstanding: Int
+        let inProgress: Bool?
+        let sharedInProgress: Bool?
+        let extraAvailable: Bool?
+    }
+    let review: Review
+    let newStudyAvailable: Bool
+    let lessonInProgress: Bool?
+}
+
 struct KanaStudyState: Decodable, Equatable {
     let day: String
     let starterEnabled: Bool
@@ -159,6 +196,7 @@ struct KanaStudyState: Decodable, Equatable {
     let n2StudyEnabled: Bool?
     let n1StudyEnabled: Bool?
     let regularMaterialEnabled: Bool?
+    let formalToday: FormalTodayPlan?
     let enabled: Bool?
     let eligible: Bool?
     let due: Int
@@ -202,6 +240,7 @@ struct KanaProgress: Decodable, Equatable {
 struct KanaQuestion: Decodable, Equatable, Identifiable {
     let id: String
     let kind: String // learn | read | listen | contrast | word | exit
+    let reviewPreview: Bool?
     let prompt: String?
     let reading: String?
     let audio: String?
@@ -384,6 +423,7 @@ struct LearningOverview: Decodable, Equatable {
     let activity: Activity
     let phases: Phases
     let n5: N5Progress
+    let formalStudyLevel: LearningStartingLevel?
     let formalStudy: FormalStudyProgress?
 }
 
@@ -526,6 +566,11 @@ struct ChineseUsageNote: Decodable, Equatable, Identifiable {
     let hint: String
 }
 
+struct StarterSourceSentence: Decodable, Equatable {
+    let text: String
+    let reading: String
+}
+
 struct StarterStep: Decodable, Equatable {
     let kind: String // listen | read | word | word-result | dictation | dictation-result | substitution | substitution-result | complete
     let audioList: [String]?
@@ -537,6 +582,9 @@ struct StarterStep: Decodable, Equatable {
     let showLookupNotice: Bool?
     let prompt: String?
     let incorrect: Bool?
+    let revealed: Bool?
+    let sourceSentence: StarterSourceSentence?
+    let patternHint: String?
     let text: String?
     let next: String?
     let reading: String?
@@ -548,7 +596,7 @@ struct StarterStep: Decodable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case kind, audio, dialogue, words, patterns, resumeAt, showLookupNotice
-        case prompt, incorrect, text, next, reading, meaning, alternateReadings, zh
+        case prompt, incorrect, revealed, sourceSentence, patternHint, text, next, reading, meaning, alternateReadings, zh
         case chineseUsageNotes, lessonNotes
     }
 
@@ -572,6 +620,9 @@ struct StarterStep: Decodable, Equatable {
         showLookupNotice = try c.decodeIfPresent(Bool.self, forKey: .showLookupNotice)
         prompt = try c.decodeIfPresent(String.self, forKey: .prompt)
         incorrect = try c.decodeIfPresent(Bool.self, forKey: .incorrect)
+        revealed = try c.decodeIfPresent(Bool.self, forKey: .revealed)
+        sourceSentence = try c.decodeIfPresent(StarterSourceSentence.self, forKey: .sourceSentence)
+        patternHint = try c.decodeIfPresent(String.self, forKey: .patternHint)
         text = try c.decodeIfPresent(String.self, forKey: .text)
         next = try c.decodeIfPresent(String.self, forKey: .next)
         reading = try c.decodeIfPresent(String.self, forKey: .reading)
@@ -645,11 +696,23 @@ struct StarterReplayState: Decodable, Equatable {
     let replays: [Item]
 }
 
+struct StarterReviewPreview: Decodable, Equatable, Identifiable {
+    struct Card: Decodable, Equatable {
+        let text: String
+        let reading: String
+        let meaning: String
+        let audio: String?
+    }
+    let id: String
+    let cards: [Card]
+}
+
 struct StarterReviewState: Decodable, Equatable {
     struct Session: Decodable, Equatable {
         let id: String
         let position: Int
         let total: Int
+        let preview: StarterReviewPreview?
         let question: StarterReviewQuestion?
     }
     let due: Int
@@ -669,6 +732,7 @@ struct StarterReviewQuestion: Decodable, Equatable, Identifiable {
     let options: [StarterReviewOption]?
     let prompt: String?
     let hint: String?
+    let consonantHint: String?
 }
 
 struct StarterReviewFeedback: Decodable, Equatable {
@@ -843,6 +907,8 @@ struct CourseQuestion: Decodable, Equatable, Identifiable {
     let audioClips: [CourseAudioClip]?
     let level: String?
     let hint: String?
+    let consonantHint: String?
+    let targetExpression: Bool?
     let inputFormat: String? // letter-order
 }
 
@@ -858,6 +924,7 @@ struct CourseStudyStep: Decodable, Equatable, Identifiable {
     let card: CourseCard?
     let canDeclareMastered: Bool?
     let startsPractice: Bool?
+    let reviewPreview: Bool?
     let question: CourseQuestion?
     let feedback: CourseStudyFeedback?
 
@@ -873,6 +940,8 @@ struct N5Step: Decodable, Equatable, Identifiable {
         let prompt: String
         let kind: String // choice | input
         let hint: String?
+        let consonantHint: String?
+        let targetExpression: Bool?
         let options: [StarterReviewOption]?
         let audio: String?
     }
@@ -891,6 +960,8 @@ struct N5Step: Decodable, Equatable, Identifiable {
     let explanation: String?
     let examples: [N5Example]?
     let canDeclareMastered: Bool?
+    let reviewPreview: Bool?
+    let startsPractice: Bool?
     let question: Question?
     let feedback: Feedback?
 }

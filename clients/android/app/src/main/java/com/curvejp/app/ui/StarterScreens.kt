@@ -38,13 +38,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.curvejp.app.core.ContentIssueInput
 import com.curvejp.app.core.ContentIssueLocation
+import com.curvejp.app.core.CurveAPIException
 import com.curvejp.app.core.CurveAppState
 import com.curvejp.app.core.CurveDateFormatter
+import com.curvejp.app.core.MainTab
+import com.curvejp.app.core.NasalBoundaryHelper
 import com.curvejp.app.core.ReplayRecordResponse
 import com.curvejp.app.core.StarterConceptResult
 import com.curvejp.app.core.StarterConceptState
 import com.curvejp.app.core.StarterLesson
 import com.curvejp.app.core.StarterReviewFeedback
+import com.curvejp.app.core.StarterReviewQuestion
 import com.curvejp.app.core.StarterReviewResult
 import com.curvejp.app.core.StarterReviewState
 import com.curvejp.app.core.StarterState
@@ -189,6 +193,7 @@ fun StarterLessonScreen(appState: CurveAppState, onExit: () -> Unit) {
                                 concepts = concepts,
                                 busy = busy,
                                 shownAtMs = shownAtMs,
+                                submitted = if (reportKey == currentKey) reportInput?.submitted else null,
                                 onDraft = { draft ->
                                     val clipped = draft.take(ContentIssueInput.MAX_LENGTH).ifEmpty { null }
                                     val base = if (reportKey == currentKey) (reportInput ?: ContentIssueInput()) else ContentIssueInput()
@@ -223,6 +228,7 @@ private fun StarterStepBody(
     concepts: StarterConceptState?,
     busy: Boolean,
     shownAtMs: Long,
+    submitted: String?,
     onDraft: (String) -> Unit,
     onSubmit: (JsonObject) -> Unit,
 ) {
@@ -380,9 +386,17 @@ private fun StarterStepBody(
         }
 
         "word-result" -> CurvePanel {
-            Text("读音正确", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = palette.correct)
+            val readingsList = listOfNotNull(step.reading) + (step.alternateReadings ?: emptyList())
+            val nasalNote = NasalBoundaryHelper.nasalFeedback(submitted, readingsList)
+            Text(
+                if (nasalNote.isNotEmpty()) "注意「ん」的读法" else "读音正确",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (nasalNote.isNotEmpty()) palette.ink else palette.correct,
+            )
+            if (nasalNote.isNotEmpty()) Text(nasalNote, fontSize = 15.sp, color = palette.ink)
             Text(step.text.orEmpty(), style = CurveType.japanese(24f, FontWeight.Medium), color = palette.ink)
-            val readings = (listOfNotNull(step.reading) + (step.alternateReadings ?: emptyList())).joinToString("／")
+            val readings = readingsList.joinToString("／")
             Text("读音：$readings", style = CurveType.japanese(16f), color = palette.muted)
             Text("词义：${step.meaning.orEmpty()}", fontSize = 15.sp, color = palette.ink)
             step.audioSingle?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放单词") }
@@ -394,6 +408,32 @@ private fun StarterStepBody(
             val isDictation = step.kind == "dictation"
             CurvePanel {
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!isDictation && step.sourceSentence != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.paper,
+                            border = BorderStroke(1.dp, palette.line),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("对照原句", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.muted)
+                                Text(step.sourceSentence.text, style = CurveType.japanese(19f), color = palette.ink)
+                            }
+                        }
+                    }
+                    if (!isDictation && !step.patternHint.isNullOrEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.paper,
+                            border = BorderStroke(1.dp, palette.line),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("句型提示", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.muted)
+                                Text(step.patternHint, fontSize = 15.sp, color = palette.ink)
+                            }
+                        }
+                    }
                     if (isDictation && step.audioSingle != null) {
                         CurveAudioControls(appState.audio, listOf(step.audioSingle!!), label = "播放听写句", autoPlay = true)
                     } else if (step.zh != null) {
@@ -401,28 +441,56 @@ private fun StarterStepBody(
                     }
                     if (step.incorrect == true) {
                         Text(
-                            if (isDictation) "听写有出入。可以再听一次或回看对话。" else "这句还有出入。可以用对话里的句型再试一次。",
+                            if (isDictation) "听写有出入。可以再听一次或回看对话。"
+                            else "${TargetExpressionCopy.TARGET_MISS}请用对话里的句型再试一次。",
                             fontSize = 14.sp,
-                            color = palette.incorrect,
+                            color = if (isDictation) palette.incorrect else palette.ink,
+                            textAlign = TextAlign.Center,
                         )
                     }
                     Text("可用汉字、假名或罗马字。用罗马字输入助词时，「は」键入 ha，「を」键入 wo。", fontSize = 13.sp, color = palette.muted, textAlign = TextAlign.Center)
                     CurveAnswerForm(
-                        instruction = if (isDictation) "键入听到的句子" else "用学过的句型写出这句话",
+                        instruction = if (isDictation) "键入听到的句子" else "请用本课对话里的句型写出这句话",
                         busy = busy,
                         allowClear = !isDictation,
                         resetKey = if (isDictation) "${lesson.id}-${lesson.version}" else "${lesson.id}-substitution",
                         onDraft = onDraft,
                     ) { answer(it.orEmpty()) }
-                    CurveMinimalButton("回看对话", enabled = !busy, onClick = ::reread)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CurveMinimalButton("回看对话", enabled = !busy, onClick = ::reread)
+                        if (!isDictation) {
+                            CurveMinimalButton("不知道，查看答案", enabled = !busy, onClick = {
+                                onSubmit(buildJsonObject {
+                                    put("action", "reveal")
+                                    put("lessonId", lesson.id)
+                                    put("version", lesson.version)
+                                })
+                            })
+                        }
+                    }
                 }
             }
         }
 
         "dictation-result", "substitution-result" -> {
             val isDictation = step.kind == "dictation-result"
+            val revealed = !isDictation && step.revealed == true
+            val nasalNote = if (!revealed && step.reading != null) {
+                NasalBoundaryHelper.nasalFeedback(submitted, listOf(step.reading))
+            } else ""
             CurvePanel {
-                Text(if (isDictation) "听写正确" else "替换练习正确", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = palette.correct)
+                Text(
+                    when {
+                        nasalNote.isNotEmpty() -> "注意「ん」的读法"
+                        revealed -> "参考答案"
+                        isDictation -> "听写正确"
+                        else -> "替换练习正确"
+                    },
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (nasalNote.isNotEmpty() || revealed) palette.ink else palette.correct,
+                )
+                if (nasalNote.isNotEmpty()) Text(nasalNote, fontSize = 15.sp, color = palette.ink)
                 Text(step.text.orEmpty(), style = CurveType.japanese(22f, FontWeight.Medium), color = palette.ink)
                 Text(step.reading.orEmpty(), style = CurveType.japanese(15f), color = palette.muted)
                 Text(step.zh.orEmpty(), fontSize = 15.sp, color = palette.ink)
@@ -565,19 +633,27 @@ fun WordMasteryControl(
     }
 }
 
+private data class StarterReviewGradedSnapshot(
+    val result: StarterReviewResult,
+    val question: StarterReviewQuestion?,
+    val submittedAnswer: String?,
+)
+
 @Composable
 fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> Unit) {
     val palette = LocalCurvePalette.current
     val scope = rememberCoroutineScope()
 
     var state by remember { mutableStateOf<StarterReviewState?>(null) }
-    var graded by remember { mutableStateOf<StarterReviewResult?>(null) }
+    var graded by remember { mutableStateOf<StarterReviewGradedSnapshot?>(null) }
+    var concepts by remember { mutableStateOf<StarterConceptState?>(null) }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var shownAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    val question = state?.session?.question
-    val feedback = graded?.feedback
+    val preview = state?.session?.preview
+    val question = if (preview == null) state?.session?.question else null
+    val feedback = graded?.result?.feedback
 
     suspend fun load() {
         busy = true
@@ -586,11 +662,12 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
             state = if (focus != null) {
                 appState.api.post<StarterReviewResult>(
                     "/starter-review",
-                    buildJsonObject { put("action", "start"); put("focus", focus) },
+                    buildJsonObject { put("action", "start"); put("focus", focus); put("grouped", true) },
                 ).state
             } else {
                 appState.api.get("/starter-review")
             }
+            concepts = runCatching { appState.api.get<StarterConceptState>("/starter-concepts") }.getOrNull()
         } catch (e: Exception) {
             appState.handlePossibleAuthError(e)
             errorMessage = e.message ?: "加载复习失败。"
@@ -599,7 +676,11 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
         }
     }
 
-    fun submit(payload: JsonObject) {
+    fun submit(
+        payload: JsonObject,
+        answeredQuestion: StarterReviewQuestion? = null,
+        submittedAnswer: String? = null,
+    ) {
         if (busy) return
         busy = true
         errorMessage = ""
@@ -607,9 +688,22 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
         scope.launch {
             try {
                 val res: StarterReviewResult = appState.api.post("/starter-review", payload)
-                if (res.feedback != null) graded = res else state = res.state
+                if (res.feedback != null) {
+                    graded = StarterReviewGradedSnapshot(res, answeredQuestion, submittedAnswer)
+                    concepts = runCatching { appState.api.get<StarterConceptState>("/starter-concepts") }.getOrNull()
+                } else {
+                    state = res.state
+                }
             } catch (e: Exception) {
                 appState.handlePossibleAuthError(e)
+                if (e is CurveAPIException && e.statusCode == 409) {
+                    val recovered = runCatching { appState.api.get<StarterReviewState>("/starter-review") }.getOrNull()
+                    if (recovered != null) {
+                        state = recovered
+                        graded = null
+                        return@launch
+                    }
+                }
                 errorMessage = e.message ?: "提交失败。"
             } finally {
                 busy = false
@@ -621,11 +715,20 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
     LaunchedEffect(question?.id) { shownAtMs = System.currentTimeMillis() }
     DisposableEffect(Unit) { onDispose { appState.audio.stop() } }
 
+    fun questionTitle(kind: String): String = when (kind) {
+        "listen" -> "听音辨义"
+        "produce" -> "看中文写日语"
+        "read" -> "读音"
+        "grammar-connection" -> "语法接续"
+        "grammar-production" -> "语法产出"
+        else -> "复习"
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
         StudyTopBar(
             exitTitle = "返回",
             title = "起步课复习",
-            trailingText = state?.session?.let { s -> if (s.question != null) "第 ${s.position} / ${s.total} 题" else null },
+            trailingText = state?.session?.let { s -> if (s.preview != null || s.question != null) "第 ${s.position} / ${s.total} 题" else null },
             disabled = busy,
             onExit = onExit,
         )
@@ -636,55 +739,131 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
                 }
                 if (state == null && errorMessage.isEmpty()) {
                     CurvePanel { CircularProgressIndicator() }
-                } else if (feedback != null) {
+                } else if (graded != null && feedback != null) {
+                    val snap = graded!!
+                    val q = snap.question
+                    val readingsList = listOf(feedback.reading) + (feedback.alternateReadings ?: emptyList())
+                    val nasalNote = if (feedback.correct && q?.kind != "listen") {
+                        NasalBoundaryHelper.nasalFeedback(snap.submittedAnswer, readingsList)
+                    } else ""
+                    val missedTarget = !feedback.correct && (q?.kind == "produce" || q?.kind == "grammar-production")
+                    val answerDisplay = snap.submittedAnswer?.let { raw ->
+                        if (q?.kind == "listen") q.options?.find { it.id == raw }?.label ?: raw else raw
+                    }
+                    val continueLabel = when {
+                        snap.result.state.session?.preview != null -> "下一组"
+                        snap.result.state.session?.question != null -> "下一题"
+                        else -> "完成本轮"
+                    }
+
                     CurvePanel {
+                        if (q != null) {
+                            Text(questionTitle(q.kind), fontSize = 13.sp, color = palette.muted)
+                            if (q.kind == "listen") {
+                                q.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "重听原音") }
+                            } else {
+                                val isJa = q.kind == "read" || q.kind == "grammar-connection"
+                                q.prompt?.let {
+                                    Text(
+                                        it,
+                                        style = if (isJa) CurveType.japanese(24f, FontWeight.SemiBold)
+                                        else androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                                        color = palette.ink,
+                                    )
+                                }
+                                q.hint?.let {
+                                    Text(if (q.kind == "read") "这里指「$it」" else it, fontSize = 14.sp, color = palette.muted)
+                                }
+                            }
+                        }
+                        if (answerDisplay != null) {
+                            SubmittedAnswerBlock(answer = answerDisplay, isJapanese = q != null && q.kind != "listen")
+                        }
                         Text(
-                            if (feedback.correct) "答对了" else "这次没有答对",
+                            when {
+                                nasalNote.isNotEmpty() -> "注意「ん」的读法"
+                                feedback.correct -> "答对了"
+                                missedTarget -> "本题目标表达"
+                                else -> "这次没有答对"
+                            },
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (feedback.correct) palette.correct else palette.incorrect,
+                            color = when {
+                                nasalNote.isNotEmpty() || missedTarget -> palette.ink
+                                feedback.correct -> palette.correct
+                                else -> palette.incorrect
+                            },
                         )
+                        if (nasalNote.isNotEmpty()) Text(nasalNote, fontSize = 15.sp, color = palette.ink)
+                        if (missedTarget) Text(TargetExpressionCopy.TARGET_MISS, fontSize = 15.sp, color = palette.ink)
                         Text(feedback.text, style = CurveType.japanese(22f, FontWeight.Medium), color = palette.ink)
-                        val readings = (listOf(feedback.reading) + (feedback.alternateReadings ?: emptyList())).joinToString("／")
-                        Text("读音：$readings", style = CurveType.japanese(15f), color = palette.muted)
+                        Text("读音：${readingsList.joinToString("／")}", style = CurveType.japanese(15f), color = palette.muted)
                         Text("${if (feedback.kind == "grammar") "用法" else "词义"}：${feedback.meaning}", fontSize = 15.sp, color = palette.ink)
                         feedback.nextDue?.let {
                             Text("${if (feedback.declaredUntil != null) "下次抽查" else "下次复习"} ${CurveDateFormatter.formatReviewTime(it)}", fontSize = 13.sp, color = palette.muted)
                         }
-                        feedback.wordId?.let { wid ->
+                        if (!feedback.correct) {
+                            concepts?.concepts?.filter { it.suggested == "revisit" }.orEmpty().forEach { c ->
+                                CurveSecondaryButton("建议回看 · ${c.title}", tinted = true, onClick = {
+                                    appState.openStudy(StudyDestination.StarterConcepts(highlightId = c.id))
+                                })
+                            }
+                        }
+                        CurvePrimaryButton(continueLabel, onClick = {
+                            appState.audio.stop()
+                            state = snap.result.state
+                            graded = null
+                        })
+                    }
+
+                    feedback.wordId?.let { wid ->
+                        CurvePanel {
                             WordMasteryControl(appState, wid, feedback.declaredUntil) { res ->
                                 state = res.state
-                                graded = graded?.copy(
-                                    state = res.state,
-                                    feedback = feedback.copy(nextDue = res.nextDue, declaredUntil = res.nextDue),
+                                graded = snap.copy(
+                                    result = snap.result.copy(
+                                        state = res.state,
+                                        feedback = feedback.copy(nextDue = res.nextDue, declaredUntil = res.nextDue),
+                                    ),
                                 )
                             }
                         }
+                    }
+                } else if (preview != null) {
+                    CurvePanel {
+                        Text("复习回顾", fontSize = 13.sp, color = palette.muted)
+                        preview.cards.forEachIndexed { idx, card ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(card.text, style = CurveType.japanese(22f, FontWeight.SemiBold), color = palette.ink)
+                                if (card.reading != card.text) {
+                                    Text(card.reading, style = CurveType.japanese(15f), color = palette.muted)
+                                }
+                                Text(card.meaning, fontSize = 15.sp, color = palette.ink)
+                                card.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放读音") }
+                            }
+                            if (idx + 1 < preview.cards.size) HorizontalDivider(color = palette.line)
+                        }
                         CurvePrimaryButton(
-                            if (graded?.state?.session?.question != null) "下一题" else "完成本轮",
+                            if (busy) "请稍等…" else "开始练习",
+                            enabled = !busy,
                             onClick = {
-                                state = graded?.state
-                                graded = null
+                                submit(buildJsonObject { put("action", "continue-preview"); put("previewId", preview.id) })
                             },
                         )
                     }
                 } else if (question != null) {
-                    val qTitle = when (question.kind) {
-                        "listen" -> "听音辨义"
-                        "produce" -> "看中文写日语"
-                        "read" -> "读音"
-                        "grammar-connection" -> "语法接续"
-                        "grammar-production" -> "语法产出"
-                        else -> "复习"
-                    }
                     fun answerQ(v: String) {
                         val elapsed = (System.currentTimeMillis() - shownAtMs).coerceIn(0L, 86_400_000L)
-                        submit(buildJsonObject {
-                            put("action", "answer"); put("questionId", question.id); put("answer", v); put("responseMs", elapsed)
-                        })
+                        submit(
+                            buildJsonObject {
+                                put("action", "answer"); put("questionId", question.id); put("answer", v); put("responseMs", elapsed)
+                            },
+                            answeredQuestion = question,
+                            submittedAnswer = v,
+                        )
                     }
                     CurvePanel {
-                        Text(qTitle, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+                        Text(questionTitle(question.kind), fontSize = 13.sp, color = palette.muted)
                         if (question.kind == "listen") {
                             question.audio?.let { CurveAudioControls(appState.audio, listOf(it), label = "播放单词", autoPlay = true) }
                             Text("听录音，选择对应的中文意思。", fontSize = 15.sp, color = palette.muted)
@@ -697,12 +876,16 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
                             question.prompt?.let {
                                 Text(
                                     it,
-                                    style = if (isJa) CurveType.japanese(24f, FontWeight.Medium) else androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                                    style = if (isJa) CurveType.japanese(24f, FontWeight.SemiBold)
+                                    else androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
                                     color = palette.ink,
                                 )
                             }
                             question.hint?.let {
                                 Text(if (question.kind == "read") "这里指「$it」" else it, fontSize = 14.sp, color = palette.muted)
+                            }
+                            if (question.kind == "produce" || question.kind == "grammar-production") {
+                                TargetHintText(isReview = true)
                             }
                             val inst = when (question.kind) {
                                 "read" -> "用假名或罗马字写出这个词的读音"
@@ -710,7 +893,13 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
                                 "grammar-connection" -> "写出变形结果，可用汉字、假名或罗马字"
                                 else -> "按提示写出完整的日语句子，可用汉字、假名或罗马字"
                             }
-                            CurveAnswerForm(inst, busy, resetKey = question.id) { answerQ(it.orEmpty()) }
+                            CurveAnswerForm(
+                                instruction = inst,
+                                busy = busy,
+                                consonantHint = if (question.kind == "produce") question.consonantHint else null,
+                                allowClear = true,
+                                resetKey = question.id,
+                            ) { answerQ(it.orEmpty()) }
                         }
                     }
                 } else if (state != null) {
@@ -726,10 +915,16 @@ fun StarterReviewScreen(appState: CurveAppState, focus: String?, onExit: () -> U
                             CurvePrimaryButton(
                                 if (busy) "正在准备…" else if (s.session != null) "继续复习（${s.due} 项）" else "开始复习",
                                 enabled = !busy,
-                                onClick = { submit(buildJsonObject { put("action", "start") }) },
+                                onClick = { submit(buildJsonObject { put("action", "start"); put("grouped", true) }) },
                             )
                         } else {
                             s.nextDue?.let { Text("下次复习 ${CurveDateFormatter.formatReviewTime(it)}", fontSize = 14.sp, color = palette.muted) }
+                        }
+                        if (s.session != null) {
+                            OutsideInputReminder(onOpenMedia = {
+                                onExit()
+                                appState.selectedTab = MainTab.MEDIA
+                            })
                         }
                         CurveSecondaryButton("起步概念手册", onClick = { appState.openStudy(StudyDestination.StarterConcepts()) })
                         CurveSecondaryButton("返回今日", onClick = onExit)

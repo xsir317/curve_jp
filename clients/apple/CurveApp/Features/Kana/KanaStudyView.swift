@@ -54,6 +54,7 @@ struct KanaStudyView: View {
 
     private var headerTitle: String {
         if let q = currentQuestion {
+            if q.reviewPreview == true { return "复习回顾" }
             switch q.kind {
             case "learn": return "新学"
             case "read": return "认读"
@@ -68,6 +69,19 @@ struct KanaStudyView: View {
             return katakana ? "入门验证结果" : "阶段测试结果"
         }
         return "学习小结"
+    }
+
+    private var activeContrastOptions: [String] {
+        guard feedback == nil, let q = currentQuestion, q.kind == "contrast" else { return [] }
+        return q.options ?? []
+    }
+
+    private var primaryAudioURL: String? {
+        if let fb = feedback {
+            if !fb.result.correct, let audio = fb.result.audio { return audio }
+            return nil
+        }
+        return currentQuestion?.audio
     }
 
     var body: some View {
@@ -139,6 +153,30 @@ struct KanaStudyView: View {
             }
         }
         .background(CurveTheme.paper.ignoresSafeArea())
+        .studyKeyboardShortcuts(
+            enabled: !pending,
+            canAdvance: currentQuestion?.kind == "learn" || feedback != nil,
+            optionCount: activeContrastOptions.count,
+            canReplayAudio: primaryAudioURL != nil,
+            onAdvance: {
+                if feedback != nil {
+                    appState.audio.stop()
+                    feedback = nil
+                } else if currentQuestion?.kind == "learn" {
+                    submitAnswer(nil)
+                }
+            },
+            onChoice: { idx in
+                if idx < activeContrastOptions.count {
+                    submitAnswer(activeContrastOptions[idx])
+                }
+            },
+            onReplay: {
+                if let audio = primaryAudioURL {
+                    appState.audio.playSequence(urls: [audio], rate: 1.0, toggle: true)
+                }
+            }
+        )
         .onAppear {
             questionShownAt = Date()
         }
@@ -211,7 +249,7 @@ struct KanaStudyView: View {
             }
 
             if let audio = q.audio {
-                CurveAudioControls(url: audio, label: "播放")
+                CurveAudioControls(url: audio, label: "播放", shortcutHint: "R")
             }
 
             if let focus = q.readingFocus {
@@ -243,8 +281,13 @@ struct KanaStudyView: View {
                     .foregroundStyle(CurveTheme.muted)
             }
 
-            Button(pending ? "请稍等…" : "下一个") {
+            Button {
                 submitAnswer(nil)
+            } label: {
+                HStack(spacing: 6) {
+                    Text(pending ? "请稍等…" : "下一个")
+                    ShortcutHintBadge(keys: "Enter")
+                }
             }
             .buttonStyle(CurvePrimaryButtonStyle())
             .disabled(pending)
@@ -298,21 +341,26 @@ struct KanaStudyView: View {
     private func contrastCard(_ q: KanaQuestion) -> some View {
         VStack(spacing: 18) {
             if let audio = q.audio {
-                CurveAudioControls(url: audio, autoPlay: true)
+                CurveAudioControls(url: audio, autoPlay: true, shortcutHint: "R")
             }
             Text("听到的是哪一个？")
                 .font(.system(size: 16))
                 .foregroundStyle(CurveTheme.muted)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(q.options ?? [], id: \.self) { option in
+                ForEach(Array((q.options ?? []).enumerated()), id: \.element) { idx, option in
                     Button {
                         submitAnswer(option)
                     } label: {
-                        Text(option)
-                            .font(CurveTheme.japaneseFont(size: 24, weight: .medium))
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 58)
+                        HStack(spacing: 6) {
+                            if idx < 4 {
+                                ShortcutHintBadge(keys: "\(idx + 1)")
+                            }
+                            Text(option)
+                                .font(CurveTheme.japaneseFont(size: 24, weight: .medium))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 58)
                     }
                     .buttonStyle(CurveSecondaryButtonStyle())
                     .disabled(pending)
@@ -340,10 +388,15 @@ struct KanaStudyView: View {
             }
         }()
 
+        let nasalNote: String = {
+            guard let fb = feedback, fb.result.correct else { return "" }
+            return NasalBoundaryHelper.nasalFeedback(raw: fb.raw, readings: [fb.result.answer])
+        }()
+
         let inlineRes: CurveInlineAnswerResult? = feedback.map { fb in
             CurveInlineAnswerResult(
                 correct: fb.result.correct,
-                submittedKana: fb.kana,
+                submittedKana: nasalNote.isEmpty ? fb.kana : fb.result.answer,
                 continueLabel: continueLabel,
                 onContinue: {
                     appState.audio.stop()
@@ -355,7 +408,7 @@ struct KanaStudyView: View {
         return VStack(spacing: 16) {
             if listening {
                 if let audio = questionAudio {
-                    CurveAudioControls(url: audio, autoPlay: true)
+                    CurveAudioControls(url: audio, autoPlay: true, shortcutHint: "R")
                 }
             } else if let prompt = q.prompt {
                 if q.kind == "read" {
@@ -407,21 +460,28 @@ struct KanaStudyView: View {
                 inlineDetails: {
                     if let fb = feedback {
                         let comparedRaw = q.kind == "read" ? fb.raw : (fb.kana ?? fb.raw)
-                        inlineFeedbackContent(fb: fb, comparedRaw: comparedRaw, questionAudio: questionAudio)
+                        inlineFeedbackContent(fb: fb, note: nasalNote, comparedRaw: comparedRaw, questionAudio: questionAudio)
                     }
                 }
             )
         }
     }
 
-    private func inlineFeedbackContent(fb: ActiveFeedback, comparedRaw: String?, questionAudio: String?) -> some View {
+    private func inlineFeedbackContent(fb: ActiveFeedback, note: String, comparedRaw: String?, questionAudio: String?) -> some View {
         CurvePanel {
             HStack(spacing: 8) {
-                Image(systemName: fb.result.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .foregroundStyle(fb.result.correct ? CurveTheme.correct : CurveTheme.incorrect)
-                Text(fb.result.correct ? "答对了" : (comparedRaw?.isEmpty == false ? "读音有出入" : "来看一下答案"))
+                Image(systemName: !note.isEmpty ? "info.circle.fill" : (fb.result.correct ? "checkmark.circle.fill" : "xmark.circle.fill"))
+                    .foregroundStyle(!note.isEmpty ? CurveTheme.accent : (fb.result.correct ? CurveTheme.correct : CurveTheme.incorrect))
+                Text(!note.isEmpty ? "注意「ん」的读法" : (fb.result.correct ? "答对了" : (comparedRaw?.isEmpty == false ? "读音有出入" : "来看一下答案")))
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(fb.result.correct ? CurveTheme.correct : CurveTheme.incorrect)
+                    .foregroundStyle(!note.isEmpty ? CurveTheme.ink : (fb.result.correct ? CurveTheme.correct : CurveTheme.incorrect))
+            }
+
+            if !note.isEmpty {
+                Text(note)
+                    .font(.system(size: 15))
+                    .foregroundStyle(CurveTheme.ink)
+                    .lineSpacing(4)
             }
 
             if !fb.result.correct {
