@@ -191,8 +191,27 @@ export function AudioControls({ src, autoPlay = false, label = "播放", preload
   );
 }
 
-export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = false, script, showInputGuide = true, inputFormat, result }: {
+function ConsonantGuide() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    try {
+      const key = "curve.consonant-guide.seen";
+      if (!localStorage.getItem(key)) {
+        setVisible(true);
+        localStorage.setItem(key, "1");
+      }
+    } catch {
+      // The accessible description remains available without browser storage.
+    }
+  }, []);
+  return <p id="consonant-guide" className={visible ? "field-note" : "sr-only"}>
+    灰色字母是目标词的罗马字辅音。请填写完整答案。
+  </p>;
+}
+
+export function AnswerForm({ instruction, consonantHint, busy, onAnswer, onDraft, allowClear = false, script, showInputGuide = true, inputFormat, result }: {
   instruction: string;
+  consonantHint?: string;
   busy: boolean;
   onAnswer: (answer?: string, kana?: string) => void;
   onDraft?: (value: string) => void;
@@ -252,6 +271,7 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
       onDraft?.(value);
     } : undefined}
     type="text"
+    placeholder={consonantHint}
     lang={letterOrder ? "en" : "ja"}
     enterKeyHint="done"
     inputMode="text"
@@ -260,7 +280,7 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
     autoCapitalize={letterOrder ? "characters" : "none"}
     spellCheck={false}
     data-result={result ? (result.correct ? "correct" : "incorrect") : undefined}
-    aria-describedby={result ? "lesson-answer-feedback" : undefined}
+    aria-describedby={result ? "lesson-answer-feedback" : consonantHint ? "consonant-guide" : undefined}
     readOnly={busy || answered}
   />;
 
@@ -296,6 +316,7 @@ export function AnswerForm({ instruction, busy, onAnswer, onDraft, allowClear = 
           </details>
         )}
       </div>
+      {consonantHint && <ConsonantGuide key={consonantHint} />}
       {allowClear ? <div className="answer-input-row">
         {answerInput}
         {hasInput && !answered && <button className="button minimal answer-clear" type="button" aria-label="清空答案"

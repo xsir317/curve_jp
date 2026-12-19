@@ -223,7 +223,10 @@ test("产出以中文提示，接受日文写法和读音，听辨与产出分�
   for (const answer of ["sore", "これ", "水", "ocha"]) {
     const question = state.session?.question;
     assert.equal(question?.kind, "produce");
-    if (answer === "水") assert.equal(question.prompt, "喝的水");
+    if (answer === "水") {
+      assert.equal(question.prompt, "喝的水");
+      assert.equal(question.consonantHint, "mz");
+    }
     const result = service.answer(user, 2, question.id, answer, null);
     assert.equal(result.feedback?.correct, true);
     state = result.state;

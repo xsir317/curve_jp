@@ -123,7 +123,8 @@ function Question({ step, review, disabled, answer, activeAudio, onDraft, submit
         <button className="button minimal" type="button" disabled={disabled} onClick={() => answer()}>不知道</button>
       </div>
     </> : (
-      <AnswerForm instruction={inputInstruction} busy={disabled} onAnswer={answer} onDraft={onDraft}
+      <AnswerForm consonantHint={question.consonantHint}
+        instruction={inputInstruction} busy={disabled} onAnswer={answer} onDraft={onDraft}
         inputFormat={question.inputFormat} showInputGuide={question.kind === "reading"} />
     )}
     {feedback && <div role="status" className="stack">

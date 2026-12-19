@@ -126,9 +126,12 @@ test("跨级复习中的 N5 产出题只在可重试时提示再试", () => {
     const item: FormalStudyQuestion = { ...question("N5", "year", 12, "产出"), kind: "text", answerMode: "japanese",
       prompt: "刚过去的一年", accepted: ["去年"], feedback: "再试一次。" };
     const service = new CourseStudyService(database, "review");
-    service.useSchedule(new FormalStudySchedule(database, () => [{ question: item, introduced: true }]));
-    const { id, step } = service.review(user).session!;
+    service.useSchedule(new FormalStudySchedule(database, () => [{ question: item, introduced: true,
+      card: { id: item.cardId, kind: "vocabulary", title: "去年", reading: "きょねん", explanation: "", examples: [], prerequisites: [] } }]));
+    const { id, step: initial } = service.review(user).session!;
+    const step = initial.kind === "card" ? service.next(user, { sessionId: id, stepId: initial.id }).session!.step : initial;
     assert.ok(step.kind === "question" && step.question.targetExpression);
+    assert.equal(step.question.consonantHint, "kynn");
     const request = { sessionId: id, stepId: step.id };
     const result = service.answer(user, { ...request, attemptId: "a", answer: correct ? "去年" : "昨年", elapsedMs: 500 });
     const final = (correct ? result : service.reveal(user, request)).session!.step;

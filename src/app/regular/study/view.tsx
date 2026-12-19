@@ -80,7 +80,8 @@ function Practice({ question, disabled, answer, onDraft, canContinue, submittedA
         </dl>
       )
     ) : question.kind === "input" ? (
-      <AnswerForm instruction={inputInstruction} busy={disabled} onAnswer={answer} onDraft={onDraft} />
+      <AnswerForm consonantHint={question.consonantHint}
+        instruction={inputInstruction} busy={disabled} onAnswer={answer} onDraft={onDraft} />
     ) : (
       <>
         {parsed.hero && <p className="question-prompt" id="n5-study-prompt"><InlineJapaneseText text={parsed.instruction} /></p>}

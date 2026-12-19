@@ -11,6 +11,7 @@ export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDecla
     level?: FormalStudyLevel;
     hint?: string;
     targetExpression?: true;
+    consonantHint?: string;
     inputFormat?: "letter-order";
   };
   feedback?: N4StudyFeedback;
