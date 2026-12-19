@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { checkQuestionReview } from "../tools/check-question-review.ts";
 import { test } from "node:test";
 import type { ContentCatalog } from "../src/content/load.ts";
 import { buildN5StudyCurriculum, buildN5StudySupplement, loadN5StudyCurriculum } from "../src/content/n5-study-curriculum.ts";
 import type { KnowledgePoint } from "../src/domain/content.ts";
+
+test("送审题号、选项、判分与 N5 产出提示对应", () => {
+  assert.equal(checkQuestionReview(), 857);
+});
 
 const fields = { levels: ["N5"] as const, usage: [], corpus_freq: {}, relations: { prereq: [], confusable: [] } };
 function word(id: string, form: string, reading: string, sense: string): Extract<KnowledgePoint, { type: "word" }> {
@@ -29,6 +34,17 @@ test("同一个字作名词、量词或日期时，题面交代所考用法", ()
   assert.match(tasks.get("kr.一日.ついたち")!.prompt, /每月/u);
   assert.match(tasks.get("kr.四.し")!.prompt, /四月/u);
   assert.deepEqual(tasks.get("kr.一日.ついたち")!.accepted, ["ついたち"]);
+});
+
+test("九人只练词卡的きゅう，词卡的其他读法仍可独立使用", () => {
+  const nine = word("w.九.1", "九", "きゅう", "九");
+  const content = catalog([nine]);
+  const source = { vocabulary: new Map([[nine.id, ["九", "きゅう", "く"]]]) };
+  const accepted = () => buildN5StudyCurriculum(content, source)[0].questions.find(q => q.dimension === "产出")!.accepted;
+  assert.deepEqual(accepted(), ["九", "きゅう", "く"]);
+  content.materials.push({ id: "s.nine", kind: "sentence", text: "子供が九人います。", reading: "こどもがきゅうにんいます。",
+    zh: "有九个孩子。", items: [nine.id], domain: "人数", source: "curated", review: { status: "approved", reviewers: [] } });
+  assert.deepEqual(accepted(), ["九", "きゅう"]);
 });
 
 test("月份和钟点填空限定语境读法，独立数词仍可使用其他写法", () => {
@@ -104,6 +120,7 @@ test("有已审教学包时，逐项检查知识点、听读前置和补充内�
   const { readMountedFixedListening } = await import("../src/content/fixed-listening.ts");
   const content = readN5TeachingCatalog(dir)!;
   const { units, resources } = loadN5StudyCurriculum(content, dir);
+  checkQuestionReview(units);
   assert.deepEqual(Object.fromEntries(["word", "grammar", "kanji_reading"].map((type) => [type, units.filter((unit) => unit.type === type).length])),
     { word: 699, grammar: 89, kanji_reading: 539 });
   assert.ok(units.every(({ questions }) => questions.length && questions.every(({ options, accepted }) =>
@@ -119,7 +136,8 @@ test("有已审教学包时，逐项检查知识点、听读前置和补充内�
   assert.equal(question("w.何.1", "读音")?.prompt, "写出「何」的假名读音。");
   assert.deepEqual(question("w.四.1", "产出")?.accepted, ["四", "し"]);
   assert.deepEqual(question("w.七.1", "产出")?.accepted, ["七", "しち"]);
-  assert.deepEqual(question("w.九.1", "产出")?.accepted, ["九", "きゅう", "く"]);
+  assert.deepEqual(question("w.九.1", "产出")?.accepted, ["九", "きゅう"]);
+  assert.match(question("w.半.1", "产出")?.prompt ?? "", /一个汉字/u);
   assert.match(question("kr.日.にち", "读音")?.prompt ?? "", /毎日/u);
   assert.match(question("kr.開.あ", "读音")?.prompt ?? "", /ドアを開ける/u);
   assert.match(question("kr.時.じ", "读音")?.prompt ?? "", /三時/u);

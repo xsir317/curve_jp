@@ -117,12 +117,16 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
       options, accepted: [sense], answerMode: "exact" });
   }
   const label = productionCue(word.id, sense);
-  const production = example ? `只填写表示「${label}」的词。${example.replace(form, "（　　）")}` :
+  const instruction = word.id === "w.半.1" || word.id === "w.所.1" || word.id === "w.家.1"
+    ? `用本课表示「${label}」的词填空，只写一个汉字或其假名。`
+    : `只填写表示「${label}」的词。`;
+  const production = example ? instruction + example.replace(form, "（　　）") :
     `回忆本词卡中表示「${label}」的日语词汇。`;
-  // The standalone numeral's additional readings do not apply to these time expressions.
-  const timeReading = form === "四" && example?.includes("四月") ? "し" :
-    form === "七" && example?.includes("七時") ? "しち" : undefined;
-  const accepted = timeReading ? [form, timeReading] : unique([form, ...readings, ...writing]);
+  // In these compounds use the reading taught by the card, not the standalone numeral's alternatives.
+  const contextualNumber = (form === "四" && example?.includes("四月"))
+    || (form === "七" && example?.includes("七時"))
+    || (form === "九" && example?.includes("九人"));
+  const accepted = contextualNumber ? [form, ...readings] : unique([form, ...readings, ...writing]);
   questions.push({ dimension: "产出", kind: "input", prompt: production,
     ...(cue && { hint: cue }), accepted, answerMode: "japanese" });
   return questions;
