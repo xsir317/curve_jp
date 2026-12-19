@@ -1,5 +1,6 @@
 // Only production cues change. The card meaning and listening choices retain the reviewed gloss.
 const cues = new Map<string, [string, string]>([
+  ["w.お酒.1", ["酒；含酒精的饮品", "喝多了会醉的饮品"]],
   ["w.八.1", ["八", "8"]],
   ["w.半.1", ["一半", "整点过了30分钟"]],
   ["w.百.1", ["一百", "100"]],
@@ -112,8 +113,9 @@ export function productionCue(id: string, sense: string) {
   return entry && entry[0] === sense ? entry[1] : sense;
 }
 
-// These pairs have both the same gloss and the same romaji consonants.
+// Keep the intended contrast clear even without a romaji hint.
 export const contrastPrompts = new Map<string, string>([
+  ["w.店.1", "填写表示「卖东西的商铺」的词。（　　）で卵を買います。"],
   ["w.そこ.1", "填写表示「那里（在听话人身边）」的词。（　　）に何がありますか。"],
   ["w.あそこ.1", "填写表示「那里（离双方都远）」的词。（　　）に猫がいます。"],
   ["w.閉める.1", "用动词原形表示「把门关上」。ドアを（　　）。"],

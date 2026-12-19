@@ -39,7 +39,7 @@ test("N5 已审文字按稳定编号和现行复核版本入库，重复导入�
     const { payload: lesson } = database.prepare("SELECT payload FROM reviewed_content_records WHERE kind = 'starter' AND id = 'starter.04'").get()!;
     const staged = JSON.parse(String(lesson));
     assert.equal(staged.review.status, "approved");
-    assert.equal(staged.review.version, "26469cbbfd97bf9f");
+    assert.equal(staged.review.version, "fb615e827b9b34aa");
     assert.equal(staged.review.source, "docs/content-staging/n5/full/documents/curriculum.md");
     assert.equal(staged.content.dialogue[0].text, "はじめまして。私は学生です。");
     const { payload: word } = database.prepare("SELECT payload FROM reviewed_content_records WHERE kind = 'vocabulary' AND id = 'w.会う.1'").get()!;

@@ -84,6 +84,15 @@ function disjointSenses(a: string, b: string) {
   return a !== b && !parts(a).some((left) => parts(b).some((right) => left.includes(right) || right.includes(left)));
 }
 
+// Older mounted packs lack these reviewed production variants. Keep reading and listening targets unchanged.
+const productionVariants = new Map<string, string[]>([
+  ["w.ふろ.1", ["風呂"]],
+  ["w.店.1", ["お店", "おみせ"]],
+  ["w.お弁当.1", ["弁当", "べんとう"]],
+  ["w.お皿.1", ["皿", "さら"]],
+  ["w.お酒.1", ["酒", "さけ"]],
+]);
+
 function buildWordQuestions(word: Word, position: number, vocabulary: readonly Word[], byReading: ReadonlyMap<string, Word[]>,
   byForm: ReadonlyMap<string, Word[]>, writing: readonly string[],
   audio: string | undefined, context: Material | undefined) {
@@ -111,7 +120,7 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
       options, accepted: [sense], answerMode: "exact" });
   }
   const label = productionCue(word.id, sense);
-  const instruction = ["w.半.1", "w.所.1", "w.家.1", "w.店.1"].includes(word.id)
+  const instruction = ["w.半.1", "w.所.1", "w.家.1"].includes(word.id)
     ? `用本课表示「${label}」的词填空，只写一个汉字或其假名。`
     : `只填写表示「${label}」的词。`;
   const production = contrastPrompts.get(word.id) ?? (example ? instruction + example.replace(form, "（　　）") :
@@ -120,9 +129,9 @@ function buildWordQuestions(word: Word, position: number, vocabulary: readonly W
   const contextualNumber = (form === "四" && example?.includes("四月"))
     || (form === "七" && example?.includes("七時"))
     || (form === "九" && example?.includes("九人"));
-  const accepted = contextualNumber ? [form, ...readings] : unique([form, ...readings, ...writing]);
+  const accepted = contextualNumber ? [form, ...readings] : unique([form, ...readings, ...writing, ...(productionVariants.get(word.id) ?? [])]);
   questions.push({ dimension: "产出", kind: "input", prompt: production,
-    accepted: word.id === "w.ふろ.1" ? unique([...accepted, "風呂"]) : accepted, answerMode: "japanese" });
+    accepted, answerMode: "japanese" });
   return questions;
 }
 

@@ -138,7 +138,12 @@ test("有已审教学包时，逐项检查知识点、听读前置和补充内�
   assert.deepEqual(question("w.七.1", "产出")?.accepted, ["七", "しち"]);
   assert.deepEqual(question("w.九.1", "产出")?.accepted, ["九", "きゅう"]);
   assert.match(question("w.半.1", "产出")?.prompt ?? "", /一个汉字/u);
-  assert.match(question("w.店.1", "产出")?.prompt ?? "", /一个汉字/u);
+  assert.equal(question("w.店.1", "产出")?.prompt, "填写表示「卖东西的商铺」的词。（　　）で卵を買います。");
+  for (const [id, expected] of Object.entries({
+    "w.店.1": ["店", "みせ", "お店", "おみせ"], "w.ふろ.1": ["ふろ", "風呂"],
+    "w.お弁当.1": ["お弁当", "おべんとう", "弁当", "べんとう"],
+    "w.お皿.1": ["お皿", "おさら", "皿", "さら"], "w.お酒.1": ["お酒", "おさけ", "酒", "さけ"],
+  })) assert.deepEqual(question(id, "产出")?.accepted, expected, id);
   assert.ok(units.every(u => !question(u.id, "产出")?.hint?.includes("读音以")));
   assert.equal(question("kr.開.あ", "读音")?.wholeReading, "あける");
   assert.equal(question("kr.夜.や", "读音")?.wholeReading, undefined);
@@ -204,4 +209,24 @@ test("只兼容当前语境中已核对的完整读音，保留单字主答案",
   const tasks = buildN5StudyCurriculum(catalog(points), { kanji }).map(unit => unit.questions[0]);
   assert.deepEqual(tasks[0].accepted, ["はい"]);
   assert.deepEqual(tasks.map(q => q.wholeReading), ["はいる", undefined, undefined, undefined, "ひく"]);
+});
+
+test("仅给审定的词汇产出题兼容お，读音题不放宽", () => {
+  const rows = [
+    ["店", "みせ", "店，商店", "お店", "おみせ"],
+    ["お弁当", "おべんとう", "便当；盒饭", "弁当", "べんとう"],
+    ["お皿", "おさら", "盘子", "皿", "さら"],
+    ["お酒", "おさけ", "酒；含酒精的饮品", "酒", "さけ"],
+    ["お茶", "おちゃ", "茶"], ["お菓子", "おかし", "点心，零食"], ["お金", "おかね", "钱"],
+    ["お手洗い", "おてあらい", "洗手间"], ["お知らせ", "おしらせ", "通知、告示"],
+  ];
+  const units = buildN5StudyCurriculum(catalog(rows.map(([form, reading, sense]) => word(`w.${form}.1`, form, reading, sense))));
+  for (const [i, unit] of units.entries()) {
+    const [form, reading, , ...variants] = rows[i];
+    const production = unit.questions.find(q => q.dimension === "产出")!;
+    assert.deepEqual(production.accepted, [form, reading, ...variants]);
+    assert.deepEqual(unit.questions.find(q => q.dimension === "读音")?.accepted, [reading]);
+    if (form === "店") assert.doesNotMatch(production.prompt, /一个汉字/u);
+    if (form === "お酒") assert.doesNotMatch(production.prompt, /酒/u);
+  }
 });
