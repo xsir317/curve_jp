@@ -154,10 +154,15 @@ function publicStep(step: SavedStep, session: Session, scope: FormalStudyScope):
       },
     };
   }
-  const { feedback } = session;
   const { id: questionId, kind, prompt, options, audio, audioClips, hint, level } = step.question;
+  // N5 的跨级复习快照用重试提示占位，答对或揭晓后不能继续显示它。
+  let { feedback } = session;
+  if (level === "N5" && feedback?.message === "再试一次。" && (feedback.correct || feedback.accepted)) {
+    feedback = { ...feedback, message: feedback.correct ? "答对了。" : "请对照参考答案。" };
+  }
   return { id, kind: "question", question: { id: questionId, kind, prompt, options,
-    ...(usesLetterOrder(step.question) && { inputFormat: "letter-order" }),
+    ...(usesLetterOrder(step.question) ? { inputFormat: "letter-order" }
+      : kind === "text" && step.question.dimension === "产出" && { targetExpression: true }),
     ...(scope === "review" && { level, hint }),
     ...(audio && { audio: audioUrl(`${id}-question`) }),
     ...(audioClips && { audioClips: audioClips.map(({ role }, index) => ({ role, audio: audioUrl(`${id}-clip-${index}`) })) }),

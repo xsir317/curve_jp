@@ -1,5 +1,6 @@
 "use client";
 
+import { TargetHint, targetMiss } from "./target-expression.tsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -66,6 +67,7 @@ function ReviewPrompt({ question, busy, onAnswer }: {
   return (
     <>
       <ReviewQuestionSummary question={question} />
+      {(question.kind === "produce" || question.kind === "grammar-production") && <TargetHint review />}
       <AnswerForm instruction={answerInstructions[question.kind]} busy={busy} onAnswer={onAnswer} />
     </>
   );
@@ -111,6 +113,7 @@ export function StarterReviewFeedbackPanel({
   onProceed: () => void;
   onDeclared: (result: StarterMasteryResult) => void;
 }) {
+  const missedTarget = !feedback.correct && (question?.kind === "produce" || question?.kind === "grammar-production");
   const answerText = question?.kind === "listen"
     ? (question.options.find(({ id }) => id === submittedAnswer)?.label ?? submittedAnswer)
     : submittedAnswer;
@@ -128,9 +131,10 @@ export function StarterReviewFeedbackPanel({
           </dl>
         )}
         <h2 ref={headingRef} id="starter-review-heading" tabIndex={-1}
-          className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}>
-          {feedback.correct ? "答对了" : "这次没有答对"}
+          className={feedback.correct ? "feedback-correct" : missedTarget ? undefined : "feedback-incorrect"}>
+          {feedback.correct ? "答对了" : missedTarget ? "本题目标表达" : "这次没有答对"}
         </h2>
+        {missedTarget && <p>{targetMiss}</p>}
         <ReviewAnswer feedback={feedback} />
         <StarterConceptLinks key={question?.id} revisitOnly={!feedback.correct} />
         <div className="study-actions">

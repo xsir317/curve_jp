@@ -374,3 +374,16 @@ test("查看参考答案只在本人答错后开放，不增加掌握证据", ()
     db.close();
   }
 });
+
+test("N5 产出题在恢复时标记目标表达，不提前返回答案", (context) => {
+  const word = unit("w.target");
+  word.questions = [{ kind: "input", dimension: "产出", prompt: "温热的", answerMode: "japanese", accepted: ["温かい"] }];
+  const { db, course } = fixture([word]);
+  context.after(() => db.close());
+  const study = course();
+  const { id, step } = study.start("learner").session!;
+  study.next("learner", { sessionId: id, stepId: step.id });
+  const question = course().start("learner").session!.step.question!;
+  assert.equal(question.targetExpression, true);
+  assert.doesNotMatch(JSON.stringify(question), /温かい/u);
+});

@@ -223,9 +223,12 @@ export class N5StudyService {
     const budgetMinutes = formalStudyMinutes(this.#database, user);
     const current = session?.plan.steps[session.cursor];
     if (session && current) {
-      const question = current.step.question?.audio ? {
-        ...current.step.question, audio: `/api/n5-study/audio/${current.step.question.id}`,
-      } : current.step.question;
+      const source = current.step.question;
+      const question = source && {
+        ...source,
+        ...(source.kind === "input" && current.grading?.dimension === "产出" && { targetExpression: true as const }),
+        ...(source.audio && { audio: `/api/n5-study/audio/${source.id}` }),
+      };
       return { phase: "active", day, budgetMinutes, session: {
         id: session.id, completed: session.cursor, total: session.plan.steps.length, estimatedSeconds: session.plan.estimatedSeconds,
         step: { ...current.step, ...(question && { question }), ...(session.feedback && { feedback: session.feedback }),

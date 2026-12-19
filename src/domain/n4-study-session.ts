@@ -10,6 +10,7 @@ export type N4StudyStep = { id: string; kind: "card"; card: CourseCard; canDecla
   question: Pick<N4Question, "id" | "kind" | "prompt" | "options" | "audio" | "audioClips"> & {
     level?: FormalStudyLevel;
     hint?: string;
+    targetExpression?: true;
     inputFormat?: "letter-order";
   };
   feedback?: N4StudyFeedback;

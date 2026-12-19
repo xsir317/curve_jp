@@ -11,6 +11,7 @@ export type N5StudyResource = {
 export type N5StudyQuestion = {
   id: string;
   prompt: string;
+  targetExpression?: true;
   hint?: string;
   kind: "choice" | "input";
   options?: { id: string; label: string }[];

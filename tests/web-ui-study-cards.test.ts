@@ -244,3 +244,38 @@ test("样式保证卡片内吸底区底色融合、输入帮助降权和中日�
   assert.match(css, /\.study-card-footer/u);
   assert.match(css, /\.answer-prompt-row/u);
 });
+
+test("产出练习区分本课和混合复习，未命中时不评判其他表达", async () => {
+  const { CourseStepSection } = await import("../src/app/course-study-view.tsx");
+  const { N5StepSection } = await import("../src/app/regular/study/view.tsx");
+  const { StarterReviewFeedbackPanel } = await import("../src/app/starter-review-view.tsx");
+  const props = { busy: false, disabled: false, headingRef: { current: null }, activeAudio: { current: null },
+    onAnswer() {}, onDraft() {}, onReveal() {}, onNext() {}, onDeclare() {} };
+  const question = { id: "q", prompt: "刚过去的一年", targetExpression: true as const };
+  const formal = (mode: "lesson" | "review", feedback?: { correct: boolean; message: string; accepted?: string[] }) =>
+    renderToStaticMarkup(createElement(CourseStepSection, { ...props, textOnly: true,
+      level: mode === "review" ? "review" : "N3", submittedAnswer: "昨年",
+      session: { id: "s", mode, title: "时间", cursor: 1, total: 2, step: { id: "q", kind: "question",
+        question: { ...question, kind: "text" }, feedback } } }));
+  assert.match(formal("lesson"), /请用本课所学的词汇或语法作答/u);
+  assert.match(formal("review"), /请回忆本题要复习的词汇或语法/u);
+  const retry = formal("review", { correct: false, message: "再试一次。" });
+  assert.match(retry, /与本题目标表达不一致/u);
+  assert.match(retry, /查看参考答案/u);
+  assert.doesNotMatch(retry, /去年|feedback-incorrect/u);
+  const reveal = formal("lesson", { correct: false, message: "日常用语", accepted: ["去年"] });
+  assert.match(reveal, /昨年.*日常用语.*本题目标.*去年/su);
+  assert.doesNotMatch(reveal, /再试一次/u);
+  assert.doesNotMatch(formal("lesson", { correct: true, message: "答对了。" }), /不一致|请用本课/u);
+  const n5 = renderToStaticMarkup(createElement(N5StepSection, { ...props, sessionId: "s",
+    step: { id: "q", kind: "practice", title: "表达练习", question: { ...question, kind: "input" },
+      feedback: { correct: false, message: "再试一次。" } } }));
+  assert.match(n5, /请用本课.*与本题目标表达不一致/su);
+  const starter = renderToStaticMarkup(createElement(StarterReviewFeedbackPanel, {
+    headingRef: props.headingRef, question: { id: "q", kind: "produce", prompt: "去年" },
+    submittedAnswer: "昨年", feedback: { wordId: "w.1", correct: false, text: "去年", reading: "きょねん", meaning: "去年", nextDue: null },
+    continueLabel: "下一题", onProceed() {}, onDeclared() {},
+  }));
+  assert.match(starter, /其他说法也可能成立/u);
+  assert.doesNotMatch(starter, /这次没有答对/u);
+});
