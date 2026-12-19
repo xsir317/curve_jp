@@ -12,6 +12,7 @@ export type N5StudyQuestion = {
   id: string;
   prompt: string;
   targetExpression?: true;
+  consonantHint?: string;
   hint?: string;
   kind: "choice" | "input";
   options?: { id: string; label: string }[];

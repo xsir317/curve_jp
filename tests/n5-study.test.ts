@@ -48,6 +48,7 @@ test("N5 新词先连续教学，再在同组穿插作答，刷新恢复已经�
     const { id, step } = state.session;
     assert.equal(step.kind, "practice");
     assert.ok(step.question);
+    assert.equal(step.question.consonantHint, undefined);
     seen.push(step.question.prompt);
     reopened.answer("learner", {
       sessionId: id, questionId: step.question.id, attemptId: step.id, elapsedMs: 20, answer: "あたたかい",
@@ -377,7 +378,8 @@ test("查看参考答案只在本人答错后开放，不增加掌握证据", ()
 
 test("N5 产出题在恢复时标记目标表达，不提前返回答案", (context) => {
   const word = unit("w.target");
-  word.questions = [{ kind: "input", dimension: "产出", prompt: "温热的", answerMode: "japanese", accepted: ["温かい"] }];
+  word.reading = "あたたかい";
+  word.questions = [{ kind: "input", dimension: "产出", prompt: "温热的", answerMode: "japanese", accepted: ["温かい", "あたたかい"] }];
   const { db, course } = fixture([word]);
   context.after(() => db.close());
   const study = course();
@@ -385,5 +387,8 @@ test("N5 产出题在恢复时标记目标表达，不提前返回答案", (cont
   study.next("learner", { sessionId: id, stepId: step.id });
   const question = course().start("learner").session!.step.question!;
   assert.equal(question.targetExpression, true);
-  assert.doesNotMatch(JSON.stringify(question), /温かい/u);
+  assert.equal(question.consonantHint, "ttk");
+  assert.doesNotMatch(JSON.stringify(question), /温かい|あたたかい/u);
+  const result = study.answer("learner", { sessionId: id, questionId: question.id, attemptId: "hint", elapsedMs: 20, answer: "ttk" });
+  assert.equal(result.session?.step.feedback?.correct, false);
 });

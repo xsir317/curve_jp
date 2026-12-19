@@ -1,3 +1,4 @@
+import { consonantHint } from "./consonant-hint.ts";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { loadContent, type ContentCatalog } from "../content/load.ts";
@@ -263,9 +264,12 @@ export class StarterReview {
 
   #view(session: ReviewSession | null, { due, nextDue }: Pick<StarterReviewState, "due" | "nextDue">): StarterReviewState {
     const pending = previewSteps(session);
+    const current = session?.steps[session.cursor];
+    const question = current?.question;
     return { due, nextDue, session: session && {
       id: session.id, position: Math.min(session.cursor + 1, session.steps.length), total: session.steps.length,
-      question: session.steps[session.cursor]?.question ?? null,
+      question: question?.kind === "produce"
+        ? { ...question, consonantHint: consonantHint(current?.reading) } : question ?? null,
       ...(pending.length && { preview: { id: pending[0].reviewGroup!, cards: pending.map(({ text, reading, meaning, asset, question }) =>
         ({ text, reading, meaning, ...(asset && { audio: `/api/starter-review/audio/${question.id}-preview` }) })) } }),
     } };

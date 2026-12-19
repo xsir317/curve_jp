@@ -251,7 +251,7 @@ test("产出练习区分本课和混合复习，未命中时不评判其他表�
   const { StarterReviewFeedbackPanel } = await import("../src/app/starter-review-view.tsx");
   const props = { busy: false, disabled: false, headingRef: { current: null }, activeAudio: { current: null },
     onAnswer() {}, onDraft() {}, onReveal() {}, onNext() {}, onDeclare() {} };
-  const question = { id: "q", prompt: "刚过去的一年", targetExpression: true as const };
+  const question = { id: "q", prompt: "刚过去的一年", consonantHint: "kynn", targetExpression: true as const };
   const formal = (mode: "lesson" | "review", feedback?: { correct: boolean; message: string; accepted?: string[] }) =>
     renderToStaticMarkup(createElement(CourseStepSection, { ...props, textOnly: true,
       level: mode === "review" ? "review" : "N3", submittedAnswer: "昨年",
@@ -262,6 +262,8 @@ test("产出练习区分本课和混合复习，未命中时不评判其他表�
   const retry = formal("review", { correct: false, message: "再试一次。" });
   assert.match(retry, /与本题目标表达不一致/u);
   assert.match(retry, /查看参考答案/u);
+  assert.match(retry, /<input[^>]*placeholder="kynn"/u);
+  assert.doesNotMatch(retry, /value="kynn"/u);
   assert.doesNotMatch(retry, /去年|feedback-incorrect/u);
   const reveal = formal("lesson", { correct: false, message: "日常用语", accepted: ["去年"] });
   assert.match(reveal, /昨年.*日常用语.*本题目标.*去年/su);
@@ -270,6 +272,7 @@ test("产出练习区分本课和混合复习，未命中时不评判其他表�
   const n5 = renderToStaticMarkup(createElement(N5StepSection, { ...props, sessionId: "s",
     step: { id: "q", kind: "practice", title: "表达练习", question: { ...question, kind: "input" },
       feedback: { correct: false, message: "再试一次。" } } }));
+  assert.match(n5, /placeholder="kynn"/u);
   assert.match(n5, /请用本课.*与本题目标表达不一致/su);
   const starter = renderToStaticMarkup(createElement(StarterReviewFeedbackPanel, {
     headingRef: props.headingRef, question: { id: "q", kind: "produce", prompt: "去年" },

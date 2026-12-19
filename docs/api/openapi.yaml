@@ -2134,6 +2134,7 @@ components:
               properties:
                 id: {type: string}
                 kind: {enum: [choice, text, reading]}
+                consonantHint: {type: string, pattern: "^[b-df-hj-np-tv-z]+$", description: "词汇产出的罗马字辅音占位提示。不得写入输入值或随答案提交。"}
                 targetExpression: {type: boolean, const: true, description: "限定产出题。提醒学员使用所学表达。未命中只表示未答出本题目标，不评价其他说法。"}
                 inputFormat: {type: string, const: letter-order, description: "用于四片段重组。键入并原样提交片段字母的顺序。"}
                 prompt: {type: string, description: "原样显示文本，保留换行、目标标记【】及假名连写。场景题开头可包含原文段落。"}
@@ -2866,6 +2867,7 @@ components:
           required: [kind, id, prompt]
           properties:
             kind: {type: string, const: produce}
+            consonantHint: {type: string, pattern: "^[b-df-hj-np-tv-z]+$", description: "词汇产出的罗马字辅音占位提示。不得写入输入值或随答案提交。"}
             id: {type: string}
             prompt: {type: string}
             hint: {type: string}
@@ -3103,6 +3105,7 @@ components:
             kind:
               type: string
               enum: [choice, input]
+            consonantHint: {type: string, pattern: "^[b-df-hj-np-tv-z]+$", description: "词汇产出的罗马字辅音占位提示。不得写入输入值或随答案提交。"}
             targetExpression: {type: boolean, const: true, description: "限定产出题。提醒学员使用所学表达。未命中只表示未答出本题目标，不评价其他说法。"}
             hint: {type: string}
             options:

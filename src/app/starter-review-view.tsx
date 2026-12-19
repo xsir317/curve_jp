@@ -68,7 +68,8 @@ function ReviewPrompt({ question, busy, onAnswer }: {
     <>
       <ReviewQuestionSummary question={question} />
       {(question.kind === "produce" || question.kind === "grammar-production") && <TargetHint review />}
-      <AnswerForm instruction={answerInstructions[question.kind]} busy={busy} onAnswer={onAnswer} />
+      <AnswerForm consonantHint={question.kind === "produce" ? question.consonantHint : undefined}
+        instruction={answerInstructions[question.kind]} busy={busy} onAnswer={onAnswer} />
     </>
   );
 }

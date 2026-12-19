@@ -1,3 +1,4 @@
+import { wordHint } from "./consonant-hint.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { adaptLessonStudyCourse } from "../content/formal-study.ts";
@@ -20,7 +21,7 @@ import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
 
 type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
   "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">> &
-  Pick<ScheduledReviewQuestion, "reviewPreview" | "reviewCostSeconds">;
+  Pick<ScheduledReviewQuestion, "consonantHint" | "reviewPreview" | "reviewCostSeconds">;
 type SavedStep = { id: string; kind: "card"; card: CourseCard; reviewQuestion?: ScheduledReviewQuestion } |
   { id: string; kind: "question"; question: SavedQuestion };
 type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
@@ -332,6 +333,10 @@ export class CourseStudyService {
   #displayStep(session: Session, current: SavedStep) {
     const display = publicStep(current, session, this.#scope);
     const question = current.kind === "question" ? current.question : undefined;
+    if (display.kind === "question" && display.question.targetExpression && question) {
+      const hint = question.consonantHint ?? wordHint(this.#cards.get(question.cardId), question.accepted);
+      if (hint) display.question.consonantHint = hint;
+    }
     const source = current.kind === "card" ? current.reviewQuestion : question;
     const level = source?.level ?? this.#scope;
     const version = source?.contentVersion ?? session.plan.version;

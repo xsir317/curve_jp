@@ -1,3 +1,4 @@
+import { wordHint } from "./consonant-hint.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { MasteryDimension } from "../domain/content.ts";
 import { isFormalReviewQuestionEligible } from "../domain/formal-review-evidence.ts";
@@ -12,7 +13,7 @@ import { selectReviewChecks } from "./review-groups.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 import { planStudyDay } from "./study-planner.ts";
 
-export type ScheduledReviewQuestion = FormalStudyQuestion & { reviewPreview?: true; reviewCostSeconds?: number };
+export type ScheduledReviewQuestion = FormalStudyQuestion & { consonantHint?: string; reviewPreview?: true; reviewCostSeconds?: number };
 type RankedReview = { question: ScheduledReviewQuestion; importance?: FormalStudyCard["importance"]; card?: FormalStudyCard; deferred?: true };
 export type FormalReviewCandidate = RankedReview & { introduced: boolean };
 type ReviewSource = (user: string) => readonly FormalReviewCandidate[];
@@ -44,6 +45,12 @@ function masteryForCandidates(events: LearnerEvent[], user: string, now: Date, c
 
 function assessmentKey(item: string, dimension: MasteryDimension) {
   return JSON.stringify([item, dimension]);
+}
+
+function withWordHint({ question, card }: RankedReview): ScheduledReviewQuestion {
+  if (question.dimension !== "产出" || question.kind !== "text") return question;
+  const consonantHint = wordHint(card, question.accepted);
+  return consonantHint ? { ...question, consonantHint } : question;
 }
 
 function fitReviews(due: readonly RankedReview[], seconds: number) {
@@ -168,7 +175,7 @@ export class FormalStudySchedule {
         const current = spotChecks.get(declaration.id);
         if (!current || spotCheckOrder.indexOf(dimension) < spotCheckOrder.indexOf(current.question.dimension) ||
           (dimension === current.question.dimension && preferred && current.question.level !== preferredLevel)) {
-          spotChecks.set(declaration.id, { question: { ...question, spotCheckFor: declaration.id }, importance });
+          spotChecks.set(declaration.id, { question: { ...question, spotCheckFor: declaration.id }, importance, card });
         }
         continue;
       }
@@ -241,8 +248,8 @@ export class FormalStudySchedule {
   // Call within the same immediate transaction that saves the generated session.
   takeReview(user: string, now: Date, level?: FormalStudyLevel, evidence?: Evidence): ScheduledReviewQuestion[] {
     const { day, state, planned } = this.#plan(user, now, evidence);
-    const relevant = planned.filter(({ question }) => !level || question.level === level).map(({ question }) => {
-      const { reviewCostSeconds, ...assessment } = question;
+    const relevant = planned.filter(({ question }) => !level || question.level === level).map((entry) => {
+      const { reviewCostSeconds, ...assessment } = withWordHint(entry);
       return assessment;
     });
     const taken = fitReviews(relevant.map((question) => ({ question })), Infinity).planned.map(({ question }) => question);
@@ -255,7 +262,7 @@ export class FormalStudySchedule {
   takeExtraReview(user: string, now: Date): ScheduledReviewQuestion[] {
     const { day, state, due, planned } = this.#plan(user, now);
     if (!this.#extraAvailable(user, state, due, planned)) return [];
-    const taken = fitReviews(due, this.#extraSeconds(user)).planned.map(({ question }) => question);
+    const taken = fitReviews(due, this.#extraSeconds(user)).planned.map(withWordHint);
     for (const question of taken) this.#reserveReview(state, question, false);
     state.extraUsed = true;
     this.#write(user, day, state);

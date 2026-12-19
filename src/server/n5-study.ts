@@ -1,3 +1,4 @@
+import { wordHint } from "./consonant-hint.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { MASTERY_DIMENSIONS_BY_TYPE, type MasteryDimension } from "../domain/content.ts";
@@ -226,7 +227,10 @@ export class N5StudyService {
       const source = current.step.question;
       const question = source && {
         ...source,
-        ...(source.kind === "input" && current.grading?.dimension === "产出" && { targetExpression: true as const }),
+        ...(source.kind === "input" && current.grading?.dimension === "产出" && {
+          targetExpression: true as const,
+          consonantHint: wordHint(this.#units.get(current.grading.item)?.card, current.grading.accepted),
+        }),
         ...(source.audio && { audio: `/api/n5-study/audio/${source.id}` }),
       };
       return { phase: "active", day, budgetMinutes, session: {
