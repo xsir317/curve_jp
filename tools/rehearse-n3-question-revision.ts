@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { loadN3CoursePackage } from "../src/content/n3-course.ts";
 import type { N3Course, N3Question } from "../src/domain/n4-study.ts";
 import { openDatabase } from "../src/server/database.ts";
-import { recordFormalStudyEncounter, saveFormalStudySession } from "../src/server/formal-study-store.ts";
+import { Accounts } from "../src/server/accounts.ts";
+import { recordFormalStudyCompletion, recordFormalStudyEncounter, saveFormalStudySession } from "../src/server/formal-study-store.ts";
 import { readLearnerEvents } from "../src/server/learner-events.ts";
 import { N3StudyService } from "../src/server/n3-study.ts";
 
@@ -22,14 +24,26 @@ assert.deepEqual(newLessons.map(({ id }) => id), oldLessons.map(({ id }) => id))
 const teachingIds = (course: N3Course) => lessons(course).flatMap(({ cards }) => cards.map(({ id, pointIds }) => ({ id, pointIds })));
 assert.deepEqual(teachingIds(newCourse), teachingIds(oldCourse), "既有卡片和知识点身份必须保持稳定。");
 
-const oldLesson = oldLessons[0];
-const newLesson = newLessons[0];
-const meaningId = "n3-c18796bfd9-01"; // 期間，外部复核指出的首课动态干扰项。
+// Keep the original 期間 regression when it changed. Later revisions can replace dynamic choices with fixed ones.
+const oldById = new Map(oldLessons.flatMap(l => l.questions.map(q => [q.id, q] as const)));
+const changed = newLessons.flatMap((lesson, index) => lesson.questions.flatMap(q => {
+  const old = oldById.get(q.id);
+  if (q.dimension !== "知义" || q.kind !== "choice" || !old?.distractors || old.kind !== "choice") return [];
+  if (JSON.stringify(old.distractors) === JSON.stringify(q.distractors)) return [];
+  assert.equal(old.item, q.item);
+  assert.equal(old.cardId, q.cardId);
+  return [{ index, id: q.id }];
+}));
+const target = changed.find(q => q.id === "n3-c18796bfd9-01") ?? changed[0];
+assert.ok(target, "两包间没有干扰项发生变化的知义题");
+const oldLesson = oldLessons[target.index];
+const newLesson = newLessons[target.index];
+const meaningId = target.id;
 const oldQuestions = new Map(oldLesson.questions.map((question) => [question.id, question]));
 const newQuestions = new Map(newLesson.questions.map((question) => [question.id, question]));
 const previous = oldQuestions.get(meaningId);
 const revised = newQuestions.get(meaningId);
-assert.ok(previous?.distractors && revised?.distractors);
+assert.ok(previous?.distractors && revised?.options);
 assert.notDeepEqual(revised.distractors, previous.distractors, "审稿标记的动态候选必须实际更新。");
 
 function reachMeaning(service: N3StudyService, user: string, lessonId: string, questions: Map<string, N3Question>) {
@@ -85,10 +99,20 @@ try {
   const time = { clock: () => new Date("2026-12-05T03:00:00Z") };
   const previousService = new N3StudyService(database, oldCourse, time);
   const currentService = new N3StudyService(database, newCourse, time);
-  const oldUser = "n3-r2-session";
-  const newUser = "n3-r3-session";
+  const accounts = new Accounts(database);
+  function learner(username: string, course: N3Course) {
+    const { userId } = accounts.register({ username, password: randomUUID(), inviteCode: accounts.createInvite() });
+    accounts.saveProfile(userId, { startingLevel: "N3", goals: ["jlpt"], minutes: 1440, domains: [] });
+    for (const lesson of lessons(course).slice(0, target.index)) {
+      recordFormalStudyCompletion(database, { userId, level: "N3", occurredAt: time.clock().toISOString(),
+        targetId: lesson.id, lessonId: lesson.id, contentVersion: course.version });
+    }
+    return userId;
+  }
+  const oldUser = learner("n3-before", oldCourse);
+  const newUser = learner("n3-after", newCourse);
   const pending = reachMeaning(previousService, oldUser, oldLesson.id, oldQuestions);
-  assert.deepEqual(currentService.view(oldUser).session, pending.session, "升级后续学仍使用 r2 快照及实际抽到的选项。");
+  assert.deepEqual(currentService.view(oldUser).session, pending.session, "升级后续学仍使用旧版快照及实际抽到的选项。");
   const current = reachMeaning(currentService, newUser, newLesson.id, newQuestions);
   for (const [user, { session, step }, expected, version] of [
     [oldUser, pending, previous, oldCourse.version], [newUser, current, revised, newCourse.version],
@@ -97,7 +121,11 @@ try {
     assert.equal(prompt, expected.prompt);
     assert.ok(options?.length === 4 && new Set(options).size === 4);
     assert.ok(options?.includes(expected.accepted[0]));
-    assert.ok(options.every((option) => option === expected.accepted[0] || expected.distractors?.includes(option)));
+    if (expected.distractors) {
+      assert.ok(options.every(option => option === expected.accepted[0] || expected.distractors?.includes(option)));
+    } else {
+      assert.deepEqual(new Set(options), new Set(expected.options), "固定题仅使用新版审定选项");
+    }
     const answer = { sessionId: session.id, stepId: step.id, attemptId: `${user}-${step.id}`,
       answer: expected.accepted[0], elapsedMs: 250 };
     const result = currentService.answer(user, answer);
@@ -109,7 +137,7 @@ try {
   }
   rehearseRetainedVocabularyIdentity(database, currentService);
   console.log(JSON.stringify({ oldVersion: oldCourse.version, newVersion: newCourse.version,
-    lessons: newLessons.length, cards: teachingIds(newCourse).length, oldSnapshot: true, newGrading: true, retainedVocabularyIdentity: true }));
+    meaningId, changed: changed.length, lessons: newLessons.length, cards: teachingIds(newCourse).length, oldSnapshot: true, newGrading: true, retainedVocabularyIdentity: true }));
 } finally {
   database.close();
 }

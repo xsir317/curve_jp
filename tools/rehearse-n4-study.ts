@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ReviewTrace } from "./study-rehearsal.ts";
 import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
 import { readN5TeachingCatalog } from "../src/content/load.ts";
@@ -108,13 +109,21 @@ try {
     files.add(reference);
   }
 
+  const trace = new ReviewTrace();
   function finish(initial: N4StudyState, probe: boolean) {
+    const reviewTimes = initial.session?.mode === "review"
+      ? new Map(n4.reviewCandidates(user).map(({ question }) => [question.id, question.estimatedSeconds])) : undefined;
+    trace.nextSession();
     let state = initial;
     let checkedError = false;
     while (state.session) {
       const { id: sessionId, step, mode } = state.session;
       const stepRequest = { sessionId, stepId: step.id };
       if (step.kind === "card") {
+        if (mode === "review") {
+          assert.ok(step.reviewPreview);
+          trace.preview(step.card.id);
+        }
         const card = allCards.get(step.card.id)!;
         if (step.card.audio && card.audio) checkAudio(step.card.audio, card.audio);
         step.card.examples.forEach(({ audio }, index) => {
@@ -141,7 +150,9 @@ try {
           checkedError = true;
         } else {
           const variant = question.accepted.at(-1)!;
-          const submitted = n4.answer(user, { ...stepRequest, attemptId: randomUUID(), answer: variant, elapsedMs: 713 });
+          const attemptId = randomUUID();
+          if (reviewTimes) trace.answer(step.id + ":" + attemptId, question.cardId, reviewTimes.get(question.id)!);
+          const submitted = n4.answer(user, { ...stepRequest, attemptId, answer: variant, elapsedMs: 713 });
           assert.ok(submitted.session?.step.kind === "question" && submitted.session.step.feedback?.correct, question.id);
         }
         attempts++;
@@ -167,12 +178,8 @@ try {
     assert.ok(n4.view(user).due > 0, `${module.id} 进入到期复习。`);
     const review = n4.review(user);
     assert.ok(review.session);
-    const saved = readFormalStudySession(db, user, "N4");
-    assert.ok(saved);
-    const steps = JSON.parse(saved.plan).steps as { question?: { estimatedSeconds: number } }[];
-    const seconds = steps.reduce((sum, step) => sum + (step.question?.estimatedSeconds ?? 12), 0);
-    assert.ok(seconds + n5Original.session.estimatedSeconds <= 20 * 60, "跨级复习服从同一时间预算。");
     finish(review, false);
+    assert.ok(trace.seconds + n5Original.session.estimatedSeconds <= 20 * 60, "跨级复习服从同一时间预算。");
     assert.deepEqual(n5.view(user).session, n5Original.session, "N4 学习期间保留同一账号已有 N5 日课断点。");
     assert.equal(sceneQuestions - before.sceneQuestions, 2);
     console.log(JSON.stringify({ module: module.id, lessons: module.lessons.length,
@@ -185,6 +192,7 @@ try {
   assert.equal(n4.view(other).phase, "locked", "同一教学包的另一位新学员仍须完成 N5。");
   const evidence = readLearnerEvents(db, user).filter((event) => event.kind === "attempt")
     .filter(({ source }) => source === "n4-study");
+  trace.verify(evidence);
   assert.equal(evidence.length, attempts, "每个答题步骤对应一条学习事件，重交不新增。");
   assert.equal(evidence.filter(({ correct }) => correct === false).length, 7);
   assert.equal(evidence.filter(({ evidence }) => evidence && "dim" in evidence && evidence.evidence === "weak").length >= 14, true);
@@ -206,7 +214,7 @@ try {
   }
   assert.equal(n5State.session?.step.feedback?.correct, true, "N4 全课程后原 N5 会话仍能按原判分继续。");
   assert.equal(db.prepare("PRAGMA quick_check").get()?.quick_check, "ok");
-  console.log(JSON.stringify({ n5Verified, modules: verification.modules.length, attempts, reviews, sceneQuestions, audioReferences: files.size }));
+  console.log(JSON.stringify({ n5Verified, modules: verification.modules.length, attempts, reviews, guided: trace.guided, sceneQuestions, audioReferences: files.size }));
 } finally {
   db.close();
 }

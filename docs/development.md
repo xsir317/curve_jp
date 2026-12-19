@@ -131,16 +131,40 @@ docker compose run --rm -T tools node tools/benchmark-formal-review.ts .local/n3
 
 ### 正式课程联合验收
 
-用实际恢复的 N5、N4 审定包与 N3 r2 内容目录运行。示例中的包路径位于仓库的本地制作目录。脚本仅接受内存学员库，使用临时账号跑生产门禁、三等级混合复习、旧 N3 断点、重复请求、作答事件及 N5/N4 录音的 HEAD 和 Range。
+学习规则变更按[项目约定](../AGENTS.md#学习逻辑与验收同步)同步维护测试和演练。先列出受影响的学习入口、旧会话和预期事件，用旧实现复现问题，再在同一分支更新逻辑、断言及演练。对共用调度、证据、判分和跨级流程执行全套。只改一个入口时，运行对应单元测试及下表受影响的项目。另有假名、起步、客户端交互或迁移影响时，同步运行相应的专项验收。
+
+使用[本地审定课包](../content-archive/README.md#2026-12-19-本地全量候选)。根目录下按需放置 `n5/`、`n4/`、`n3/` 和 `advanced.sqlite`。以下示例在仓库根目录执行。
 
 ```powershell
-docker compose run --rm -T -e NODE_ENV=production -e CURVE_DB_PATH=:memory: `
-  -e CURVE_REGULAR_MATERIAL=1 -e CURVE_N5_CONTENT_DIR=/workspace/.local/n5-teaching-r8-drink-cue `
-  -e CURVE_N4_CONTENT_DIR=/workspace/.local/n4-release-90614dc-content/replay `
-  -e CURVE_N3_CONTENT_DIR=/workspace/.local/n3-r2-approved tools node tools/rehearse-formal-study.ts
+$packages = ".local/course-20261219"
+docker compose run --rm -T tools npm run typecheck
+docker compose run --rm -T tools npm run verify:study -- $packages
 ```
 
-全量测试的三个挂载用例需要 `CURVE_N5_CURRICULUM_CHECK_DIR` 和 `CURVE_N4_MEDIA_CHECK_DIR`。未挂载时分别跳过 N5 正式目录核验、N4 样卡与 N5 目录交叉核对和 N4 审定录音包验收。可将同一组恢复目录通过这两个环境变量传给 `npm test`。
+| 参数 | 需要的课包 | 验收范围 |
+| --- | --- | --- |
+| `test` | N5、N4 | 全部自动化测试，包含 N3 全课程导入和续学，以及需要挂载课包的用例 |
+| `n5` | N5 | 起步门槛、日课、跨天复习、强弱证据、资料与听读解锁 |
+| `n4` | N5、N4 | 起点与补学、全课答题、录音、N5 未完成会话和 N4 复习共用时间 |
+| `formal` | N5、N4、N3 | 生产模式下的学习门禁、混合复习、旧断点、重复请求、音频 HEAD 和 Range |
+| `advanced` | N2、N1 联合库 | 核心与选修、实际投放、补学、混合复习、次日续学。传 `--baseline` 增验高级库升级与回退 |
+| `n3-revision` | N3 新旧包 | 传 `--n3-baseline`，用于 N3 词义题干扰项变更。找到实际变化的题，抽一题验证旧会话快照、新版动态或固定选项及判分，并核对历史词条身份 |
+
+不指定项目时执行前五项，提供 N3 对照包时追加第六项。指定项目时仅执行列出的项目。涉及上述版本切换时提供对应基线，未提供时在看板注明没有验证该路径。
+
+```powershell
+# 仅验收 N4 和三等级混合复习
+docker compose run --rm -T tools npm run verify:study -- $packages n4 formal
+
+# 全套并验证两组版本切换
+docker compose run --rm -T tools npm run verify:study -- $packages `
+  --baseline=.local/advanced-n2-n1/development-r19-final.sqlite `
+  --n3-baseline=.local/n3-r6-37688a1
+```
+
+各项并行使用隔离进程和合成学员，演练只写内存学员库。复习按实际展示的提示卡和题目顺序核对每次作答。先看对应卡片再答按弱证据核对，独立复习按强证据核对，提示卡计入预算。新会话重新判断。全量测试自动设置 `CURVE_N5_CURRICULUM_CHECK_DIR` 和 `CURVE_N4_MEDIA_CHECK_DIR`。缺包、测试空跑、跳过、未完成或任一子进程失败均返回非零退出码。单独运行 `npm test` 时，缺少挂载的检查仍会跳过。
+
+提交前对照最终差异复查。回执等受指纹保护的文档应保留原版，后续说明写入交接文档。更改课包输入或审核依据后，重新构建受影响的包并核对清单。变更涉及本轮 857 条定稿时，另执行 `node tools/check-reviewed-packages.mjs <课包根目录>`。记录测试数、执行项目、对照版本、结果和未覆盖项。
 
 ### 邀请试用反馈回归
 

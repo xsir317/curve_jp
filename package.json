@@ -19,6 +19,7 @@
     "content:segment": "node src/content/check-n5-segmentation.ts",
     "probe:mobile": "node src/web/mobile-probe.ts",
     "test": "node --test tests/*.test.ts",
+    "verify:study": "node tools/verify-study.ts",
     "typecheck": "next typegen && tsc --project tsconfig.typecheck.json"
   },
   "dependencies": {

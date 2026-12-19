@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ReviewTrace } from "./study-rehearsal.ts";
 import { randomUUID } from "node:crypto";
 import { openDatabase } from "../src/server/database.ts";
 import { advancedStudyLevels, loadAdvancedCourses } from "../src/content/advanced-course.ts";
@@ -39,12 +40,16 @@ function createServices(includeDueReview = true, courseSet = courses) {
 }
 
 function advance(service: CourseStudyService, user: string, initial: N4StudyState,
-  questions: Map<string, FormalStudyQuestion>) {
+  questions: Map<string, FormalStudyQuestion>, trace?: ReviewTrace) {
   let state = initial;
   const seen = new Set<string>();
   while (state.session) {
     const { id: sessionId, step } = state.session;
     const position = { sessionId, stepId: step.id };
+    if (step.kind === "card" && trace) {
+      assert.ok(step.reviewPreview);
+      trace.preview(step.card.id);
+    }
     if (step.kind === "question") {
       const question = questions.get(step.question.id);
       assert.ok(question, `内容库缺少对应题目 ${step.question.id}`);
@@ -54,6 +59,7 @@ function advance(service: CourseStudyService, user: string, initial: N4StudyStat
       assert.ok(answer, `不存在可接受答案：${question.id}`);
       if (question.kind === "choice") assert.ok(step.question.options?.includes(answer), `选项缺少正答：${question.id}`);
       const input = { ...position, answer, attemptId: randomUUID(), elapsedMs: 300 };
+      trace?.answer(step.id + ":" + input.attemptId, question.cardId, question.estimatedSeconds);
       const feedback = service.answer(user, input).session?.step;
       assert.ok(feedback?.kind === "question" && feedback.feedback?.correct, `已审答案未通过：${question.id} ${answer}`);
     }
@@ -146,7 +152,9 @@ try {
   const mixed = services.review.review(reviewLearner);
   assert.equal(mixed.session?.mode, "review");
   assert.deepEqual(services.review.view(reviewLearner).session, mixed.session);
-  const reviewed = advance(services.review, reviewLearner, mixed, questions).seen;
+  const trace = new ReviewTrace();
+  const reviewed = advance(services.review, reviewLearner, mixed, questions, trace).seen;
+  trace.verify(readLearnerEvents(database, reviewLearner).filter(event => event.kind === "attempt"));
   const reviewLevels = new Set([...reviewed].map((id) => questions.get(id)?.level));
   assert.deepEqual(reviewLevels, new Set(advancedStudyLevels));
   assert.equal(reviewed.size, new Set([...reviewed].map((id) => {
@@ -179,7 +187,7 @@ try {
   }
   assert.equal(database.prepare("PRAGMA integrity_check").get()?.integrity_check, "ok");
   assert.deepEqual(database.prepare("PRAGMA foreign_key_check").all(), []);
-  console.log(JSON.stringify({ counts, crossLevelReviewQuestions: reviewed.size,
+  console.log(JSON.stringify({ counts, crossLevelReviewQuestions: reviewed.size, guided: trace.guided,
     quotaShared: true, nextDayCursor: replay.cursor, ...(baselineFile && { upgradeAndRollback: true }),
     learnerDatabase: "memory" }, null, 2));
 } finally {

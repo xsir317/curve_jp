@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ReviewTrace } from "./study-rehearsal.ts";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { GET as getAudio, HEAD as headAudio } from "../src/app/api/formal-review/audio/[asset]/route.ts";
@@ -89,13 +90,14 @@ assert.deepEqual(duplicate.session, first.session);
 assert.ok(first.session);
 let state = first;
 let bytesChecked = 0;
-let seconds = 0;
+const trace = new ReviewTrace();
 const distinct = new Set<string>();
 const seenLevels = new Set<string>();
 while (state.session) {
   const { id: sessionId, step } = state.session;
   if (step.kind === "card") {
     assert.ok(step.reviewPreview);
+    trace.preview(step.card.id);
     state = await post({ action: "next", sessionId, stepId: step.id });
     continue;
   }
@@ -106,7 +108,6 @@ while (state.session) {
   assert.equal(distinct.has(key), false, `重复安排 ${key}`);
   distinct.add(key);
   seenLevels.add(question.level);
-  seconds += question.estimatedSeconds;
   const audio = step.question.audio ?? step.question.audioClips?.[0]?.audio;
   if (audio) {
     const params = Promise.resolve({ asset: audio.split("/").at(-1)! });
@@ -122,16 +123,18 @@ while (state.session) {
   const refreshed = await responseState(await learningRequest(() => getReview(request("/api/v1/formal-review"))));
   assert.deepEqual(refreshed.session, state.session);
   const answer = { action: "answer", sessionId, stepId: step.id, attemptId: randomUUID(), answer: question.accepted[0], elapsedMs: 250 };
+  trace.answer(step.id + ":" + answer.attemptId, question.cardId, question.estimatedSeconds);
   const feedback = await post(answer);
   assert.ok(feedback.session?.step.kind === "question" && feedback.session.step.feedback?.correct);
   assert.deepEqual(await post(answer), feedback);
   state = await post({ action: "next", sessionId, stepId: step.id });
 }
 assert.deepEqual([...seenLevels].sort(), ["N3", "N4", "N5"]);
-assert.ok(bytesChecked >= 64 && seconds <= 600);
+assert.ok(bytesChecked >= 64 && trace.seconds <= 600);
 assert.ok(distinct.has(`${shared4.item}/${shared4.dimension}`));
 const attempts = readLearnerEvents(database, learner.userId).filter((event) => event.kind === "attempt");
 assert.equal(attempts.length, distinct.size);
+trace.verify(attempts);
 assert.ok(attempts.every(({ contentVersion, questionId, correct, reviewDue }) => contentVersion && questionId && correct && reviewDue));
 assert.equal(readLearnerEvents(database, beginner.userId).length, 0);
-console.log(JSON.stringify({ levels: [...seenLevels].sort(), uniqueAssessments: attempts.length, estimatedSeconds: seconds, bytesChecked }));
+console.log(JSON.stringify({ levels: [...seenLevels].sort(), uniqueAssessments: attempts.length, estimatedSeconds: trace.seconds, guided: trace.guided, bytesChecked }));

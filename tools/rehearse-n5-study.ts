@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ReviewTrace } from "./study-rehearsal.ts";
 import { randomUUID } from "node:crypto";
 import { readMountedFixedListening } from "../src/content/fixed-listening.ts";
 import { readN5TeachingCatalog } from "../src/content/load.ts";
@@ -39,7 +40,7 @@ try {
   assert.equal(service.view(user).progress?.covered, 0);
   assert.ok(listening.view(user).materials.length < materials.length);
 
-  const guided = new Set<string>();
+  const trace = new ReviewTrace();
   let reviewed = 0;
   let today = 0;
   while (today < 60 && service.view(user).progress?.covered !== course.units.length) {
@@ -50,24 +51,36 @@ try {
     }
     let state = service.start(user);
     if (today === 0) assert.ok(state.session && state.session.estimatedSeconds <= 1200);
+    const estimated = state.session?.estimatedSeconds ?? 0;
     const row = readFormalStudySession(db, user, "N5");
-    const plan = row && JSON.parse(row.plan) as { steps: { grading?: { accepted: string[]; reviewPreview?: boolean } }[] };
+    const plan = row && JSON.parse(row.plan) as {
+      steps: { reviewPreviewItem?: string; grading?: { accepted: string[]; item: string; questionId: string } }[];
+    };
+    trace.nextSession();
+    const reviewTimes = new Map(service.reviewCandidates(user).map(({ question }) => [question.id, question.estimatedSeconds]));
     while (state.session) {
       const { id, completed, step } = state.session;
-      const answer = plan && plan.steps[completed].grading?.accepted[0];
+      assert.ok(plan);
+      const { grading, reviewPreviewItem } = plan.steps[completed];
+      if (step.reviewPreview) {
+        assert.ok(reviewPreviewItem);
+        trace.preview(reviewPreviewItem);
+      }
+      const answer = grading?.accepted[0];
       if (step.question) {
         assert.ok(answer, "服务端可为当前题独立判分");
-        if (step.kind === "review") reviewed++;
         const attemptId = randomUUID();
-        if (plan?.steps[completed].grading?.reviewPreview) {
-          assert.equal(step.kind, "review");
-          guided.add(step.question.id + ":" + attemptId);
+        if (step.kind === "review") {
+          reviewed++;
+          assert.ok(grading);
+          trace.answer(step.question.id + ":" + attemptId, grading.item, reviewTimes.get(grading.questionId)!);
         }
         const graded = service.answer(user, { attemptId, sessionId: id, questionId: step.question.id, answer, elapsedMs: 713 });
         assert.equal(graded.session?.step.feedback?.correct, true);
       }
       state = service.next(user, { sessionId: id, stepId: step.id });
     }
+    assert.ok(trace.seconds <= estimated, "复习题和提示卡耗时超过整份计划");
     console.log(`Day ${today + 1}: ${state.progress?.covered}/${course.units.length} independent units verified`);
     now = new Date(now.getTime() + 86_400_000);
     today++;
@@ -78,7 +91,8 @@ try {
   assert.equal(completion.resources?.length, 36, "概念与数量资料全部随学习进展可查");
   assert.ok(reviewed > 0, "跨天主动回忆触发复习");
   const events = readLearnerEvents(db, user).filter((event) => event.kind === "attempt");
-  assert.ok(events.every((event) => event.strength === (guided.has(event.attemptId) ? "weak" : "strong") && event.correct && event.responseMs === 713));
+  trace.verify(events);
+  assert.ok(events.every(event => (event.reviewDue || event.strength === "strong") && event.correct && event.responseMs === 713));
   const unlocked = listening.view(user).materials;
   assert.equal(unlocked.length, materials.length, "所有固定听读能被自然作答解锁");
   let listeningChecks = 0;
@@ -93,7 +107,7 @@ try {
   assert.equal(listeningChecks, 36);
   assert.equal(db.prepare("PRAGMA quick_check").get()?.quick_check, "ok");
   console.log(JSON.stringify({ verified: completion.progress.covered, resources: completion.resources.length,
-    listening: unlocked.length, listeningChecks, reviewed, guided: guided.size, attempts: events.length }));
+    listening: unlocked.length, listeningChecks, reviewed, guided: trace.guided, attempts: events.length }));
 } finally {
   db.close();
 }
