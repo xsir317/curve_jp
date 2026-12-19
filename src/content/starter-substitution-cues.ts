@@ -12,7 +12,7 @@ export const starterSubstitutionCues: Readonly<Partial<Record<string, Substituti
   "s.n5.m2.08.practice": ["s.n5.m2.08.b", 1],
   "s.n5.m2.09.practice": ["s.n5.m2.09.b", 1],
   "s.n5.m2.10.practice": ["s.n5.m2.10.a"],
-  "s.n5.m2.11.practice": { hint: "用「数量词＋ください」回答，数量要按题意填写。" },
+  "s.n5.m2.11.practice": { hint: "用「数量词＋ください」提出请求。要明确物品时，可在数量词前加「物品＋を」。" },
   "s.n5.m2.12.practice": ["s.n5.m2.12.a"],
   "s.n5.m2.13.practice": ["s.n5.m2.13.a"],
   "s.n5.m2.14.practice": ["s.n5.m2.14.b"],

@@ -4237,8 +4237,7 @@
       "id": "exp.w.話す.1",
       "body": "表示用语言表达",
       "examples": [
-        "s.n5.m2.17.a",
-        "s.n5.m2.17.practice"
+        "s.n5.m2.17.a"
       ],
       "contrasts": []
     },
@@ -4257,7 +4256,8 @@
       "body": "学习语言或说话的表达",
       "examples": [
         "s.n5.m2.17.b",
-        "s.n5.m2.17.c"
+        "s.n5.m2.17.c",
+        "s.n5.m2.17.practice"
       ],
       "contrasts": []
     },
@@ -4265,7 +4265,8 @@
       "id": "exp.w.意味.1",
       "body": "言葉の意味",
       "examples": [
-        "s.n5.m2.17.c"
+        "s.n5.m2.17.c",
+        "s.n5.m2.17.practice"
       ],
       "contrasts": []
     },
@@ -4273,7 +4274,8 @@
       "id": "exp.w.教える.1",
       "body": "教知识或告诉信息",
       "examples": [
-        "s.n5.m2.17.c"
+        "s.n5.m2.17.c",
+        "s.n5.m2.17.practice"
       ],
       "contrasts": []
     },
@@ -5162,7 +5164,8 @@
       "id": "exp.w.四月.1",
       "body": "月份用「月（がつ）」。四月说「四月（しがつ）」。",
       "examples": [
-        "s.n5.m2.34.b"
+        "s.n5.m2.34.b",
+        "s.n5.m2.34.practice"
       ],
       "contrasts": []
     },
@@ -5170,7 +5173,8 @@
       "id": "exp.w.一日.2",
       "body": "表示每月一号时读「ついたち」。表示一天时长时读「いちにち」。",
       "examples": [
-        "s.n5.m2.34.b"
+        "s.n5.m2.34.b",
+        "s.n5.m2.34.practice"
       ],
       "contrasts": []
     },
@@ -5476,14 +5480,13 @@
       "id": "s.n5.m2.04.practice",
       "audioMaterialId": "s.n5.m2.04.practice",
       "kind": "sentence",
-      "text": "私は先生です。",
-      "reading": "わたしはせんせいです。",
-      "zh": "我是老师。",
+      "text": "先生ですか。",
+      "reading": "せんせいですか。",
+      "zh": "您是老师吗？",
       "items": [
-        "w.私.1",
         "w.先生.1",
-        "g.は.主題",
-        "g.です.名詞"
+        "g.です.名詞",
+        "g.か.疑問"
       ],
       "domain": "起步课",
       "source": "curated",
@@ -6106,12 +6109,14 @@
       "id": "s.n5.m2.11.practice",
       "audioMaterialId": "s.n5.m2.11.practice",
       "kind": "sentence",
-      "text": "二つください。",
-      "reading": "ふたつください。",
-      "zh": "请给我两个。",
+      "text": "卵を二つください。",
+      "reading": "たまごをふたつください。",
+      "zh": "请给我两个鸡蛋。",
       "items": [
+        "w.卵.1",
         "w.二つ.1",
         "w.ください.1",
+        "g.を.対象",
         "g.n5.o-kudasai"
       ],
       "domain": "起步课",
@@ -6683,14 +6688,18 @@
       "id": "s.n5.m2.17.practice",
       "audioMaterialId": "s.n5.m2.17.practice",
       "kind": "sentence",
-      "text": "先生は今、話しています。",
-      "reading": "せんせいはいま、はなしています。",
-      "zh": "老师现在正在讲话。",
+      "text": "先生は今、言葉の意味を教えています。",
+      "reading": "せんせいはいま、ことばのいみをおしえています。",
+      "zh": "老师现在正在讲解词语的意思。",
       "items": [
         "w.先生.1",
         "w.今.1",
-        "w.話す.1",
+        "w.言葉.1",
+        "w.意味.1",
+        "w.教える.1",
         "g.は.主題",
+        "g.の.所属",
+        "g.を.対象",
         "g.n5.te-iru"
       ],
       "domain": "起步课",
@@ -8327,15 +8336,18 @@
     },
     {
       "id": "s.n5.m2.34.practice",
-      "audioMaterialId": "s.n5.qd.014",
+      "audioMaterialId": "s.n5.m2.34.practice",
       "kind": "sentence",
-      "text": "四時半に会います。",
-      "reading": "よじはんにあいます。",
-      "zh": "四点半见面。",
+      "text": "四月一日の四時半に会います。",
+      "reading": "しがつついたちのよじはんにあいます。",
+      "zh": "四月一日四点半见面。",
       "items": [
+        "w.四月.1",
+        "w.一日.2",
         "w.四時.1",
         "w.半.1",
         "w.会う.1",
+        "g.の.所属",
         "g.に.時間",
         "g.ます.1"
       ],
@@ -8373,7 +8385,7 @@
       "dictation": "s.n5.m2.04.b",
       "substitution": "s.n5.m2.04.practice",
       "substitutionPractice": {
-        "prompt": "保持原句的礼貌结尾，把「我是学生」换成「我是老师」。",
+        "prompt": "想确认对方的职业。省略称呼和主语，用礼貌体问「您是老师吗？」",
         "accepted": []
       },
       "grammarReview": [
@@ -8607,13 +8619,8 @@
       "dictation": "s.n5.m2.11.b",
       "substitution": "s.n5.m2.11.practice",
       "substitutionPractice": {
-        "prompt": "用本课数量词回答「鸡蛋要几个」。",
-        "accepted": [
-          {
-            "text": "卵を二つください。",
-            "reading": "たまごをふたつください。"
-          }
-        ]
+        "prompt": "换一家店。店员还不知道你要买什么。用本课的词说「请给我两个鸡蛋」。",
+        "accepted": []
       }
     },
     {
@@ -8783,11 +8790,19 @@
       "dictation": "s.n5.m2.17.b",
       "substitution": "s.n5.m2.17.practice",
       "substitutionPractice": {
-        "prompt": "用「ています」回答「老师现在在做什么」。",
+        "prompt": "请把老师、现在和讲解的内容都说出来。用礼貌体说「老师现在正在讲解词语的意思」。",
         "accepted": [
           {
-            "text": "今、先生が話しています。",
-            "reading": "いま、せんせいがはなしています。"
+            "text": "今、先生が言葉の意味を教えています。",
+            "reading": "いま、せんせいがことばのいみをおしえています。"
+          },
+          {
+            "text": "今、先生は言葉の意味を教えています。",
+            "reading": "いま、せんせいはことばのいみをおしえています。"
+          },
+          {
+            "text": "先生が今、言葉の意味を教えています。",
+            "reading": "せんせいがいま、ことばのいみをおしえています。"
           }
         ]
       }
@@ -8879,7 +8894,7 @@
       "dictation": "s.n5.m2.20.b",
       "substitution": "s.n5.m2.20.practice",
       "substitutionPractice": {
-        "prompt": "用对外介绍自己家人的「姉」回答「我姐姐也在家」。",
+        "prompt": "向家人以外的人介绍自家情况，礼貌地说「我姐姐也在家」。",
         "accepted": []
       }
     },
@@ -8985,7 +9000,7 @@
       "dictation": "s.n5.m2.24.b",
       "substitution": "s.n5.m2.24.practice",
       "substitutionPractice": {
-        "prompt": "用「一人」和「来る」的礼貌体说「明天来一人」。",
+        "prompt": "用数人的量词和「来る」的礼貌体说「明天来一人」。",
         "accepted": [
           {
             "text": "明日、一人来ます。",
@@ -9018,7 +9033,7 @@
       "dictation": "s.n5.m2.25.b",
       "substitution": "s.n5.m2.25.practice",
       "substitutionPractice": {
-        "prompt": "用本课的交通工具及助词「で」说「骑自行车去公司」。",
+        "prompt": "用本课的交通工具和表示手段的助词，礼貌地说「骑自行车去公司」。",
         "accepted": [
           {
             "text": "会社へ自転車で行きます。",
@@ -9327,8 +9342,13 @@
       "dictation": "s.n5.m2.34.b",
       "substitution": "s.n5.m2.34.practice",
       "substitutionPractice": {
-        "prompt": "用「四時半」回答见面时间。",
-        "accepted": []
+        "prompt": "把本课练过的日期和钟点合在一句里，告诉对方「四月一日四点半见面」。",
+        "accepted": [
+          {
+            "text": "四月一日、四時半に会います。",
+            "reading": "しがつついたち、よじはんにあいます。"
+          }
+        ]
       },
       "optional": true,
       "notes": [

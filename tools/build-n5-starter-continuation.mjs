@@ -21,7 +21,7 @@ const course = {
     ["はじめまして 私 学生", "wa desu"],
     ["私 先生 名前 何", "wa desu ka-question"],
     ["名前 どうぞよろしく", "wa desu"],
-    ["私 先生", "wa desu"],
+    ["先生", "desu ka-question"],
   ],
   "05": [
     ["今 どこ いる", "ni-location ga-aru-ga-iru koko-soko-asoko-doko ka-question"],
@@ -62,7 +62,7 @@ const course = {
     ["卵 買う", "o tai"],
     ["卵 いくつ", "wa ka-question"],
     ["二つ ください", "o-kudasai"],
-    ["二つ ください", "o-kudasai"],
+    ["卵 二つ ください", "o o-kudasai"],
   ],
   "12": [
     ["鉛筆 一つ いくら", "wa ka-question"],
@@ -98,7 +98,7 @@ const course = {
     ["今 先生 話す", "ga-subject te-iru"],
     ["聞く 分かる 言葉 ある", "te-iru ga-but nai ga-aru-ga-iru"],
     ["後 言葉 意味 教える", "no o masu"],
-    ["先生 今 話す", "wa te-iru"],
+    ["先生 今 言葉 意味 教える", "wa no o te-iru"],
   ],
   "18": [
     ["今日 天気 どう 雨 降る", "no wa ga-subject masu ka-question"],
@@ -200,7 +200,7 @@ const course = {
     ["今日 図書館 行く", "ni-destination masu ka-question"],
     ["いいえ 四月 一日 行く", "ni-time masu"],
     ["何時 会う", "ni-time masu ka-question"],
-    ["四時 半 会う", "ni-time masu"],
+    ["四月 一日 四時 半 会う", "no ni-time masu"],
   ],
 };
 
