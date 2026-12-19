@@ -89,6 +89,17 @@ test("《食彩之国》和东京燃气广告合集作为两条已看内容收�
   assert.equal(byId.get("tokyo-gas-commercials")?.viewingStatus, "watched");
 });
 
+test("三明治人的短剧可按日常筛选，保留 OBK 的悬念并指向官方频道", () => {
+  const works = filterMediaRecommendations(loadMediaRecommendations(), {
+    category: "other", tags: ["日常"], listeningDifficulty: "all",
+  });
+  const work = works.find(entry => entry.id === "sandwichman");
+  assert.ok(work);
+  assert.match(work.description, /OBK/u);
+  assert.doesNotMatch(work.description, /お化け|おばけ|闹鬼/u);
+  assert.ok(work.watchLinks?.some(link => link.url === "https://www.youtube.com/channel/UCIPIoslhqBLMrnU3EU1wrlA"));
+});
+
 test("影视筛选同时满足入口、全部所选题材和听力难度", () => {
   const works = parseMediaRecommendations(catalog);
   assert.deepEqual(filterMediaRecommendations(works, {

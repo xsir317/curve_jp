@@ -717,6 +717,19 @@
     "sources": [{ "label": "富士电视台 FOD · 第二季", "url": "https://fod.fujitv.co.jp/title/4195/" }]
   },
   {
+    "id": "sandwichman",
+    "titleZh": "三明治人的短剧与漫才",
+    "titleJa": "サンドウィッチマンのコント・漫才",
+    "format": "other",
+    "medium": "live-action",
+    "tags": ["日常", "职场"],
+    "description": "买房、点餐、接电话，都是熟悉的场面。一个人问得认真，另一个人答得更认真，话却越说越不对劲。推荐从《不動産屋》看起。听到买家问户型图上的「OBK」是什么意思，先暂停猜一猜。等听到答案，再倒回去听听中介刚才是怎么保证的。",
+    "viewingStatus": "watched",
+    "watchLinks": [
+      { "label": "グレープカンパニー官方频道 · YouTube", "url": "https://www.youtube.com/channel/UCIPIoslhqBLMrnU3EU1wrlA" }
+    ]
+  },
+  {
     "id": "tokyo-gas-commercials",
     "titleZh": "东京燃气广告合集",
     "titleJa": "東京ガスのCM",
