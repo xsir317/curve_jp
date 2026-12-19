@@ -1,5 +1,6 @@
 "use client";
 
+import { nasalFeedback } from "../domain/japanese-input.ts";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -247,6 +248,7 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
   }
   const listening = question.kind === "listen";
   const questionAudio = listening ? question.audio : undefined;
+  const note = feedback?.result.correct ? nasalFeedback(feedback.raw, [feedback.result.answer]) : "";
   const loanword = katakana && question.kind === "word" ? question.prompt ?? "" : "";
   const instructions = {
     listen: katakana ? "建议键入听到的片假名，也可键入罗马字" : "键入听到的假名",
@@ -267,10 +269,10 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
         script={katakana ? "katakana" : undefined} showInputGuide={question.kind !== "exit"}
         result={feedback && {
           correct: feedback.result.correct,
-          kana: feedback.kana,
-          details: <FeedbackPanel feedback={feedback.result}
+          kana: note ? feedback.result.answer : feedback.kana,
+          details: <><FeedbackPanel feedback={feedback.result}
             raw={question.kind === "read" ? feedback.raw : feedback.kana ?? feedback.raw}
-            answerAudio={questionAudio} activeAudio={activeAudio} />,
+            answerAudio={questionAudio} activeAudio={activeAudio} />{note}</>,
           continueLabel: feedback.continueLabel,
           onContinue: feedback.onContinue,
         }} />

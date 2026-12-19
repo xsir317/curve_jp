@@ -958,6 +958,13 @@ details > summary:not([class]):hover {
   font-size: 0.875rem;
 }
 
+.nasal-guide:empty { display: none; }
+
+.nasal-guide {
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
 .answer-input-guide {
   color: var(--muted);
   font-size: 0.8125rem;

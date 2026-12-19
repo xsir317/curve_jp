@@ -164,3 +164,29 @@ test("独立复习中完整读音按单字目标判分，揭晓仍只给单字",
     }
   }
 });
+
+test("跨级复习只在提交且需要消歧时提示明确拼法，原始答案优先", () => {
+  for (const answer of ["manichi", "mannichi", "man’ichi", "まにち", "maniti"]) {
+    using database = openDatabase(":memory:");
+    const accounts = new Accounts(database);
+    const user = accounts.register({ inviteCode: accounts.createInvite(), username: "nasal-test", password: "test-password" }).userId;
+    const item = answer === "maniti"
+      ? { ...question("N3", "w.n3.abbd37156d", 12), prompt: "「万一」的假名读音是什么？", accepted: ["まんいち"], feedback: "可读作「まんいち」。" }
+      : { ...question("N5", "w.万一", 12), prompt: "读音", accepted: ["まんいち"], feedback: "再试一次。" };
+    const service = new CourseStudyService(database, "review");
+    service.useSchedule(new FormalStudySchedule(database, () => [{ question: item, introduced: true }]));
+    const { id, step } = service.review(user).session!;
+    assert.doesNotMatch(JSON.stringify(step), /まんいち|man'ichi/u);
+    const result = service.answer(user, { sessionId: id, stepId: step.id, attemptId: "a", answer, elapsedMs: 500 }).session!.step;
+    assert.ok(result.kind === "question");
+    assert.equal(result.feedback?.correct, answer !== "まにち");
+    const message = result.feedback?.message ?? "";
+    if (answer === "maniti") {
+      assert.equal(message.match(/まんいち/gu)?.length, 1);
+      assert.match(message, /man'iti/u);
+    } else if (answer === "manichi" || answer === "mannichi") {
+      assert.match(message, /まんいち.*man'ichi/u);
+      assert.doesNotMatch(message, /再试/u);
+    } else assert.doesNotMatch(message, /man'ichi/u);
+  }
+});

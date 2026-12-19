@@ -1,5 +1,6 @@
 "use client";
 
+import { nasalFeedback } from "../domain/japanese-input.ts";
 import { targetMiss } from "./target-expression.tsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -122,7 +123,8 @@ function ReadDialogue({ step, busy, onLookup }: {
   );
 }
 
-function StarterExercise({ lesson, busy, submit, onDraft }: {
+function StarterExercise({ lesson, busy, submit, onDraft, submitted }: {
+  submitted?: string;
   lesson: Lesson;
   busy: boolean;
   submit: (action: StarterStudyAction) => void;
@@ -172,6 +174,7 @@ function StarterExercise({ lesson, busy, submit, onDraft }: {
       return (
         <section className={`panel stack ${styles.centered}`} aria-label="单词写法">
           <h2 className="feedback-correct" role="status">读音正确</h2>
+          {nasalFeedback(submitted, [step.reading, ...(step.alternateReadings ?? [])])}
           <dl className={styles.result}>
             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
             <div><dt>读音</dt><dd lang="ja">{[step.reading, ...(step.alternateReadings ?? [])].join("／")}</dd></div>
@@ -218,6 +221,7 @@ function StarterExercise({ lesson, busy, submit, onDraft }: {
           <h2 className={revealed ? undefined : "feedback-correct"} role="status">
             {revealed ? "参考答案" : step.kind === "dictation-result" ? "听写正确" : "替换练习正确"}
           </h2>
+          {!revealed && nasalFeedback(submitted, [step.reading])}
           <dl className={styles.result}>
             <div><dt>写法</dt><dd lang="ja" className={styles.sentence}>{step.text}</dd></div>
             <div><dt>读音</dt><dd lang="ja">{step.reading}</dd></div>
@@ -313,7 +317,7 @@ export function StarterView() {
         )}
         {state?.eligible && lesson && kind !== "complete" && (
           <>
-            <StarterExercise key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} onDraft={onDraft} />
+            <StarterExercise submitted={reportInput?.submitted} key={`${lesson.id}:${kind}`} lesson={lesson} busy={busy} submit={submit} onDraft={onDraft} />
             <div className="study-card-footer">
               <ReportContentIssue key={`${lesson.id}:${lesson.version}`} location={{ lessonId: lesson.id, version: lesson.version }} busy={busy}
                 input={reportInput} />

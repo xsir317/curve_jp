@@ -1,5 +1,6 @@
 "use client";
 
+import { nasalFeedback } from "../domain/japanese-input.ts";
 import { TargetHint, targetMiss } from "./target-expression.tsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -135,6 +136,7 @@ export function StarterReviewFeedbackPanel({
           className={feedback.correct ? "feedback-correct" : missedTarget ? undefined : "feedback-incorrect"}>
           {feedback.correct ? "答对了" : missedTarget ? "本题目标表达" : "这次没有答对"}
         </h2>
+        {feedback.correct && question?.kind !== "listen" && nasalFeedback(submittedAnswer, [feedback.reading, ...(feedback.alternateReadings ?? [])])}
         {missedTarget && <p>{targetMiss}</p>}
         <ReviewAnswer feedback={feedback} />
         <StarterConceptLinks key={question?.id} revisitOnly={!feedback.correct} />

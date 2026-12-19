@@ -182,7 +182,7 @@ export function gradeSentence(
 ) {
   // Apostrophes in n'ya and hyphens in ko-hi- carry sound in romaji.
   const punctuation = ignoreDictationPunctuation
-    ? /(?!(?<=n)'(?=[aiueoy])|(?<=[a-z])-)\p{P}/giu
+    ? /(?!(?<=n)['‘’](?=[aiueoyn])|(?<=[a-z])-)\p{P}/giu
     : /[、。,.!?]+/gu;
   const compact = (value: string) => value.normalize("NFKC").replace(/\s+/gu, "").replace(punctuation, "");
   const answer = compact(raw);

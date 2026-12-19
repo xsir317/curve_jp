@@ -1,6 +1,6 @@
 import { toHiragana } from "wanakana";
 import { MASTERY_DIMENSIONS_BY_TYPE, type KnowledgePoint } from "../domain/content.ts";
-import { transliterateJapaneseInput } from "../domain/japanese-input.ts";
+import { nasalSpelling, transliterateJapaneseInput } from "../domain/japanese-input.ts";
 import type { LearnerEvent } from "../domain/learner.ts";
 import { isMastered, replayMastery, type MasteryCard } from "./mastery.ts";
 import { planStudyDay, type StudyDailyPlan } from "./study-planner.ts";
@@ -67,7 +67,9 @@ export function gradeKanaAnswer(expectedKana: string, raw: string, allowHomophon
   if (!/^[ぁ-ゖー]+$/u.test(actual)) return false;
 
   const expected = toHiragana(expectedKana.normalize("NFKC"), { passRomaji: true });
-  if (!allowHomophones) return actual === expected;
+  if (actual === expected) return true;
+  if (expected.includes("ん") && nasalSpelling(folded, expected)) return true;
+  if (!allowHomophones) return false;
   const phonetic = (value: string) => value.replace(/[をぢづ]/gu, (kana) => homophones[kana]);
   return phonetic(actual) === phonetic(expected);
 }

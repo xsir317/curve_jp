@@ -140,5 +140,23 @@ test("按罗马字预览判分，末尾 nn 只算一个拨音", () => {
   assert.equal(gradeKanaAnswer("さんにん", "sannin", false), true);
   assert.equal(gradeKanaAnswer("さんにん", "sanninn", false), true);
   assert.equal(gradeKanaAnswer("になう", "ninau", false), true);
-  assert.equal(gradeKanaAnswer("にんあう", "ninau", false), false);
+  assert.equal(gradeKanaAnswer("にんあう", "ninau", false), true);
+  assert.equal(gradeKanaAnswer("にんあう", "になう", false), false);
+  assert.equal(gradeKanaAnswer("になう", "nin'au", false), false);
+});
+
+test("只在罗马字的拨音分界与目标读音完全吻合时兼容", () => {
+  for (const [expected, keys] of [
+    ["まんいち", "manichi"], ["まんいち", "mannichi"], ["まんいち", "MAN’ITI"],
+    ["まんいち", "man'ichi"], ["マンイチ", "ｍａｎｎｉｃｈｉ"], ["しんよう", "shinyou"],
+    ["ほんやく", "honnyaku"], ["げんいん", "genninn"], ["れんあい", "renai"],
+    ["あんない", "annai"], ["あんない", "annnai"], ["さんにん", "sannin"],
+    ["おんな", "onnna"], ["まにち", "manichi"], ["まんにち", "mannichi"],
+    ["にほんにまんいち", "nihonnimannichi"], ["まんいちとれんあい", "manichitorennai"],
+  ]) assert.ok(gradeKanaAnswer(expected, keys, false), keys);
+  for (const keys of ["まにち", "まんにち", "マニチ", "manichii", "maichi", "man'ni", "mannnichi", "manichix"]) {
+    assert.equal(gradeKanaAnswer("まんいち", keys, false), false, keys);
+  }
+  assert.equal(gradeKanaAnswer("あんない", "anai", false), false);
+  assert.equal(gradeKanaAnswer("まにち", "man’ichi", false), false);
 });

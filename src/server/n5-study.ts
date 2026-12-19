@@ -1,3 +1,4 @@
+import { nasalFeedback } from "../domain/japanese-input.ts";
 import { readingFeedback } from "../content/whole-reading.ts";
 import { wordHint } from "./consonant-hint.ts";
 import { randomInt, randomUUID } from "node:crypto";
@@ -451,7 +452,10 @@ export class N5StudyService {
       if (appended) {
         if (row.step.kind === "review") this.#schedule.recordCarriedReview(user, now, { ...row.grading, estimatedSeconds: row.grading.estimatedSeconds ?? 12 });
         session.day = day;
-        session.feedback = { correct, message: correct ? readingFeedback(row.grading) : "再试一次。" };
+        const { accepted, wholeReading, answerMode } = row.grading;
+        const note = correct && answerMode !== "exact"
+          ? nasalFeedback(answer.answer, [...accepted, ...(wholeReading ? [wholeReading] : [])]) : "";
+        session.feedback = { correct, message: correct ? readingFeedback(row.grading) + note : "再试一次。" };
         this.#save(user, session);
       }
       return this.#state(user, now, session);

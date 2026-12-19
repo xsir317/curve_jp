@@ -1,3 +1,4 @@
+import { nasalFeedback } from "../domain/japanese-input.ts";
 import { readingFeedback } from "../content/whole-reading.ts";
 import { wordHint } from "./consonant-hint.ts";
 import { randomInt, randomUUID } from "node:crypto";
@@ -610,7 +611,10 @@ export class CourseStudyService {
       });
       if (written) {
         if (session.plan.mode === "review") this.#schedule.recordCarriedReview(user, now, question);
-        this.#feedback(user, session, { correct, message: correct ? question.feedback : "再试一次。" });
+        const note = correct && question.kind !== "choice" && question.answerMode !== "exact"
+          ? nasalFeedback(answer, [...question.accepted, ...(question.wholeReading ? [question.wholeReading] : [])], question.feedback) : "";
+        const message = note && question.feedback === "再试一次。" ? readingFeedback(question) : question.feedback;
+        this.#feedback(user, session, { correct, message: correct ? message + note : "再试一次。" });
       }
       return this.#view(user, now, session);
     });

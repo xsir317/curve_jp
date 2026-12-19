@@ -1861,7 +1861,7 @@ components:
             answer:
               type: string
               maxLength: 200
-              description: "已确认的原始作答或选择项。服务端接受平片假名与罗马字，例如 nin 和 ninn 都转写为 にん。学卡确认或选择「不知道」时可省略，按空字符串处理。"
+              description: "已确认的原始作答或选择项。服务端接受平片假名与罗马字，例如 nin 和 ninn 都转写为 にん。词中拨音可用 n' 明确分隔，未分隔时服务端仅接受与目标完整匹配的切分。学卡确认或选择「不知道」时可省略，按空字符串处理。"
             responseMs: {type: integer, minimum: 0, maximum: 86400000, description: "从题目展示到提交的反应时间。省略时按 0 记录。"}
           additionalProperties: false
 
@@ -1994,7 +1994,7 @@ components:
             sessionId: {type: string, format: uuid}
             stepId: {type: string, format: uuid}
             attemptId: {type: string, format: uuid, description: "新作答使用新 UUID，同一次作答的网络重试沿用原值及原请求体。"}
-            answer: {type: string, maxLength: 600, description: "选择题提交当前 options 中所选的完整字符串。读音和键入题提交用户确认的原始输入。"}
+            answer: {type: string, maxLength: 600, description: "选择题提交当前 options 中所选的完整字符串。读音和键入题提交用户确认的原始输入，保留罗马字和分隔符。服务端按目标读音消解拨音歧义。"}
             elapsedMs: {type: integer, minimum: 0, maximum: 86400000, description: "作答耗时，单位毫秒。"}
             timing: {const: foreground, description: "客户端已排除后台与锁屏时长时发送。"}
 

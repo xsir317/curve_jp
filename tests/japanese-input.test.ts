@@ -12,15 +12,16 @@ function setupInput(script?: "katakana") {
   const form = new EventTarget();
   const input = new TestInput();
   const preview = { textContent: "" };
+  const guide = { textContent: "" };
   const submissions: Array<{ raw: string; kana: string }> = [];
   const dispose = bindJapaneseInput({
     form: form as HTMLFormElement,
     input: input as unknown as HTMLInputElement,
-    preview,
+    preview, guide,
     script,
     onSubmit: (answer) => submissions.push(answer),
   });
-  return { form, input, preview, submissions, dispose };
+  return { form, input, preview, guide, submissions, dispose };
 }
 
 function pressEnter(input: EventTarget, overrides: Partial<KeyboardEvent> = {}) {
@@ -211,5 +212,27 @@ test("compositionend 先到的 Safari 回车仍由 229 拦截", async () => {
   await setTimeout(0);
   submit(form);
   assert.deepEqual(submissions, [{ raw: "日本", kana: "日本" }]);
+  dispose();
+});
+
+test("拨音预览仅用键入内容提示切分，保留原文并兼容手机引号", () => {
+  const { input, preview, guide, form, submissions, dispose } = setupInput();
+  for (const keys of ["manichi", "mannichi"]) {
+    input.value = keys;
+    input.dispatchEvent(new Event("input"));
+    assert.equal(preview.textContent, keys === "manichi" ? "まにち" : "まんにち");
+    assert.match(guide.textContent, /んい.*n'i/u);
+    submit(form);
+    assert.equal(submissions.at(-1)?.raw, keys);
+  }
+  input.dispatchEvent(new Event("compositionstart"));
+  assert.equal(guide.textContent, "");
+  input.value = "man'ichi";
+  input.dispatchEvent(new Event("compositionend"));
+  assert.equal(guide.textContent, "");
+  assert.equal(preview.textContent, "まんいち");
+  for (const keys of ["man’ichi", "man‘ichi", "man＇ichi"]) {
+    assert.equal(transliterateJapaneseInput(keys), "まんいち");
+  }
   dispose();
 });

@@ -229,6 +229,7 @@ export function AnswerForm({ instruction, consonantHint, busy, onAnswer, onDraft
 }) {
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const guide = useRef<HTMLSpanElement>(null);
   const preview = useRef<HTMLSpanElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const focusedOnEntry = useRef(false);
@@ -242,6 +243,7 @@ export function AnswerForm({ instruction, consonantHint, busy, onAnswer, onDraft
       form: form.current,
       input: input.current,
       preview: preview.current,
+      guide: guide.current ?? undefined,
       script,
       onSubmit: ({ raw, kana }) => onAnswer(raw, kana),
     });
@@ -336,6 +338,7 @@ export function AnswerForm({ instruction, consonantHint, busy, onAnswer, onDraft
       ) : (
         <>
           {!letterOrder && <span className="input-preview" key="preview" ref={preview} lang="ja" aria-hidden="true" />}
+          {!letterOrder && <span className="nasal-guide" ref={guide} role="status" />}
           <div className="study-actions">
             <button className="button" type="button" disabled={busy} onClick={() => onAnswer()}>不知道</button>
             <button className="button primary" type="submit" disabled={busy}>{busy ? "正在确认…" : "确认"}</button>
