@@ -1,5 +1,6 @@
 "use client";
 
+import { AnswerMessage, TargetHint } from "./target-expression.tsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -66,7 +67,8 @@ function Card({ card, activeAudio, textOnly }: { card: CourseCard; activeAudio: 
   </>;
 }
 
-function Question({ step, disabled, answer, activeAudio, onDraft, submittedAnswer }: {
+function Question({ step, review, disabled, answer, activeAudio, onDraft, submittedAnswer }: {
+  review: boolean;
   step: Extract<N4StudyStep, { kind: "question" }>;
   disabled: boolean;
   answer: (answer?: string) => void;
@@ -83,6 +85,7 @@ function Question({ step, disabled, answer, activeAudio, onDraft, submittedAnswe
 
   return <>
     <QuestionPromptHeader parsed={parsed} hint={question.hint} promptId={parsed.hero ? undefined : "n4-study-prompt"} />
+    {question.targetExpression && !canContinue && <TargetHint review={review} />}
     {question.audio && <AudioControls src={question.audio} label="播放录音" preload="none" primary shortcutHint="R" activeAudio={activeAudio} />}
     {question.audioClips?.length
       ? <AudioControls src={question.audioClips.map(({ audio }) => audio)} label="重听整段" preload="none" primary shortcutHint="R" activeAudio={activeAudio} />
@@ -124,9 +127,9 @@ function Question({ step, disabled, answer, activeAudio, onDraft, submittedAnswe
         inputFormat={question.inputFormat} showInputGuide={question.kind === "reading"} />
     )}
     {feedback && <div role="status" className="stack">
-      <p className={feedback.correct ? "feedback-correct" : "feedback-incorrect"}><InlineJapaneseText text={feedback.message} /></p>
+      <AnswerMessage target={question.targetExpression} feedback={feedback} revealed={Boolean(feedback.accepted)} />
       {feedback.accepted && (
-        <p>参考答案 · <span lang={question.kind !== "choice" && question.inputFormat !== "letter-order" ? "ja" : undefined}>
+        <p>{question.targetExpression ? "本题目标" : "参考答案"} · <span lang={question.kind !== "choice" && question.inputFormat !== "letter-order" ? "ja" : undefined}>
           {feedback.accepted.join("／")}
         </span></p>
       )}
@@ -220,7 +223,7 @@ export function CourseStepSection({
         <span>{modeLabel}</span>
       </div>
       <h2 ref={headingRef} tabIndex={-1} className="sr-only">{contextLabel ? `${contextLabel} · ${modeLabel}` : modeLabel}</h2>
-      <Question step={step} disabled={disabled} answer={onAnswer} activeAudio={activeAudio} onDraft={onDraft}
+      <Question step={step} review={session.mode === "review"} disabled={disabled} answer={onAnswer} activeAudio={activeAudio} onDraft={onDraft}
         submittedAnswer={submittedAnswer} />
       {feedback && !feedback.correct && !feedback.accepted && (
         <button className="button full" type="button" disabled={disabled} onClick={onReveal}>查看参考答案</button>

@@ -4,6 +4,7 @@ import r1 from "../content-archive/n3/manifest-r1.json" with { type: "json" };
 import type { FormalStudyLevel, FormalStudyQuestion } from "../src/domain/formal-study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { openDatabase } from "../src/server/database.ts";
+import { CourseStudyService } from "../src/server/formal-lesson-study.ts";
 import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
 import { appendFormalStudyDeclaration, appendStudyAttempt, readLearnerEvents, readLearnerEvidence } from "../src/server/learner-events.ts";
 import { studyDay } from "../src/server/learning-activity.ts";
@@ -115,4 +116,24 @@ test("正式知义证据沿用通用事件和到期规则", async (context) => {
     assert.equal(schedule.preview(user, now, "N3").due, 0);
     assert.deepEqual(schedule.takeReview(user, new Date("2026-12-06T07:00:00Z"), "N3").map(({ id }) => id), [questionId]);
   });
+});
+
+test("跨级复习中的 N5 产出题只在可重试时提示再试", () => {
+  for (const correct of [true, false]) {
+    using database = openDatabase(":memory:");
+    const accounts = new Accounts(database);
+    const user = accounts.register({ inviteCode: accounts.createInvite(), username: "target-review", password: "test-password" }).userId;
+    const item: FormalStudyQuestion = { ...question("N5", "year", 12, "产出"), kind: "text", answerMode: "japanese",
+      prompt: "刚过去的一年", accepted: ["去年"], feedback: "再试一次。" };
+    const service = new CourseStudyService(database, "review");
+    service.useSchedule(new FormalStudySchedule(database, () => [{ question: item, introduced: true }]));
+    const { id, step } = service.review(user).session!;
+    assert.ok(step.kind === "question" && step.question.targetExpression);
+    const request = { sessionId: id, stepId: step.id };
+    const result = service.answer(user, { ...request, attemptId: "a", answer: correct ? "去年" : "昨年", elapsedMs: 500 });
+    const final = (correct ? result : service.reveal(user, request)).session!.step;
+    assert.ok(final.kind === "question" && final.feedback);
+    assert.equal(final.feedback.correct, correct);
+    assert.doesNotMatch(final.feedback.message, /再试一次/u);
+  }
 });

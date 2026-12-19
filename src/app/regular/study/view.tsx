@@ -1,5 +1,6 @@
 "use client";
 
+import { AnswerMessage, TargetHint } from "../../target-expression.tsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -156,12 +157,13 @@ export function N5StepSection({
       {!isQuestionStep && step.meaning && <p className="card-explanation"><InlineJapaneseText text={step.meaning} /></p>}
       {!isQuestionStep && step.explanation && <p className="card-explanation"><InlineJapaneseText text={step.explanation} /></p>}
       {!isQuestionStep && step.examples?.length ? <Examples examples={step.examples} activeAudio={activeAudio} /> : null}
+      {step.question?.targetExpression && !canContinue && <TargetHint review={step.kind === "review"} />}
       {step.question && <Practice key={step.question.id}
         question={step.question} disabled={disabled} answer={onAnswer} onDraft={onDraft}
         canContinue={canContinue} submittedAnswer={submittedAnswer} activeAudio={activeAudio} />}
       {step.feedback && <div role="status" className="stack">
-        <p className={step.feedback.correct ? "feedback-correct" : "feedback-incorrect"}><InlineJapaneseText text={step.feedback.message} /></p>
-        {revealed && <p>参考答案 · <span lang={step.question?.kind === "input" ? "ja" : undefined}>{step.feedback.answer}</span></p>}
+        <AnswerMessage target={step.question?.targetExpression} feedback={step.feedback} revealed={revealed} />
+        {revealed && <p>{step.question?.targetExpression ? "本题目标" : "参考答案"} · <span lang={step.question?.kind === "input" ? "ja" : undefined}>{step.feedback.answer}</span></p>}
       </div>}
       {step.feedback?.correct === false && !revealed && <button className="button full" type="button" disabled={disabled}
         onClick={onReveal}>查看答案</button>}

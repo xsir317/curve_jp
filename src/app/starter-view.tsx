@@ -1,5 +1,6 @@
 "use client";
 
+import { targetMiss } from "./target-expression.tsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StarterStudyAction, StarterStudyState, StarterWordLookup } from "../domain/study.ts";
@@ -197,11 +198,11 @@ function StarterExercise({ lesson, busy, submit, onDraft }: {
           {isDictation
             ? <AudioControls src={step.audio} autoPlay label="播放听写句" />
             : <p className={styles.chinesePrompt}>{step.zh}</p>}
-          {step.incorrect && <p className="error-message" role="status">
-            {isDictation ? "听写有出入。可以再听一次或回看对话。" : "这句还有出入。可以用对话里的句型再试一次。"}
+          {step.incorrect && <p className={isDictation ? "error-message" : undefined} role="status">
+            {isDictation ? "听写有出入。可以再听一次或回看对话。" : targetMiss + "请用对话里的句型再试一次。"}
           </p>}
           <p className="muted">可用汉字、假名或罗马字。用罗马字输入助词时，「は」键入 ha，「を」键入 wo。</p>
-          <AnswerForm key={isDictation ? version : undefined} instruction={isDictation ? "键入听到的句子" : "用学过的句型写出这句话"}
+          <AnswerForm key={isDictation ? version : undefined} instruction={isDictation ? "键入听到的句子" : "请用本课对话里的句型写出这句话"}
             busy={busy} onAnswer={answer} onDraft={onDraft} allowClear={!isDictation} />
           <button type="button" className="button minimal" disabled={busy} onClick={reread}>回看对话</button>
           {!isDictation && <button type="button" className="button minimal" disabled={busy}
