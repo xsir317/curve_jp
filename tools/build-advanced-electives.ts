@@ -1,3 +1,4 @@
+import { applyReviewedQuestion, questionReceipt, questionSources, reviewedQuestions } from "./reviewed-questions.ts";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -102,13 +103,13 @@ export function addElective(level: AdvancedStudyLevel, row: ElectiveRow, options
     explanation: [row.meaning, row.reminder].filter(Boolean).join("\n"), pointIds: [id],
     importance: settings?.importance ?? "low", examples: [] };
   const reading = row.practice === "读音";
-  const question: N3Question = {
+  const question: N3Question = applyReviewedQuestion({
     id: `q.openjlpt.${row.sourceId}`, cardId: card.id, item: id, kind: reading ? "reading" : "choice",
     dimension: reading ? "读音" : "知义",
     prompt: settings?.prompt ?? (reading ? `请用平假名写出「${row.form}」的读音。` : `「${row.form}」是什么意思？`),
     accepted: settings?.answers ?? [reading ? row.reading : row.meaning], ...(options && { options }),
     feedback: reading ? `「${row.form}」读作「${row.reading}」。` : `「${row.form}」指${row.meaning}。`,
-  };
+  });
   const point = KnowledgePointSchema.parse({
     id, levels: [level], type: "word", form: row.form, reading: row.reading, sense: row.meaning, usage: [row.pos],
     corpus_freq: {}, relations: { prereq: [], confusable: [] }, zh_relation: "无对应", explanation_id: explanationId,
@@ -120,8 +121,9 @@ export function addElective(level: AdvancedStudyLevel, row: ElectiveRow, options
     { kind: "explanation", id: explanationId, content: explanation },
     { kind: "exercise", id: question.id, content: { ...question, sourceTargets: [row.sourceId], materials: [], materialSentences: [] } },
   ]) {
-    records.push(reviewedTextRecord({ ...record, source: row.source, reviewVersion: receipt,
-      note: settings?.importance === "normal" ? "采用已审核心词条及其读音或义项。" :
+    const revised = record.kind === "exercise" && reviewedQuestions.has(record.id);
+    records.push(reviewedTextRecord({ ...record, source: row.source, reviewVersion: revised ? questionReceipt : receipt,
+      note: revised ? "按原题号采用审定题面、判分与反馈。" : settings?.importance === "normal" ? "采用已审核心词条及其读音或义项。" :
         "采用已审选修词条；练习使用已审读音或义项按统一题面编排。" }));
   }
   return { card, question };
@@ -131,7 +133,7 @@ export function loadElectiveBaseline(baseline: string) {
   const original = readAdvancedCourseContent(baseline);
   const database = new DatabaseSync(baseline, { readOnly: true });
   const records: ReviewedRecord[] = [];
-  const sources = new Set<string>();
+  const sources = new Set<string>(questionSources);
   try {
     const stored = database.prepare("SELECT version, sources FROM reviewed_content_batches WHERE id = ? ORDER BY rowid DESC LIMIT 1")
       .get(ADVANCED_CONTENT_BATCH_ID);

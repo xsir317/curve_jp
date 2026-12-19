@@ -1,15 +1,15 @@
 [
   {
     "volume": "01",
-    "receipt": "docs/reviews/2026-12-05-n2-supplements-diff-review.md",
-    "sourceSha256": "0347babce8e852f6b85e3407579801b348e880be53972c0f151e10860af8f825",
-    "receiptSha256": "dc332a34d5213c65de77332f8f01fb19d0ee96c39c80138c4eb9a419a7827704"
+    "receipt": "docs/reviews/2026-12-19-question-adoption.md",
+    "sourceSha256": "ee2b38af538b96eb190c4f91d305351b4b784ca005c5f8b209d049b1b0369a88",
+    "receiptSha256": "9af6e007a4098e55d4bdf4126152c0a83074fbf49d26dcfbac96b7dfc805b9de"
   },
   {
     "volume": "02",
-    "receipt": "docs/reviews/2026-12-05-n2-supplements-diff-review.md",
-    "sourceSha256": "e86c20a8900df5da8d4f2d8f423dc218714829b08c950d3f630cda6560734152",
-    "receiptSha256": "dc332a34d5213c65de77332f8f01fb19d0ee96c39c80138c4eb9a419a7827704"
+    "receipt": "docs/reviews/2026-12-19-question-adoption.md",
+    "sourceSha256": "22ecf5e0d4239357660b973e256c65ddc621558bffa9fe52398022412c68d970",
+    "receiptSha256": "9af6e007a4098e55d4bdf4126152c0a83074fbf49d26dcfbac96b7dfc805b9de"
   },
   {
     "volume": "03",
@@ -19,15 +19,15 @@
   },
   {
     "volume": "04",
-    "receipt": "docs/reviews/2026-12-05-n2-supplements-04-06-recheck.md",
-    "sourceSha256": "c2f89d6ef41aeca1dc1ad2347e88c148a8e5bc7a91ba1ae991a3922593a8f180",
-    "receiptSha256": "d6b05ac07b343b728032e272704ae4de4d2c58da2b2ac4b0963b251a7ccca965"
+    "receipt": "docs/reviews/2026-12-19-question-adoption.md",
+    "sourceSha256": "929740f13179ed032f7e177717f290ef5540f39c44db191994077cd68b2d73a2",
+    "receiptSha256": "9af6e007a4098e55d4bdf4126152c0a83074fbf49d26dcfbac96b7dfc805b9de"
   },
   {
     "volume": "05",
-    "receipt": "docs/reviews/2026-12-05-n2-supplements-04-06-recheck.md",
-    "sourceSha256": "44e65aa1da09bd51a75296463a2ee3db07632dd5aec140a0c8bec043db6b82cb",
-    "receiptSha256": "d6b05ac07b343b728032e272704ae4de4d2c58da2b2ac4b0963b251a7ccca965"
+    "receipt": "docs/reviews/2026-12-19-question-adoption.md",
+    "sourceSha256": "a68e288c1606677eb94754e20ac787c338bbb2dfa567d2c0b30f0f2c03cc6931",
+    "receiptSha256": "9af6e007a4098e55d4bdf4126152c0a83074fbf49d26dcfbac96b7dfc805b9de"
   },
   {
     "volume": "06",
@@ -43,9 +43,9 @@
   },
   {
     "volume": "08",
-    "receipt": "docs/reviews/2026-12-05-n2-supplements-07-09-review.md",
-    "sourceSha256": "403f3c6f670ff982440bd4b52ee00c6377f9394bdbfd0c7d0cf2a1c2711a7f60",
-    "receiptSha256": "4c3a363aeafe45990aa9eed2ad52ea5ae30c1ee08848778c49a104dee3b43b0d"
+    "receipt": "docs/reviews/2026-12-19-question-adoption.md",
+    "sourceSha256": "256421070dd78280d456cc8626d2c13525df3ff03cbe09083934e442709a12c5",
+    "receiptSha256": "9af6e007a4098e55d4bdf4126152c0a83074fbf49d26dcfbac96b7dfc805b9de"
   },
   {
     "volume": "09",

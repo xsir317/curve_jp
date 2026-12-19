@@ -1,3 +1,4 @@
+import { applyReviewedQuestion, questionReceipt, questionSources, reviewedQuestions } from "./reviewed-questions.ts";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -91,6 +92,9 @@ function draftRecord(kind: string, id: string, content: unknown, source: Unit["s
 }
 
 function exerciseRecord(question: N3Question, source: Unit["source"], word?: N3Word): ReviewedRecord {
+  if (reviewedQuestions.has(question.id)) {
+    return draftRecord("exercise", question.id, question, { ...source, firstRound: questionReceipt });
+  }
   const revised = word && question.item.startsWith("w.") && (question.kind !== "choice" || question.distractors);
   return draftRecord("exercise", question.id, question, source, revised ? "pending" : undefined);
 }
@@ -407,7 +411,7 @@ function wordQuestions(unit: Unit, words: readonly N3Word[], supplemental = fals
       accepted: [...new Set([title, reading])], feedback: example.text,
     });
   }
-  return questions;
+  return questions.map(applyReviewedQuestion);
 }
 
 export function n3KanjiReadingPrompt({ glyph, reading, example }: N3Kanji, clue?: string): string {
@@ -506,7 +510,7 @@ function finishCourse(modules: Module[], records: ReviewedRecord[], sources: str
     identities.add(key);
   }
   const course = N3CourseSchema.parse({ version: reviewedContentDigest(modules), modules });
-  const batch = createReviewedContentBatch(N3_CONTENT_BATCH_ID, [...sources, questionReviewSource], [n3StudyCourseRecord(course), ...records]);
+  const batch = createReviewedContentBatch(N3_CONTENT_BATCH_ID, [...sources, questionReviewSource, ...questionSources], [n3StudyCourseRecord(course), ...records]);
   return { course, batch };
 }
 

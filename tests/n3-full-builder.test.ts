@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { reviewedQuestions } from "../tools/reviewed-questions.ts";
 import { buildFullN3Content, buildN3Content, readFullN3Sources, readN3Sources } from "../tools/build-n3-course.ts";
 import { readN3Words } from "../tools/n3-course-sources.ts";
 
@@ -92,6 +93,12 @@ test("N3 词汇先验证汉字词的读音，知义用目标假名或假名语�
     const meaning = practice.find(({ dimension }) => dimension === "知义");
     if (word.zhRelation === "同形同义") {
       assert.equal(meaning, undefined, word.title);
+    } else if (meaning && reviewedQuestions.has(meaning.id)) {
+      const draft = reviewedQuestions.get(meaning.id)!;
+      assert.equal(meaning.prompt, draft.prompt);
+      assert.deepEqual(meaning.options, draft.options);
+      assert.deepEqual(meaning.accepted, draft.accepted);
+      assert.equal(meaning.distractors, undefined);
     } else {
       assert.ok(
         meaning?.prompt === `「${word.reading}」在本课学的是哪一个意思？`
