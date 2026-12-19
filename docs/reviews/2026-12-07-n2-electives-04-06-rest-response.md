@@ -11,4 +11,4 @@
 - 「タイヤ」由 N2 第 05 册立卡，N1 第 09 册同来源义项起草时登记复用。 [N2 主卡](../content-staging/n2/electives/05-c.md) · [N1 来源](../content-staging/n1/supplements/vocab-09.md#逐条处置)
 - 「信じる」「通じる」的词性随教学主表记改为一段动词，保留来源「〜ずる」的形式说明。 [第 04 册](../content-staging/n2/electives/04-c.md) · [第 06 册](../content-staging/n2/electives/06-c.md)
 - 「洒落」「天皇」增加异读区分。日常玩笑义教「しゃれ」，现代新闻称谓教「てんのう」。N1 的「しゃらく」「すめらぎ」保留在各自来源记录。 [洒落的辞书说明](https://kotobank.jp/word/%E6%B4%92%E8%90%BD-525779) · [第 04 册](../content-staging/n2/electives/04-c.md) · [第 06 册](../content-staging/n2/electives/06-c.md)
-- 看板链接已指向记录第 01–03 册结论的定点复核回执。第 04–06 册拟归属更新为 93 条核心候选、211 条选修、13 条复用。 [看板](../kanban.md#n2-第-0406-册剩余词汇)
+- 看板链接已指向记录第 01–03 册结论的定点复核回执。第 04–06 册拟归属更新为 93 条核心候选、211 条选修、13 条复用。 [看板](../kanban-archive.md#n2-第-0406-册剩余词汇)
