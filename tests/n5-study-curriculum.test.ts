@@ -186,9 +186,11 @@ test("同辅音的三组词用语境区分，移除重复的首音提示", () =>
   const tasks = buildN5StudyCurriculum(catalog(pairs.map(([form, reading, sense]) => word(`w.${form}.1`, form, reading, sense))))
     .map(unit => unit.questions.find(q => q.dimension === "产出")!);
   assert.ok(tasks.every(q => !q.hint));
-  for (const [index, cue] of ["听话人身边", "离双方都远", "ドアを", "ドアが", "不带", "带上"].entries()) {
+  for (const [index, cue] of ["听话人身边", "离双方都远", "ドアを", "ドアが", "日常基本说法", "礼貌说法"].entries()) {
     assert.ok(tasks[index].prompt.includes(cue), tasks[index].prompt);
   }
+  assert.deepEqual(tasks[4].accepted, ["ふろ", "風呂"]);
+  assert.deepEqual(tasks[5].accepted, ["お風呂", "おふろ"]);
 });
 
 test("只兼容当前语境中已核对的完整读音，保留单字主答案", () => {
