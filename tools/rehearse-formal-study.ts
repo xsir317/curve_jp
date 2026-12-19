@@ -25,7 +25,8 @@ assert.ok(n5 && n4 && n3, "挂载实际的 N5、N4、N3 三个审定包。");
 
 const register = (startingLevel: "beginner" | "N3", name: string = startingLevel) => {
   const session = accounts.register({ username: `rehearsal-${name}`, password: randomUUID(), inviteCode: accounts.createInvite() });
-  accounts.saveProfile(session.userId, { goals: ["jlpt"], domains: [], minutes: 10, startingLevel });
+  accounts.saveProfile(session.userId, { goals: ["jlpt"], domains: [], minutes: 10, startingLevel,
+    ...(startingLevel === "N3" && { supplementalLevels: ["N4", "N5"] }) });
   return session;
 };
 const beginner = register("beginner");
@@ -93,7 +94,12 @@ const distinct = new Set<string>();
 const seenLevels = new Set<string>();
 while (state.session) {
   const { id: sessionId, step } = state.session;
-  assert.ok(step.kind === "question" && step.question.level);
+  if (step.kind === "card") {
+    assert.ok(step.reviewPreview);
+    state = await post({ action: "next", sessionId, stepId: step.id });
+    continue;
+  }
+  assert.ok(step.question.level);
   const question = authored.get(`${step.question.level}/${step.question.id}`);
   assert.ok(question);
   const key = `${question.item}/${question.dimension}`;

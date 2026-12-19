@@ -41,7 +41,9 @@ try {
   const n4 = new N4StudyService(db, course, {
     clock, audioVersions, eligible: (id) => readStartingLevel(db, id) === "N4" || n5.hasCompletedCurriculum(id),
   });
-  assert.equal(n5.view(advanced).phase, "ready", "确认 N4 起点后直接开放 N5。");
+  assert.equal(n5.view(advanced).phase, "locked", "N4 起点默认不补学 N5。");
+  accounts.saveProfile(advanced, { minutes: 1440, goals: ["jlpt"], domains: [], supplementalLevels: ["N5"] });
+  assert.equal(n5.view(advanced).phase, "ready", "选择补学后开放 N5。");
   assert.equal(n4.view(advanced).phase, "ready", "确认 N4 起点后直接开放 N4。");
   assert.ok(n4.start(advanced, course.modules[0].lessons[0].id).session);
   assert.ok(n5.start(advanced).session);
@@ -82,8 +84,10 @@ try {
   assert.equal(n5Verified, n5Course.units.length);
 
   now = new Date(now.getTime() + 86_400_000);
+  // Leave room in the shared review budget for N4 while preserving an unfinished N5 session.
+  accounts.saveProfile(user, { minutes: 5, goals: ["jlpt"], domains: [] });
   const n5Original = n5.start(user);
-  assert.ok(n5Original.session?.step.kind === "review", "正式日课已学完仍能开始 N5 到期复习。");
+  assert.ok(n5Original.session && (n5Original.session.step.kind === "review" || n5Original.session.step.reviewPreview), "正式日课已学完仍能开始 N5 到期复习。");
   assert.equal(n4.view(user).phase, "ready", "N4 开放无需等待选修或完成进行中的 N5 复习。");
   const allCards = new Map(course.modules.flatMap(({ lessons }) => lessons.flatMap(({ cards }) =>
     cards.map((card) => [card.id, card] as const))));
@@ -148,22 +152,26 @@ try {
   }
 
   for (const module of course.modules) {
+    accounts.saveProfile(user, { minutes: 1440, goals: ["jlpt"], domains: [] });
     const before = { attempts, reviews, sceneQuestions };
     if (module.lessons.length > 1) assert.throws(() => n4.start(user, module.lessons[1].id), /按顺序/u);
     for (const [index, lesson] of module.lessons.entries()) {
-      const newStudy = n4.view(user).newStudy;
-      if (newStudy && newStudy.nextLessonSize > newStudy.remaining) {
-        now = new Date(now.getTime() + 86_400_000);
-      }
+      now = new Date(now.getTime() + 86_400_000);
       const started = n4.start(user, lesson.id);
       assert.deepEqual(n4.view(user).session, started.session);
       finish(started, index === 0);
       assert.equal(n4.view(user).modules.find(({ id }) => id === module.id)?.lessons[index].status, "done");
     }
+    accounts.saveProfile(user, { minutes: 20, goals: ["jlpt"], domains: [] });
     now = new Date(now.getTime() + 8 * 86_400_000);
     assert.ok(n4.view(user).due > 0, `${module.id} 进入到期复习。`);
     const review = n4.review(user);
-    assert.ok(review.session && review.session.total * 30 <= 20 * 60, "复习服从学习者的时间预算。");
+    assert.ok(review.session);
+    const saved = readFormalStudySession(db, user, "N4");
+    assert.ok(saved);
+    const steps = JSON.parse(saved.plan).steps as { question?: { estimatedSeconds: number } }[];
+    const seconds = steps.reduce((sum, step) => sum + (step.question?.estimatedSeconds ?? 12), 0);
+    assert.ok(seconds + n5Original.session.estimatedSeconds <= 20 * 60, "跨级复习服从同一时间预算。");
     finish(review, false);
     assert.deepEqual(n5.view(user).session, n5Original.session, "N4 学习期间保留同一账号已有 N5 日课断点。");
     assert.equal(sceneQuestions - before.sceneQuestions, 2);
@@ -189,6 +197,9 @@ try {
     ? n5.answer(user, { attemptId: randomUUID(), sessionId: n5SessionId, questionId: n5Step.question.id,
       answer: n5Plan.steps[completed].grading.accepted[0], elapsedMs: 713 })
     : n5.next(user, { sessionId: n5SessionId, stepId: n5Step.id });
+  while (n5State.session?.step.reviewPreview && !n5State.session.step.question) {
+    n5State = n5.next(user, { sessionId: n5SessionId, stepId: n5State.session.step.id });
+  }
   if (n5State.session?.step.question && !n5State.session.step.feedback) {
     n5State = n5.answer(user, { attemptId: randomUUID(), sessionId: n5SessionId, questionId: n5State.session.step.question.id,
       answer: n5Plan.steps[n5State.session.completed].grading.accepted[0], elapsedMs: 713 });

@@ -2,6 +2,24 @@
 
 这里保留可以按字节恢复的教学录音和对应版本。发布时仍按[独立内容发布](../docs/release.md#独立内容发布)选择并挂载通过验收的内容包。学员资料和作答记录见[学员 SQLite 备份](../docs/operations.md#sqlite-备份与恢复)。
 
+## 2026-12-19 本地全量候选
+
+[全量清单](manifest-20261219.json)记录四套本地教学包，包含起步至 N1。版本仅在本地验收。第 4、11、17 课保留首次试听版本，第 34 课采用 B 版「四月ついたちのよじはんに会います。」。[试听结论和合成输入](n5/starter-20261219/review.json)包含未采用版本的指纹与原因。第 34 课独立绑定编号 883，数量练习原音继续保留。
+
+使用首次提交清单的源码及项目 tools 容器（Node.js 24.22.1）。按下文恢复 r8 和 N4 素材包，并解压[高级课 r19](advanced/README.md#r19-全量词汇增补开发包)。容器变量 `R8_DIR`、`R19_DB` 分别填 r8 目录和 r19 文件，路径均相对仓库根目录。先新建输出目录 `.local/course-20261219`，将 N4 素材包复制为其下的 `n4`，以下命令在容器中运行。中间目录 n5-stage 不用于挂载。
+
+```sh
+set -eu
+out=.local/course-20261219
+node tools/build-n5-starter-revision.mjs "${R8_DIR:?}" "$out/n5-stage" "$out/n5"
+node tools/build-n4-course.ts --media="$out/n4"
+node tools/build-n3-course.ts --package="$out/n3"
+node tools/build-advanced-grammar-revision.ts --baseline="${R19_DB:?}" --n3="$out/n3" --db="$out/advanced.sqlite"
+node tools/check-reviewed-packages.mjs "$out"
+```
+
+核对清单中的四个数据库摘要、N4 course.json 摘要及各包录音指纹。高级课重建由 r19 恢复完整课程，叠加既有语法修订和本轮 450 道定稿题。验证范围见[定稿记录](../docs/reviews/2026-12-19-final-drafts/README.md)。
+
 ## 归档范围
 
 - **N5 正式教学包。** `n5/` 保存 r3 完整包、r3 到 r7 的原始发布差量，以及已在本地验收的 r7 到 r8 文字差量。882 条音频绑定复用 r3 的 876 份 MP3。每个差量带目标教学 SQLite 和清单。

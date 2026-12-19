@@ -21,12 +21,12 @@ const nextDay = () => { now = new Date(now.getTime() + 86_400_000); };
 
 const register = (username: string, minutes: number) => {
   const learner = accounts.register({ username, password: randomUUID(), inviteCode: accounts.createInvite() });
-  accounts.saveProfile(learner.userId, { goals: ["jlpt"], minutes, domains: [], startingLevel: "N1" });
+  accounts.saveProfile(learner.userId, { goals: ["jlpt"], minutes, domains: [], startingLevel: "N1", supplementalLevels: ["N2"] });
   return learner.userId;
 };
 
 const enableElectives = (user: string, includeAdvancedElectives: boolean) =>
-  accounts.saveProfile(user, { goals: ["jlpt"], minutes: 1440, domains: [], startingLevel: "N1", includeAdvancedElectives });
+  accounts.saveProfile(user, { goals: ["jlpt"], minutes: 1440, domains: [], startingLevel: "N1", supplementalLevels: ["N2"], includeAdvancedElectives });
 
 function createServices(includeDueReview = true, courseSet = courses) {
   const n2 = new CourseStudyService(database, "N2", courseSet.N2, { clock });
@@ -79,6 +79,7 @@ try {
     enableElectives(learner, true);
     const shown = service.view(learner).modules;
     assert.deepEqual(shown.filter(({ elective }) => !elective), core);
+    assert.equal(shown[0]?.id, course.modules[0].id, level + " 未开放核心课");
     const lessons = shown.flatMap(({ lessons, elective }) => lessons.map(({ id }) => {
       const source = sourceLessons.get(elective ? id.replace(/-elective$/u, "") : id);
       assert.ok(source, `找不到课次来源 ${id}`);
@@ -153,7 +154,7 @@ try {
     return JSON.stringify([item, dimension]);
   })).size, "跨级调度不得重复同一知识点维度");
 
-  const resumeLearner = register("advanced-resume-rehearsal", 1);
+  const resumeLearner = register("advanced-resume-rehearsal", 4);
   const resumeLesson = courses.N2.modules[0].lessons[0];
   const started = services.N2.start(resumeLearner, resumeLesson.id).session;
   assert.ok(started);

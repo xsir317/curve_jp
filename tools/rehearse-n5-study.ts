@@ -39,6 +39,7 @@ try {
   assert.equal(service.view(user).progress?.covered, 0);
   assert.ok(listening.view(user).materials.length < materials.length);
 
+  const guided = new Set<string>();
   let reviewed = 0;
   let today = 0;
   while (today < 60 && service.view(user).progress?.covered !== course.units.length) {
@@ -50,14 +51,19 @@ try {
     let state = service.start(user);
     if (today === 0) assert.ok(state.session && state.session.estimatedSeconds <= 1200);
     const row = readFormalStudySession(db, user, "N5");
-    const plan = row && JSON.parse(row.plan) as { steps: { grading?: { accepted: string[] } }[] };
+    const plan = row && JSON.parse(row.plan) as { steps: { grading?: { accepted: string[]; reviewPreview?: boolean } }[] };
     while (state.session) {
       const { id, completed, step } = state.session;
       const answer = plan && plan.steps[completed].grading?.accepted[0];
       if (step.question) {
         assert.ok(answer, "服务端可为当前题独立判分");
         if (step.kind === "review") reviewed++;
-        const graded = service.answer(user, { attemptId: randomUUID(), sessionId: id, questionId: step.question.id, answer, elapsedMs: 713 });
+        const attemptId = randomUUID();
+        if (plan?.steps[completed].grading?.reviewPreview) {
+          assert.equal(step.kind, "review");
+          guided.add(step.question.id + ":" + attemptId);
+        }
+        const graded = service.answer(user, { attemptId, sessionId: id, questionId: step.question.id, answer, elapsedMs: 713 });
         assert.equal(graded.session?.step.feedback?.correct, true);
       }
       state = service.next(user, { sessionId: id, stepId: step.id });
@@ -72,7 +78,7 @@ try {
   assert.equal(completion.resources?.length, 36, "概念与数量资料全部随学习进展可查");
   assert.ok(reviewed > 0, "跨天主动回忆触发复习");
   const events = readLearnerEvents(db, user).filter((event) => event.kind === "attempt");
-  assert.ok(events.every((event) => event.strength === "strong" && event.correct && event.responseMs === 713));
+  assert.ok(events.every((event) => event.strength === (guided.has(event.attemptId) ? "weak" : "strong") && event.correct && event.responseMs === 713));
   const unlocked = listening.view(user).materials;
   assert.equal(unlocked.length, materials.length, "所有固定听读能被自然作答解锁");
   let listeningChecks = 0;
@@ -87,7 +93,7 @@ try {
   assert.equal(listeningChecks, 36);
   assert.equal(db.prepare("PRAGMA quick_check").get()?.quick_check, "ok");
   console.log(JSON.stringify({ verified: completion.progress.covered, resources: completion.resources.length,
-    listening: unlocked.length, listeningChecks, reviewed, attempts: events.length }));
+    listening: unlocked.length, listeningChecks, reviewed, guided: guided.size, attempts: events.length }));
 } finally {
   db.close();
 }

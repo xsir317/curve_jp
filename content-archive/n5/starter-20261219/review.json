@@ -1,0 +1,66 @@
+[
+  {
+    "id": "s.n5.m2.04.practice",
+    "text": "先生ですか。",
+    "reading": "せんせいですか。",
+    "spoken": "せんせいですか。",
+    "input": "先生ですか。",
+    "model": "cosyvoice-v2",
+    "voice": "loongtomoka_v2",
+    "sampleRate": 24000,
+    "sha256": "9e82dc72f3cfaf365539fb82be2909ef088a6368412ab4b535d737326cc7d4b8",
+    "status": "approved",
+    "note": "首轮试听仅反馈第 34 课有误，本句保留原版。"
+  },
+  {
+    "id": "s.n5.m2.11.practice",
+    "text": "卵を二つください。",
+    "reading": "たまごをふたつください。",
+    "spoken": "たまごをふたつください。",
+    "input": "卵をふたつください。",
+    "model": "cosyvoice-v2",
+    "voice": "loongtomoka_v2",
+    "sampleRate": 24000,
+    "sha256": "a1015e9cf93a3c27149429bf3d62681e084cb3549f5eb87a67c2510b8ac68d06",
+    "status": "approved",
+    "note": "首轮试听仅反馈第 34 课有误，本句保留原版。"
+  },
+  {
+    "id": "s.n5.m2.17.practice",
+    "text": "先生は今、言葉の意味を教えています。",
+    "reading": "せんせいはいま、ことばのいみをおしえています。",
+    "spoken": "せんせいわいま、ことばのいみをおしえています。",
+    "input": "先生わ今、言葉の意味を教えています。",
+    "model": "cosyvoice-v2",
+    "voice": "loongtomoka_v2",
+    "sampleRate": 24000,
+    "sha256": "00d2f97d44a3ae386da4888adf3a319e9d534de257ddb379c210cf12fa635dc9",
+    "status": "approved",
+    "note": "首轮试听仅反馈第 34 课有误，本句保留原版。"
+  },
+  {
+    "id": "s.n5.m2.34.practice",
+    "text": "四月一日の四時半に会います。",
+    "reading": "しがつついたちのよじはんにあいます。",
+    "spoken": "しがつついたちのよじはんにあいます。",
+    "input": "四月ついたちのよじはんに会います。",
+    "model": "cosyvoice-v2",
+    "voice": "loongtomoka_v2",
+    "sampleRate": 24000,
+    "sha256": "43866228cdd7930befcceb1bf2282deb569a38542b45fbb793834c2e3138a1f5",
+    "status": "approved",
+    "rejected": [
+      {
+        "input": "しがつついたちのよじはんに会います。",
+        "sha256": "255f6f9253839d21c59b7c92a39ee1e90cebd67425f781877e710f5547d54676",
+        "reason": "ついたち 内部听成独立的 つい，断句和重音不自然"
+      },
+      {
+        "input": "四月一日のよじはんに会います。",
+        "sha256": "116dcf790485a1b8fe1fb66c176ae78635bd8e41da4b8743bff7daea6b759c01",
+        "reason": "一日 误读为 いちにち"
+      }
+    ],
+    "note": "人工试听选定 B 版，ついたち 连读自然。"
+  }
+]

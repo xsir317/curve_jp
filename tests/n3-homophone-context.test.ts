@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { reviewedQuestions } from "../tools/reviewed-questions.ts";
 import { buildFullN3Content, readFullN3Sources } from "../tools/build-n3-course.ts";
 
-test("N3 meaning questions from each reviewed homophone group give distinct kana-only contexts", () => {
+test("N3 meaning questions from each reviewed homophone group give distinct contexts with kana targets", () => {
   const review = readFileSync(new URL("../docs/reviews/2026-12-05-n3-r2-question-review.md", import.meta.url), "utf8");
   const byReading = new Map<string, string[]>();
   for (const line of review.split(/\r?\n/u)) {
@@ -22,11 +23,22 @@ test("N3 meaning questions from each reviewed homophone group give distinct kana
   const { course } = buildFullN3Content(readFullN3Sources());
   const questions = course.modules.flatMap((module) => module.lessons.flatMap((lesson) => lesson.questions));
   const promptsById = new Map(questions.map(({ id, prompt }) => [id, prompt]));
+  const updated = new Set<string>();
   for (const [reading, ids] of homophones) {
     const groupContexts = new Set<string>();
     for (const id of ids) {
       const prompt = promptsById.get(id);
       assert.ok(prompt, `${id} still exists`);
+      const revised = reviewedQuestions.get(id);
+      if (revised) {
+        updated.add(id);
+        assert.equal(prompt, revised.prompt);
+        const example = /^「([^」]+)」/u.exec(prompt)?.[1];
+        assert.ok(example && example.includes(reading) && example.length > reading.length, id);
+        assert.ok(!groupContexts.has(example), id);
+        groupContexts.add(example);
+        continue;
+      }
       const [context, instruction, extra] = prompt.split("\n");
       const target = `【${reading}】`;
       assert.equal(instruction, `文中的${target}是什么意思？`, id);
@@ -38,8 +50,9 @@ test("N3 meaning questions from each reviewed homophone group give distinct kana
       groupContexts.add(context);
     }
   }
+  assert.equal(updated.size, 8);
   assert.deepEqual(
-    questions.filter(({ prompt }) => prompt.includes("\n文中的【")).map(({ id }) => id).sort(),
+    questions.filter(({ id, prompt }) => updated.has(id) || prompt.includes("\n文中的【")).map(({ id }) => id).sort(),
     homophones.flatMap(([, ids]) => ids).sort(),
   );
 });

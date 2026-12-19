@@ -30,6 +30,8 @@ function loadQuestions() {
 }
 
 export const reviewedQuestions = loadQuestions();
+export const advancedAuthoredIds = new Set([...readFileSync(new URL("../" + questionSources[2], import.meta.url), "utf8")
+  .matchAll(/^\| [AF]\d+ \| (N[12]-M\d+-Q\d+) \|/gmu)].map(match => match[1]));
 
 export function applyReviewedQuestion(question: N3Question): N3Question {
   const draft = reviewedQuestions.get(question.id);

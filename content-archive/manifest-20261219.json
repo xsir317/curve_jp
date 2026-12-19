@@ -1,0 +1,95 @@
+{
+  "n3": {
+    "schemaVersion": 1,
+    "level": "N3",
+    "status": "approved",
+    "version": "5422bae4dc8e347277cf40cf36cf9b5dbfc6fb496e0597da4a563af584c92930",
+    "batchVersion": "e92cc9fe53b8c0ffa9017f930895d712b2abd095bab4ab6b57020ff8aff1c643",
+    "sqlite": {
+      "path": "n3-reviewed-course.sqlite",
+      "sha256": "c8552878888fd8688cbcb3bf186a5fce08c8d1654f29d30ccf2cf16b281d684b"
+    },
+    "attribution": {
+      "path": "NOTICE.md",
+      "sha256": "af1040571bd325733b7a0d7108023cfd3079d6b9b14090625969d5531552435c"
+    }
+  },
+  "n4": {
+    "format": 1,
+    "level": "N4",
+    "purpose": "reviewed-media-staging",
+    "database": {
+      "file": "n4-reviewed-media.sqlite",
+      "sha256": "a329fc381596037ba6174dd5f8cbb6dcaf865e6c823d4fdd3bb15b88736c47bd"
+    },
+    "referenceBatch": {
+      "id": "n4-reviewed-media-references",
+      "version": "c3a6dcc690120a0693e4ce4b85376363b74859617e9a0f4fba9734fb59245529",
+      "records": 1406
+    },
+    "audioBatch": {
+      "id": "n4-reviewed-media-audio",
+      "version": "45d1f2b2985efb84223b6d5a025d1d80dddef3f86cc3b53d9f5817e7b6d6fa03",
+      "records": 1402
+    },
+    "recordings": 1401,
+    "approvals": {
+      "individual": 1082,
+      "dualModel": 305,
+      "reused": 15
+    },
+    "review": {
+      "batch": "n4-audio",
+      "manifestSha256": "7ec67c7ae33cea6f4f974e51886ebdefe7f068a63300e5ca530160c18de18bae",
+      "feedbackSha256": "f3a1892200a4ac8467b597c75ddf41a5914f70a32ed2538f3f9e1a62b340b5e8",
+      "models": {
+        "acoustic": "shrippen/kaiwa-kana-ctc",
+        "acousticRevision": "99dd836ea672ee18abc88c7d6bb54fbbd187835b",
+        "written": "qwen-audio-3.1-asr-flash",
+        "omni": "qwen3.8-omni-flash"
+      }
+    },
+    "courseSha256": "4b8a05236b27eb0ad55bd77d4b92e0e3a6d7a98cf303751aaa7ff9d3b227cc96"
+  },
+  "n5": {
+    "format": 1,
+    "level": "N5",
+    "database": {
+      "file": "n5-content.sqlite",
+      "sha256": "14c8bef3b7015d80926d59a579fb15e8dd80d64a03d1f4dbf8127da9bf234cc4"
+    },
+    "textBatch": {
+      "id": "n5-full-reviewed-text",
+      "version": "bfed6d45cad40d6e75296a6a2f18b04c25b33eb76637f0b5b2765b285a1daac6",
+      "records": 1390
+    },
+    "audioBatch": {
+      "id": "n5-full-reviewed-audio",
+      "version": "f272e603a7501104af1b709072fb2b0f6b17c70566b9103f53ca0072602f536f",
+      "records": 883
+    },
+    "recordings": 878
+  },
+  "advanced": {
+    "baselineSha256": "27c1e41579f171a78b325550f5ab3e31afcfad823c8074f7d7e6a59f969ddffc",
+    "sha256": "cbbf0bcdd0856bfffd404d806e9c63e96c2d6d09f71b3346bcba673d3dd8ef1f",
+    "batch": "f3e43f0288cf06f3192ff687ad3deed6b7cc36f677db9a90c4ff344345d8ce7e",
+    "records": 23738,
+    "courses": [
+      {
+        "level": "N2",
+        "checked": 282,
+        "changed": 177,
+        "version": "ece320c54cce7f051f839b91d493751064dc7b2d45e9f5cf7cfe3a02e0bc4f5b",
+        "lessons": 213
+      },
+      {
+        "level": "N1",
+        "checked": 548,
+        "changed": 461,
+        "version": "d41cc0ba3dfcc29b91a7180953381ce56f63dad9230099e6fe7b7ee7336723f4",
+        "lessons": 366
+      }
+    ]
+  }
+}
