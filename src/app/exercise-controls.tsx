@@ -195,7 +195,7 @@ function ConsonantGuide() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     try {
-      const key = "curve.consonant-guide.seen";
+      const key = "curve.consonant-guide.v2.seen";
       if (!localStorage.getItem(key)) {
         setVisible(true);
         localStorage.setItem(key, "1");
@@ -205,7 +205,7 @@ function ConsonantGuide() {
     }
   }, []);
   return <p id="consonant-guide" className={visible ? "field-note" : "sr-only"}>
-    灰色字母是目标词的罗马字辅音。请填写完整答案。
+    灰色字母提示罗马字的首字母和后续辅音。请填写完整答案。
   </p>;
 }
 

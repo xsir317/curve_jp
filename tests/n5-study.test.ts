@@ -387,9 +387,9 @@ test("N5 产出题在恢复时标记目标表达，不提前返回答案", (cont
   study.next("learner", { sessionId: id, stepId: step.id });
   const question = course().start("learner").session!.step.question!;
   assert.equal(question.targetExpression, true);
-  assert.equal(question.consonantHint, "ttk");
+  assert.equal(question.consonantHint, "attk");
   assert.doesNotMatch(JSON.stringify(question), /温かい|あたたかい/u);
-  const result = study.answer("learner", { sessionId: id, questionId: question.id, attemptId: "hint", elapsedMs: 20, answer: "ttk" });
+  const result = study.answer("learner", { sessionId: id, questionId: question.id, attemptId: "hint", elapsedMs: 20, answer: "attk" });
   assert.equal(result.session?.step.feedback?.correct, false);
 });
 
