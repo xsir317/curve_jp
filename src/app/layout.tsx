@@ -5,12 +5,10 @@ import "@fontsource/noto-sans-jp/400.css";
 import "@fontsource/noto-sans-jp/500.css";
 import "@fontsource/noto-sans-jp/700.css";
 import "./globals.css";
+import { siteMetadata } from "../web/site-metadata.ts";
 import { THEME_INIT_SCRIPT } from "../web/theme.ts";
 
-export const metadata: Metadata = {
-  title: "Curve · 日语学习",
-  description: "从平假名开始学习日语。",
-};
+export const metadata: Metadata = siteMetadata;
 
 export const viewport: Viewport = {
   width: "device-width",
