@@ -141,7 +141,7 @@ export function StarterConceptsView() {
                 <div className="stack" role="group" aria-labelledby={`${id}-question`}>
                   <p id={`${id}-question`} className="question-prompt">{check.prompt}</p>
                   {check.options.map((option, index) => (
-                    <button key={index} className="button full" type="button" disabled={busy}
+                    <button data-answer-option key={index} className="button full" type="button" disabled={busy}
                       onClick={() => void submit({ id, action: "answer", checkId: check.id, option: index })}>
                       {option}
                     </button>

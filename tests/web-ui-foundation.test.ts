@@ -82,9 +82,20 @@ test("全局样式补齐手动主题、基础排版、按键、折叠面板与�
   assert.match(css, /ul:not\(\[class\]\)/u);
   assert.match(css, /ol:not\(\[class\]\)/u);
   assert.match(css, /\bkbd\b/u);
-  assert.match(css, /\.button:not\(:disabled\):hover/u);
+  assert.match(css, /\.button:not\(:disabled, \[data-answer-option\]\):hover\s*\{[^}]*border-color:[^}]*background: var\(--surface-hover\)/u);
   assert.match(css, /\.button:not\(:disabled\):active/u);
   assert.match(css, /details\s*>\s*summary:not\(\[class\]\)/u);
+});
+
+test("所有学习选择题仅给答案按钮标记悬停豁免，普通操作按钮仍有悬停色", () => {
+  for (const file of [
+    "study-view", "starter-concepts-view", "starter-review-view", "regular/study/view",
+    "course-study-view", "regular-material-view", "regular/listening/view",
+  ]) {
+    const view = readFileSync(new URL("../src/app/" + file + ".tsx", import.meta.url), "utf8");
+    assert.match(view, /options\??\.map\([^<]*<button\s+[^>]*data-answer-option/u, file);
+    assert.equal(view.match(/data-answer-option/gu)?.length, 1, file);
+  }
 });
 
 test("设置页提供单列学习起点、时长快捷档位、手动主题切换和保存提示", async () => {

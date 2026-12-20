@@ -112,7 +112,7 @@ function Question({ step, review, disabled, answer, activeAudio, onDraft, submit
     ) : question.kind === "choice" ? <>
       {parsed.hero && <p className="question-prompt" id="n4-study-prompt"><InlineJapaneseText text={parsed.instruction} /></p>}
       <div className="stack" role="group" aria-labelledby="n4-study-prompt">
-        {question.options?.map((option, index) => <button className="button full choice-button" key={option} type="button"
+        {question.options?.map((option, index) => <button data-answer-option className="button full choice-button" key={option} type="button"
           lang={hasJapaneseScript(option) ? "ja" : undefined}
           disabled={disabled} onClick={() => answer(option)}>
           {index < 4 && <ShortcutHint keys={String(index + 1)} />}
@@ -210,7 +210,7 @@ export function CourseStepSection({
       </section>
       <div className="study-card-footer">
         {step.canDeclareMastered && <FormalMasteryDeclaration disabled={disabled} onDeclare={onDeclare} />}
-        <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
+        <ReportContentIssue key={step.id} location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
       </div>
     </>;
   }
@@ -238,7 +238,7 @@ export function CourseStepSection({
       )}
     </section>
     <div className="study-card-footer">
-      <ReportContentIssue location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
+      <ReportContentIssue key={step.id} location={{ scope: level, sessionId: session.id, stepId: step.id }} busy={busy} input={reportInput} />
     </div>
   </>;
 }

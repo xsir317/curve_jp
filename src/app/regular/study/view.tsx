@@ -86,7 +86,7 @@ function Practice({ question, disabled, answer, onDraft, canContinue, submittedA
       <>
         {parsed.hero && <p className="question-prompt" id="n5-study-prompt"><InlineJapaneseText text={parsed.instruction} /></p>}
         <div className="stack" role="group" aria-labelledby="n5-study-prompt">
-          {question.options?.map(({ id, label }, index) => <button className="button full choice-button" key={id} type="button"
+          {question.options?.map(({ id, label }, index) => <button data-answer-option className="button full choice-button" key={id} type="button"
             lang={hasJapaneseScript(label) ? "ja" : undefined}
             disabled={disabled} onClick={() => answer(id)}>
             {index < 4 && <ShortcutHint keys={String(index + 1)} />}

@@ -238,7 +238,7 @@ export function QuestionBody({ question, katakana, busy, onAnswer, feedback }: {
         <p className="question-prompt">听到的是哪一个？</p>
         <div className="answer-options">
           {question.options?.map((option, index) => (
-            <button className="button" key={option} type="button" lang="ja" disabled={busy} onClick={() => onAnswer(option)}>
+            <button data-answer-option className="button" key={option} type="button" lang="ja" disabled={busy} onClick={() => onAnswer(option)}>
               {index < 4 && <ShortcutHint keys={String(index + 1)} />}
               <span>{option}</span>
             </button>

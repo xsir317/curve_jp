@@ -52,7 +52,7 @@ function ReviewPrompt({ question, busy, onAnswer }: {
         <p id="starter-review-listen-instruction" className="question-prompt">听录音，选择对应的中文意思。</p>
         <div className="stack" role="group" aria-labelledby="starter-review-listen-instruction">
           {question.options.map(({ id, label }, index) => (
-            <button key={id} className="button full choice-button" type="button" disabled={busy} onClick={() => onAnswer(id)}>
+            <button data-answer-option key={id} className="button full choice-button" type="button" disabled={busy} onClick={() => onAnswer(id)}>
               {index < 4 && <ShortcutHint keys={String(index + 1)} />}
               <span>{label}</span>
             </button>

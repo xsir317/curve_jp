@@ -38,6 +38,13 @@ test("用户在报错表单里预览将附带的答案，使用同一个按钮�
   assert.doesNotMatch(render(), /输入框里的内容/u);
 });
 
+test("正式课与跨级复习的卡片和题目按步骤重建报错表单，同一步作答保留提交状态", () => {
+  const view = readFileSync(new URL("../src/app/course-study-view.tsx", import.meta.url), "utf8");
+  const reports = view.match(/<ReportContentIssue\b[^>]*>/gu) ?? [];
+  assert.equal(reports.length, 2);
+  for (const report of reports) assert.match(report, /key=\{step\.id\}/u);
+});
+
 test("正式课推进按钮区分下一张卡、练习和课次完成", () => {
   const lesson = advancedCourseFixture("N2").modules[0].lessons[0];
   const card: N4StudyStep = { id: "card", kind: "card", card: lesson.cards[0] };

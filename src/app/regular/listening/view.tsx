@@ -105,7 +105,7 @@ function PreparationCard({ card, busy, onAnswer }: { card: FixedListeningPrepara
   </article>;
   return <article className="panel stack">
     <h3>{card.prompt}</h3>
-    {card.options.map((option, index) => <button className="button full" type="button" key={option} disabled={busy}
+    {card.options.map((option, index) => <button data-answer-option className="button full" type="button" key={option} disabled={busy}
       onClick={() => void onAnswer(card.id, index).then((correct) => {
         if (!correct) setFeedback("再想一想，也可以回看词义。");
       }).catch(() => setFeedback("暂时无法保存答案，请重试。"))}>{option}</button>)}

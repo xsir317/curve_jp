@@ -64,7 +64,7 @@ function Comprehension({ lesson, busy, submit }: {
             {selected === undefined ? (
               <div className="stack" role="group" aria-labelledby={`regular-question-${index}`}>
                 {options.map(({ id, label }) => (
-                  <button className="button full" key={id} type="button" disabled={busy}
+                  <button data-answer-option className="button full" key={id} type="button" disabled={busy}
                     onClick={() => submit({ action: "answer", lessonId: lesson.id, index, optionId: id })}>
                     {label}
                   </button>

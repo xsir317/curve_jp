@@ -340,7 +340,7 @@ details > summary:not([class]):hover {
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
 }
 
-.button:not(:disabled):hover {
+.button:not(:disabled, [data-answer-option]):hover {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   background: var(--surface-hover);
 }
