@@ -424,8 +424,10 @@ export function Today(props: Omit<KanaPlanProps, "study"> & {
 
 function FormalTodayPlan({ plan }: { plan: NonNullable<StudyState["formalToday"]> }) {
   const { review, newStudyAvailable, lessonInProgress } = plan;
+  const completed = review.completedToday && review.available === 0 && !review.sharedInProgress && !review.inProgress;
   const reviewStatus = review.sharedInProgress ? "有复习可以继续"
     : review.available > 0 ? `今日可复习 ${review.available} 项`
+    : completed ? "今日复习已完成"
     : review.extraAvailable ? "有到期内容可加练"
     : review.inProgress ? "有复习可以继续"
     : review.outstanding > 0 ? `${review.outstanding} 项到期，留待后续安排`
@@ -440,7 +442,9 @@ function FormalTodayPlan({ plan }: { plan: NonNullable<StudyState["formalToday"]
       <div><dt>新学</dt><dd>{newStatus}</dd></div>
     </dl>
     {canOpenReview && (
-      <Link className="button primary full" href="/review">{review.sharedInProgress ? "继续今日复习" : "查看今日复习"}</Link>
+      <Link className={completed ? "button full" : "button primary full"} href="/review">
+        {review.sharedInProgress ? "继续今日复习" : completed ? "查看加练" : "查看今日复习"}
+      </Link>
     )}
   </section>;
 }

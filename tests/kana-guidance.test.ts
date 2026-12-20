@@ -358,6 +358,20 @@ test("今日在进入正式课程前显示复习、新学和可续做的状态",
     /有复习可以继续.*有课程可以继续.*href="\/review"[^>]*>继续今日复习<\/a>/u);
 });
 
+test("今日复习完成后不再提示欠题，可选加练与继续作答各有入口", () => {
+  const page = (review: NonNullable<StudyState["formalToday"]>["review"]) => renderToStaticMarkup(createElement(Today, {
+    study: { ...studyState(), n3StudyEnabled: true, formalToday: { review, newStudyAvailable: true } },
+    startingLevel: "N3", minutes: 25, busy: false, onStart() {},
+  }));
+  const done = { available: 0, outstanding: 4, completedToday: true as const };
+  assert.match(page(done), /今日复习已完成.*今日有可新学内容/u);
+  assert.doesNotMatch(page(done), /项到期|暂无待复习内容|href="\/review"/u);
+  const extra = page({ ...done, extraAvailable: true });
+  assert.match(extra, /今日复习已完成.*class="button full" href="\/review"[^>]*>查看加练<\/a>/u);
+  assert.doesNotMatch(extra, /有到期内容可加练|查看今日复习/u);
+  assert.match(page({ ...done, inProgress: true, sharedInProgress: true }), /有复习可以继续.*继续今日复习/u);
+});
+
 test("开发文字课程按开放级别显示入口并优先显示已选起点", () => {
   const page = (n2StudyEnabled = false, n1StudyEnabled = false) => renderToStaticMarkup(createElement(Today, {
     study: { ...studyState(), n5StudyEnabled: true, n3StudyEnabled: true, n2StudyEnabled, n1StudyEnabled },

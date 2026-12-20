@@ -22,7 +22,7 @@ const hooks = registerHooks({
     return { format: "module", source: outputText, shortCircuit: true };
   },
 });
-const { CourseList, courseStepAdvanceLabel } = await import("../src/app/course-study-view.tsx");
+const { CourseList, courseStepAdvanceLabel, ReviewPanel } = await import("../src/app/course-study-view.tsx");
 const { ReportContentIssue } = await import("../src/app/report-content-issue.tsx");
 hooks.deregister();
 
@@ -56,6 +56,22 @@ test("正式课推进按钮区分下一张卡、练习和课次完成", () => {
   assert.equal(courseStepAdvanceLabel(card, false), "完成");
   assert.equal(courseStepAdvanceLabel(question, true), "继续");
   assert.equal(courseStepAdvanceLabel(question, false), "完成");
+});
+
+test("统一复习页按服务端状态恢复今日完成，兼容旧响应的本轮完成与延期说明", () => {
+  const render = (state: Partial<N4StudyState>, reviewCompleted = false) => renderToStaticMarkup(createElement(ReviewPanel, {
+    state: { phase: "done", due: 0, modules: [], ...state }, mixed: true, reviewCompleted,
+    heading: { current: null }, disabled: false, submit() {},
+  }));
+  const delayed = { outstandingDue: 4, lowImportanceDue: 1 };
+  const done = render({ ...delayed, reviewCompletedToday: true, extraReviewAvailable: true });
+  assert.match(done, /今日复习已完成.*再练一组.*看看日语影视推荐/u);
+  assert.doesNotMatch(done, /项到期|低优先|开始复习|本轮复习完成/u);
+  assert.doesNotMatch(render({ reviewCompletedToday: true }), /再练一组|开始复习|当前没有待安排/u);
+  assert.match(render(delayed), /到期复习.*还有 4 项到期.*含 1 项低优先内容/u);
+  assert.match(render(delayed, true), /本轮复习完成.*看看日语影视推荐/u);
+  assert.doesNotMatch(render({}), /今日复习已完成/u);
+  assert.match(render({ phase: "ready", due: 2 }), /开始复习 · 2 项/u);
 });
 
 test("正式课目录区分暂停续学和暂时无法开新课", () => {

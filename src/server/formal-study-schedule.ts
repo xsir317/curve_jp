@@ -19,8 +19,9 @@ export type FormalReviewCandidate = RankedReview & { introduced: boolean };
 type ReviewSource = (user: string) => readonly FormalReviewCandidate[];
 type Evidence = { events: LearnerEvent[]; mastery: MasteryCard[] };
 type ReviewCharge = { level: FormalStudyLevel; seconds: number; spotCheckFor?: string };
+type DailyReview = { key: string; level: FormalStudyLevel; guided?: true; spotCheckFor?: string };
 type Reservations = { usedSeconds: number; reviewKeys: string[]; spotCheckIds: string[]; extraUsed?: true;
-  pendingReviewCharges?: Record<string, ReviewCharge> };
+  regularPlan?: DailyReview[]; regularStarted?: true; pendingReviewCharges?: Record<string, ReviewCharge> };
 type ReviewAssessment = Pick<ScheduledReviewQuestion, "item" | "dimension" | "spotCheckFor" | "reviewCostSeconds"> &
   Partial<Pick<ScheduledReviewQuestion, "level">> &
   { estimatedSeconds?: number };
@@ -45,6 +46,22 @@ function masteryForCandidates(events: LearnerEvent[], user: string, now: Date, c
 
 function assessmentKey(item: string, dimension: MasteryDimension) {
   return JSON.stringify([item, dimension]);
+}
+
+function dailyReview({ question }: RankedReview): DailyReview {
+  return { key: assessmentKey(question.item, question.dimension), level: question.level,
+    ...(question.reviewPreview && { guided: true }), ...(question.spotCheckFor && { spotCheckFor: question.spotCheckFor }) };
+}
+
+// Retain the original order and teaching mode across entry points. Never replace a
+// removed, disabled or already reserved assessment with another due assessment.
+function remainingPlan(plan: DailyReview[], eligible: RankedReview[]) {
+  const byKey = new Map(eligible.map((entry) => [assessmentKey(entry.question.item, entry.question.dimension), entry]));
+  return plan.flatMap(({ key, level, guided, spotCheckFor }): RankedReview[] => {
+    const entry = byKey.get(key);
+    if (!entry || entry.question.level !== level || entry.question.spotCheckFor !== spotCheckFor || (guided && !entry.card)) return [];
+    return guided ? [{ ...entry, question: { ...entry.question, reviewPreview: true } }] : [entry];
+  });
 }
 
 function withWordHint({ question, card }: RankedReview): ScheduledReviewQuestion {
@@ -97,8 +114,15 @@ export class FormalStudySchedule {
 
   #reservations(user: string, day: string): Reservations {
     const row = this.#database.prepare("SELECT plan FROM formal_study_daily_plans WHERE user_id = ? AND day = ?").get(user, day);
-    const defaults = { usedSeconds: 0, reviewKeys: [], spotCheckIds: [] };
-    return typeof row?.plan === "string" ? { ...defaults, ...JSON.parse(row.plan) } : defaults;
+    const state: Reservations = { usedSeconds: 0, reviewKeys: [], spotCheckIds: [],
+      ...(typeof row?.plan === "string" && JSON.parse(row.plan)) };
+    // Pre-upgrade plans saved only issued assessments. Finish the existing
+    // snapshots without interpreting yet another batch as today's assignment.
+    if (!state.regularPlan && state.reviewKeys.length) {
+      state.regularPlan = [];
+      if (!state.extraUsed) state.regularStarted = true;
+    }
+    return state;
   }
 
   #write(user: string, day: string, state: Reservations) {
@@ -118,6 +142,7 @@ export class FormalStudySchedule {
     `).all(user, user) as { scope: string; plan: string; cursor: number }[];
     const timed = new Set(reserved);
     let seconds = 0;
+    let inProgress = false;
     for (const { scope, plan, cursor } of active) {
       if (scope !== "review" && disabled.has(scope as FormalStudyLevel)) continue;
       const { steps, mode } = JSON.parse(plan) as { steps: StoredReviewStep[]; mode?: string };
@@ -129,12 +154,14 @@ export class FormalStudySchedule {
         const key = assessmentKey(assessment.item, assessment.dimension);
         reserved.add(key);
         const isReview = isN5 ? step.step?.kind === "review" : mode === "review";
-        if (!isReview || timed.has(key)) continue;
+        if (!isReview) continue;
+        inProgress = true;
+        if (timed.has(key)) continue;
         timed.add(key);
         seconds += assessment.reviewCostSeconds ?? assessment.estimatedSeconds ?? (isN5 ? 12 : 30);
       }
     }
-    return seconds;
+    return { seconds, inProgress };
   }
 
   #plan(user: string, now: Date, evidence?: Evidence) {
@@ -151,7 +178,16 @@ export class FormalStudySchedule {
     const reserved = new Set(state.reviewKeys);
     const reservedChecks = new Set(state.spotCheckIds);
     // Legacy and carried-over review sessions may contain steps without a reservation for today.
-    const pendingSeconds = this.#reservePendingReviews(user, reserved, reservedChecks);
+    const { seconds: pendingSeconds, inProgress } = this.#reservePendingReviews(user, reserved, reservedChecks);
+    // A lesson's short-term repetitions belong to new study, including a lesson
+    // resumed from yesterday. A different dimension of the same word stays eligible.
+    const practiced = this.#database.prepare(`
+      SELECT DISTINCT json_extract(payload_json, '$.evidence.item') AS item, json_extract(payload_json, '$.evidence.dim') AS dim
+      FROM learner_event_log_v2 WHERE user_id = ? AND day = ? AND kind = 'attempt'
+        AND source IN ('n5-study','n4-study','n3-study','n2-study','n1-study')
+        AND json_extract(payload_json, '$.reviewDue') = 0
+    `).all(user, day) as { item: string; dim: MasteryDimension }[];
+    for (const { item, dim } of practiced) reserved.add(assessmentKey(item, dim));
     const baseline = disabled.size ? undefined : evidence;
     const events = baseline?.events ?? readLearnerEvidence(this.#database, user, undefined, disabled);
     const candidates = this.#candidates(user).filter(({ question }) => !disabled.has(question.level));
@@ -205,16 +241,23 @@ export class FormalStudySchedule {
         : entry.card ? { ...entry, question: { ...entry.question, reviewPreview: true } } : entry);
     const due = [...spotChecks.values(), ...checks, ...guided].sort((first, second) =>
       Number(first.importance === "low") - Number(second.importance === "low"));
-    const { planned, newSeconds } = fitReviews(due, available);
-    return { day, state, due, planned, newSeconds };
+    const selection = state.regularPlan ? remainingPlan(state.regularPlan, [...spotChecks.values(), ...regular]) : due;
+    const { planned, newSeconds } = fitReviews(selection, available);
+    // preview is read-only. The first successful reservation persists the shared
+    // scope (including an empty list) in the same transaction as the lesson.
+    state.regularPlan ??= planned.map(dailyReview);
+    const completedToday = state.regularStarted && !inProgress && !planned.length &&
+      !Object.keys(state.pendingReviewCharges ?? {}).length;
+    return { day, state, due, planned, newSeconds, completedToday };
   }
 
   preview(user: string, now: Date, level?: FormalStudyLevel, evidence?: Evidence) {
-    const { state, due, planned, newSeconds } = this.#plan(user, now, evidence);
+    const { state, due, planned, newSeconds, completedToday } = this.#plan(user, now, evidence);
     const matches = ({ question }: RankedReview) => !level || question.level === level;
     const eligibleDue = due.filter(matches);
     const lowImportanceDue = eligibleDue.filter(({ importance }) => importance === "low").length;
     return { due: eligibleDue.length, available: planned.filter(matches).length, newSeconds,
+      ...(completedToday && { completedToday: true as const }),
       ...(lowImportanceDue && { lowImportanceDue }), ...(this.#extraAvailable(user, state, due, planned) && { extraAvailable: true }) };
   }
 
@@ -254,6 +297,7 @@ export class FormalStudySchedule {
     });
     const taken = fitReviews(relevant.map((question) => ({ question })), Infinity).planned.map(({ question }) => question);
     if (!taken.length) return [];
+    state.regularStarted = true;
     for (const question of taken) this.#reserveReview(state, question, true);
     this.#write(user, day, state);
     return taken;
@@ -269,10 +313,16 @@ export class FormalStudySchedule {
     return taken;
   }
 
-  recordCarriedReview(user: string, now: Date, question: ReviewAssessment) {
+  #stateForReservation(user: string, now: Date) {
+    const existing = this.#reservations(user, studyDay(now));
+    return existing.regularPlan ? existing : this.#plan(user, now).state;
+  }
+
+  recordCarriedReview(user: string, now: Date, question: ReviewAssessment, extra = false) {
     const day = studyDay(now);
-    const state = this.#reservations(user, day);
+    const state = this.#stateForReservation(user, now);
     const added = this.#rememberReview(state, question, true);
+    if (added && !extra) state.regularStarted = true;
     const key = assessmentKey(question.item, question.dimension);
     const pending = state.pendingReviewCharges?.[key];
     if (pending) delete state.pendingReviewCharges![key];
@@ -282,7 +332,7 @@ export class FormalStudySchedule {
   reserveNew(user: string, now: Date, seconds: number) {
     if (seconds <= 0) return;
     const day = studyDay(now);
-    const state = this.#reservations(user, day);
+    const state = this.#stateForReservation(user, now);
     state.usedSeconds += seconds;
     this.#write(user, day, state);
   }

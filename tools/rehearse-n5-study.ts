@@ -54,17 +54,22 @@ try {
     const estimated = state.session?.estimatedSeconds ?? 0;
     const row = readFormalStudySession(db, user, "N5");
     const plan = row && JSON.parse(row.plan) as {
-      steps: { reviewPreviewItem?: string; grading?: { accepted: string[]; item: string; questionId: string } }[];
+      steps: { cardId?: string; reviewPreviewItem?: string; grading?: { accepted: string[]; item: string; questionId: string } }[];
     };
     trace.nextSession();
+    const taught = new Set<string>();
+    const practiced = new Set<string>();
     const reviewTimes = new Map(service.reviewCandidates(user).map(({ question }) => [question.id, question.estimatedSeconds]));
     while (state.session) {
       const { id, completed, step } = state.session;
       assert.ok(plan);
-      const { grading, reviewPreviewItem } = plan.steps[completed];
+      const { cardId, grading, reviewPreviewItem } = plan.steps[completed];
       if (step.reviewPreview) {
         assert.ok(reviewPreviewItem);
         trace.preview(reviewPreviewItem);
+      } else if (step.kind === "learn") {
+        assert.ok(cardId && !taught.has(cardId), "新学词卡应当只展示一次");
+        taught.add(cardId);
       }
       const answer = grading?.accepted[0];
       if (step.question) {
@@ -74,6 +79,10 @@ try {
           reviewed++;
           assert.ok(grading);
           trace.answer(step.question.id + ":" + attemptId, grading.item, reviewTimes.get(grading.questionId)!);
+        } else {
+          assert.ok(grading && taught.has(grading.item), "新学练习须在对应教学卡后");
+          assert.ok(!practiced.has(grading.questionId), "间隔练习不能重复投放同一道题");
+          practiced.add(grading.questionId);
         }
         const graded = service.answer(user, { attemptId, sessionId: id, questionId: step.question.id, answer, elapsedMs: 713 });
         assert.equal(graded.session?.step.feedback?.correct, true);
@@ -81,6 +90,7 @@ try {
       state = service.next(user, { sessionId: id, stepId: step.id });
     }
     assert.ok(trace.seconds <= estimated, "复习题和提示卡耗时超过整份计划");
+    assert.equal(trace.seconds + (taught.size + practiced.size) * 12, estimated, "新学巩固计入原日课预算");
     console.log(`Day ${today + 1}: ${state.progress?.covered}/${course.units.length} independent units verified`);
     now = new Date(now.getTime() + 86_400_000);
     today++;

@@ -278,6 +278,31 @@ export function CourseList({ state, disabled, advanced, start }: {
   </section>;
 }
 
+export function ReviewPanel({ state, mixed, reviewCompleted, heading, disabled, submit }: {
+  state: N4StudyState; mixed: boolean; reviewCompleted: boolean; heading: RefObject<HTMLHeadingElement | null>;
+  disabled: boolean; submit: (action: N4StudyAction) => void;
+}) {
+  const completedToday = mixed && state.reviewCompletedToday && state.due === 0;
+  const title = completedToday ? "今日复习已完成" : reviewCompleted ? "本轮复习完成" : "到期复习";
+  return <section className="panel stack">
+    <h2 className={styles.reviewHeading} ref={heading} tabIndex={-1}>{title}</h2>
+    {!mixed ? <Link className="button primary full" href="/review">查看今日复习</Link> : <>
+      {state.due > 0 && <button className="button primary full" type="button" disabled={disabled}
+        onClick={() => void submit({ action: "review" })}>开始复习 · {state.due} 项</button>}
+      {!completedToday && state.due === 0 && <p className="muted">
+        {state.outstandingDue ? `还有 ${state.outstandingDue} 项到期，将在后续每日计划中继续安排。` : "当前没有待安排的到期复习。"}
+      </p>}
+      {state.extraReviewAvailable && <button className="button full" type="button" disabled={disabled}
+        onClick={() => void submit({ action: "extra-review" })}>再练一组</button>}
+      {!completedToday && Boolean(state.lowImportanceDue) && <p className="muted">含 {state.lowImportanceDue} 项低优先内容。</p>}
+      {state.due > 0 && (state.outstandingDue ?? 0) > state.due && <p className="muted">
+        另有 {(state.outstandingDue ?? 0) - state.due} 项到期，将在后续每日计划中继续安排。
+      </p>}
+    </>}
+    {(completedToday || reviewCompleted) && <OutsideInputReminder />}
+  </section>;
+}
+
 export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | "review" }) {
   const mixed = level === "review";
   const textOnly = level !== "N4" && !mixed;
@@ -385,23 +410,8 @@ export function CourseStudyView({ level }: { level: "N1" | "N2" | "N3" | "N4" | 
         onDeclare={() => void submit({ action: "declare", sessionId: session.id, stepId: step.id, foregroundMs: elapsed() })}
       />}
       {state && !session && state.phase !== "locked" && <>
-        <section className="panel stack">
-          <h2 className={styles.reviewHeading} ref={heading} tabIndex={-1}>{reviewCompleted ? "本轮复习完成" : "到期复习"}</h2>
-          {mixed ? <>
-            {state.due > 0 ? <button className="button primary full" type="button" disabled={disabled}
-              onClick={() => void submit({ action: "review" })}>开始复习 · {state.due} 项</button>
-              : <p className="muted">{state.outstandingDue ? `还有 ${state.outstandingDue} 项到期，将在后续每日计划中继续安排。`
-                : "当前没有待安排的到期复习。"}</p>}
-            {state.extraReviewAvailable && <button className="button full" type="button" disabled={disabled}
-              onClick={() => void submit({ action: "extra-review" })}>再练一组</button>}
-            {Boolean(state.lowImportanceDue) && <p className="muted">含 {state.lowImportanceDue} 项低优先内容。</p>}
-          </>
-            : <Link className="button primary full" href="/review">查看今日复习</Link>}
-          {mixed && state.due > 0 && (state.outstandingDue ?? 0) > state.due && <p className="muted">
-            另有 {(state.outstandingDue ?? 0) - state.due} 项到期，将在后续每日计划中继续安排。
-          </p>}
-          {reviewCompleted && <OutsideInputReminder />}
-        </section>
+        <ReviewPanel state={state} mixed={mixed} reviewCompleted={reviewCompleted} heading={heading}
+          disabled={disabled} submit={submit} />
         {!mixed && <CourseList state={state} disabled={disabled} advanced={level === "N1" || level === "N2"}
           start={(lessonId) => void submit({ action: "start", lessonId })} />}
         {textOnly && <p><Link className="button minimal" href="/about#course-sources">课程来源与许可</Link></p>}

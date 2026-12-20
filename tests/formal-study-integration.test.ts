@@ -6,6 +6,7 @@ import type { N5StudyUnit } from "../src/content/n5-study-curriculum.ts";
 import type { N4Card, N4Lesson } from "../src/domain/n4-study.ts";
 import { RateLimitError } from "../src/server/access-limits.ts";
 import { openDatabase } from "../src/server/database.ts";
+import { FormalStudySchedule } from "../src/server/formal-study-schedule.ts";
 import { N4StudyService } from "../src/server/n4-study.ts";
 import { N5StudyService } from "../src/server/n5-study.ts";
 
@@ -39,6 +40,10 @@ function fixture(now = new Date(day)) {
   const n4 = new N4StudyService(db, { version: "test", modules: [{
     id: "module", title: "课程", lessons: [n4Lesson("one", 16), n4Lesson("two", 18)],
   }] }, { clock });
+  // Match getFormalStudyServices: the first reservation sees both levels.
+  const schedule = new FormalStudySchedule(db, (id) => [...n5.reviewCandidates(id), ...n4.reviewCandidates(id)]);
+  n5.useSchedule(schedule);
+  n4.useSchedule(schedule);
   return { db, n4, n5, atNextDay: () => { now = new Date(nextBeijingDay); } };
 }
 
@@ -76,7 +81,9 @@ test("N5 先用完当天新学额度时，N4 复习仍能开始，新课次日�
   n4.start(user, "one");
   finishN4(n4);
   atNextDay();
+  assert.equal(n4.view(user).due, 1);
   assert.equal(n5.start(user).session?.total, 40 * 2);
+  assert.equal(n4.view(user).due, 1, "先开 N5 日课保留今天已到期的 N4 复习");
   assert.throws(() => n4.start(user, "two"), RateLimitError);
   assert.equal(n4.review(user).session?.mode, "review");
   finishN4(n4);

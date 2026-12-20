@@ -19,15 +19,15 @@ import { gradeKanaAnswer } from "./kana-study.ts";
 import { studyDay } from "./learning-activity.ts";
 import { appendFormalStudyDeclaration, appendFormalStudyTiming, appendStudyAttempt, formalStudySource } from "./learner-events.ts";
 import { groupedReviewContext } from "./review-groups.ts";
-import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
+import { mixStudyQuestions, spaceWordPractice, splitStudyGroups } from "./study-groups.ts";
 
 type SavedQuestion = N4Question & Partial<Pick<FormalStudyQuestion,
   "wholeReading" | "level" | "contentVersion" | "lessonId" | "answerMode" | "hint" | "distractors" | "spotCheckFor" | "estimatedSeconds">> &
   Pick<ScheduledReviewQuestion, "consonantHint" | "reviewPreview" | "reviewCostSeconds">;
 type SavedStep = { id: string; kind: "card"; card: CourseCard; reviewQuestion?: ScheduledReviewQuestion } |
   { id: string; kind: "question"; question: SavedQuestion };
-type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[];
-  audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel; elective?: true };
+type Plan = { version: string; mode: "lesson" | "review"; lessonId?: string; title: string; steps: SavedStep[]; spacePractice?: true;
+  audioVersions?: Record<string, string>; dailyStop?: number; reviewLevel?: FormalStudyLevel; extraReview?: true; elective?: true };
 type Session = { id: string; day: string | null; cursor: number; plan: Plan; feedback: N4StudyFeedback | null };
 export type CourseStudyOptions = { clock?: () => Date; eligible?: (user: string) => boolean; audioVersions?: Record<string, string>;
   presentStep?: (level: FormalStudyLevel, version: string, step: N4StudyStep, question?: SavedQuestion) => N4StudyStep };
@@ -71,7 +71,7 @@ function questionStep(question: SavedQuestion): SavedStep {
   return { id: randomUUID(), kind: "question", question: { ...question, options } };
 }
 
-function vocabularyQuestionPriority({ dimension, prompt }: FormalStudyQuestion) {
+function vocabularyQuestionPriority({ dimension, prompt }: Pick<FormalStudyQuestion, "dimension" | "prompt">) {
   if (dimension === "听辨") return 0;
   return dimension === "产出" || /[_＿]{2,}|[（(]\s+[）)]/u.test(prompt) ? 1 : 2;
 }
@@ -395,6 +395,7 @@ export class CourseStudyService {
     const newStudy = this.#newStudy(user, now, daily.newSeconds, session, nextLesson);
     return { phase: nextLesson || paused || daily.available ? "ready" : "done", modules, due: daily.available,
       ...(this.#scope === "review" && { outstandingDue: daily.due, lowImportanceDue: daily.lowImportanceDue,
+        ...(daily.completedToday && { reviewCompletedToday: true }),
         ...(daily.extraAvailable && { extraReviewAvailable: true }) }),
       ...(newStudy && { newStudy }) };
   }
@@ -483,6 +484,16 @@ export class CourseStudyService {
     if (newTargets && this.#scope !== "review") {
       reserveFormalStudy(this.#database, { user, now, level: this.#scope, sessionId: `${session.id}:${day}`, count: newTargets });
     }
+    if (session.plan.spacePractice) {
+      spaceWordPractice(session.plan.steps, (step) => {
+        const cardId = step.kind === "card" ? step.card.id : step.question.cardId;
+        if (this.#cards.get(cardId)?.kind !== "vocabulary") return;
+        const question = step.kind === "question" ? step.question : undefined;
+        return { cardId, seconds: stepSeconds(step), question,
+          canDelay: question && !question.evidence && !question.audio && !question.audioClips?.length &&
+            (question.dimension === "读音" || question.dimension === "知义") && vocabularyQuestionPriority(question) === 2 };
+      }, session.cursor, end);
+    }
     this.#schedule.reserveNew(user, now, newSeconds - remaining);
     session.day = day;
     session.plan.dailyStop = end;
@@ -506,7 +517,7 @@ export class CourseStudyService {
       const lesson = this.#nextLesson(completed, includeElectives);
       if (!this.#course || !lesson || lesson.id !== lessonId) throw new CourseStudyError("请按顺序学习课程。");
       const steps = lessonSteps(lesson);
-      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps,
+      return this.#save(user, { version: this.#course.version, mode: "lesson", title: lesson.title, lessonId, steps, spacePractice: true,
         ...(this.#elective?.lessons.includes(lesson) && { elective: true }) },
         now);
     });
@@ -538,7 +549,7 @@ export class CourseStudyService {
       }));
       return this.#save(user, { version: this.#course?.version ?? "formal-review", mode: "review",
         title: extraReview ? "再练一组" : this.#scope === "review" && !level ? "今日复习" : `${level ?? this.#scope} 到期复习`,
-        ...(level && { reviewLevel: level }), steps, audioVersions }, now);
+        ...(level && { reviewLevel: level }), ...(extraReview && { extraReview: true }), steps, audioVersions }, now);
     });
   }
 
@@ -610,7 +621,7 @@ export class CourseStudyService {
         submission: { kind: question.kind === "choice" ? "choice" : "typed", value: input.answer },
       });
       if (written) {
-        if (session.plan.mode === "review") this.#schedule.recordCarriedReview(user, now, question);
+        if (session.plan.mode === "review") this.#schedule.recordCarriedReview(user, now, question, session.plan.extraReview);
         let message = correct ? question.feedback : "再试一次。";
         if (correct && question.kind !== "choice" && question.answerMode !== "exact") {
           const readings = [...question.accepted, ...(question.wholeReading ? [question.wholeReading] : [])];
@@ -670,7 +681,7 @@ export class CourseStudyService {
   #advance(user: string, now: Date, session: Session, step: SavedStep) {
     const { lessonId, steps, version: contentVersion } = session.plan;
     if (session.plan.mode === "review" && step.kind === "card" && step.reviewQuestion) {
-      this.#schedule.recordCarriedReview(user, now, step.reviewQuestion);
+      this.#schedule.recordCarriedReview(user, now, step.reviewQuestion, session.plan.extraReview);
     }
     if (this.#scope !== "review" && session.plan.mode === "lesson") {
       const milestone = { userId: user, level: this.#scope, occurredAt: now.toISOString(), sessionId: session.id, contentVersion, lessonId };

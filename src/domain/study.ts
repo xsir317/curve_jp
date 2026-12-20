@@ -50,7 +50,10 @@ export type Question = {
 };
 
 export type FormalToday = {
-  review: { available: number; outstanding: number; inProgress?: true; sharedInProgress?: true; extraAvailable?: true };
+  review: {
+    available: number; outstanding: number; inProgress?: true; sharedInProgress?: true;
+    extraAvailable?: true; completedToday?: true;
+  };
   newStudyAvailable: boolean;
   lessonInProgress?: true;
 };

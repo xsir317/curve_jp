@@ -28,7 +28,7 @@ export function getFormalStudyServices() {
 export function readFormalToday(user: string, now = new Date()): FormalToday | undefined {
   const { n5, n4, n3, n2, n1, review, schedule } = getFormalStudyServices();
   if (!review.isEligible(user)) return;
-  const { available, due, extraAvailable, newSeconds } = schedule.preview(user, now);
+  const { available, due, extraAvailable, completedToday, newSeconds } = schedule.preview(user, now);
   const sharedInProgress = review.hasReviewSession(user);
   const courses = [["N4", n4], ["N3", n3], ["N2", n2], ["N1", n1]] as const;
   const states: { reviewInProgress?: boolean; newStudyAvailable?: boolean; lessonInProgress?: boolean }[] =
@@ -37,6 +37,7 @@ export function readFormalToday(user: string, now = new Date()): FormalToday | u
   if (n5?.isEligible(user)) states.push(n5.todayAvailability(user, now, newSeconds));
   return {
     review: { available, outstanding: due,
+      ...(completedToday && { completedToday: true }),
       ...((sharedInProgress || states.some((state) => state.reviewInProgress)) && { inProgress: true }),
       ...(sharedInProgress && { sharedInProgress: true }), ...(extraAvailable && { extraAvailable: true }) },
     newStudyAvailable: states.some((state) => state.newStudyAvailable),

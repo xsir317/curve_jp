@@ -10,6 +10,7 @@ import { loadContent } from "../src/content/load.ts";
 import { getN3FormalStudyCourse } from "../src/content/n3-course.ts";
 import { getN4Course } from "../src/content/n4-course.ts";
 import type { N4StudyState } from "../src/domain/n4-study-session.ts";
+import type { StudyState } from "../src/domain/study.ts";
 import { Accounts } from "../src/server/accounts.ts";
 import { getDatabase } from "../src/server/database.ts";
 import { getFormalStudyServices } from "../src/server/formal-study-services.ts";
@@ -81,19 +82,40 @@ for (const [level, targetId] of [["N5", n5Card.id], ["N4", n4Audio.cardId], ["N4
 }
 const candidates = [n5, n4, n3].flatMap((service) => service.reviewCandidates(learner.userId));
 const authored = new Map(candidates.map(({ question }) => [`${question.level}/${question.id}`, question]));
-const post = async (action: object) => responseState(await learningRequest(() => postReview(request("/api/v1/formal-review", learner.token, {
+async function todayReview() {
+  const response = await learningRequest(() => getToday(request("/api/v1/study")));
+  assert.equal(response.status, 200);
+  const { formalToday }: StudyState = await response.json();
+  assert.ok(formalToday);
+  return formalToday.review;
+}
+const sendReview = (action: object) => learningRequest(() => postReview(request("/api/v1/formal-review", learner.token, {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action),
-}))));
+})));
+const post = async (action: object) => responseState(await sendReview(action));
 const start = { action: "review" };
+const announced = await todayReview();
+assert.ok(announced.available > 0);
+assert.equal(announced.completedToday, undefined);
 const [first, duplicate] = await Promise.all([post(start), post(start)]);
 assert.deepEqual(duplicate.session, first.session);
 assert.ok(first.session);
+const active = await todayReview();
+assert.equal(active.sharedInProgress, true);
+assert.equal(active.completedToday, undefined, "预留整轮题目不代表已经完成");
+// Another lesson introduces a new candidate after the regular review list has been set.
+const late = n3Questions.find((entry) => entry.dimension === "读音" && entry.evidence !== "weak" &&
+  !candidates.some(({ question }) => question.item === entry.item || question.cardId === entry.cardId));
+assert.ok(late);
+recordFormalStudyEncounter(database, { userId: learner.userId, level: "N3", targetId: late.cardId, occurredAt: new Date().toISOString() });
+assert.ok(n3.reviewCandidates(learner.userId).some(({ question }) => question.id === late.id));
 let state = first;
 let bytesChecked = 0;
 const trace = new ReviewTrace();
 const distinct = new Set<string>();
 const seenLevels = new Set<string>();
 while (state.session) {
+  assert.equal(state.reviewCompletedToday, undefined);
   const { id: sessionId, step } = state.session;
   if (step.kind === "card") {
     assert.ok(step.reviewPreview);
@@ -130,6 +152,18 @@ while (state.session) {
   state = await post({ action: "next", sessionId, stepId: step.id });
 }
 assert.deepEqual([...seenLevels].sort(), ["N3", "N4", "N5"]);
+assert.equal(distinct.size, announced.available, "按今日页最初公布的题量完成");
+assert.equal(state.due, 0, "新到期项不能自动追加到当天的常规复习");
+assert.equal(state.reviewCompletedToday, true);
+assert.equal((await sendReview(start)).status, 409, "再次请求常规复习不能追加一轮");
+const reopened = await responseState(await learningRequest(() => getReview(request("/api/v1/formal-review"))));
+assert.equal(reopened.session, undefined);
+assert.equal(reopened.due, 0);
+assert.equal(reopened.reviewCompletedToday, true);
+const completed = await todayReview();
+assert.equal(completed.available, 0);
+assert.equal(completed.inProgress, undefined);
+assert.equal(completed.completedToday, true);
 assert.ok(bytesChecked >= 64 && trace.seconds <= 600);
 assert.ok(distinct.has(`${shared4.item}/${shared4.dimension}`));
 const attempts = readLearnerEvents(database, learner.userId).filter((event) => event.kind === "attempt");

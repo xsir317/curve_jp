@@ -27,7 +27,7 @@ import { studyDay } from "./learning-activity.ts";
 import { appendFormalStudyDeclaration, appendFormalStudyTiming, appendStudyAttempt, readKanaExitTargets, readLearnerEvidence, readLearnerMilestoneTargets } from "./learner-events.ts";
 import { isMastered, replayMastery } from "./mastery.ts";
 import { groupedReviewContext } from "./review-groups.ts";
-import { mixStudyQuestions, splitStudyGroups } from "./study-groups.ts";
+import { mixStudyQuestions, spaceWordPractice, splitStudyGroups } from "./study-groups.ts";
 import { planStudyDay, type StudyPlanStep, type StudyTarget } from "./study-planner.ts";
 import { replayDeclarations } from "./starter-mastery.ts";
 
@@ -322,7 +322,7 @@ export class N5StudyService {
       }
     }
     groups.push(...splitStudyGroups(vocabulary));
-    return groups.flatMap((group) => {
+    const practice = groups.flatMap((group) => {
       const cards = group.map(([item]) => cardStep(this.#units.get(item)!.card));
       const questions = group.flatMap(([, entries]) => entries.flatMap((entry) => {
         if (entry.kind !== "practice") return [];
@@ -334,6 +334,13 @@ export class N5StudyService {
         : questions;
       return [...cards, ...ordered.map((question) => questionStep("practice", question))];
     });
+    spaceWordPractice(practice, ({ cardId, grading, step }) => {
+      const word = cardId ?? grading?.item;
+      if (!word || this.#units.get(word)?.card.kind !== "vocabulary") return;
+      return { cardId: word, seconds: 12, question: grading,
+        canDelay: !step.question?.audio && (grading?.dimension === "读音" || grading?.dimension === "知义") };
+    });
+    return practice;
   }
 
   #reviewSteps(reviews: ScheduledReviewQuestion[]): SavedStep[] {

@@ -29,6 +29,7 @@ export type N4StudyState = {
   outstandingDue?: number;
   lowImportanceDue?: number;
   extraReviewAvailable?: true;
+  reviewCompletedToday?: true;
   newStudy?: { remaining: number; nextLessonSize: number; timeAvailable?: boolean; continuing?: true };
   session?: {
     id: string;

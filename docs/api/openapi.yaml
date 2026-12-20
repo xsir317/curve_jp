@@ -1954,7 +1954,8 @@ components:
                   type: object
                   required: [available, outstanding]
                   properties:
-                    available: {type: integer, minimum: 0, description: "今日常规预算内还可安排的复习项数。"}
+                    available: {type: integer, minimum: 0, description: "今日常规计划内还可开始的复习项数，已开始的课次靠断点续做。"}
+                    completedToday: {const: true, description: "当天常规复习已完成。可与 extraAvailable 同时返回，未开始时省略。"}
                     outstanding: {type: integer, minimum: 0, description: "尚未安排的到期项数，包含留待后续安排的项。"}
                     inProgress: {const: true, description: "有跨级复习或课程内的复习可以继续。"}
                     sharedInProgress: {const: true, description: "可在统一复习入口继续。"}
@@ -2026,10 +2027,11 @@ components:
         - type: object
           properties:
             modules: {maxItems: 0, description: "跨级复习固定返回空数组。"}
-            due: {description: "当天还能安排的到期项数。正在复习时返回 0，并以 session 表示当前步骤。"}
-            outstandingDue: {type: integer, minimum: 0, description: "包含预算排不下的到期项。"}
+            due: {description: "当天常规计划内还可开始的复习项数。正在复习时返回 0，并以 session 表示当前步骤。"}
+            reviewCompletedToday: {type: boolean, const: true, description: "当天常规复习已完成。刷新后仍返回，可保留主动加练入口。"}
+            outstandingDue: {type: integer, minimum: 0, description: "尚未安排的到期项数，包含今日常规计划以外的内容。"}
             lowImportanceDue: {type: integer, minimum: 1, description: "全部待安排到期项中的低优先项数。"}
-            extraReviewAvailable: {type: boolean, const: true, description: "常规预算排不下更多复习时，可主动安排一组。按北京时间每天一次，估时不超过每日时间和 5 分钟中的较小值。"}
+            extraReviewAvailable: {type: boolean, const: true, description: "当前没有可新开的常规复习时，可主动安排一组。按北京时间每天一次，估时不超过每日时间和 5 分钟中的较小值。"}
             session:
               type: object
               properties:

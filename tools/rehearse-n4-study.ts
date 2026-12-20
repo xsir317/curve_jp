@@ -114,6 +114,8 @@ try {
     const reviewTimes = initial.session?.mode === "review"
       ? new Map(n4.reviewCandidates(user).map(({ question }) => [question.id, question.estimatedSeconds])) : undefined;
     trace.nextSession();
+    const taught = new Set<string>();
+    const practiced = new Set<string>();
     let state = initial;
     let checkedError = false;
     while (state.session) {
@@ -123,7 +125,7 @@ try {
         if (mode === "review") {
           assert.ok(step.reviewPreview);
           trace.preview(step.card.id);
-        }
+        } else taught.add(step.card.id);
         const card = allCards.get(step.card.id)!;
         if (step.card.audio && card.audio) checkAudio(step.card.audio, card.audio);
         step.card.examples.forEach(({ audio }, index) => {
@@ -132,6 +134,11 @@ try {
       } else {
         const question = allQuestions.get(step.question.id)!;
         assert.ok(question, step.question.id);
+        if (mode === "lesson") {
+          assert.ok(taught.has(question.cardId), "新学练习须在对应教学卡后");
+          assert.ok(!practiced.has(question.id), "间隔练习不能重复投放同一道题");
+          practiced.add(question.id);
+        }
         assert.ok(!("accepted" in step.question) && !step.feedback, "初次出题不包含判分键。");
         if (question.audio) checkAudio(step.question.audio!, question.audio);
         question.audioClips?.forEach(({ audio }, index) => checkAudio(step.question.audioClips![index].audio, audio));
@@ -160,6 +167,7 @@ try {
       }
       state = n4.next(user, stepRequest);
     }
+    return practiced;
   }
 
   for (const module of course.modules) {
@@ -170,7 +178,7 @@ try {
       now = new Date(now.getTime() + 86_400_000);
       const started = n4.start(user, lesson.id);
       assert.deepEqual(n4.view(user).session, started.session);
-      finish(started, index === 0);
+      assert.deepEqual(finish(started, index === 0), new Set(lesson.questions.map(({ id }) => id)), "新学保留全部原题");
       assert.equal(n4.view(user).modules.find(({ id }) => id === module.id)?.lessons[index].status, "done");
     }
     accounts.saveProfile(user, { minutes: 20, goals: ["jlpt"], domains: [] });

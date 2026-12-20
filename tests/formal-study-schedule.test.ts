@@ -15,6 +15,141 @@ function question(level: FormalStudyLevel, item: string, seconds: number,
     prompt: "確認の読み方は？", accepted: ["かくにん"], feedback: "確認", answerMode: "kana", estimatedSeconds: seconds };
 }
 
+function dailyLearner(database: ReturnType<typeof openDatabase>) {
+  const accounts = new Accounts(database);
+  const user = accounts.register({ inviteCode: accounts.createInvite(), username: "fixed-daily", password: "test-password" }).userId;
+  accounts.saveProfile(user, { goals: [], minutes: 10, domains: [], startingLevel: "N3", supplementalLevels: ["N4", "N5"] });
+  return user;
+}
+
+function guidedCandidate(item: string, dimension: FormalStudyQuestion["dimension"] = "读音") {
+  return { question: question("N3", item, 30, dimension), introduced: true,
+    card: { id: item, kind: "vocabulary" as const, title: item, explanation: "确认", examples: [], prerequisites: [] } };
+}
+
+test("同一批待抽查词和同词其他维度不再滚动追加，完成状态跨刷新保留，加练只开一次", () => {
+  using database = openDatabase(":memory:");
+  const user = dailyLearner(database);
+  const now = new Date("2026-12-19T10:50:00Z");
+  const items = ["a", "b", "c", "d"].flatMap((item) => [guidedCandidate(item), guidedCandidate(item, "知义")]);
+  for (const { question: q } of items) {
+    appendStudyAttempt(database, "n3-study", { userId: user, attemptId: q.item + q.dimension,
+      day: "2026-12-17", sessionId: "prior", reviewDue: true, submission: { kind: "typed", value: "かくにん" },
+      evidence: { user, ts: "2026-12-17T01:00:00Z", item: q.item, dim: q.dimension, outcome: "pass",
+        evidence: "weak", context: "grouped-review", modality: "typed" } });
+  }
+  function open() {
+    const service = new CourseStudyService(database, "review", undefined, { clock: () => now });
+    service.useSchedule(new FormalStudySchedule(database, () => items));
+    return service;
+  }
+  const first = open().view(user);
+  assert.equal(first.due, 2);
+  assert.equal(first.reviewCompletedToday, undefined);
+  assert.equal(database.prepare("SELECT count(*) n FROM formal_study_daily_plans").get()?.n, 0);
+  let state = open().review(user);
+  for (let i = 0; i < first.due; i++) {
+    const { id, step } = state.session!;
+    assert.equal(step.kind, "question");
+    const request = { sessionId: id, stepId: step.id };
+    open().answer(user, { ...request, answer: "かくにん", attemptId: String(i), elapsedMs: 500 });
+    assert.equal(open().view(user).reviewCompletedToday, undefined);
+    state = open().next(user, request);
+  }
+  assert.equal(state.due, 0);
+  assert.equal(state.outstandingDue, 6);
+  assert.equal(state.reviewCompletedToday, true);
+  assert.deepEqual(open().view(user), state);
+  assert.throws(() => open().review(user), /没有到期/u);
+  assert.equal(state.extraReviewAvailable, true);
+  let extra = open().review(user, true);
+  assert.equal(extra.session?.mode, "review");
+  while (extra.session) {
+    const { id, step } = extra.session;
+    const request = { sessionId: id, stepId: step.id };
+    if (step.kind === "question") open().answer(user, { ...request, answer: "かくにん", attemptId: step.id, elapsedMs: 500 });
+    extra = open().next(user, request);
+  }
+  assert.equal(extra.reviewCompletedToday, true);
+  assert.equal(extra.due, 0);
+  assert.equal(new FormalStudySchedule(database, () => items).preview(user, now).extraAvailable, undefined);
+  assert.throws(() => open().review(user, true), /没有到期/u);
+});
+
+test("旧版当日已预留的复习按原断点完成，不再给旧计划追加一轮", () => {
+  using database = openDatabase(":memory:");
+  const user = dailyLearner(database);
+  const now = new Date("2026-12-19T10:50:00Z");
+  const items = [question("N3", "old", 30)];
+  const open = () => {
+    const service = new CourseStudyService(database, "review", undefined, { clock: () => now });
+    service.useSchedule(new FormalStudySchedule(database, () => items.map((question) => ({ question, introduced: true }))));
+    return service;
+  };
+  const session = open().review(user).session!;
+  database.exec("UPDATE formal_study_daily_plans SET plan=json_remove(plan,'$.regularPlan','$.regularStarted')");
+  items.push(question("N3", "late", 30));
+  assert.deepEqual(open().view(user).session, session);
+  const request = { sessionId: session.id, stepId: session.step.id };
+  open().answer(user, { ...request, answer: "かくにん", attemptId: "legacy", elapsedMs: 500 });
+  const finished = open().next(user, request);
+  assert.equal(finished.due, 0);
+  assert.equal(finished.reviewCompletedToday, true);
+  assert.equal(finished.extraReviewAvailable, true);
+});
+
+test("跨日复习续做时保留今天其他已排项目，不在答完后重新生成抽查", () => {
+  using database = openDatabase(":memory:");
+  const user = dailyLearner(database);
+  let now = new Date("2026-12-19T15:59:00Z");
+  const items = [question("N3", "old", 30)];
+  const service = new CourseStudyService(database, "review", undefined, { clock: () => now });
+  const schedule = new FormalStudySchedule(database, () => items.map((question) => ({ question, introduced: true })));
+  service.useSchedule(schedule);
+  const session = service.review(user).session!;
+  now = new Date("2026-12-19T16:01:00Z");
+  items.push(question("N3", "morning", 30));
+  const request = { sessionId: session.id, stepId: session.step.id };
+  service.answer(user, { ...request, answer: "かくにん", attemptId: "carried", elapsedMs: 500 });
+  items.push(question("N3", "late", 30));
+  const after = service.next(user, request);
+  assert.equal(after.due, 1);
+  assert.equal(after.reviewCompletedToday, undefined);
+  assert.deepEqual(schedule.takeReview(user, now).map((q) => q.item), ["morning"]);
+});
+
+test("单级入口取走自己的题后其余级别保持原范围，稍后到期不追加，跨北京时间午夜重新排课", () => {
+  using database = openDatabase(":memory:");
+  const user = dailyLearner(database);
+  const now = new Date("2026-12-19T15:30:00Z");
+  const items = [question("N5", "first", 30), question("N3", "second", 30)];
+  const schedule = () => new FormalStudySchedule(database, () => items.map((question) => ({ question, introduced: true })));
+  assert.equal(schedule().takeReview(user, now, "N5").length, 1);
+  items.unshift(question("N3", "later", 30));
+  assert.deepEqual(schedule().takeReview(user, now).map((q) => q.item), ["second"]);
+  assert.equal(schedule().preview(user, new Date("2026-12-19T15:59:59Z")).available, 0);
+  assert.equal(schedule().preview(user, new Date("2026-12-19T16:00:00Z")).available, 3);
+});
+
+test("先开新课时保留原有复习清单，同日新学的能力十分钟后不变成常规复习或加练", () => {
+  using database = openDatabase(":memory:");
+  const user = dailyLearner(database);
+  const now = new Date("2026-12-19T02:00:00Z");
+  const items = [guidedCandidate("old")];
+  const schedule = new FormalStudySchedule(database, () => items);
+  schedule.reserveNew(user, now, 60);
+  items.push(guidedCandidate("fresh"));
+  appendStudyAttempt(database, "n3-study", { userId: user, attemptId: "new", day: studyDay(now), sessionId: "new",
+    reviewDue: false, submission: { kind: "typed", value: "かくにん" },
+    evidence: { user, ts: now.toISOString(), item: "fresh", dim: "读音", outcome: "pass",
+      evidence: "strong", context: "n3-study:new", modality: "typed" } });
+  const later = new Date(now.getTime() + 600_000);
+  assert.deepEqual(schedule.takeReview(user, later).map((q) => q.item), ["old"]);
+  assert.equal(schedule.preview(user, later).due, 0);
+  assert.deepEqual(schedule.takeExtraReview(user, later), []);
+  assert.equal(schedule.preview(user, new Date("2026-12-20T02:00:00Z")).available, 2);
+});
+
 test("各级复习和新学从同一每日计划取题，共享要求去重且超额题仍到期", () => {
   using database = openDatabase(":memory:");
   const accounts = new Accounts(database);
